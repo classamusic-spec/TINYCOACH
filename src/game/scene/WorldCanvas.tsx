@@ -1,0 +1,319 @@
+/**
+ * Persistent 3D world canvas (mounted once, behind every adult screen).
+ * Pauses rendering entirely when the current screen hides the world.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { EffectComposer, Bloom, Vignette, ToneMapping, HueSaturation } from '@react-three/postprocessing';
+import { ToneMappingMode } from 'postprocessing';
+import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
+import * as THREE from 'three';
+import clsx from 'clsx';
+import { WorldDirector, type DirectorInput } from './WorldDirector';
+import { useStage, type StageView } from './stageStore';
+import { useSettings, prefersReducedMotion, type GraphicsQuality } from '@/stores/settingsStore';
+import { useProgress } from '@/stores/progressStore';
+import { usePet } from '@/stores/petStore';
+import { useHabits } from '@/stores/habitStore';
+import { gameEvents, type PetAction } from '@/game/core/events';
+import { sound } from '@/sound/soundEngine';
+import { haptic } from '@/design-system/haptics';
+import { localHour } from '@/utils/time';
+
+interface Quality {
+  dpr: [number, number];
+  post: boolean;
+  shadows: boolean;
+  msaa: number;
+  shadowSize: number;
+}
+
+function resolveQuality(pref: GraphicsQuality): Quality {
+  const max = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
+  const mobile = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 700);
+  switch (pref) {
+    case 'low':
+      return { dpr: [1, 1], post: false, shadows: false, msaa: 0, shadowSize: 512 };
+    case 'balanced':
+      return { dpr: [1, Math.min(max, 1.5)], post: true, shadows: true, msaa: 0, shadowSize: 1024 };
+    case 'high':
+      return { dpr: [1, max], post: true, shadows: true, msaa: 4, shadowSize: 2048 };
+    default:
+      return mobile
+        ? { dpr: [1, Math.min(max, 1.75)], post: true, shadows: true, msaa: 4, shadowSize: 1024 }
+        : { dpr: [1, max], post: true, shadows: true, msaa: 4, shadowSize: 2048 };
+  }
+}
+
+const RIG_SOUNDS: Record<string, Parameters<typeof sound.play>[0]> = {
+  giggle: 'pet_giggle_soft',
+  chime: 'pet_happy_chime',
+  cheer: 'pet_giggle_soft',
+  burst: 'reward_confetti_pop',
+  water: 'pet_water',
+  shake: 'pet_leaf_rustle',
+  sun: 'pet_sunlight',
+  hearts: 'pet_happy_chime',
+  wake: 'pet_wake',
+  yawn: 'ambient_sleep_soft',
+};
+
+/** QA overrides (window.__THREE_GAME_TEST_HOOKS__.setState). */
+const testState: { hour?: number; stage?: number; env?: string; hat?: string | null; asleep?: boolean; view?: StageView } = {};
+
+function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
+  const { camera, scene, gl, size } = useThree();
+  const director = useMemo(() => {
+    const p = useProgress.getState();
+    return new WorldDirector(camera as THREE.PerspectiveCamera, p.hatched ? p.stage : 0);
+  }, [camera]);
+  const hour = useRef(12);
+  const hourTick = useRef(0);
+  const screenTick = useRef(0);
+  const fps = useRef({ frames: 0, acc: 0, value: 60 });
+  const readyOnce = useRef(false);
+
+  useEffect(() => {
+    scene.add(director.root);
+    director.onEvent = (e) => {
+      if (e.type === 'rig') {
+        const key = RIG_SOUNDS[e.name];
+        if (key) sound.play(key);
+      } else if (e.type === 'cinematic-phase') {
+        const st = useStage.getState();
+        st.setCinematicPhase(e.phase);
+        if (e.phase === 'swap') {
+          sound.play(st.cinematic?.kind === 'hatch' ? 'pet_hatch' : 'evolution_levelup_chime', { force: true });
+          haptic('celebrate');
+        }
+      } else if (e.type === 'woke') {
+        usePet.getState().setAsleep(false);
+      }
+    };
+    const offReact = gameEvents.on('pet:react', ({ action }) => director.play(action));
+    return () => {
+      offReact();
+      scene.remove(director.root);
+      director.dispose();
+    };
+  }, [director, scene]);
+
+  useEffect(() => {
+    gl.shadowMap.enabled = quality.shadows;
+    gl.shadowMap.type = THREE.PCFShadowMap;
+    director.root.traverse((o) => {
+      const l = o as THREE.DirectionalLight;
+      if (l.isDirectionalLight && l.castShadow) {
+        l.shadow.mapSize.set(quality.shadowSize, quality.shadowSize);
+        l.shadow.map?.dispose();
+        (l.shadow as unknown as { map: THREE.WebGLRenderTarget | null }).map = null;
+      }
+    });
+    gl.toneMapping = quality.post ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+  }, [gl, quality, director]);
+
+  // QA hooks + diagnostics (consumed by scripts/inspect-threejs-canvas.mjs)
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__THREE_GAME_DIAGNOSTICS__ = {
+      get renderer() {
+        return {
+          calls: gl.info.render.calls,
+          triangles: gl.info.render.triangles,
+          geometries: gl.info.memory.geometries,
+          textures: gl.info.memory.textures,
+          programs: gl.info.programs?.length ?? null,
+          pixelRatio: gl.getPixelRatio(),
+          fps: Math.round(fps.current.value),
+          post: quality.post,
+          shadows: quality.shadows,
+          shadowMap: quality.shadowSize,
+        };
+      },
+      get vfx() {
+        return { activeParticles: director.vfx.activeCount };
+      },
+    };
+    w.__THREE_GAME_TEST_HOOKS__ = {
+      seed: () => undefined,
+      /** e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0" */
+      setState: (spec: string) => {
+        for (const part of spec.split(/[;,]/)) {
+          const [k, v] = part.split('=').map((x) => x?.trim());
+          if (!k) continue;
+          if (k === 'hour') testState.hour = Number(v);
+          if (k === 'stage') testState.stage = Number(v);
+          if (k === 'env') testState.env = v;
+          if (k === 'hat') testState.hat = v === 'none' ? null : (v ?? null);
+          if (k === 'asleep') testState.asleep = v === '1';
+          if (k === 'view') testState.view = v as StageView;
+          if (k === 'action') director.play(v as PetAction);
+          if (k === 'evolve') useStage.getState().startCinematic('evolve', Number(v) - 1, Number(v));
+        }
+        return true;
+      },
+      clear: () => {
+        for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
+      },
+    };
+    return () => {
+      delete w.__THREE_GAME_TEST_HOOKS__;
+      delete w.__THREE_GAME_DIAGNOSTICS__;
+    };
+  }, [gl, director, quality]);
+
+  // Look-at: the companion follows the pointer / finger.
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const v = director.petScreen();
+      const nx = (e.clientX / window.innerWidth) * 2 - 1;
+      const ny = -((e.clientY / window.innerHeight) * 2 - 1);
+      director.pet.setLook((nx - v.x) * 1.4, (ny - v.y) * 1.2);
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [director]);
+
+  useEffect(() => {
+    gl.info.autoReset = false;
+  }, [gl]);
+
+  useFrame((_s, dtRaw) => {
+    gl.info.reset();
+    const dt = Math.min(dtRaw, 0.1);
+    const stage = useStage.getState();
+    for (const a of stage.drain()) director.play(a);
+    const settings = useSettings.getState();
+    hourTick.current -= dt;
+    if (hourTick.current <= 0) {
+      hourTick.current = 1;
+      hour.current = localHour(new Date(), settings.timeZone);
+    }
+    const progress = useProgress.getState();
+    const pet = usePet.getState();
+    const override = stage.override ?? {};
+    const completions = Object.keys(useHabits.getState().completions).length;
+    const input: DirectorInput = {
+      view: testState.view ?? stage.view,
+      hour: testState.hour ?? override.hour ?? hour.current,
+      environment: testState.env ?? override.environment ?? pet.environment,
+      stage: testState.stage ?? override.stage ?? (progress.hatched ? progress.stage : 0),
+      hat: testState.hat !== undefined ? testState.hat : override.hat !== undefined ? override.hat : pet.equippedHat,
+      asleep: testState.asleep ?? override.asleep ?? pet.asleep,
+      bloom: 36 + completions * 2,
+      reduced: prefersReducedMotion(settings.motion),
+      aspect: size.width / Math.max(1, size.height),
+      cinematic: stage.cinematic,
+      hatchProgress: stage.hatchProgress,
+      band: stage.band,
+    };
+    if (stage.renderedStage !== input.stage) useStage.setState({ renderedStage: input.stage });
+    if (stage.renderedHour === null || Math.abs(stage.renderedHour - input.hour) > 0.25) useStage.setState({ renderedHour: input.hour });
+    director.setOrbit(input.view === 'studio');
+    director.setViewport(size.height * gl.getPixelRatio());
+    director.update(dt, input);
+
+    screenTick.current -= dt;
+    if (screenTick.current <= 0) {
+      screenTick.current = 0.1;
+      const p = director.petScreen();
+      const prev = stage.petScreen;
+      const next = { x: (p.x + 1) / 2, y: (1 - p.y) / 2, visible: p.z < 1 };
+      if (Math.abs(prev.x - next.x) > 0.004 || Math.abs(prev.y - next.y) > 0.004 || prev.visible !== next.visible) {
+        useStage.setState({ petScreen: next });
+      }
+    }
+    const f = fps.current;
+    f.frames += 1;
+    f.acc += dtRaw;
+    if (f.acc >= 1) {
+      f.value = f.frames / f.acc;
+      f.frames = 0;
+      f.acc = 0;
+    }
+    if (!readyOnce.current) {
+      readyOnce.current = true;
+      onReady();
+    }
+  });
+
+  const onTap = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    const st = useStage.getState();
+    if (st.view === 'hidden' || st.cinematic) return;
+    const progress = useProgress.getState();
+    if (!progress.hatched || st.override?.stage === 0) {
+      if (st.view === 'onboarding') st.tapHatch();
+      else director.play('tap');
+      haptic('medium');
+      return;
+    }
+    const pet = usePet.getState();
+    if (pet.asleep || director.pet.getBase() === 'sleep') {
+      pet.setAsleep(false);
+      director.play('wake');
+    } else {
+      director.play('tap');
+      pet.care('pat');
+      gameEvents.emit('care:done', { action: 'pat', rewarded: true });
+    }
+    haptic('light');
+  };
+
+  return <primitive object={director.hitTarget} onPointerDown={onTap} />;
+}
+
+export default function WorldCanvas() {
+  const view = useStage((s) => s.view);
+  const graphics = useSettings((s) => s.graphics);
+  const [ready, setReady] = useState(false);
+  const [dprScale, setDprScale] = useState(1);
+  const quality = useMemo(() => resolveQuality(graphics), [graphics]);
+  const visible = view !== 'hidden';
+  const dpr: [number, number] = [quality.dpr[0], Math.max(1, quality.dpr[1] * dprScale)];
+
+  useEffect(() => {
+    useStage.setState({ ready });
+  }, [ready]);
+
+  return (
+    <div
+      className={clsx(
+        'fixed inset-0 z-0 transition-opacity duration-700',
+        visible && ready ? 'opacity-100' : 'pointer-events-none opacity-0',
+      )}
+      data-testid="world-canvas"
+      aria-hidden="true"
+      style={{ background: 'linear-gradient(180deg,#bfe3f7 0%,#fff1dc 60%,#f6d9c8 100%)' }}
+    >
+      <Canvas
+        frameloop={visible ? 'always' : 'never'}
+        dpr={dpr}
+        shadows={quality.shadows}
+        gl={{ antialias: !quality.post, powerPreference: 'high-performance', alpha: false, stencil: false }}
+        camera={{ fov: 30, near: 0.1, far: 200, position: [0, 1.6, 5.4] }}
+        onCreated={({ gl }) => {
+          gl.toneMapping = quality.post ? THREE.NoToneMapping : THREE.NeutralToneMapping;
+          gl.outputColorSpace = THREE.SRGBColorSpace;
+        }}
+      >
+        {graphics === 'auto' && (
+          <PerformanceMonitor
+            onDecline={() => setDprScale((s) => Math.max(0.6, s - 0.15))}
+            onIncline={() => setDprScale((s) => Math.min(1, s + 0.1))}
+          />
+        )}
+        <SceneRoot quality={quality} onReady={() => setReady(true)} />
+        {view === 'studio' && <OrbitControls makeDefault target={[0, 0.66, 0]} enablePan={false} minDistance={2.2} maxDistance={14} maxPolarAngle={Math.PI * 0.62} />}
+        {quality.post && (
+          <EffectComposer multisampling={quality.msaa} enableNormalPass={false}>
+            <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />
+            <HueSaturation saturation={0.06} />
+            <Vignette offset={0.3} darkness={0.36} />
+            <ToneMapping mode={ToneMappingMode.NEUTRAL} />
+          </EffectComposer>
+        )}
+      </Canvas>
+    </div>
+  );
+}

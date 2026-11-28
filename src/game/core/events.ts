@@ -1,0 +1,77 @@
+/**
+ * Typed game event bus. Decouples domain actions (stores/services) from
+ * presentation (3D companion reactions, VFX, sound, toasts).
+ *
+ * Domain code emits; UI/3D/sound subscribe. Never put business rules in
+ * a listener — listeners only present what already happened.
+ */
+import type { CareAction } from '@/game/rules/care';
+
+export type PetAction =
+  | 'happy'
+  | 'celebrate'
+  | 'tap'
+  | 'water'
+  | 'sunlight'
+  | 'play'
+  | 'comfort'
+  | 'curious'
+  | 'excited'
+  | 'wave'
+  | 'yawn'
+  | 'sleep'
+  | 'wake'
+  | 'focus'
+  | 'evolve';
+
+export interface GameEventMap {
+  'habit:completed': { habitId: string; title: string; xp: number; dew: number; key: string };
+  'habit:undone': { habitId: string; key: string };
+  'xp:changed': { delta: number; total: number; reason: string };
+  'level:up': { level: number; dew: number };
+  'evolution:ready': { from: number; to: number };
+  'evolution:complete': { stage: number };
+  'hatch:complete': Record<string, never>;
+  'sunbeam:progress': { count: number; goal: number };
+  'sunbeam:full': { dateKey: string; postcardId: string };
+  'care:done': { action: CareAction; rewarded: boolean };
+  'pet:react': { action: PetAction };
+  'mood:logged': { mood: string };
+  'focus:started': { minutes: number };
+  'focus:completed': { minutes: number; xp: number };
+  'reward:unlocked': { itemId: string };
+}
+
+type Listener<K extends keyof GameEventMap> = (payload: GameEventMap[K]) => void;
+
+class GameEvents {
+  private listeners = new Map<keyof GameEventMap, Set<Listener<never>>>();
+
+  on<K extends keyof GameEventMap>(type: K, fn: Listener<K>): () => void {
+    let set = this.listeners.get(type);
+    if (!set) {
+      set = new Set();
+      this.listeners.set(type, set);
+    }
+    set.add(fn as Listener<never>);
+    return () => set!.delete(fn as Listener<never>);
+  }
+
+  emit<K extends keyof GameEventMap>(type: K, payload: GameEventMap[K]): void {
+    const set = this.listeners.get(type);
+    if (!set) return;
+    for (const fn of [...set]) {
+      try {
+        (fn as Listener<K>)(payload);
+      } catch (err) {
+        console.error(`[events] listener for ${String(type)} failed`, err);
+      }
+    }
+  }
+
+  clear(): void {
+    this.listeners.clear();
+  }
+}
+
+export const gameEvents = new GameEvents();

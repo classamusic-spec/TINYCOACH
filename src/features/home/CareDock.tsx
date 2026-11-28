@@ -1,0 +1,103 @@
+/**
+ * Tamagotchi-style care actions. Every action always plays its animation;
+ * joy only rises once per cooldown. Nothing here can ever make the
+ * companion sad — skipping care has no consequences.
+ */
+import clsx from 'clsx';
+import { Droplets, Moon, Sun, Volleyball } from 'lucide-react';
+import type { CareAction } from '@/game/rules/care';
+import { careAvailable } from '@/game/rules/care';
+import { usePet } from '@/stores/petStore';
+import { useStage } from '@/game/scene/stageStore';
+import { gameEvents } from '@/game/core/events';
+import { haptic } from '@/design-system';
+import { sound } from '@/sound/soundEngine';
+import { usePetLine } from './ThoughtBubble';
+import { CARE_LINES, pick } from './petLines';
+import { useProfile } from '@/stores/profileStore';
+
+const ITEMS: { id: CareAction; label: string; icon: typeof Droplets; tint: string; fill: string }[] = [
+  { id: 'water', label: 'Water', icon: Droplets, tint: '#2584c9', fill: 'linear-gradient(160deg,#e6f6ff,#a9dcf8)' },
+  { id: 'sunlight', label: 'Sunshine', icon: Sun, tint: '#c98a0c', fill: 'linear-gradient(160deg,#fff8d8,#ffe07a)' },
+  { id: 'play', label: 'Play', icon: Volleyball, tint: '#d4553e', fill: 'linear-gradient(160deg,#fff0ea,#ffbfae)' },
+  { id: 'tuck', label: 'Tuck in', icon: Moon, tint: '#5358c4', fill: 'linear-gradient(160deg,#f0eeff,#c9c4f5)' },
+];
+
+export function CareDock({ orientation = 'vertical' }: { orientation?: 'vertical' | 'horizontal' }) {
+  const lastCare = usePet((s) => s.lastCare);
+  const asleep = usePet((s) => s.asleep);
+  const care = usePet((s) => s.care);
+  const setAsleep = usePet((s) => s.setAsleep);
+  const trigger = useStage((s) => s.trigger);
+  const cinematic = useStage((s) => s.cinematic);
+  const say = usePetLine();
+  const petName = useProfile((s) => s.petName) || 'your sprout';
+  const now = Date.now();
+
+  const act = (id: CareAction) => {
+    if (cinematic) return;
+    haptic('light');
+    if (id === 'tuck') {
+      if (asleep) {
+        setAsleep(false);
+        trigger('wake');
+        sound.play('pet_wake');
+        return;
+      }
+      care('tuck');
+      trigger('yawn');
+      window.setTimeout(() => setAsleep(true), 1600);
+      sound.play('pet_sleep');
+      gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
+      return;
+    }
+    if (asleep) {
+      setAsleep(false);
+      trigger('wake');
+    }
+    const { rewarded } = care(id);
+    trigger(id === 'sunlight' ? 'sunlight' : id === 'water' ? 'water' : 'play');
+    gameEvents.emit('care:done', { action: id, rewarded });
+    window.setTimeout(() => say(pick(CARE_LINES[id] ?? ['Yay!'])), 700);
+  };
+
+  return (
+    <div
+      className={clsx(
+        'pointer-events-auto flex gap-2 [@media(max-height:760px)]:gap-1.5',
+        orientation === 'vertical' ? 'flex-col [@media(max-height:720px)]:grid [@media(max-height:720px)]:grid-cols-2' : 'flex-row',
+      )}
+      role="toolbar"
+      aria-label={`Care for ${petName}`}
+    >
+      {ITEMS.map(({ id, label, icon: Icon, tint, fill }) => {
+        const fresh = !careAvailable(lastCare[id], id, now);
+        const isWake = id === 'tuck' && asleep;
+        return (
+          <button
+            key={id}
+            type="button"
+            onClick={() => act(id)}
+            className="group flex flex-col items-center gap-1"
+            aria-label={isWake ? `Wake ${petName}` : `${label} ${petName}`}
+          >
+            <span
+              className="relative grid size-[3.25rem] place-items-center rounded-full ring-2 ring-white/80 transition group-active:scale-90 [@media(max-height:760px)]:size-12 [@media(max-height:720px)]:size-11"
+              style={{ background: fill, boxShadow: `0 1px 0 rgba(255,255,255,0.8) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 10px 22px -12px ${tint}` }}
+            >
+              <Icon size={24} color={tint} strokeWidth={2.4} />
+              {fresh && (
+                <span className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-[#ff8fb0] text-[10px] text-white ring-2 ring-white" aria-hidden>
+                  ♥
+                </span>
+              )}
+            </span>
+            <span className="rounded-full bg-white/75 px-2 py-0.5 text-[0.68rem] font-extrabold text-ink-soft dark:bg-[#16241c]/85 dark:text-cream [@media(max-height:760px)]:sr-only">
+              {isWake ? 'Wake' : label}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

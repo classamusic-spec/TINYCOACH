@@ -1,0 +1,39 @@
+# Privacy Policy
+
+> **Draft — requires qualified legal review before publication.** Version [VERSION] · Effective [EFFECTIVE DATE]. Bracketed items are placeholders to be completed by the owner; nothing here claims a registration, certification, or compliance status.
+
+## Who we are
+Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“we”). Privacy questions: [PRIVACY CONTACT EMAIL].
+
+## The short version
+- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, coach chats, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**.
+- There are **no accounts, no analytics, no advertising, and no third-party tracking** in this build.
+- We do **not** send your data to AI providers. The coach in this build is an offline, rule-based helper.
+- You can **export** or **delete** everything at any time in Settings → Your data.
+
+## What the app stores on your device
+- Settings: theme, text size, motion, sound levels, time zone, reminder preferences.
+- Profile: your companion’s name, optional display name, chosen goals, consent choices.
+- Habits & progress: habits, completions, XP, Dewdrops, companion stage, postcards.
+- Mood check-ins: mood, optional intensity, and optional private notes.
+- Focus sessions, coach conversation, and locally saved support requests.
+- Little Sprouts: anonymous game progress (stars, stickers) and parent settings.
+
+See the [Data inventory](/legal/data-retention) for purposes and deletion.
+
+## What we collect on our servers
+Nothing in this build. When cloud accounts launch, this policy will be updated **before** any data leaves your device, and will list each service provider ([SERVICE PROVIDERS]) and what they receive.
+
+## Sensitive information
+Mood check-ins and notes can be sensitive. They stay on your device, are never included in logs or notifications, and will never be sent to an AI provider without your explicit choice and a clear disclosure.
+
+## Children
+Little Sprouts is designed for parent-supervised play and collects no personal information from children. See the [Children’s Privacy Notice](/legal/childrens-privacy).
+
+## Your choices and rights
+- **Access / portability:** Settings → Your data → Export my data.
+- **Deletion:** Settings → Your data → Delete all data (also clears Little Sprouts).
+- Depending on where you live ([APPLICABLE JURISDICTIONS]), you may have additional rights. Contact [PRIVACY CONTACT EMAIL].
+
+## Changes
+We will post updates here with a new version and effective date.

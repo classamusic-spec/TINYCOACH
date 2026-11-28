@@ -1,0 +1,96 @@
+/**
+ * Garden economy + tamagotchi care through real input.
+ * - Buying an accessory spends Dewdrops exactly once and equips it.
+ * - Can't-afford items never charge.
+ * - Care actions raise joy (and never lower it).
+ */
+import { expect, test, type Page } from '@playwright/test';
+
+async function startDemo(page: Page) {
+  await page.goto('/welcome');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/welcome');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: /Explore the demo/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.waitForTimeout(1200);
+}
+
+async function dew(page: Page): Promise<number> {
+  const label = (await page.locator('#tc-dew-target').getAttribute('aria-label')) ?? '';
+  return Number(label.match(/(\d+) Dewdrops/)?.[1] ?? Number.NaN);
+}
+
+async function joy(page: Page): Promise<number> {
+  const label = (await page.getByLabel(/^Joy \d of 5$/).first().getAttribute('aria-label')) ?? '';
+  return Number(label.match(/Joy (\d)/)?.[1] ?? Number.NaN);
+}
+
+test('garden: buy + equip with Dewdrops, unaffordable never charges', async ({ page }) => {
+  await startDemo(page);
+  await page.getByRole('link', { name: 'Garden', exact: true }).click();
+  await expect(page).toHaveURL(/\/garden/);
+  const before = await dew(page);
+  expect(before).toBeGreaterThanOrEqual(20);
+
+  await page.getByRole('button', { name: /Daisy crown/ }).click();
+  await page.getByRole('button', { name: /Unlock for 20/ }).click();
+  await expect(page.getByRole('button', { name: /Daisy crown/ })).toHaveAttribute('aria-pressed', 'true');
+  expect(await dew(page)).toBe(before - 20);
+
+  // Toggling an owned item never charges again.
+  await page.getByRole('button', { name: /Daisy crown/ }).click();
+  await page.getByRole('button', { name: /Daisy crown/ }).click();
+  expect(await dew(page)).toBe(before - 20);
+
+  // An item we can't afford shows the gap and keeps the balance.
+  await page.getByRole('radio', { name: 'Places' }).click();
+  await page.getByRole('button', { name: /Magical woodland/ }).click();
+  await expect(page.getByRole('button', { name: /Need \d+ more/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Maybe later' }).click();
+  expect(await dew(page)).toBe(before - 20);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-09-garden-equipped.png` });
+});
+
+test('care: watering and sunshine raise joy without ever lowering it', async ({ page }) => {
+  await startDemo(page);
+  const start = await joy(page);
+  await page.getByRole('button', { name: /^Water / }).click();
+  await page.waitForTimeout(900);
+  const afterWater = await joy(page);
+  expect(afterWater).toBeGreaterThanOrEqual(start);
+  await page.getByRole('button', { name: /^Sunshine / }).click();
+  await page.waitForTimeout(900);
+  const afterSun = await joy(page);
+  expect(afterSun).toBeGreaterThan(start);
+  // Repeating inside the cooldown still animates but can't farm joy upward forever or lower it.
+  await page.getByRole('button', { name: /^Water / }).click();
+  await page.waitForTimeout(600);
+  expect(await joy(page)).toBe(afterSun);
+});
+
+test('simplified mode: one step at a time, Done completes it, Not now never penalizes', async ({ page }) => {
+  await startDemo(page);
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('tc.settings.v1');
+    const s = raw ? JSON.parse(raw) : { state: {}, version: 1 };
+    s.state.experience = 'simplified';
+    localStorage.setItem('tc.settings.v1', JSON.stringify(s));
+  });
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'One thing at a time' })).toBeVisible();
+  const xpText = async () => (await page.getByText(/XP to /).first().textContent()) ?? '';
+  const before = await xpText();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  expect(await xpText()).toBe(before);
+  await page.getByRole('button', { name: 'Done!' }).click();
+  await page.waitForTimeout(900);
+  expect(await xpText()).not.toBe(before);
+});
+
+test('reduced motion: OS preference reaches the app', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await startDemo(page);
+  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.motion)).toBe('reduced');
+});

@@ -1,0 +1,98 @@
+/**
+ * Simplified (ADHD-friendly) Today: one task at a time, big targets, a
+ * low-energy version, "not now" without penalty, and a one-tap focus timer.
+ * An interface preference — not a diagnosis or treatment.
+ */
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
+import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
+import { Button } from '@/design-system';
+import { HABIT_XP } from '@/game/rules/economy';
+import { useToday } from './useToday';
+import { useCompleteHabit } from './HabitRow';
+import { SunbeamMeter } from './HomeHud';
+import { useProgress } from '@/stores/progressStore';
+
+export function SimplifiedToday() {
+  const today = useToday();
+  const complete = useCompleteHabit();
+  const sunbeam = useProgress((s) => s.sunbeam[today.day]?.keys.length ?? 0);
+  const [skipped, setSkipped] = useState<string[]>([]);
+  const open = today.scheduled.filter((h) => !today.isDone(h));
+  const queue = [...open.filter((h) => !skipped.includes(h.id)), ...open.filter((h) => skipped.includes(h.id))];
+  const current = queue[0] ?? null;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <header className="flex items-center justify-between">
+        <h2 className="text-[1.35rem] leading-none font-semibold text-ink">One thing at a time</h2>
+        <SunbeamMeter count={sunbeam} compact />
+      </header>
+      <AnimatePresence mode="wait">
+        {current ? (
+          <motion.section
+            key={current.id}
+            initial={{ opacity: 0, x: 40 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -40 }}
+            className="rounded-[1.8rem] bg-[linear-gradient(160deg,#eef9df,#d8f0bd)] p-4 text-center ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#243a2b,#1d3124)] dark:ring-[#2f4a37]"
+            aria-label="Current tiny step"
+          >
+            <div className="flex items-center justify-center gap-3">
+              <span className="text-5xl" aria-hidden>
+                {current.emoji}
+              </span>
+              <span className="text-left">
+                <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
+                <span className="block font-bold text-ink-soft">+{HABIT_XP[current.size]} XP</span>
+              </span>
+            </div>
+            <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget)}>
+              Done!
+            </Button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {current.lowEnergy ? (
+                <Button variant="secondary" size="md" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
+                  Smaller version
+                </Button>
+              ) : (
+                <span />
+              )}
+              <Button
+                variant="secondary"
+                size="md"
+                icon={<SkipForward size={18} />}
+                onClick={() => setSkipped((s) => [...s.filter((x) => x !== current.id), current.id])}
+              >
+                Not now
+              </Button>
+            </div>
+            {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Smaller version: {current.lowEnergy}</p>}
+          </motion.section>
+        ) : (
+          <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">
+            <p className="text-5xl" aria-hidden>
+              🌸
+            </p>
+            <p className="mt-2 font-display text-xl font-semibold text-ink">
+              {today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'}
+            </p>
+            <p className="mt-1 text-ink-soft">Rest counts too.</p>
+          </motion.section>
+        )}
+      </AnimatePresence>
+      <Link to="/focus">
+        <Button variant="cosmic" size="lg" block icon={<Timer size={22} />}>
+          5-minute focus
+        </Button>
+      </Link>
+      <p className="text-center text-sm font-bold text-ink-soft">
+        {today.doneCount} small win{today.doneCount === 1 ? '' : 's'} today
+      </p>
+      <Link to="/habits" className="mx-auto flex min-h-11 items-center gap-1.5 font-bold text-primary-strong">
+        <ListChecks size={18} /> See everything
+      </Link>
+    </div>
+  );
+}

@@ -1,0 +1,331 @@
+/**
+ * Progress + overlay primitives: ProgressRing, ProgressBar, Sheet, Dialog,
+ * Toasts. Built on `motion` with reduced-motion fallbacks.
+ */
+import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import clsx from 'clsx';
+import { create } from 'zustand';
+import { X } from 'lucide-react';
+import { sound } from '@/sound/soundEngine';
+
+export function ProgressRing({
+  value,
+  size = 56,
+  stroke = 6,
+  color = '#7bc043',
+  track = 'var(--tc-line)',
+  children,
+  label,
+}: {
+  value: number;
+  size?: number;
+  stroke?: number;
+  color?: string;
+  track?: string;
+  children?: ReactNode;
+  label?: string;
+}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(1, value));
+  return (
+    <div
+      className="relative inline-grid place-items-center"
+      style={{ width: size, height: size }}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v * 100)}
+    >
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" style={{ stroke: track }} strokeWidth={stroke} />
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={false}
+          animate={{ strokeDashoffset: c * (1 - v) }}
+          transition={{ type: 'spring', stiffness: 90, damping: 18 }}
+        />
+      </svg>
+      <div className="absolute inset-0 grid place-items-center">{children}</div>
+    </div>
+  );
+}
+
+export function ProgressBar({
+  value,
+  className,
+  fill = 'linear-gradient(90deg,#a6e07a,#7bc043)',
+  label,
+  height = 10,
+}: {
+  value: number;
+  className?: string;
+  fill?: string;
+  label?: string;
+  height?: number;
+}) {
+  const v = Math.max(0, Math.min(1, value));
+  return (
+    <div
+      className={clsx('relative w-full overflow-hidden rounded-full bg-[rgba(38,53,45,0.1)] dark:bg-white/10', className)}
+      style={{ height }}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(v * 100)}
+    >
+      <motion.div
+        className="absolute inset-y-0 left-0 rounded-full"
+        style={{ background: fill, boxShadow: '0 1px 0 rgba(255,255,255,0.55) inset' }}
+        initial={false}
+        animate={{ width: `${v * 100}%` }}
+        transition={{ type: 'spring', stiffness: 80, damping: 18 }}
+      />
+    </div>
+  );
+}
+
+function useEscape(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const fn = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', fn);
+    return () => window.removeEventListener('keydown', fn);
+  }, [open, onClose]);
+}
+
+function useFocusFirst(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const t = window.setTimeout(() => {
+      const el = ref.current?.querySelector<HTMLElement>(
+        '[data-autofocus], button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      );
+      el?.focus();
+    }, 30);
+    return () => {
+      window.clearTimeout(t);
+      prev?.focus?.();
+    };
+  }, [open]);
+  return ref;
+}
+
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  tall,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  tall?: boolean;
+}) {
+  const reduce = useReducedMotion();
+  const titleId = useId();
+  useEscape(open, onClose);
+  const ref = useFocusFirst(open);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center" role="presentation">
+          <motion.div
+            className="absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => {
+              sound.play('ui_back_soft');
+              onClose();
+            }}
+          />
+          <motion.div
+            ref={ref}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className={clsx(
+              'relative z-10 flex w-full max-w-lg flex-col rounded-t-[2rem] bg-surface pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)]',
+              tall ? 'max-h-[92dvh]' : 'max-h-[85dvh]',
+            )}
+            initial={reduce ? { opacity: 0 } : { y: '100%' }}
+            animate={reduce ? { opacity: 1 } : { y: 0 }}
+            exit={reduce ? { opacity: 0 } : { y: '100%' }}
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }}
+          >
+            <div className="mx-auto mt-3 h-1.5 w-11 rounded-full bg-ink-faint/40" aria-hidden />
+            <div className="flex items-center justify-between px-5 pt-3 pb-2">
+              <h2 id={titleId} className="text-xl font-semibold text-ink">
+                {title}
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => {
+                  sound.play('ui_back_soft');
+                  onClose();
+                }}
+                className="grid size-11 place-items-center rounded-full text-ink-soft hover:bg-surface-2"
+              >
+                <X size={22} />
+              </button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
+            {footer && <div className="px-5 pt-2">{footer}</div>}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  actions,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  const titleId = useId();
+  useEscape(open, onClose);
+  const ref = useFocusFirst(open);
+  if (typeof document === 'undefined') return null;
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-[70] grid place-items-center p-5" role="presentation">
+          <motion.div
+            className="absolute inset-0 bg-[rgba(20,32,26,0.45)]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          />
+          <motion.div
+            ref={ref}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            className="card-soft relative z-10 w-full max-w-sm p-6"
+            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 26 }}
+          >
+            <h2 id={titleId} className="text-xl font-semibold text-ink">
+              {title}
+            </h2>
+            <div className="mt-2 text-ink-soft">{children}</div>
+            {actions && <div className="mt-6 flex flex-col gap-2">{actions}</div>}
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
+// ---------- Toasts ----------
+export interface Toast {
+  id: number;
+  title: string;
+  body?: string;
+  icon?: ReactNode;
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}
+
+interface ToastState {
+  toasts: Toast[];
+  push: (t: Omit<Toast, 'id'>) => number;
+  dismiss: (id: number) => void;
+}
+
+let toastSeq = 1;
+
+export const useToasts = create<ToastState>((set, get) => ({
+  toasts: [],
+  push: (t) => {
+    const id = toastSeq++;
+    set({ toasts: [...get().toasts.slice(-2), { ...t, id }] });
+    window.setTimeout(() => get().dismiss(id), t.durationMs ?? 4200);
+    return id;
+  },
+  dismiss: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
+}));
+
+export function toast(t: Omit<Toast, 'id'>): number {
+  return useToasts.getState().push(t);
+}
+
+export function ToastViewport() {
+  const toasts = useToasts((s) => s.toasts);
+  const dismiss = useToasts((s) => s.dismiss);
+  return (
+    <div
+      className="pointer-events-none fixed inset-x-0 z-[80] flex flex-col items-center gap-2 px-4"
+      style={{ bottom: 'calc(var(--nav-h) + var(--safe-bottom) + 12px)' }}
+      aria-live="polite"
+      role="status"
+    >
+      <AnimatePresence initial={false}>
+        {toasts.map((t) => (
+          <motion.div
+            key={t.id}
+            layout
+            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[1.4rem] bg-forest px-4 py-3 text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]"
+          >
+            {t.icon && <span className="text-xl">{t.icon}</span>}
+            <div className="min-w-0 flex-1">
+              <p className="font-display font-semibold">{t.title}</p>
+              {t.body && <p className="text-sm text-cream/80">{t.body}</p>}
+            </div>
+            {t.actionLabel && (
+              <button
+                type="button"
+                className="min-h-11 rounded-full bg-cream/15 px-4 font-bold text-cream hover:bg-cream/25"
+                onClick={() => {
+                  t.onAction?.();
+                  dismiss(t.id);
+                }}
+              >
+                {t.actionLabel}
+              </button>
+            )}
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
+  );
+}

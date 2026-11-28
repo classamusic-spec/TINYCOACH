@@ -1,0 +1,48 @@
+import { completeHabit, undoHabit } from '@/game/services/habitService';
+import { sound } from '@/sound/soundEngine';
+import { haptic, toast } from '@/design-system';
+import { useHabits, type Habit } from '@/stores/habitStore';
+import type { DateKey } from '@/utils/time';
+
+/** Check / uncheck a habit for today with the full feedback stack. */
+export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?: boolean } = {}): void {
+  if (done) {
+    if (undoHabit(habit.id)) {
+      sound.play('habit_undo');
+      haptic('light');
+    }
+    return;
+  }
+  const res = completeHabit(habit.id, { lowEnergy: !!opts.lowEnergy });
+  if (res.status !== 'completed') return;
+  sound.play('habit_complete');
+  haptic('success');
+  const extras = [`+${res.xp} XP`, `+${res.dew} Dewdrops`];
+  if (res.routineBonus) extras.push('Routine bonus!');
+  toast({
+    title: opts.lowEnergy ? 'The tiny version counts!' : pickPraise(habit.title),
+    body: extras.join(' · '),
+    icon: habit.emoji,
+    actionLabel: 'Undo',
+    onAction: () => {
+      if (undoHabit(habit.id)) sound.play('habit_undo');
+    },
+  });
+}
+
+/** Toggle a breakdown step; finishing every step completes the habit. */
+export function toggleStepToday(habit: Habit, day: DateKey, stepId: string, alreadyDone: boolean): void {
+  const checked = useHabits.getState().toggleStep(habit.id, day, stepId);
+  sound.play(checked.includes(stepId) ? 'ui_toggle_on' : 'ui_toggle_off');
+  if (!alreadyDone && habit.steps.length > 0 && habit.steps.every((s) => checked.includes(s.id))) {
+    toggleHabitToday(habit, false);
+  }
+}
+
+const PRAISE = ['Nice — that counts!', 'Lovely. One step done.', 'You did it!', 'That’s a tiny win.', 'Your garden felt that.'];
+
+function pickPraise(seed: string): string {
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h + seed.charCodeAt(i) * (i + 3)) % 997;
+  return PRAISE[(h + new Date().getMinutes()) % PRAISE.length]!;
+}

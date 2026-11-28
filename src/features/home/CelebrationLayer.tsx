@@ -1,0 +1,246 @@
+/**
+ * App-wide celebration layer: evolution cinematic UI (charge caption +
+ * reveal card), level-up banner, and Sunbeam postcards. Driven purely by
+ * store state and gameEvents — no business rules live here.
+ */
+import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Sparkles } from 'lucide-react';
+import { useStage } from '@/game/scene/stageStore';
+import { useProgress } from '@/stores/progressStore';
+import { useProfile } from '@/stores/profileStore';
+import { gameEvents } from '@/game/core/events';
+import { stageDef } from '@/game/rules/evolution';
+import { EVOLUTION_DEW, SUNBEAM_DEW } from '@/game/rules/economy';
+import { POSTCARDS, type Postcard } from '@/game/rules/postcards';
+import { Button, DewdropIcon, haptic, toast } from '@/design-system';
+import { sound } from '@/sound/soundEngine';
+import { StagePortrait } from './StagePortrait';
+
+function EvolutionOverlay() {
+  const cinematic = useStage((s) => s.cinematic);
+  const endCinematic = useStage((s) => s.endCinematic);
+  const petName = useProfile((s) => s.petName) || 'Your companion';
+  const completeEvolution = useProgress((s) => s.completeEvolution);
+  if (!cinematic || cinematic.kind !== 'evolve') return null;
+  const from = stageDef(cinematic.from);
+  const to = stageDef(cinematic.to);
+  const reveal = cinematic.phase === 'reveal';
+  return (
+    <div className="pointer-events-none fixed inset-0 z-[75]">
+      <AnimatePresence>
+        {!reveal && (
+          <motion.div
+            key="charging"
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-x-0 top-[calc(var(--safe-top)+28px)] flex justify-center"
+          >
+            <p className="flex items-center gap-2 rounded-full bg-black/25 px-5 py-2 font-display text-lg font-semibold text-white backdrop-blur-md">
+              <Sparkles size={18} /> {petName} is growing…
+            </p>
+          </motion.div>
+        )}
+        {cinematic.phase === 'swap' && (
+          <motion.div
+            key="flash"
+            className="absolute inset-0 bg-white"
+            initial={{ opacity: 0.85 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.9 }}
+          />
+        )}
+        {reveal && (
+          <motion.section
+            key="reveal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="evo-title"
+            initial={{ opacity: 0, y: 60, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 24, delay: 0.3 }}
+            className="pointer-events-auto absolute inset-x-3 bottom-[max(16px,var(--safe-bottom))] mx-auto max-w-md overflow-hidden rounded-[2rem] bg-surface/95 p-5 text-center sm:p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-line backdrop-blur-xl lg:inset-x-auto lg:top-[12%] lg:right-[6%] lg:bottom-auto lg:mx-0 lg:w-[420px]"
+          >
+            <div
+              className="absolute inset-x-0 top-0 h-28 opacity-70"
+              style={{ background: `radial-gradient(120% 100% at 50% 0%, ${to.accent}55, transparent 70%)` }}
+              aria-hidden
+            />
+            <div className="relative mx-auto -mt-1 mb-2 flex w-fit items-center gap-2 rounded-full bg-surface-2 px-3 py-1 text-xs font-extrabold tracking-wider text-ink-soft uppercase">
+              <StagePortrait stage={from.index} size={22} /> {from.name} <span aria-hidden>→</span> {to.name}
+            </div>
+            <h2 id="evo-title" className="relative text-[1.6rem] leading-tight font-semibold text-ink sm:text-[2rem]">
+              {petName} evolved into{' '}
+              <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(90deg, ${to.accent}, #ff9ab8, #8fb8ff)` }}>
+                {to.name}!
+              </span>
+            </h2>
+            <p className="relative mt-2 text-ink-soft">{to.tagline}</p>
+            <div className="relative mt-3 grid grid-cols-2 gap-2 text-left max-sm:[@media(max-height:760px)]:hidden">
+              <div className="rounded-2xl bg-surface-2 p-3">
+                <p className="text-[0.7rem] font-extrabold tracking-wider text-ink-faint uppercase">Personality</p>
+                <p className="mt-0.5 text-sm font-bold text-ink">{to.personality}</p>
+              </div>
+              <div className="rounded-2xl bg-surface-2 p-3">
+                <p className="text-[0.7rem] font-extrabold tracking-wider text-ink-faint uppercase">New magic</p>
+                <p className="mt-0.5 text-sm font-bold text-ink">{to.signature}</p>
+              </div>
+            </div>
+            <p className="relative mt-4 flex items-center justify-center gap-1.5 font-display font-semibold text-ink">
+              Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
+            </p>
+            <Button
+              size="lg"
+              variant="sun"
+              block
+              className="relative mt-5"
+              sfx="ui_tap_confirm"
+              onClick={() => {
+                completeEvolution();
+                endCinematic();
+                gameEvents.emit('evolution:complete', { stage: to.index });
+                haptic('success');
+                toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Evolutions' });
+              }}
+            >
+              Wonderful!
+            </Button>
+          </motion.section>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function LevelBanner() {
+  const [level, setLevel] = useState<number | null>(null);
+  const [queue, setQueue] = useState<number[]>([]);
+  const cinematic = useStage((s) => s.cinematic);
+  const pending = useProgress((s) => s.pendingEvolution);
+  useEffect(() => gameEvents.on('level:up', ({ level: l }) => setQueue((q) => [...q, l])), []);
+  // Show queued level-ups one at a time, never on top of an evolution or right before one starts.
+  useEffect(() => {
+    if (level !== null || queue.length === 0 || cinematic || pending !== null) return;
+    const t = window.setTimeout(() => {
+      const l = queue[queue.length - 1]!;
+      setQueue([]);
+      sound.play('level_up_soft');
+      haptic('success');
+      if (window.innerWidth < 1024) {
+        // Phones: a toast near the nav, never on top of the companion.
+        toast({ icon: '⭐', title: `Level ${l}!`, body: '+10 Dewdrops for growing together' });
+        return;
+      }
+      setLevel(l);
+      window.setTimeout(() => setLevel(null), 2700);
+    }, 900);
+    return () => window.clearTimeout(t);
+  }, [level, queue, cinematic, pending]);
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+118px)] z-[72] flex justify-center lg:top-[calc(var(--safe-top)+12px)]">
+      <AnimatePresence>
+        {level !== null && (
+          <motion.div
+            initial={{ opacity: 0, y: -24, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 22 }}
+            className="flex items-center gap-2 rounded-full bg-[linear-gradient(180deg,#fff3b0,#ffd86a)] px-5 py-2.5 font-display text-lg font-semibold text-[#5a3b05] shadow-[0_14px_30px_-12px_rgba(200,140,20,0.7)] ring-2 ring-white"
+            role="status"
+          >
+            <Sparkles size={20} /> Level {level}! <span className="text-base opacity-80">+10</span>
+            <DewdropIcon size={18} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PostcardModal() {
+  const [card, setCard] = useState<Postcard | null>(null);
+  const petName = useProfile((s) => s.petName) || 'your sprout';
+  useEffect(
+    () =>
+      gameEvents.on('sunbeam:full', ({ postcardId }) => {
+        const c = POSTCARDS.find((p) => p.id === postcardId) ?? null;
+        window.setTimeout(() => {
+          setCard(c);
+          sound.play('sunbeam_full');
+          haptic('celebrate');
+        }, 2400);
+      }),
+    [],
+  );
+  return (
+    <AnimatePresence>
+      {card && (
+        <div className="fixed inset-0 z-[74] grid place-items-center p-6" role="dialog" aria-modal="true" aria-labelledby="pc-title">
+          <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCard(null)} />
+          <motion.div
+            initial={{ opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
+            animate={{ opacity: 1, rotate: -2, y: 0, scale: 1 }}
+            exit={{ opacity: 0, rotate: 6, y: 40 }}
+            transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+            className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
+            style={{ background: '#fffaf0' }}
+          >
+            <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1rem]" style={{ background: `linear-gradient(160deg, ${card.tint}, #fff)` }}>
+              <span className="text-8xl drop-shadow-[0_10px_10px_rgba(0,0,0,0.15)]" aria-hidden>
+                {card.emoji}
+              </span>
+              <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
+                Sunbeam post
+              </span>
+            </div>
+            <div className="px-2 pt-3 pb-1 text-[#3b3226]">
+              <p className="text-xs font-extrabold tracking-widest text-[#b0946a] uppercase">Today’s Sunbeam is full!</p>
+              <h2 id="pc-title" className="mt-1 font-display text-2xl font-semibold">
+                {card.title}
+              </h2>
+              <p className="mt-1 font-semibold text-[#5d5040]">{card.text}</p>
+              <p className="mt-2 text-right font-display text-[#8a7a60]">— {petName}</p>
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1 font-display font-semibold">
+                  +{SUNBEAM_DEW} <DewdropIcon size={18} />
+                </span>
+                <Button size="md" onClick={() => setCard(null)} sfx="ui_tap_confirm">
+                  Keep it
+                </Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+export function CelebrationLayer() {
+  const pending = useProgress((s) => s.pendingEvolution);
+  const hatched = useProgress((s) => s.hatched);
+  const stage = useProgress((s) => s.stage);
+  const view = useStage((s) => s.view);
+  const cinematic = useStage((s) => s.cinematic);
+  const startCinematic = useStage((s) => s.startCinematic);
+
+  // Evolutions play on Home, a moment after the XP orbs land.
+  useEffect(() => {
+    if (pending === null || !hatched || cinematic || view !== 'home') return;
+    const t = window.setTimeout(() => {
+      sound.play('evolution_charge', { force: true });
+      haptic('medium');
+      startCinematic('evolve', stage, pending);
+    }, 1700);
+    return () => window.clearTimeout(t);
+  }, [pending, hatched, cinematic, view, stage, startCinematic]);
+
+  return (
+    <>
+      <EvolutionOverlay />
+      <LevelBanner />
+      <PostcardModal />
+    </>
+  );
+}

@@ -1,0 +1,318 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fredoka';
+@import '@fontsource-variable/nunito';
+
+/* Variants driven by data-attributes on <html> (see app/SettingsSync.tsx) */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+@custom-variant hc (&:where([data-contrast='high'], [data-contrast='high'] *));
+@custom-variant reduced (&:where([data-motion='reduced'], [data-motion='reduced'] *));
+
+/*
+ * Design tokens (Figma-compatible names: tc/color/*, tc/radius/*, tc/shadow/*).
+ * Semantic colors switch per theme; brand colors are constant.
+ */
+@theme inline {
+  --font-display: 'Fredoka Variable', ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --font-sans: 'Nunito Variable', ui-rounded, system-ui, -apple-system, sans-serif;
+
+  --color-bg: var(--tc-bg);
+  --color-surface: var(--tc-surface);
+  --color-surface-2: var(--tc-surface-2);
+  --color-surface-3: var(--tc-surface-3);
+  --color-ink: var(--tc-ink);
+  --color-ink-soft: var(--tc-ink-soft);
+  --color-ink-faint: var(--tc-ink-faint);
+  --color-line: var(--tc-line);
+  --color-primary: var(--tc-primary);
+  --color-primary-strong: var(--tc-primary-strong);
+  --color-on-primary: var(--tc-on-primary);
+  --color-focus: var(--tc-focus);
+
+  /* Brand (from the owner's reference art + V6 palette) */
+  --color-leaf: #7bc043;
+  --color-lime: #c9ec8a;
+  --color-jelly: #dff3b0;
+  --color-forest: #244b3a;
+  --color-moss: #4c956c;
+  --color-mint: #cfe8d5;
+  --color-cream: #fff8ec;
+  --color-sun: #ffd23f;
+  --color-honey: #f5b829;
+  --color-amber: #e8a33a;
+  --color-coral: #e9a69b;
+  --color-blush: #f4a3a8;
+  --color-lavender: #dad5f2;
+  --color-violet: #a57fd8;
+  --color-sky: #a9d8f5;
+  --color-dew: #4fb3e8;
+  --color-cosmic: #2a3f94;
+  --color-cyan: #3ed8e8;
+
+  --radius-card: 1.75rem;
+  --radius-pill: 999px;
+  --radius-tile: 1.25rem;
+
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root {
+  --tc-bg: #fff8ec;
+  --tc-surface: #fffdf8;
+  --tc-surface-2: #f7f0e1;
+  --tc-surface-3: #efe5d1;
+  --tc-ink: #26352d;
+  --tc-ink-soft: #55665b;
+  --tc-ink-faint: #7f8e84;
+  --tc-line: rgba(38, 53, 45, 0.1);
+  --tc-primary: #4c9a5e;
+  --tc-primary-strong: #2f7a4a;
+  --tc-on-primary: #ffffff;
+  --tc-focus: #2f7a4a;
+  --tc-shadow: 36 75 58;
+  --tc-glass: rgba(255, 253, 248, 0.72);
+  --tc-glass-line: rgba(255, 255, 255, 0.65);
+  --tc-text-scale: 1;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --nav-h: 76px;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --tc-bg: #0e1913;
+  --tc-surface: #16241c;
+  --tc-surface-2: #1c2e24;
+  --tc-surface-3: #243a2e;
+  --tc-ink: #eef5ec;
+  --tc-ink-soft: #b4c6b8;
+  --tc-ink-faint: #8a9e90;
+  --tc-line: rgba(238, 245, 236, 0.12);
+  --tc-primary: #6cc27a;
+  --tc-primary-strong: #8fd89a;
+  --tc-on-primary: #0e1913;
+  --tc-focus: #a7e7b0;
+  --tc-shadow: 0 0 0;
+  --tc-glass: rgba(22, 36, 28, 0.72);
+  --tc-glass-line: rgba(255, 255, 255, 0.1);
+  color-scheme: dark;
+}
+
+:root[data-contrast='high'] {
+  --tc-ink: #0b140f;
+  --tc-ink-soft: #1f2d24;
+  --tc-ink-faint: #33443a;
+  --tc-line: rgba(11, 20, 15, 0.55);
+  --tc-primary: #1f6a3a;
+  --tc-primary-strong: #154d29;
+  --tc-focus: #0b140f;
+  --tc-glass: rgba(255, 253, 248, 0.96);
+}
+
+:root[data-theme='dark'][data-contrast='high'] {
+  --tc-ink: #ffffff;
+  --tc-ink-soft: #e6efe7;
+  --tc-ink-faint: #c9d6cc;
+  --tc-line: rgba(255, 255, 255, 0.6);
+  --tc-primary: #9be3a6;
+  --tc-primary-strong: #c4f2cb;
+  --tc-on-primary: #06100a;
+  --tc-focus: #ffffff;
+  --tc-glass: rgba(14, 25, 19, 0.96);
+}
+
+/* Base element styles live in @layer base so Tailwind utilities always win. */
+@layer base {
+  html {
+    font-size: calc(100% * var(--tc-text-scale));
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--tc-bg);
+    color: var(--tc-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior: none;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+    letter-spacing: 0;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--tc-focus);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #c9ec8a;
+    color: #1c2b22;
+  }
+}
+
+[data-motion='reduced'] *,
+[data-motion='reduced'] *::before,
+[data-motion='reduced'] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* ---------- Shared surfaces ---------- */
+@utility glass {
+  background: var(--tc-glass);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid var(--tc-glass-line);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.5) inset,
+    0 10px 30px -14px rgb(var(--tc-shadow) / 0.35);
+}
+
+@utility card-soft {
+  background: var(--tc-surface);
+  border-radius: var(--radius-card);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.7) inset,
+    0 14px 34px -22px rgb(var(--tc-shadow) / 0.45),
+    0 2px 6px -3px rgb(var(--tc-shadow) / 0.14);
+  border: 1px solid var(--tc-line);
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-px {
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Candy-toy button: soft top highlight + chunky bottom lip that compresses on press. */
+@utility btn-candy {
+  position: relative;
+  border-radius: 999px;
+  border: none;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.45) inset,
+    0 -3px 0 rgba(0, 0, 0, 0.14) inset,
+    0 4px 0 var(--btn-lip, rgba(0, 0, 0, 0.18)),
+    0 10px 20px -10px rgb(var(--tc-shadow) / 0.5);
+  transform: translateY(0);
+  transition:
+    transform 120ms var(--ease-soft),
+    box-shadow 120ms var(--ease-soft),
+    filter 160ms;
+  &:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.35) inset,
+      0 -2px 0 rgba(0, 0, 0, 0.12) inset,
+      0 1px 0 var(--btn-lip, rgba(0, 0, 0, 0.18)),
+      0 4px 10px -8px rgb(var(--tc-shadow) / 0.5);
+  }
+  &:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+@keyframes tc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes tc-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes tc-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@layer components {
+  .skeleton {
+    background: linear-gradient(90deg, var(--tc-surface-2) 0%, var(--tc-surface-3) 40%, var(--tc-surface-2) 80%);
+    background-size: 200% 100%;
+    animation: tc-shimmer 1.6s linear infinite;
+    border-radius: 14px;
+  }
+}
+
+/* ---------- Range slider ---------- */
+.tc-range::-webkit-slider-runnable-track {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7bc043 var(--pct), rgba(38, 53, 45, 0.14) var(--pct));
+}
+.tc-range::-moz-range-track {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #7bc043 var(--pct), rgba(38, 53, 45, 0.14) var(--pct));
+}
+.tc-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -9px;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #4c9a5e;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}
+.tc-range::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #fff;
+  border: 3px solid #4c9a5e;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
+}

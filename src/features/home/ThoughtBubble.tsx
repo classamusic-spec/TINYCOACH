@@ -1,0 +1,87 @@
+/**
+ * The companion's thought bubble — anchored to its head in screen space
+ * (WorldDirector publishes the projected position to the stage store).
+ */
+import { useEffect } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { create } from 'zustand';
+import { useStage } from '@/game/scene/stageStore';
+import { dayPartForHour } from '@/utils/time';
+import { idleLine } from './petLines';
+
+interface LineState {
+  text: string | null;
+  id: number;
+  say: (text: string, ms?: number) => void;
+}
+
+let hideTimer: number | undefined;
+
+export const usePetLineStore = create<LineState>((set, get) => ({
+  text: null,
+  id: 0,
+  say: (text, ms = 4200) => {
+    window.clearTimeout(hideTimer);
+    set({ text, id: get().id + 1 });
+    hideTimer = window.setTimeout(() => set({ text: null }), ms);
+  },
+}));
+
+export function usePetLine() {
+  return usePetLineStore((s) => s.say);
+}
+
+export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: boolean; hidden?: boolean }) {
+  const text = usePetLineStore((s) => s.text);
+  const id = usePetLineStore((s) => s.id);
+  const say = usePetLineStore((s) => s.say);
+  const pos = useStage((s) => s.petScreen);
+  const cinematic = useStage((s) => s.cinematic);
+
+  // Occasional ambient thoughts (never more than one every ~30s).
+  useEffect(() => {
+    let n = Math.floor(Math.random() * 50);
+    const first = window.setTimeout(() => {
+      if (!asleep) say(idleLine(dayPartForHour(hour), n++));
+    }, 2500);
+    const t = window.setInterval(() => {
+      if (!asleep && document.visibilityState === 'visible') say(idleLine(dayPartForHour(hour), n++));
+    }, 32_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(t);
+    };
+  }, [hour, asleep, say]);
+
+  const short = typeof window !== 'undefined' && window.innerWidth < 640 && window.innerHeight < 720;
+  const show = !!text && !hidden && !cinematic && pos.visible && !asleep && !short;
+  const band = useStage((s) => s.band);
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+  // Phones: centered in the free gap between the HUD and the companion's head.
+  const topAnchored = narrow && !!band;
+  const x = narrow ? Math.min(0.7, Math.max(0.3, pos.x - 0.06)) : Math.max(0.2, pos.x - 0.15);
+  const y = topAnchored ? band!.top + 0.005 : Math.max(0.24, pos.y - 0.2);
+  return (
+    <div className="pointer-events-none fixed inset-0 z-20" aria-live="polite">
+      <AnimatePresence>
+        {show && (
+          <motion.div
+            key={id}
+            initial={{ opacity: 0, scale: 0.6, y: 10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.85, y: -6 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 24 }}
+            className={topAnchored ? 'absolute max-w-[min(58vw,260px)] -translate-x-1/2' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
+            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+          >
+            <div className="relative rounded-[1.25rem] bg-white/92 px-4 py-2.5 text-[0.95rem] font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream">
+              {text}
+              <span className="absolute -bottom-2 left-1/2 size-4 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
+              <span className="absolute -bottom-4 left-[45%] size-2 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

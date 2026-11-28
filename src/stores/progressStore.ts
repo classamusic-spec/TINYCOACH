@@ -1,0 +1,242 @@
+/**
+ * Progression ledger — XP, levels, evolution, Dewdrops, Sunbeam, postcards.
+ *
+ * Integrity rules (MASTER_SPEC §9, §20):
+ * - Every award has an idempotency key. Awarding an existing key is a no-op.
+ * - Revoking (undo) removes the award; net XP per key is therefore 0 or 1x.
+ * - Level rewards are paid once per level (claimedLevel high-water mark).
+ * - Evolution never regresses; due evolutions are queued one stage at a time.
+ * - Client-side only for now; the server-authoritative version mirrors this
+ *   contract (see docs/architecture/BACKEND_CONTRACT.md).
+ */
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
+import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
+import { POSTCARDS } from '@/game/rules/postcards';
+import type { DateKey } from '@/utils/time';
+
+export type XpReason = 'habit' | 'routine' | 'focus' | 'mood' | 'sunbeam' | 'bonus' | 'demo';
+
+export interface Award {
+  amount: number;
+  dew: number;
+  reason: XpReason;
+  at: string;
+  dateKey: DateKey;
+}
+
+export interface HistoryEntry {
+  at: string;
+  key: string;
+  xp: number;
+  dew: number;
+  reason: XpReason | 'undo' | 'level' | 'evolution' | 'purchase' | 'sunbeam';
+}
+
+export interface AwardResult {
+  awarded: boolean;
+  levelsGained: number[];
+  dewFromLevels: number;
+  evolutionDue: number | null;
+}
+
+export interface ProgressState {
+  hatched: boolean;
+  stage: number;
+  xpTotal: number;
+  dew: number;
+  awards: Record<string, Award>;
+  claimedLevel: number;
+  pendingEvolution: number | null;
+  evolutionHistory: { stage: number; at: string; xp: number }[];
+  sunbeam: Record<DateKey, { keys: string[]; claimed: boolean }>;
+  postcards: { id: string; at: string; dateKey: DateKey }[];
+  history: HistoryEntry[];
+
+  award: (key: string, a: Omit<Award, 'at'>) => AwardResult;
+  revoke: (key: string) => boolean;
+  hasAward: (key: string) => boolean;
+  hatch: () => void;
+  completeEvolution: () => number | null;
+  spendDew: (amount: number, key: string) => boolean;
+  addSunbeamStep: (dateKey: DateKey, key: string) => { count: number; becameFull: boolean; postcardId: string | null };
+  removeSunbeamStep: (dateKey: DateKey, key: string) => void;
+  xpEarnedToday: (dateKey: DateKey, reason?: XpReason) => number;
+  reset: () => void;
+}
+
+const HISTORY_CAP = 400;
+
+const defaults = () => ({
+  hatched: false,
+  stage: 0,
+  xpTotal: 0,
+  dew: 0,
+  awards: {} as Record<string, Award>,
+  claimedLevel: 1,
+  pendingEvolution: null as number | null,
+  evolutionHistory: [] as { stage: number; at: string; xp: number }[],
+  sunbeam: {} as Record<DateKey, { keys: string[]; claimed: boolean }>,
+  postcards: [] as { id: string; at: string; dateKey: DateKey }[],
+  history: [] as HistoryEntry[],
+});
+
+const pushHistory = (h: HistoryEntry[], e: HistoryEntry) => [e, ...h].slice(0, HISTORY_CAP);
+
+export const useProgress = create<ProgressState>()(
+  persist(
+    (set, get) => ({
+      ...defaults(),
+
+      hasAward: (key) => key in get().awards,
+
+      award: (key, a) => {
+        const s = get();
+        if (key in s.awards) {
+          return { awarded: false, levelsGained: [], dewFromLevels: 0, evolutionDue: null };
+        }
+        const at = new Date().toISOString();
+        const xpTotal = s.xpTotal + a.amount;
+        const levelBefore = s.claimedLevel;
+        const levelNow = levelForXp(xpTotal);
+        const levelsGained: number[] = [];
+        for (let l = levelBefore + 1; l <= levelNow; l += 1) levelsGained.push(l);
+        const dewFromLevels = levelsGained.length * LEVEL_UP_DEW;
+        let history = pushHistory(s.history, { at, key, xp: a.amount, dew: a.dew, reason: a.reason });
+        for (const l of levelsGained) {
+          history = pushHistory(history, { at, key: `level:${l}`, xp: 0, dew: LEVEL_UP_DEW, reason: 'level' });
+        }
+        const evolutionDue =
+          s.hatched && s.pendingEvolution === null ? dueEvolution(s.stage, xpTotal) : s.pendingEvolution;
+        set({
+          awards: { ...s.awards, [key]: { ...a, at } },
+          xpTotal,
+          dew: s.dew + a.dew + dewFromLevels,
+          claimedLevel: Math.max(s.claimedLevel, levelNow),
+          pendingEvolution: evolutionDue,
+          history,
+        });
+        return { awarded: true, levelsGained, dewFromLevels, evolutionDue };
+      },
+
+      revoke: (key) => {
+        const s = get();
+        const existing = s.awards[key];
+        if (!existing) return false;
+        const { [key]: _removed, ...rest } = s.awards;
+        void _removed;
+        set({
+          awards: rest,
+          xpTotal: Math.max(0, s.xpTotal - existing.amount),
+          dew: Math.max(0, s.dew - existing.dew),
+          history: pushHistory(s.history, {
+            at: new Date().toISOString(),
+            key,
+            xp: -existing.amount,
+            dew: -existing.dew,
+            reason: 'undo',
+          }),
+        });
+        return true;
+      },
+
+      hatch: () => {
+        const s = get();
+        if (s.hatched) return;
+        const at = new Date().toISOString();
+        set({
+          hatched: true,
+          stage: 1,
+          evolutionHistory: [...s.evolutionHistory, { stage: 1, at, xp: s.xpTotal }],
+          pendingEvolution: dueEvolution(1, s.xpTotal),
+        });
+      },
+
+      completeEvolution: () => {
+        const s = get();
+        if (s.pendingEvolution === null) return null;
+        const stage = Math.min(MAX_STAGE, s.pendingEvolution);
+        const at = new Date().toISOString();
+        const evoKey = `evolution:${stage}`;
+        const alreadyPaid = s.history.some((h) => h.key === evoKey);
+        set({
+          stage,
+          evolutionHistory: [...s.evolutionHistory, { stage, at, xp: s.xpTotal }],
+          dew: s.dew + (alreadyPaid ? 0 : EVOLUTION_DEW),
+          history: alreadyPaid
+            ? s.history
+            : pushHistory(s.history, { at, key: evoKey, xp: 0, dew: EVOLUTION_DEW, reason: 'evolution' }),
+          pendingEvolution: dueEvolution(stage, s.xpTotal),
+        });
+        return stage;
+      },
+
+      spendDew: (amount, key) => {
+        const s = get();
+        if (amount < 0 || s.dew < amount) return false;
+        set({
+          dew: s.dew - amount,
+          history: pushHistory(s.history, {
+            at: new Date().toISOString(),
+            key,
+            xp: 0,
+            dew: -amount,
+            reason: 'purchase',
+          }),
+        });
+        return true;
+      },
+
+      addSunbeamStep: (dateKey, key) => {
+        const s = get();
+        const day = s.sunbeam[dateKey] ?? { keys: [], claimed: false };
+        if (day.keys.includes(key)) return { count: day.keys.length, becameFull: false, postcardId: null };
+        const keys = [...day.keys, key];
+        let becameFull = false;
+        let postcardId: string | null = null;
+        let claimed = day.claimed;
+        let dew = s.dew;
+        let postcards = s.postcards;
+        let history = s.history;
+        if (!claimed && keys.length >= SUNBEAM_GOAL) {
+          becameFull = true;
+          claimed = true;
+          const card = POSTCARDS[s.postcards.length % POSTCARDS.length]!;
+          postcardId = card.id;
+          postcards = [...s.postcards, { id: card.id, at: new Date().toISOString(), dateKey }];
+          dew += SUNBEAM_DEW;
+          history = pushHistory(history, {
+            at: new Date().toISOString(),
+            key: `sunbeam:${dateKey}`,
+            xp: 0,
+            dew: SUNBEAM_DEW,
+            reason: 'sunbeam',
+          });
+        }
+        // Keep only the last 60 days of sunbeam bookkeeping.
+        const entries = Object.entries({ ...s.sunbeam, [dateKey]: { keys, claimed } })
+          .sort(([a], [b]) => (a < b ? 1 : -1))
+          .slice(0, 60);
+        set({ sunbeam: Object.fromEntries(entries), dew, postcards, history });
+        return { count: keys.length, becameFull, postcardId };
+      },
+
+      removeSunbeamStep: (dateKey, key) => {
+        const s = get();
+        const day = s.sunbeam[dateKey];
+        if (!day) return;
+        // The postcard (if already earned) is a keepsake and is not taken back.
+        set({ sunbeam: { ...s.sunbeam, [dateKey]: { ...day, keys: day.keys.filter((k) => k !== key) } } });
+      },
+
+      xpEarnedToday: (dateKey, reason) =>
+        Object.values(get().awards)
+          .filter((a) => a.dateKey === dateKey && (!reason || a.reason === reason))
+          .reduce((sum, a) => sum + a.amount, 0),
+
+      reset: () => set(defaults()),
+    }),
+    { name: 'tc.progress.v1', version: 1, storage: createJSONStorage(() => localStorage) },
+  ),
+);
