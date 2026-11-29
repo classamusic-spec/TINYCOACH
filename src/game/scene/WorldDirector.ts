@@ -176,10 +176,8 @@ export class WorldDirector {
     cottage.group.userData.dynamic = true; // batched separately so places can swap it
     this.root.add(cottage.group);
     this.root.add(buildMailbox(1.25, 1.75), buildBench(-1.05, -2.15, 0.5));
-    for (const [x, z] of [
-      [-0.72, 1.55],
-      [0.78, 2.35],
-    ] as [number, number][]) {
+    // One lantern on the right of the path (the owner asked for the left one by the pond to go).
+    for (const [x, z] of [[0.78, 2.35]] as [number, number][]) {
       const l = buildLantern(x, z);
       if (x > 0) l.group.rotation.y = Math.PI;
       this.lanterns.push(l);
