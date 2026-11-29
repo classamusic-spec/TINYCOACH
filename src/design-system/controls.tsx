@@ -196,7 +196,7 @@ export function Segmented<T extends string>({
           }}
           className={clsx(
             // grow to share the track, never shrink below the label (larger text scrolls instead of clipping)
-            'flex min-h-11 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold whitespace-nowrap transition',
+            'flex min-h-11 min-w-11 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold whitespace-nowrap transition',
             // the selected chip must stand out from the track in every theme (dark: lighter tile + green ring)
             value === o.value
               ? 'bg-surface text-ink shadow-sm dark:bg-surface-3 dark:ring-1 dark:ring-primary/70 hc:ring-2 hc:ring-ink'

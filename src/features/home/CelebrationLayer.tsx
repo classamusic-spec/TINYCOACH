@@ -115,7 +115,7 @@ function EvolutionOverlay() {
                   usePet.getState().setEnvironment(world.id);
                   toast({ icon: world.emoji, title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
                 } else {
-                  toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Evolutions' });
+                  toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
                 }
               }}
             >

@@ -221,7 +221,11 @@ export default function SettingsScreen() {
             label="Allow gentle reminders"
             description="Like “Ready for one small step today?” — never guilt."
           />
-          <div className={s.notifications.enabled ? '' : 'pointer-events-none opacity-50'}>
+          {!s.notifications.enabled && (
+            <p className="mt-2 text-sm text-ink-soft">Turn on gentle reminders to choose which ones you get and when.</p>
+          )}
+          {/* only shown while reminders are on (greyed "on" switches under an "off" master read as a bug) */}
+          <div className={s.notifications.enabled ? '' : 'hidden'}>
             <Toggle checked={s.notifications.habitReminders} onChange={(habitReminders) => s.setNotifications({ habitReminders })} label="Habit reminders" />
             <Toggle checked={s.notifications.dailyCheckin} onChange={(dailyCheckin) => s.setNotifications({ dailyCheckin })} label="Daily check-in" />
             <Toggle checked={s.notifications.focusReminders} onChange={(focusReminders) => s.setNotifications({ focusReminders })} label="Focus reminders" />

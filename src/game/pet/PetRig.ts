@@ -383,6 +383,13 @@ interface LimbOptions {
 }
 
 
+/** Hat placement for crowned forms: offset from the head-top anchor, tilt (x forward, z sideways), scale. */
+const HAT_JAUNTY: Record<number, { x: number; y: number; z: number; rx: number; rz: number; s: number }> = {
+  3: { x: 0.27, y: -0.15, z: 0.17, rx: 0.2, rz: -0.55, s: 1.15 },
+  4: { x: 0.17, y: -0.08, z: 0.06, rx: 0.22, rz: -0.42, s: 1.3 },
+  5: { x: 0.18, y: -0.08, z: 0.04, rx: 0.22, rz: -0.42, s: 1.3 },
+};
+
 /** Contact shadow texture is shared across rigs. */
 let shadowTex: THREE.CanvasTexture | null = null;
 /** Feathered blush disc, shared across rigs. */
@@ -512,6 +519,7 @@ export class PetRig {
     this.faceGroup.clear();
     this.headGroup.clear();
     this.faceGroup.position.set(0, 0, 0);
+    this.faceGroup.rotation.set(0, 0, 0);
     this.headGroup.position.set(0, 0, 0);
     this.bodyGroup.add(this.faceGroup, this.headGroup);
   }
@@ -1357,6 +1365,14 @@ export class PetRig {
     const hat = buildHat(id, this.stage);
     if (!hat) return;
     hat.position.copy(this.headTop);
+    // Crowned forms (blooms, crystals, gems on top): wear the hat bigger and at a jaunty tilt on the front
+    // of the head, in front of the crown, instead of buried in it.
+    const jaunty = HAT_JAUNTY[this.stage];
+    if (jaunty) {
+      hat.position.add(new THREE.Vector3(jaunty.x, jaunty.y, jaunty.z));
+      hat.rotation.set(jaunty.rx, 0, jaunty.rz);
+      hat.scale.multiplyScalar(jaunty.s);
+    }
     this.headGroup.add(hat);
     this.hat = hat;
   }

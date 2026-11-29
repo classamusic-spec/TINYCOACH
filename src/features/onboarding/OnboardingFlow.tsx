@@ -7,7 +7,7 @@
  * diagnosis, notifications, sound, or analytics consent.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowLeft, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
@@ -30,6 +30,18 @@ import { PrefsStep } from './PrefsStep';
 
 const STEPS = ['intro', 'welcome', 'you', 'goals', 'experience', 'habits', 'prefs', 'name', 'hatch'] as const;
 type Step = (typeof STEPS)[number];
+const isStep = (v: string | null): v is Step => !!v && (STEPS as readonly string[]).includes(v);
+
+/** Answers so far, kept for this browser session so a reload resumes the step without losing them. */
+const DRAFT_KEY = 'tc.onboarding.draft';
+type Draft = { displayName?: string; goals?: GoalId[]; name?: string; accepted?: boolean };
+const readDraft = (): Draft => {
+  try {
+    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
+  } catch {
+    return {};
+  }
+};
 const VINE: readonly Step[] = STEPS.slice(2);
 const HINT: Record<Step, CameraHint> = {
   intro: 'wide',
@@ -63,13 +75,44 @@ export default function OnboardingFlow() {
   const startCinematic = useStage((s) => s.startCinematic);
   const endCinematic = useStage((s) => s.endCinematic);
 
-  const [[step, dir], setStepDir] = useState<[Step, number]>(['intro', 1]);
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [goals, setGoals] = useState<GoalId[]>(profile.goals);
-  const [name, setName] = useState(profile.petName);
+  // The step lives in the URL (?step=goals): browser / Android back goes to the previous step instead of
+  // leaving the app, and a reload resumes where you were.
+  const [params, setParams] = useSearchParams();
+  const urlStep = params.get('step');
+  const step: Step = isStep(urlStep) ? urlStep : 'intro';
+  const prevIndex = useRef(STEPS.indexOf(step));
+  const pushed = useRef(0);
+  const dir = STEPS.indexOf(step) >= prevIndex.current ? 1 : -1;
+  useEffect(() => {
+    const i = STEPS.indexOf(step);
+    if (i < prevIndex.current) pushed.current = Math.max(0, pushed.current - 1);
+    prevIndex.current = i;
+  }, [step]);
+  const setStepDir = ([s]: [Step, number]) => {
+    if (s === step) return;
+    if (STEPS.indexOf(s) > STEPS.indexOf(step)) {
+      pushed.current += 1;
+      setParams({ step: s });
+    } else if (pushed.current > 0 && s === STEPS[STEPS.indexOf(step) - 1]) {
+      navigate(-1);
+    } else {
+      setParams({ step: s }, { replace: true });
+    }
+  };
+  const draft = useMemo(readDraft, []);
+  const [displayName, setDisplayName] = useState(draft.displayName ?? profile.displayName);
+  const [goals, setGoals] = useState<GoalId[]>(draft.goals ?? profile.goals);
+  const [name, setName] = useState(draft.name ?? profile.petName);
   const [pickedRaw, setPicked] = useState<string[] | null>(null);
   const [custom, setCustom] = useState('');
-  const [accepted, setAccepted] = useState(false);
+  const [accepted, setAccepted] = useState(draft.accepted ?? false);
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ displayName, goals, name, accepted } satisfies Draft));
+    } catch {
+      /* private mode: resuming is a nicety */
+    }
+  }, [displayName, goals, name, accepted]);
   const index = STEPS.indexOf(step);
   const hatchStarted = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);

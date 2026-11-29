@@ -39,7 +39,8 @@ export function TodayPanel() {
     <div className="flex flex-col gap-3.5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[0.82rem] font-extrabold text-ink-soft">
+          {/* desktop shows the greeting in the HUD card already */}
+          <p className="truncate text-[0.82rem] font-extrabold text-ink-soft lg:hidden">
             {greetingForHour(worldHour ?? today.hour)}
             {name ? `, ${name}` : ''}
           </p>

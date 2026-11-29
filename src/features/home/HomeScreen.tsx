@@ -107,6 +107,8 @@ export function HomeScreen() {
           'absolute top-[calc(var(--safe-top)+104px)] right-3 lg:top-[30%] lg:right-[486px]',
           expanded && 'max-lg:opacity-0',
         )}
+        // phones: start just under the HUD card, which grows with larger text
+        style={desktop ? undefined : { top: Math.max(hudBottom + 8, 104) }}
         animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
       >
         <CareDock compact={dockCompact} />

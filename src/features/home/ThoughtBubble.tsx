@@ -61,6 +61,12 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const topAnchored = narrow && !!band;
   const x = narrow ? Math.min(0.7, Math.max(0.3, pos.x - 0.06)) : Math.max(0.2, pos.x - 0.15);
   const y = topAnchored ? band!.top + 0.005 : Math.max(0.24, pos.y - 0.2);
+  // Phones: keep the bubble in the open space left of the care dock (larger text widens the dock).
+  const dockLeft =
+    topAnchored && typeof document !== 'undefined'
+      ? (document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? window.innerWidth * 0.8)
+      : 0;
+  const phoneBox = topAnchored ? { left: 16, maxWidth: Math.max(150, Math.min(260, dockLeft - 28)) } : null;
   return (
     <div className="pointer-events-none fixed inset-0 z-20" aria-live="polite">
       <AnimatePresence>
@@ -71,8 +77,8 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.85, y: -6 }}
             transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-            className={topAnchored ? 'absolute max-w-[min(58vw,260px)] -translate-x-1/2' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
-            style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+            className={topAnchored ? 'absolute' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
+            style={phoneBox ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top: `${y * 100}%` } : { left: `${x * 100}%`, top: `${y * 100}%` }}
           >
             <div className="relative rounded-[1.25rem] bg-white/92 px-4 py-2.5 text-[0.95rem] font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream">
               {text}

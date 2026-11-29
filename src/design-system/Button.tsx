@@ -45,6 +45,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type ?? 'button'}
+      data-variant={variant}
       className={clsx(
         'inline-flex select-none items-center justify-center font-display font-semibold tracking-normal',
         VARIANTS[variant],

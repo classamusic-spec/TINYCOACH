@@ -147,7 +147,7 @@ export function IntroCarousel({ onDone }: { onDone: () => void }) {
       </div>
 
       <div className="mt-5 flex items-center gap-3">
-        <div className="flex flex-1 items-center gap-1.5" role="tablist" aria-label="Slides">
+        <div className="flex flex-1 items-center" role="tablist" aria-label="Slides">
           {SLIDES.map((s, n) => (
             <button
               key={s.kicker}
@@ -156,7 +156,7 @@ export function IntroCarousel({ onDone }: { onDone: () => void }) {
               aria-selected={n === i}
               aria-label={`Slide ${n + 1}: ${s.kicker}`}
               onClick={() => go(n)}
-              className="grid h-11 min-w-6 place-items-center"
+              className="grid h-11 min-w-11 place-items-center"
             >
               <span className={clsx('block h-2.5 rounded-full transition-all duration-300', n === i ? 'w-7 bg-leaf' : 'w-2.5 bg-ink-faint/35')} />
             </button>

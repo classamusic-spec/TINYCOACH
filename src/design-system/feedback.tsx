@@ -111,9 +111,14 @@ function useFocusFirst(open: boolean) {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
     const t = window.setTimeout(() => {
-      const el = ref.current?.querySelector<HTMLElement>(
-        '[data-autofocus], button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
-      );
+      // Prefer an explicit [data-autofocus]; otherwise the first control that isn't destructive, so
+      // pressing Enter on a confirm ("Delete forever"?) never destroys anything by accident.
+      const root = ref.current;
+      const focusable = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+      const el =
+        root?.querySelector<HTMLElement>('[data-autofocus]') ??
+        [...(root?.querySelectorAll<HTMLElement>(focusable) ?? [])].find((n) => n.dataset.variant !== 'danger') ??
+        root?.querySelector<HTMLElement>(focusable);
       el?.focus();
     }, 30);
     return () => {
@@ -274,8 +279,9 @@ export const useToasts = create<ToastState>((set, get) => ({
   toasts: [],
   push: (t) => {
     const id = toastSeq++;
-    set({ toasts: [...get().toasts.slice(-2), { ...t, id }] });
-    window.setTimeout(() => get().dismiss(id), t.durationMs ?? 4200);
+    // at most two at once (a stack of three covered the Today card's check button after an evolution)
+    set({ toasts: [...get().toasts.slice(-1), { ...t, id }] });
+    window.setTimeout(() => get().dismiss(id), t.durationMs ?? 3600);
     return id;
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
@@ -305,6 +311,10 @@ export function ToastViewport() {
             exit={{ opacity: 0, y: 12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[1.4rem] bg-forest px-4 py-3 text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]"
+            // a tap on the message clears it (the action button keeps its own behaviour)
+            onClick={(e) => {
+              if (!(e.target as HTMLElement).closest('button')) dismiss(t.id);
+            }}
           >
             {t.icon && <span className="text-xl">{t.icon}</span>}
             <div className="min-w-0 flex-1">

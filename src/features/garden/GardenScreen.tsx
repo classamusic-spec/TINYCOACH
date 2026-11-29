@@ -3,7 +3,7 @@
  * places, the evolution gallery (preview any unlocked form in 3D),
  * Sunbeam postcards, and achievements.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Check, Lock, Sparkles } from 'lucide-react';
 import { useStage, useStageView } from '@/game/scene/stageStore';
@@ -60,6 +60,7 @@ export default function GardenScreen() {
   useStageView('garden');
   const desktop = useIsDesktop();
   const [tab, setTab] = useState<Tab>('shop');
+  const listRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<CatalogItem | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
   const pet = usePet();
@@ -166,7 +167,11 @@ export default function GardenScreen() {
           <Segmented
             label="Garden section"
             value={tab}
-            onChange={setTab}
+            onChange={(t) => {
+              setTab(t);
+              // each section opens at its top (Places used to open scrolled to the bottom)
+              listRef.current?.scrollTo({ top: 0 });
+            }}
             options={[
               { value: 'shop', label: 'Wardrobe' },
               { value: 'places', label: 'Places' },
@@ -175,7 +180,7 @@ export default function GardenScreen() {
             ]}
           />
         </div>
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] lg:px-5 lg:pb-6">
+        <div ref={listRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] lg:px-5 lg:pb-6">
           {tab === 'shop' && (
             <>
               <p className="mb-3 text-sm font-semibold text-ink-soft">Accessories are just for fun — nothing here changes how Tiny Coach works.</p>
@@ -275,8 +280,8 @@ export default function GardenScreen() {
                         {a.emoji}
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-extrabold text-ink">{a.title}</span>
-                        <span className="block truncate text-xs text-ink-soft">{a.body}</span>
+                        <span className="block text-sm leading-snug font-extrabold text-ink">{a.title}</span>
+                        <span className="line-clamp-2 block text-xs leading-snug text-ink-soft">{a.body}</span>
                       </span>
                       <span className="sr-only">{a.done ? 'unlocked' : 'locked'}</span>
                     </li>
