@@ -25,3 +25,6 @@ artifacts/little-sprouts/*
 !artifacts/little-sprouts/capture.mjs
 !artifacts/little-sprouts/qa-report.json
 !artifacts/little-sprouts/vite.ls.config.ts
+!artifacts/ui-polish/
+artifacts/ui-polish/*
+!artifacts/ui-polish/capture.mjs

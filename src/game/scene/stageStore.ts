@@ -18,6 +18,9 @@ export interface PetOverride {
 
 export type CinematicPhase = 'charging' | 'swap' | 'reveal';
 
+/** Onboarding framing hint: wide = the whole island, close = face to face with the seed. */
+export type CameraHint = 'wide' | 'medium' | 'close';
+
 export interface Cinematic {
   kind: 'evolve' | 'hatch';
   from: number;
@@ -43,6 +46,8 @@ export interface StageState {
   /** Free screen band (normalized 0..1, y from top) the UI leaves for the companion. */
   band: { top: number; bottom: number; left: number; right: number } | null;
   setBand: (b: StageState['band']) => void;
+  cameraHint: CameraHint | null;
+  setCameraHint: (h: CameraHint | null) => void;
   setView: (v: StageView) => void;
   setOverride: (o: PetOverride | null) => void;
   startCinematic: (kind: 'evolve' | 'hatch', from: number, to: number) => void;
@@ -65,6 +70,10 @@ export const useStage = create<StageState>((set, get) => ({
   renderedStage: -1,
   renderedHour: null,
   band: null,
+  cameraHint: null,
+  setCameraHint: (cameraHint) => {
+    if (get().cameraHint !== cameraHint) set({ cameraHint });
+  },
   setBand: (band) => {
     const b = get().band;
     if (b && band && Math.abs(b.top - band.top) < 0.002 && Math.abs(b.bottom - band.bottom) < 0.002 && Math.abs(b.right - band.right) < 0.002 && Math.abs(b.left - band.left) < 0.002) return;

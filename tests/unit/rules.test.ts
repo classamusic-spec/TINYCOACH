@@ -5,8 +5,8 @@ import { applyCare, decayedJoy, JOY_FLOOR, JOY_MAX } from '@/game/rules/care';
 import { addDays, dateKey, diffDays, weekdayOfKey } from '@/utils/time';
 
 describe('evolution rules', () => {
-  it('has five stages with ascending thresholds', () => {
-    expect(STAGES.map((s) => s.id)).toEqual(['seed', 'sprout', 'blossom', 'starbloom', 'prism']);
+  it('has six stages (Budling between Sprout and Blossom) with ascending thresholds', () => {
+    expect(STAGES.map((s) => s.id)).toEqual(['seed', 'sprout', 'budling', 'blossom', 'starbloom', 'prism']);
     for (let i = 2; i < STAGES.length; i += 1) expect(STAGES[i]!.minXp).toBeGreaterThan(STAGES[i - 1]!.minXp);
   });
 
@@ -14,8 +14,10 @@ describe('evolution rules', () => {
     expect(stageForXp(0)).toBe(1);
     expect(stageForXp(99)).toBe(1);
     expect(stageForXp(100)).toBe(2);
-    expect(stageForXp(300)).toBe(3);
-    expect(stageForXp(5000)).toBe(4);
+    expect(stageForXp(249)).toBe(2);
+    expect(stageForXp(250)).toBe(3);
+    expect(stageForXp(500)).toBe(4);
+    expect(stageForXp(5000)).toBe(5);
   });
 
   it('queues evolutions one stage at a time and never regresses', () => {
@@ -24,16 +26,16 @@ describe('evolution rules', () => {
     expect(dueEvolution(1, 900)).toBe(2); // one step at a time
     expect(dueEvolution(3, 10)).toBeNull(); // low XP never pulls a stage down
     expect(dueEvolution(0, 900)).toBeNull(); // the seed hatches via onboarding, not XP
-    expect(dueEvolution(4, 99999)).toBeNull();
+    expect(dueEvolution(5, 99999)).toBeNull();
   });
 
   it('reports progress toward the next stage, preserving overflow', () => {
     const p = evolutionProgress(2, 150);
-    expect(p.next?.id).toBe('starbloom');
+    expect(p.next?.id).toBe('blossom');
     expect(p.xpIntoStage).toBe(50);
-    expect(p.xpForNext).toBe(200);
-    expect(p.ratio).toBeCloseTo(0.25);
-    expect(evolutionProgress(4, 1000).ratio).toBe(1);
+    expect(p.xpForNext).toBe(150);
+    expect(p.ratio).toBeCloseTo(1 / 3);
+    expect(evolutionProgress(5, 1000).ratio).toBe(1);
   });
 });
 

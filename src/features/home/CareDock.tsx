@@ -4,6 +4,7 @@
  * companion sad — skipping care has no consequences.
  */
 import clsx from 'clsx';
+import { useCompanionAsleep } from './useCompanionAsleep';
 import { Droplets, Moon, Sun, Volleyball } from 'lucide-react';
 import type { CareAction } from '@/game/rules/care';
 import { careAvailable } from '@/game/rules/care';
@@ -23,9 +24,9 @@ const ITEMS: { id: CareAction; label: string; icon: typeof Droplets; tint: strin
   { id: 'tuck', label: 'Tuck in', icon: Moon, tint: '#5358c4', fill: 'linear-gradient(160deg,#f0eeff,#c9c4f5)' },
 ];
 
-export function CareDock({ orientation = 'vertical' }: { orientation?: 'vertical' | 'horizontal' }) {
+export function CareDock({ orientation = 'vertical', compact = false }: { orientation?: 'vertical' | 'horizontal'; compact?: boolean }) {
   const lastCare = usePet((s) => s.lastCare);
-  const asleep = usePet((s) => s.asleep);
+  const asleep = useCompanionAsleep();
   const care = usePet((s) => s.care);
   const setAsleep = usePet((s) => s.setAsleep);
   const trigger = useStage((s) => s.trigger);
@@ -65,7 +66,9 @@ export function CareDock({ orientation = 'vertical' }: { orientation?: 'vertical
     <div
       className={clsx(
         'pointer-events-auto flex gap-2 [@media(max-height:760px)]:gap-1.5',
-        orientation === 'vertical' ? 'flex-col [@media(max-height:720px)]:grid [@media(max-height:720px)]:grid-cols-2' : 'flex-row',
+        orientation === 'vertical'
+          ? clsx('flex-col [@media(max-height:720px)]:grid [@media(max-height:720px)]:grid-cols-2', compact && 'grid grid-cols-2')
+          : 'flex-row',
       )}
       role="toolbar"
       aria-label={`Care for ${petName}`}

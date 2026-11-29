@@ -183,7 +183,7 @@ export function Segmented<T extends string>({
   label: string;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-full bg-surface-2 p-1 ring-1 ring-line">
+    <div role="radiogroup" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 ring-1 ring-line">
       {options.map((o) => (
         <button
           key={o.value}
@@ -195,8 +195,12 @@ export function Segmented<T extends string>({
             onChange(o.value);
           }}
           className={clsx(
-            'flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold transition',
-            value === o.value ? 'bg-surface text-ink shadow-sm' : 'text-ink-soft hover:text-ink',
+            // grow to share the track, never shrink below the label (larger text scrolls instead of clipping)
+            'flex min-h-11 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold whitespace-nowrap transition',
+            // the selected chip must stand out from the track in every theme (dark: lighter tile + green ring)
+            value === o.value
+              ? 'bg-surface text-ink shadow-sm dark:bg-surface-3 dark:ring-1 dark:ring-primary/70 hc:ring-2 hc:ring-ink'
+              : 'text-ink-soft hover:text-ink',
           )}
         >
           {o.icon}

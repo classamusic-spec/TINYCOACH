@@ -66,6 +66,41 @@ describe('progress ledger', () => {
     expect(useProgress.getState().xpTotal).toBe(0);
   });
 
+  it('migrates v1 saves: Budling was inserted, so later forms shift up and keep their paid Dewdrops', async () => {
+    const at = '2026-11-01T10:00:00.000Z';
+    localStorage.setItem(
+      'tc.progress.v1',
+      JSON.stringify({
+        version: 1,
+        state: {
+          hatched: true,
+          stage: 3, // v1 Starbloom
+          xpTotal: 420,
+          dew: 77,
+          pendingEvolution: 4, // v1 Prism Guardian
+          evolutionHistory: [
+            { stage: 1, at, xp: 0 },
+            { stage: 2, at, xp: 100 },
+            { stage: 3, at, xp: 300 },
+          ],
+          history: [
+            { at, key: 'evolution:2', xp: 0, dew: EVOLUTION_DEW, reason: 'evolution' },
+            { at, key: 'evolution:3', xp: 0, dew: EVOLUTION_DEW, reason: 'evolution' },
+            { at, key: 'habit:a:2026-11-01', xp: 10, dew: 2, reason: 'habit' },
+          ],
+        },
+      }),
+    );
+    await useProgress.persist.rehydrate();
+    const s = useProgress.getState();
+    expect(s.stage).toBe(4); // still Starbloom
+    expect(s.pendingEvolution).toBe(5); // still Prism Guardian
+    expect(s.evolutionHistory.map((e) => e.stage)).toEqual([1, 3, 4]);
+    expect(s.history.map((h) => h.key)).toEqual(['evolution:3', 'evolution:4', 'habit:a:2026-11-01']);
+    expect(s.xpTotal).toBe(420);
+    expect(s.dew).toBe(77);
+  });
+
   it('refuses to spend more Dewdrops than owned', () => {
     useProgress.getState().award('x', { amount: 0, dew: 5, reason: 'bonus', dateKey: 'd' });
     expect(useProgress.getState().spendDew(10, 'buy')).toBe(false);

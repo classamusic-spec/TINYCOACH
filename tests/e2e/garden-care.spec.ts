@@ -5,15 +5,19 @@
  * - Care actions raise joy (and never lower it).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { skipIntro, skipSplash, skipTour } from './helpers';
 
 async function startDemo(page: Page) {
+  await skipSplash(page);
   await page.goto('/welcome');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/welcome');
+  await skipIntro(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /Explore the demo/ }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.waitForTimeout(1200);
+  await skipTour(page);
+  await page.waitForTimeout(600);
 }
 
 async function dew(page: Page): Promise<number> {

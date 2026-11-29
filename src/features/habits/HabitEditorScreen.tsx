@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Archive, Bell, Check, Plus, RotateCcw, Trash2, X } 
 import { Page } from '@/app/AppShell';
 import { Button, Chip, DewdropIcon, Dialog, IconButton, Segmented, TextField, toast } from '@/design-system';
 import {
+  isScheduledOn,
   useHabits,
   TIME_OF_DAY_LABEL,
   TIME_OF_DAY_ORDER,
@@ -16,6 +17,8 @@ import {
 import { HABIT_DEW, HABIT_XP, type HabitSize } from '@/game/rules/economy';
 import { sound } from '@/sound/soundEngine';
 import { uid } from '@/utils/id';
+import { addDays } from '@/utils/time';
+import { todayKey } from '@/game/services/progression';
 import { CATEGORY_META, HABIT_TEMPLATES, type HabitTemplate } from './catalog';
 import { EmojiPicker } from './EmojiPicker';
 import { EmojiTile } from './HabitRow';
@@ -139,8 +142,20 @@ export default function HabitEditorScreen() {
       updateHabit(habit.id, payload);
       toast({ title: 'Saved', body: 'Your habit is updated.', icon: form.emoji });
     } else {
-      addHabit(payload);
-      toast({ title: 'Habit planted!', body: 'Find it in today’s list.', icon: '🌱' });
+      const created = addHabit(payload);
+      // Only promise "today's list" when it's actually on today's list.
+      const today = todayKey();
+      const next = [1, 2, 3, 4, 5, 6, 7].map((n) => addDays(today, n)).find((d) => isScheduledOn(created, d));
+      const when = !next
+        ? 'on its next day'
+        : next === addDays(today, 1)
+          ? 'tomorrow'
+          : `on ${new Date(`${next}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}`;
+      toast(
+        isScheduledOn(created, today)
+          ? { title: 'Habit planted!', body: 'Find it in today’s list.', icon: '🌱' }
+          : { title: 'Habit planted!', body: `It rests today and shows up ${when}.`, icon: '🌱' },
+      );
     }
     sound.play('success_soft_chime');
     navigate('/habits', { replace: true });

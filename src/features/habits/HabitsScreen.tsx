@@ -228,13 +228,13 @@ function AllView({ onOpen }: { onOpen: (id: string) => void }) {
               </span>
             </span>
           </button>
-          <div className="flex shrink-0 flex-col gap-0.5">
+          <div className="flex shrink-0 flex-row">
             <button
               type="button"
               aria-label={`Move ${h.title} up`}
               disabled={i === 0}
               onClick={() => move(h, -1)}
-              className="grid h-[22px] w-11 place-items-center rounded-lg text-xs text-ink-soft hover:bg-surface-2 disabled:opacity-25"
+              className="grid size-11 place-items-center rounded-xl text-xs text-ink-soft hover:bg-surface-2 disabled:opacity-25"
             >
               ▲
             </button>
@@ -243,7 +243,7 @@ function AllView({ onOpen }: { onOpen: (id: string) => void }) {
               aria-label={`Move ${h.title} down`}
               disabled={i === habits.length - 1}
               onClick={() => move(h, 1)}
-              className="grid h-[22px] w-11 place-items-center rounded-lg text-xs text-ink-soft hover:bg-surface-2 disabled:opacity-25"
+              className="grid size-11 place-items-center rounded-xl text-xs text-ink-soft hover:bg-surface-2 disabled:opacity-25"
             >
               ▼
             </button>

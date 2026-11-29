@@ -4,11 +4,11 @@
  * the UI is transparent; taps on the companion reach the canvas.
  */
 import { useEffect, useRef, useState } from 'react';
+import { useCompanionAsleep } from './useCompanionAsleep';
 import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { useStageView, useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
-import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { stageDef } from '@/game/rules/evolution';
@@ -17,6 +17,7 @@ import { CareDock } from './CareDock';
 import { ThoughtBubble } from './ThoughtBubble';
 import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
+import { CoachMarks } from './CoachMarks';
 import { useToday } from './useToday';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
@@ -24,7 +25,7 @@ import { useViewportHeight } from '@/accessibility/useViewportHeight';
 export function HomeScreen() {
   useStageView('home');
   const experience = useSettings((s) => s.experience);
-  const asleep = usePet((s) => s.asleep);
+  const asleep = useCompanionAsleep();
   const cinematic = useStage((s) => s.cinematic);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const stage = useProgress((s) => s.stage);
@@ -33,6 +34,11 @@ export function HomeScreen() {
   const hour = worldHour ?? today.hour;
   const reduce = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
+  // Collapsing the sheet returns its list to the top, so the greeting, "+" and suggestion are what peeks out.
+  useEffect(() => {
+    if (!expanded) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
+  }, [expanded]);
+  const [hudBottom, setHudBottom] = useState(96);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const setBand = useStage((s) => s.setBand);
@@ -47,9 +53,22 @@ export function HomeScreen() {
   const vh = useViewportHeight();
   // Rest the sheet so the next tiny step is always visible above the nav, even on short phones.
   const restTop = Math.round(experience === 'simplified' ? Math.max(vh * 0.42, vh - 430) : Math.max(vh * 0.44, vh - 372));
+  // Larger text makes the care dock taller; if it would run under the sheet, fold it into a 2×2 grid.
+  const textScale = useSettings((s) => s.textScale);
+  const [dockCompact, setDockCompact] = useState(false);
+  useEffect(() => setDockCompact(false), [vh, textScale, experience]);
+  useEffect(() => {
+    if (desktop || dockCompact) return;
+    const t = window.setTimeout(() => {
+      const bottom = document.getElementById('tc-care-dock')?.getBoundingClientRect().bottom ?? 0;
+      if (bottom > restTop - 6) setDockCompact(true);
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [desktop, dockCompact, restTop, vh, textScale]);
   useEffect(() => {
     const measure = () => {
       const hudBottom = hudRef.current?.getBoundingClientRect().bottom ?? 120;
+      setHudBottom(Math.round(hudBottom));
       const vw = window.innerWidth;
       setBand(
         desktop
@@ -83,13 +102,14 @@ export function HomeScreen() {
       </motion.div>
 
       <motion.div
+        id="tc-care-dock"
         className={clsx(
           'absolute top-[calc(var(--safe-top)+104px)] right-3 lg:top-[30%] lg:right-[486px]',
           expanded && 'max-lg:opacity-0',
         )}
         animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
       >
-        <CareDock />
+        <CareDock compact={dockCompact} />
       </motion.div>
 
       <ThoughtBubble hour={hour} asleep={asleep} hidden={expanded} />
@@ -102,7 +122,7 @@ export function HomeScreen() {
         )}
         initial={false}
         animate={{
-          top: hide ? vh + 40 : desktop ? 16 : expanded ? 84 : restTop,
+          top: hide ? vh + 40 : desktop ? 16 : expanded ? Math.min(restTop, hudBottom + 10) : restTop,
           opacity: hide ? 0 : 1,
         }}
         style={{ top: desktop ? 16 : restTop }}
@@ -110,7 +130,7 @@ export function HomeScreen() {
       >
         <button
           type="button"
-          className="mx-auto flex h-7 w-24 shrink-0 cursor-grab touch-none items-center justify-center lg:hidden"
+          className="mx-auto -my-2 flex h-11 w-28 shrink-0 cursor-grab touch-none items-center justify-center lg:hidden"
           aria-label={expanded ? 'Collapse today' : 'Expand today'}
           aria-expanded={expanded}
           onClick={() => {
@@ -134,14 +154,20 @@ export function HomeScreen() {
         >
           <span className="h-1.5 w-11 rounded-full bg-ink-faint/45" />
         </button>
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] lg:px-5 lg:pt-5 lg:pb-6">
+        <motion.div
+          id="tc-today-scroll"
+          layoutScroll
+          className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]"
+        >
           {experience === 'simplified' ? <SimplifiedToday /> : <TodayPanel />}
-        </div>
+        </motion.div>
+        {/* Short soft edge where the list tucks under the docked nav (the nav itself is opaque). */}
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--nav-h)+var(--safe-bottom)+30px)] rounded-b-[inherit] bg-[linear-gradient(to_bottom,transparent,var(--tc-surface)_62%)] lg:h-10"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--nav-h)+var(--safe-bottom)+14px)] rounded-b-[inherit] bg-[linear-gradient(to_bottom,transparent_0,var(--tc-surface)_14px)] lg:h-8 lg:bg-[linear-gradient(to_bottom,transparent,var(--tc-surface))]"
         />
       </motion.section>
+      {!hide && <CoachMarks />}
     </main>
   );
 }

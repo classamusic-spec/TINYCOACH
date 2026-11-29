@@ -263,7 +263,8 @@ export class VfxSystem {
       part.life = 0;
       part.size = (o.size ?? 0.12) * (0.7 + Math.random() * 0.6);
       part.rot = kind === 'z' || kind === 'note' ? (Math.random() - 0.5) * 0.4 : Math.random() * Math.PI * 2;
-      part.spin = kind === 'sparkle' || kind === 'orb' ? 0 : (Math.random() - 0.5) * 4;
+      // letters (the sleepy "z") and music notes keep their reading angle — a spinning z read as N
+      part.spin = kind === 'sparkle' || kind === 'orb' || kind === 'z' || kind === 'note' ? 0 : (Math.random() - 0.5) * 4;
       part.cell = CELL[kind];
       part.color.set(colors[Math.floor(Math.random() * colors.length)]!);
       part.gravity = o.gravity ?? (kind === 'drop' ? -6 : kind === 'petal' || kind === 'leaf' ? -0.6 : -1.5);

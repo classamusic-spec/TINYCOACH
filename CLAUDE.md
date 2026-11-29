@@ -4,8 +4,8 @@ Read `MASTER_SPEC.md` (product), `BUILD_STATUS.md` (what is real vs mock), and `
 
 ## Product identity
 - **Tiny Coach** — "Small steps. Big growth." A cozy, premium, tamagotchi-style habit & wellness app.
-- A 3D botanical companion lives on a floating-island diorama and evolves through 5 stages
-  (Seedling Pod → Sprout → Blossom → Starbloom → Prism Guardian). Owner reference art for stages 1–4 is in
+- A 3D botanical companion lives on a floating-island diorama and evolves through 6 stages
+  (Seedling Pod → Sprout → Budling → Blossom → Starbloom → Prism Guardian). Owner reference art for stages 1–5 is in
   `docs/design/reference/` and **overrides** palette/shape suggestions in older briefs.
 - Original IP only: no copied characters, logos, melodies, UI, or names from other apps/games.
 - No shame, no punishment, no pet death/sickness/sadness for inactivity, no loot boxes, no manipulative urgency.

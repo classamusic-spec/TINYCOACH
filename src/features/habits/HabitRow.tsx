@@ -112,9 +112,9 @@ export function HabitRow({
           <button
             type="button"
             onClick={() => toggleHabitToday(habit, false, { lowEnergy: true })}
-            className="inline-flex min-h-9 max-w-full items-start gap-1.5 rounded-2xl bg-surface-2 px-3 py-2 text-left text-[0.85rem] leading-snug font-semibold text-ink-soft transition hover:bg-surface-3 hover:text-ink"
+            className="inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-2xl bg-surface-2 px-3 py-2 text-left text-[0.85rem] leading-snug font-semibold text-ink-soft transition hover:bg-surface-3 hover:text-ink"
           >
-            <Feather size={14} className="mt-0.5 shrink-0" />
+            <Feather size={14} className="shrink-0" />
             <span>
               Tiny version: {habit.lowEnergy} <span className="whitespace-nowrap text-[#4c8a2f] dark:text-lime">+{LOW_ENERGY_XP} XP</span>
             </span>

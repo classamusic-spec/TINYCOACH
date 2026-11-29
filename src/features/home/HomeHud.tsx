@@ -96,7 +96,7 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
           <StageBadge stage={stage} level={lvl.level} ratio={evo.ratio} size={52} />
           <div className="min-w-0 flex-1 sm:w-56">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="truncate font-display text-[1rem] font-semibold text-ink">
+              <p className="font-display text-[1rem] leading-tight font-semibold break-words text-ink">
                 {petName} <span className="text-[0.8rem] font-bold text-ink-soft">· {def.name}</span>
               </p>
               <div className="flex shrink-0 items-center gap-0.5" aria-label={`Joy ${Math.round(joy)} of 5`}>
@@ -108,7 +108,7 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
             <div id="tc-xp-target" className="mt-1.5">
               <ProgressBar value={evo.ratio} label="Growth toward next evolution" height={8} fill="linear-gradient(90deg,#b8ec7c,#6fc04a)" />
             </div>
-            <p className="tabular mt-1 truncate text-[0.7rem] font-bold text-ink-soft">
+            <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink-soft">
               {evo.next ? `${evo.xpIntoStage} / ${evo.xpForNext} XP to ${evo.next.name}` : `${xp} XP · fully grown`}
             </p>
           </div>

@@ -15,7 +15,7 @@ Deterministic. No paid currency. No randomness in rewards.
 | Evolution | — | 30 | `evolution:<stage>`: paid once per stage ever |
 | Sunbeam full (5 tiny steps/day) | — | 15 | `sunbeam:<date>` + postcard (sequence) |
 
-**Evolution thresholds:** Sprout 0 · Blossom 100 · Starbloom 300 · Prism Guardian 700 (cumulative). Evolutions queue one
+**Evolution thresholds:** Sprout 0 · Budling 100 · Blossom 250 · Starbloom 500 · Prism Guardian 900 (cumulative). Evolutions queue one
 stage at a time, never regress, and keep overflow.
 
 **Pacing:** ~4 small steps/day ≈ 40–55 XP/day → Blossom in ~2 days, Starbloom in ~1 week, Prism in ~2–3 weeks.

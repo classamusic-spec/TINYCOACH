@@ -127,9 +127,10 @@ export default function GardenScreen() {
       { id: 'first', emoji: '🌱', title: 'First tiny step', body: 'Completed a habit', done: completions >= 1 },
       { id: 'ten', emoji: '🌿', title: 'Ten tiny steps', body: '10 completions', done: completions >= 10 },
       { id: 'fifty', emoji: '🌳', title: 'Fifty tiny steps', body: '50 completions', done: completions >= 50 },
-      { id: 'blossom', emoji: '🌼', title: 'In bloom', body: 'Reached Blossom', done: stage >= 2 },
-      { id: 'star', emoji: '✨', title: 'Stargazer', body: 'Reached Starbloom', done: stage >= 3 },
-      { id: 'prism', emoji: '💎', title: 'Guardian', body: 'Reached Prism Guardian', done: stage >= 4 },
+      { id: 'budling', emoji: '🌱', title: 'Budding', body: 'Reached Budling', done: stage >= 2 },
+      { id: 'blossom', emoji: '🌼', title: 'In bloom', body: 'Reached Blossom', done: stage >= 3 },
+      { id: 'star', emoji: '✨', title: 'Stargazer', body: 'Reached Starbloom', done: stage >= 4 },
+      { id: 'prism', emoji: '💎', title: 'Guardian', body: 'Reached Prism Guardian', done: stage >= 5 },
       { id: 'post', emoji: '💌', title: 'Pen pal', body: 'Received a Sunbeam postcard', done: postcards.length > 0 },
       { id: 'care', emoji: '💚', title: 'Gentle caretaker', body: '10 care moments', done: pet.careCount >= 10 },
       { id: 'lvl5', emoji: '⭐', title: 'Level 5', body: 'Grew to level 5', done: level >= 5 },
@@ -198,9 +199,9 @@ export default function GardenScreen() {
                 <ItemCard
                   key={p.id}
                   item={p}
-                  owned={pet.owned.includes(p.id) || p.price === 0}
+                  owned={(pet.owned.includes(p.id) || p.price === 0) && !(p.minStage && stage < p.minStage)}
                   equipped={pet.environment === p.id}
-                  locked={false}
+                  locked={!!p.minStage && stage < p.minStage}
                   onPress={() => press(p)}
                 />
               ))}

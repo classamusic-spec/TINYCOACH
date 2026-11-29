@@ -1,11 +1,16 @@
 # Art bible
 
-References: `docs/design/reference/stage{1..4}-*.png` (owner art — authoritative).
+References: `docs/design/reference/stage{1..5}-*.png` (owner art — authoritative; Budling added 2026-11-28).
 
 ## Rendering language
 - **"Vinyl toy" companion** — custom `ToonGloss` shader (`src/game/pet/materials.ts`): vertical color gradient, soft
   two-tone wrap light, screen-space **oval gloss** (the white oval in every reference), fresnel rim, crisp specular,
-  jelly bottom band (Sprout), star field (Starbloom), iridescent prism sheen (Prism), speckles + golden hatch cracks (seed).
+  jelly bottom band (Sprout), star field (Starbloom), clear crystal glass (Prism: pattern 5 — clear centre, dense cool
+  edges, a faint prismatic fringe, Voronoi cut facets, view-space window streaks, alpha rising at the rim; its ink hulls
+  draw after it so they never show through), speckles + golden hatch cracks (seed). Every body has a soft, saturated
+  underside occlusion (under the head, arms and belly) and a face-clear zone that keeps stars/glints off the face; the
+  specular is a small sharp glint (a broad one read as a smudge); flat gems/crystals vary tone per facet; blush is a
+  feathered disc; ambient motes and the companion's sparkles fade near the lens and in front of the face.
 - **Sticker ink** — inverted-hull outlines with smooth welded normals; Starbloom uses the reference's double ink (dark
   green inner + gold outer).
 - **World** — soft PBR (`MeshStandardMaterial`) with vertex-color variation, flat-shaded rock strata, instanced
@@ -13,27 +18,57 @@ References: `docs/design/reference/stage{1..4}-*.png` (owner art — authoritati
 - **Post** — mipmap bloom (threshold 0.9: only emissive/sparkles), subtle vignette, small saturation lift, Neutral tone
   mapping (keeps pastel reference colors true).
 
-## Palettes
+## Palettes (sampled from the reference sheets)
 | Stage | Body | Ink | Accent |
 |---|---|---|---|
 | Seed | #f3fbdf → #d3ecb0, speckles #9ccf72 | #2f5e2a | gold crack light |
-| Sprout | #e9f8c2 → #c9e993, band #a5d36a | #2f5e2a | leaves #b6e27c/#93cb5c, vein #4a8a33, blush #f59a9a |
-| Blossom | #ffe45e → #ffcb2a | #c98a0c | flowers pink #f48aa0, purple #a983e0, blue #7fd6f2, cream #fff6dc |
-| Starbloom | #2a3c96 → #2d8bc2 + stars | #14402f + #d9a426 | crystals #b347d6 / #2c5ad6 / #1fb2d6, leaves #6cc05a |
-| Prism | #ffda5e → #f4ac2a + rainbow sheen | #7a4a1a | crystals amber / pink-lavender / periwinkle, halo #fbffe8 @ 42% |
+| Sprout | #e8f8b0 → #dcf0a2, jelly band #a6cd7a | #28552c | leaves #a0cc68 with inset #77a656, eyes #0d150b, blush #ffb2a8 |
+| Budling | #b6e46c → #acdf63 | #1f4a2e | leaves #4aa63e / #2d8a2d, midrib #1d6a25, flower #fbf6d4 + #f4d977 |
+| Blossom | #ffd43a → #fdcc2c, warm aura | #cf8f09 | ears #fbc624 + crease, daisy #fff6dc/#ffd63c, pink #f38d9a, lilac #a47bca, sky #82d9f4, face #76490e |
+| Starbloom | #26449a → #1f74a6 + stars | #134939 + #c69713 | crystals #d152d3 / #3986de / #37d4e0, leaves #52a442 + vein #16493a |
+| Prism | **clear crystal glass** (owner, D-039): #ffffff → #d9e4fb, edges #8199e0, centre alpha 0.76, refracted rainbow arch | #4f5f9e | gems amber / rose-lilac / periwinkle, diamond #ffffff @ 62%, icy leaves #bdeee2 → #94d8cc (ink #3f7f8a) |
 
 UI palette: cream #fff8ec surfaces, forest #244b3a ink accents, leaf #7bc043, sun #ffd23f, dew #4fb3e8 (tokens in
 `src/index.css`). Fonts: Fredoka (display) + Nunito (body), bundled locally.
 
-## Shapes
-- Sprout: sphere (R 0.5), two pillow leaves in a V.
-- Blossom/Starbloom/Prism: lathe "gumdrop" (wide dome head, soft waist, flared base), capsule arms, egg feet.
-- Leaves: welded front/back "pillow" surfaces with thickness, cup, curl; two-tone + vein via `aLeaf` UVs.
-- Crystals: 6-sided lathe with pointed tips, flat-shaded in shader, emissive core for bloom.
+## Shapes (measured from the sheets, in head radii)
+- **Sprout:** sphere R 0.5 squashed to 0.913, two almond leaves (1.16 R long, 51° from vertical) straight from the crown.
+- **Chibi build (Budling, Blossom, Starbloom, Prism):** one lathe profile (`chibiProfile` in `src/game/pet/geometry.ts`):
+  head top 0.80–0.85 above its widest line, neck notch at radius ≈ 0.68 about 0.55 below it (rounded so shading and ink
+  stay clean), torso ≈ 0.62, flat underside so two stub feet (outer edge ≈ 0.6) read with a notch between them, nub arms
+  sprouting at the crease and pointing ~35–40° down-out. Per-stage numbers live in each `build*` method.
+- **Crowns:** Budling leaves 1.2 rx at 52° + flower r 0.49 on a 0.71 stalk; Blossom ears 2.0 rx at 47°, daisy r 0.49,
+  back blooms r 0.43–0.46 (lilac in front); Starbloom spire 1.4 rx + side crystals at ±35°, leaves 1.34 rx at 63° in front
+  of them; Prism gems (centre 1.19 × 0.76 rx), diamond 1.44 × 1.54 rx behind, teal leaves 1.28 rx at 49°.
+- **Leaves:** welded front/back pillow surfaces; shader modes: inset two-tone (Sprout), crease/midrib line (Budling,
+  Blossom, Starbloom), glitter (Prism). Mirrored leaves flip `aLeaf.u` so painted details mirror.
+- **Flowers:** puffy "cookie" blooms (`puffyFlowerGeometry`) with one ink line around the silhouette; gems are
+  elongated-hexagon lathes; crystals are 6-sided with pointed tips, flat-shaded.
+- Lighting: the companion's key light is biased to the upper-left in view space (like every sheet) and shading is kept
+  flat; the world's shadows still follow the sun.
 
 ## Faces
-Eyes: glossy ellipsoids + two highlights (Starbloom: light sclera + navy iris). Expressions: open, wide, half, happy ∩,
-closed ∪, blink. Mouths: smile, small, open (with tongue kept inside), grin, "o". Blush strength varies with emotion.
+Every hatched form wears a face. Sprout (ref 1): round near-black eyes with one sparkle (upper-left), shallow smile,
+pink blush. Budling, Starbloom and Prism wear **the Sprout's face** at the owner's request (2026-11-28; the refs are
+faceless): one `sproutFace()` spec in `PetRig.ts` scales the Sprout's measured numbers to each chibi head, and the 2D
+`SproutFace` in `StagePortrait.tsx` mirrors it. Starbloom's face is **white** (eyes, mouth, closed/happy arcs; no
+sparkle; pink-lilac blush #ff9fcf) and its open/"o" mouths get a white rim so they read on the night-sky body. Prism's
+rainbow arch moved up over the eyes so it never crosses the face. Blossom keeps its own face: tall brown ovals, no
+sparkle, shallow brown smile, blush hidden until delighted. Expressions: open, wide, half, happy ∩, closed ∪, blink;
+mouths: smile, small, open, grin, "o".
+
+## Evolution realms
+`src/game/world/realms.ts` — a place per later form, opened when the companion grows into it (catalog `minStage`,
+free) and moved into automatically at the evolution reveal ("Wonderful!"). Each realm swaps the meadow's trees and
+distant islets (and, for Starbloom and Prism, the cottage) for its own pieces, re-tints the palette
+(`palette.ts`), and adds one Points layer of motes.
+| Realm | Look (from the form's sheet) | Pieces |
+|---|---|---|
+| Honey bloom garden (`env-blossom`, stage 3) | golden horizon #ffe2a0, warm fog, creamy clouds | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
+| Starlight grove (`env-starbloom`, stage 4) | navy #0a1238 → indigo #3b3f9c, stars always on, aurora (sky `uAurora`), night held at 0.62 by day (below the nap threshold) | glowing crystal spires (#d152d3 / #3986de / #37d4e0) on slate with green #52a442 leaves, a grand cluster where the cottage was, floating gold stars, crystal islets, rising star motes |
+| Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
+Budget (measured, Home): mobile ≤140 calls / ≤252k tris, desktop ≤163 calls; world blooms use a lighter
+`puffyFlowerGeometry` (fewer segments) than the companion's.
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

@@ -51,3 +51,27 @@ export function applyCare(
   if (!careAvailable(lastActionMs, action, nowMs)) return { joy: base, rewarded: false };
   return { joy: Math.min(JOY_MAX, base + CARE[action].joy), rewarded: true };
 }
+
+/** After any wake (a tap, "Wake", a care action) the companion stays up this long, even at bedtime. */
+export const WAKE_GRACE_MS = 20 * 60 * 1000;
+
+/** Inside the user's bedtime window (Settings → Bedtime / Wake up), which may wrap past midnight. */
+export function isBedtime(hour: number, bedtimeHour: number, wakeHour: number): boolean {
+  if (bedtimeHour === wakeHour) return false;
+  return bedtimeHour > wakeHour ? hour >= bedtimeHour || hour < wakeHour : hour >= bedtimeHour && hour < wakeHour;
+}
+
+/**
+ * The one answer to "is the companion asleep?" — tucked in, or napping through the user's bedtime
+ * unless it was woken in the last WAKE_GRACE_MS. The 3D scene, care dock, bubbles and screen-reader
+ * text all read this, so what you see and what the app says always agree.
+ */
+export function companionAsleep(
+  pet: { asleep: boolean; wokeAt?: number },
+  sleep: { bedtimeHour: number; wakeHour: number },
+  hour: number,
+  nowMs: number,
+): boolean {
+  if (pet.asleep) return true;
+  return isBedtime(hour, sleep.bedtimeHour, sleep.wakeHour) && nowMs - (pet.wokeAt ?? 0) > WAKE_GRACE_MS;
+}

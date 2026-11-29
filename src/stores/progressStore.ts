@@ -237,6 +237,27 @@ export const useProgress = create<ProgressState>()(
 
       reset: () => set(defaults()),
     }),
-    { name: 'tc.progress.v1', version: 1, storage: createJSONStorage(() => localStorage) },
+    {
+      name: 'tc.progress.v1',
+      version: 2,
+      storage: createJSONStorage(() => localStorage),
+      // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
+      // (same form, same Dewdrops already paid — evolution keys move with them).
+      migrate: (persisted, version) => {
+        const st = persisted as Partial<ProgressState> | undefined;
+        if (!st || version >= 2) return st as ProgressState;
+        const up = (n: number | null | undefined) => (typeof n === 'number' && n >= 2 ? n + 1 : n);
+        return {
+          ...st,
+          stage: up(st.stage) ?? 0,
+          pendingEvolution: up(st.pendingEvolution) ?? null,
+          evolutionHistory: (st.evolutionHistory ?? []).map((e) => ({ ...e, stage: up(e.stage) ?? e.stage })),
+          history: (st.history ?? []).map((h) => {
+            const m = /^evolution:(\d+)$/.exec(h.key);
+            return m ? { ...h, key: `evolution:${up(Number(m[1]))}` } : h;
+          }),
+        } as ProgressState;
+      },
+    },
   ),
 );

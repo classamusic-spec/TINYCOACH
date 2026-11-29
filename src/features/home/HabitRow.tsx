@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
-import { BatteryLow, ChevronRight } from 'lucide-react';
+import { BatteryLow, ChevronDown } from 'lucide-react';
 import type { Habit } from '@/stores/habitStore';
 import { useHabits } from '@/stores/habitStore';
 import { completeHabit, undoHabit } from '@/game/services/habitService';
@@ -12,25 +12,9 @@ import { haptic, toast } from '@/design-system';
 import { burstAt, flyOrbs } from './flyOrb';
 import { usePetLine } from './ThoughtBubble';
 import { AFTER_STEP, pick } from './petLines';
+import { BigCheck, RewardChips } from './TodayBits';
 
-export function CheckCircle({ done, size = 48, color = '#5fb04a' }: { done: boolean; size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
-      <circle cx="24" cy="24" r="21" fill={done ? color : 'transparent'} stroke={done ? color : 'currentColor'} strokeWidth="3" opacity={done ? 1 : 0.28} />
-      <motion.path
-        d="M14 25 L21 32 L35 17"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="4.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        initial={false}
-        animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
-        transition={{ duration: 0.32, ease: 'easeOut' }}
-      />
-    </svg>
-  );
-}
+export { CheckCircle } from './TodayBits';
 
 export function useCompleteHabit() {
   const say = usePetLine();
@@ -58,7 +42,7 @@ export function useCompleteHabit() {
   };
 }
 
-export function HabitRow({ habit, done, day, compact }: { habit: Habit; done: boolean; day: string; compact?: boolean }) {
+export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; day: string }) {
   const complete = useCompleteHabit();
   const [open, setOpen] = useState(false);
   const meta = CATEGORY_META[habit.category];
@@ -66,18 +50,25 @@ export function HabitRow({ habit, done, day, compact }: { habit: Habit; done: bo
   const stepChecks = useHabits((s) => s.stepChecks);
   const toggleStep = useHabits((s) => s.toggleStep);
   const checked = stepChecks[`${habit.id}:${day}`] ?? [];
+  const expandable = habit.steps.length > 0 || (!!habit.lowEnergy && !done);
 
   return (
     <motion.li
-      layout
+      layout="position"
+      transition={{ type: 'spring', stiffness: 380, damping: 34 }}
       className={clsx(
-        'relative list-none rounded-[1.35rem] ring-1 transition-colors',
-        done ? 'bg-[linear-gradient(180deg,#f1f9e6,#e7f4d6)] ring-[#cfe7b4] dark:bg-[linear-gradient(180deg,#203527,#1c2f22)] dark:ring-[#2f4a37]' : 'bg-surface ring-line',
+        'relative list-none rounded-[1.4rem] ring-1 transition-[background-color,box-shadow] duration-300',
+        done
+          ? 'bg-[linear-gradient(180deg,#f0f9e4,#e5f3d3)] ring-[#cfe7b4] dark:bg-[linear-gradient(180deg,#1f3426,#1b2e21)] dark:ring-[#2f4a37]'
+          : 'bg-surface ring-line shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_10px_22px_-18px_rgb(var(--tc-shadow)/0.55)] dark:bg-surface-2 dark:shadow-none',
       )}
     >
-      <div className="flex items-center gap-3 p-2.5 pr-2">
+      <div className="flex items-center gap-3 py-2 pr-1.5 pl-2.5">
         <div
-          className="grid size-12 shrink-0 place-items-center rounded-2xl text-2xl shadow-[0_1px_0_rgba(255,255,255,0.7)_inset]"
+          className={clsx(
+            'relative grid size-12 shrink-0 place-items-center rounded-[1.1rem] text-[1.6rem] shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] transition-opacity',
+            done && 'opacity-75',
+          )}
           style={{ background: `${meta.color}55` }}
           aria-hidden
         >
@@ -85,40 +76,34 @@ export function HabitRow({ habit, done, day, compact }: { habit: Habit; done: bo
         </div>
         <button
           type="button"
-          className="min-w-0 flex-1 text-left"
-          onClick={() => habit.steps.length && setOpen((v) => !v)}
-          aria-expanded={habit.steps.length ? open : undefined}
+          className="min-w-0 flex-1 py-1 text-left"
+          onClick={() => expandable && setOpen((v) => !v)}
+          aria-expanded={expandable ? open : undefined}
+          aria-label={expandable ? `${habit.title} — ${open ? 'hide' : 'show'} options` : undefined}
         >
-          <p className={clsx('truncate font-display text-[1.02rem] font-semibold', done ? 'text-ink-soft' : 'text-ink')}>{habit.title}</p>
-          <p className="mt-0.5 flex items-center gap-2 text-[0.8rem] font-bold text-ink-faint">
-            <span className={clsx('rounded-full px-2 py-0.5', done ? 'bg-[#d6ecbf] text-[#3f7a2a] dark:bg-[#2f4a37] dark:text-lime' : 'bg-surface-2 text-ink-soft')}>
-              +{xp} XP
-            </span>
-            {!compact && <span className="truncate">{meta.label}</span>}
+          <p
+            className={clsx(
+              'truncate font-display text-[1.02rem] font-semibold transition-colors',
+              done ? 'text-ink-soft line-through decoration-[#7bc043]/70 decoration-2' : 'text-ink',
+            )}
+          >
+            {habit.title}
+          </p>
+          <span className="mt-1 flex items-center gap-1.5">
+            <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} done={done} />
             {habit.steps.length > 0 && (
-              <span className="flex items-center gap-0.5 text-ink-soft">
-                {checked.length}/{habit.steps.length} steps
-                <ChevronRight size={14} className={clsx('transition', open && 'rotate-90')} />
+              <span className="tabular text-[0.76rem] font-bold whitespace-nowrap text-ink-soft">
+                {checked.length}/{habit.steps.length}
               </span>
             )}
-          </p>
+            {!done && habit.lowEnergy && <BatteryLow size={15} className="shrink-0 text-ink-faint" aria-hidden />}
+            {expandable && <ChevronDown size={16} className={clsx('shrink-0 text-ink-faint transition', open && 'rotate-180')} aria-hidden />}
+          </span>
         </button>
-        {!done && habit.lowEnergy && (
-          <button
-            type="button"
-            title={`Low energy? ${habit.lowEnergy} (+${LOW_ENERGY_XP} XP)`}
-            aria-label={`Low-energy version: ${habit.lowEnergy}`}
-            className="grid size-11 shrink-0 place-items-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink-soft"
-            onClick={(e) => complete(habit, e.currentTarget, true)}
-          >
-            <BatteryLow size={20} />
-          </button>
-        )}
-        <button
-          type="button"
-          aria-pressed={done}
-          aria-label={done ? `Uncheck ${habit.title}` : `Complete ${habit.title}`}
-          className={clsx('grid size-14 shrink-0 place-items-center rounded-full transition active:scale-90', done ? 'text-[#5fb04a]' : 'text-ink')}
+        <BigCheck
+          done={done}
+          size={46}
+          label={done ? `Uncheck ${habit.title}` : `Complete ${habit.title}`}
           onClick={(e) => {
             if (done) {
               undoHabit(habit.id);
@@ -128,44 +113,63 @@ export function HabitRow({ habit, done, day, compact }: { habit: Habit; done: bo
               complete(habit, e.currentTarget);
             }
           }}
-        >
-          <CheckCircle done={done} />
-        </button>
+        />
       </div>
       <AnimatePresence initial={false}>
-        {open && habit.steps.length > 0 && (
-          <motion.ul
+        {open && expandable && (
+          <motion.div
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            className="overflow-hidden px-4 pb-3"
+            className="overflow-hidden"
           >
-            {habit.steps.map((s) => {
-              const on = checked.includes(s.id);
-              return (
-                <li key={s.id} className="list-none">
-                  <button
-                    type="button"
-                    className="flex min-h-11 w-full items-center gap-3 text-left"
-                    aria-pressed={on}
-                    onClick={(e) => {
-                      const next = toggleStep(habit.id, day, s.id);
-                      sound.play(on ? 'ui_toggle_off' : 'ui_toggle_on');
-                      if (!on && next.length === habit.steps.length && !done) complete(habit, e.currentTarget);
-                    }}
-                  >
-                    <span className={clsx('grid size-7 place-items-center rounded-full ring-2', on ? 'bg-leaf text-white ring-leaf' : 'ring-line')}>
-                      {on && '✓'}
-                    </span>
-                    <span className={clsx('font-semibold', on ? 'text-ink-faint line-through' : 'text-ink')}>{s.title}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </motion.ul>
+            {habit.steps.length > 0 && (
+              <ul className="px-4 pb-2">
+                {habit.steps.map((s) => {
+                  const on = checked.includes(s.id);
+                  return (
+                    <li key={s.id} className="list-none">
+                      <button
+                        type="button"
+                        className="flex min-h-11 w-full items-center gap-3 text-left"
+                        aria-pressed={on}
+                        onClick={(e) => {
+                          const next = toggleStep(habit.id, day, s.id);
+                          sound.play(on ? 'ui_toggle_off' : 'ui_toggle_on');
+                          if (!on && next.length === habit.steps.length && !done) complete(habit, e.currentTarget);
+                        }}
+                      >
+                        <span className={clsx('grid size-7 place-items-center rounded-full ring-2', on ? 'bg-leaf text-white ring-leaf' : 'ring-line')}>
+                          {on && '✓'}
+                        </span>
+                        <span className={clsx('font-semibold', on ? 'text-ink-faint line-through' : 'text-ink')}>{s.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {!done && habit.lowEnergy && (
+              <div className="px-2.5 pb-2.5">
+                <button
+                  type="button"
+                  aria-label={`Low-energy version: ${habit.lowEnergy}`}
+                  onClick={(e) => complete(habit, e.currentTarget, true)}
+                  className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 text-left text-[0.84rem] font-bold text-ink-soft transition hover:bg-surface-3 active:scale-[0.98] dark:bg-black/20"
+                >
+                  <BatteryLow size={18} className="shrink-0" aria-hidden />
+                  <span className="flex-1">
+                    Low energy? <span className="text-ink">{habit.lowEnergy}</span> counts too
+                  </span>
+                  <span className="rounded-full bg-[#e9f6da] px-2 py-1 text-[0.72rem] font-extrabold whitespace-nowrap text-[#3f7a2a] dark:bg-[#2d4d35] dark:text-lime">
+                    +{LOW_ENERGY_XP} XP
+                  </span>
+                </button>
+              </div>
+            )}
+          </motion.div>
         )}
       </AnimatePresence>
-      <span className="sr-only">{`+${HABIT_DEW[habit.size]} Dewdrops`}</span>
     </motion.li>
   );
 }

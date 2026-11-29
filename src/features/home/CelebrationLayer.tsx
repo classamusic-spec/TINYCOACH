@@ -9,6 +9,8 @@ import { Sparkles } from 'lucide-react';
 import { useStage } from '@/game/scene/stageStore';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
+import { usePet } from '@/stores/petStore';
+import { worldForStage } from '@/features/garden/catalog';
 import { gameEvents } from '@/game/core/events';
 import { stageDef } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, SUNBEAM_DEW } from '@/game/rules/economy';
@@ -26,6 +28,7 @@ function EvolutionOverlay() {
   const from = stageDef(cinematic.from);
   const to = stageDef(cinematic.to);
   const reveal = cinematic.phase === 'reveal';
+  const world = worldForStage(to.index);
   return (
     <div className="pointer-events-none fixed inset-0 z-[75]">
       <AnimatePresence>
@@ -90,6 +93,11 @@ function EvolutionOverlay() {
             <p className="relative mt-4 flex items-center justify-center gap-1.5 font-display font-semibold text-ink">
               Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
             </p>
+            {world && (
+              <p className="relative mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold text-ink-soft">
+                <span aria-hidden>{world.emoji}</span> A new place opens: {world.name}
+              </p>
+            )}
             <Button
               size="lg"
               variant="sun"
@@ -97,11 +105,18 @@ function EvolutionOverlay() {
               className="relative mt-5"
               sfx="ui_tap_confirm"
               onClick={() => {
-                completeEvolution();
+                const grown = completeEvolution();
                 endCinematic();
                 gameEvents.emit('evolution:complete', { stage: to.index });
                 haptic('success');
-                toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Evolutions' });
+                if (grown !== null && world) {
+                  // the companion moves into the place made for its new form (switch back any time in Garden → Places)
+                  usePet.getState().grant(world.id);
+                  usePet.getState().setEnvironment(world.id);
+                  toast({ icon: world.emoji, title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
+                } else {
+                  toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Evolutions' });
+                }
               }}
             >
               Wonderful!

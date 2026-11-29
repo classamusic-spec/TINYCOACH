@@ -8,6 +8,7 @@
  * every leaf/ear/flower/crystal. Evolution uses `setCharge`/`flash`.
  */
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PetAction } from '@/game/core/events';
 import {
   createOutline,
@@ -19,17 +20,23 @@ import {
 } from './materials';
 import {
   arcGeometry,
+  chibiHeadY,
+  chibiProfile,
+  chibiTopY,
   crystalGeometry,
-  flowerGeometry,
-  haloGeometry,
+  gemGeometry,
   hullGeometry,
   latheBody,
   leafGeometry,
   openMouthGeometry,
   placeOnSurface,
+  profileBody,
+  puffyFlowerGeometry,
   radialTexture,
+  smileGeometry,
   sphereBody,
   type BodyShape,
+  type ChibiSpec,
   type LeafOptions,
 } from './geometry';
 import { createSparkleField, type SparkleField } from './sparkles';
@@ -318,28 +325,68 @@ const ACTIONS: Record<Exclude<PetAction, 'sleep' | 'focus' | 'evolve'>, ActionDe
 export const ACTION_NAMES = Object.keys(ACTIONS) as (keyof typeof ACTIONS)[];
 
 interface FaceSpec {
+  /** Eye centre height (local, on the body surface). */
   y: number;
   eyeX: number;
   eyeW: number;
   eyeH: number;
   eyeColor: string;
-  eyeGlow?: boolean;
-  /** Optional dark iris inside a light eye (Starbloom's starlit eyes). */
-  iris?: string;
-  highlight: boolean;
+  /** 0 = flat eyes (ref 2), 1 = one dot upper-left (ref 1), 2 = big + small sparkle. */
+  highlights: 0 | 1 | 2;
+  /** Height of the smile's corners; the curve dips `smileDepth` below them. */
   mouthY: number;
+  /** Half-width of the smile. */
   mouthW: number;
+  smileDepth: number;
+  mouthTube: number;
   mouthColor: string;
+  /** Inside of the open / "o" mouths (default a deep rose). */
+  openColor?: string;
+  /** Outline around the open / "o" mouths, so they read on a dark body (Starbloom). */
+  mouthRim?: string;
   blushX: number;
   blushY: number;
   blushW: number;
+  blushH?: number;
   blushColor: string;
+  /** Resting blush (0 hides it until the companion is delighted). */
   blushBase: number;
   arcTube: number;
 }
 
+interface LeafLook {
+  top: string;
+  bottom: string;
+  vein: string;
+  inner?: string;
+  shade?: string;
+  rim?: string;
+  rimAmount?: number;
+  spec?: number;
+  emissive?: string;
+  leafInner?: number;
+  leafShift?: number;
+  veinAmount?: number;
+  veinRange?: [number, number];
+  veinOffset?: number;
+  veinBow?: number;
+  sparkle?: number;
+}
+
+type Look = Omit<ToonGlossOptions, 'yMin' | 'yMax'>;
+
+interface LimbOptions {
+  armR?: number;
+  armLen?: number;
+  legX?: number;
+  legR?: [number, number, number];
+}
+
+
 /** Contact shadow texture is shared across rigs. */
 let shadowTex: THREE.CanvasTexture | null = null;
+/** Feathered blush disc, shared across rigs. */
+let blushTex: THREE.CanvasTexture | null = null;
 
 export class PetRig {
   readonly root = new THREE.Group();
@@ -353,6 +400,8 @@ export class PetRig {
   stage: number;
   body!: BodyShape;
   height = 1;
+  /** Ground footprint width (drives the contact shadow; crowns don't widen it). */
+  footprint = 1;
   headTop = new THREE.Vector3(0, 1, 0);
   onEvent: RigEventHandler | null = null;
 
@@ -365,12 +414,16 @@ export class PetRig {
   private mouthBy: Record<MouthState, THREE.Object3D | null> = { smile: null, open: null, o: null, small: null, grin: null };
   private blushMeshes: THREE.Mesh[] = [];
   private blushBase = 0.75;
+  private facePivotY = 0;
+  private facePivot = new THREE.Vector3();
   private toonMats: ToonGlossMaterial[] = [];
   private outlineMats: OutlineMaterial[] = [];
   private stickerMats: THREE.Material[] = [];
   private geos: THREE.BufferGeometry[] = [];
   private sparkles: SparkleField | null = null;
   private halo: THREE.Object3D | null = null;
+  private haloY = 1.6;
+  private extras: { dispose: () => void }[] = [];
   private hat: THREE.Object3D | null = null;
   private hatId: string | null = null;
 
@@ -418,15 +471,18 @@ export class PetRig {
         this.buildSprout();
         break;
       case 2:
-        this.buildBlossom();
+        this.buildBudling();
         break;
       case 3:
+        this.buildBlossom();
+        break;
+      case 4:
         this.buildStarbloom();
         break;
       default:
         this.buildPrism();
     }
-    const s = 0.62 + this.height * 0.5;
+    const s = 0.25 + this.footprint;
     this.shadow.scale.set(s, s * 0.82, 1);
     if (this.hatId) this.setHat(this.hatId);
   }
@@ -436,6 +492,10 @@ export class PetRig {
     for (const m of [...this.toonMats, ...this.outlineMats, ...this.stickerMats]) m.dispose();
     this.sparkles?.dispose();
     this.sparkles = null;
+    for (const x of this.extras) x.dispose();
+    this.extras = [];
+    this.armRest = 0.55;
+    this.footprint = 1;
     this.geos = [];
     this.toonMats = [];
     this.outlineMats = [];
@@ -490,11 +550,20 @@ export class PetRig {
     const mesh = new THREE.Mesh(this.geo(geometry), material);
     mesh.name = name;
     parent.add(mesh);
+    // Glass parts draw in the transparent pass; their ink hulls must come after them so the hull's far
+    // side (hidden by depth) never shows through the glass as a dark core.
+    const glass = material.transparent && material.depthWrite;
+    if (glass) mesh.renderOrder = 1;
     if (outlines.length) {
       const hull = this.geo(hullGeometry(geometry));
       for (const [color, t] of outlines) {
-        const h = new THREE.Mesh(hull, this.ink(color, t));
+        const m = this.ink(color, t);
+        const h = new THREE.Mesh(hull, m);
         h.name = `${name}-ink`;
+        if (glass) {
+          m.transparent = true;
+          h.renderOrder = 2;
+        }
         mesh.add(h);
       }
     }
@@ -527,59 +596,94 @@ export class PetRig {
     return pivot;
   }
 
-  private leaf(
-    parent: THREE.Object3D,
-    o: LeafOptions,
-    colors: { top: string; bottom: string; inner: string; vein: string; shade?: string; rim?: string; emissive?: string },
-    outlines: [string, number][],
-  ): THREE.Mesh {
+  private leaf(parent: THREE.Object3D, o: LeafOptions, c: LeafLook, outlines: [string, number][]): THREE.Mesh {
     const mat = this.toon({
-      top: colors.top,
-      bottom: colors.bottom,
+      top: c.top,
+      bottom: c.bottom,
       yMin: 0,
       yMax: o.length,
-      bandColor: colors.inner,
-      veinColor: colors.vein,
-      shade: colors.shade ?? '#9fb39a',
-      rim: 0.18,
-      rimColor: colors.rim ?? '#f4ffd8',
-      spec: 0.25,
+      bandColor: c.inner ?? c.bottom,
+      veinColor: c.vein,
+      shade: c.shade ?? '#b9c9b0',
+      rim: c.rimAmount ?? 0.14,
+      rimColor: c.rim ?? '#f4ffd8',
+      spec: c.spec ?? 0.12,
       leaf: true,
       side: THREE.DoubleSide,
-      ...(colors.emissive ? { emissive: colors.emissive } : {}),
+      leafInner: c.leafInner ?? 0,
+      leafShift: c.leafShift ?? -0.12,
+      vein: c.veinAmount ?? 0.9,
+      veinRange: c.veinRange ?? [0.04, 0.88],
+      veinOffset: c.veinOffset ?? 0,
+      veinBow: c.veinBow ?? 0.06,
+      leafSparkle: c.sparkle ?? 0,
+      ...(c.emissive ? { emissive: c.emissive } : {}),
     });
     return this.part(parent, leafGeometry(o), mat, outlines, 'leaf');
   }
 
+  /** Chunky cookie flower (one outline around the silhouette) + a soft domed centre. */
+  private bloom(parent: THREE.Object3D, radius: number, petal: string, inkColor: string, center: string, inkT: number, rot = 0): void {
+    const mat = this.toon({ top: petal, bottom: petal, yMin: -radius, yMax: radius, shade: '#ece2d2', rim: 0.12, rimColor: '#ffffff', spec: 0.08 });
+    const petals = this.part(parent, puffyFlowerGeometry(radius, radius * 0.17), mat, [[inkColor, inkT]], 'petals');
+    petals.rotation.z = rot;
+    const cg = new THREE.SphereGeometry(radius * 0.33, 22, 14);
+    cg.scale(1, 1, 0.42);
+    const cm = this.toon({ top: center, bottom: center, yMin: -radius * 0.33, yMax: radius * 0.33, shade: '#eed8a8', rim: 0.08, spec: 0.15 });
+    const c = new THREE.Mesh(this.geo(cg), cm);
+    c.position.z = radius * 0.12;
+    parent.add(c);
+  }
+
+  /** Soft glow card behind the companion (ref 2's golden aura). */
+  private addAura(rgb: string, size: number, y: number, opacity: number): void {
+    const tex = radialTexture(`rgba(${rgb},0.85)`, `rgba(${rgb},0)`, 128);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity, toneMapped: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.scale.setScalar(size);
+    sprite.position.set(0, y, -0.35);
+    sprite.renderOrder = -2;
+    this.bodyGroup.add(sprite);
+    this.extras.push(tex, mat);
+  }
+
   private addFace(f: FaceSpec): void {
     const body = this.body;
-    const eyeMat = f.eyeGlow ? this.sticker(f.eyeColor) : this.sticker(f.eyeColor);
+    // keep star / glitter patterns off the face (eyes down to the blush and mouth)
+    const bodyMesh = this.bodyGroup.getObjectByName('body') as THREE.Mesh | undefined;
+    const bodyMat = bodyMesh?.material as ToonGlossMaterial | undefined;
+    const faceClear = bodyMat?.uniforms?.uFaceClear?.value as THREE.Vector4 | undefined;
+    if (faceClear) {
+      const top = f.y + f.eyeH * 1.5;
+      const bottom = Math.min(f.mouthY - f.smileDepth * 2.5, f.blushY - (f.blushH ?? f.blushW * 0.62) * 1.6);
+      faceClear.set((top + bottom) / 2, (f.blushX + f.blushW) * 1.25, (top - bottom) / 2 + 0.02, 1);
+    }
+    const eyeMat = this.sticker(f.eyeColor);
     const hiMat = this.sticker('#ffffff');
     const arcMat = this.sticker(f.eyeColor);
     const eyeGeo = this.geo(new THREE.SphereGeometry(1, 28, 18));
     const hiGeo = this.geo(new THREE.SphereGeometry(1, 12, 8));
     for (const side of [-1, 1]) {
       const anchor = new THREE.Group();
-      placeOnSurface(anchor, body, side * f.eyeX, f.y, 0.0);
+      placeOnSurface(anchor, body, side * f.eyeX, f.y, 0.002);
       this.faceGroup.add(anchor);
-      // open eye: glossy dark ellipsoid + two highlights
+      // open eye: a flat dark oval (plus the sparkle the reference has, if any)
       const open = new THREE.Group();
       const eye = new THREE.Mesh(eyeGeo, eyeMat);
-      eye.scale.set(f.eyeW, f.eyeH, f.eyeW * 0.45);
+      eye.scale.set(f.eyeW, f.eyeH, f.eyeW * 0.42);
       open.add(eye);
-      if (f.iris) {
-        const iris = new THREE.Mesh(eyeGeo, this.sticker(f.iris));
-        iris.scale.set(f.eyeW * 0.7, f.eyeH * 0.74, f.eyeW * 0.34);
-        iris.position.set(0, -f.eyeH * 0.08, f.eyeW * 0.22);
-        open.add(iris);
-      }
-      if (f.highlight) {
+      if (f.highlights === 1) {
+        const h = new THREE.Mesh(hiGeo, hiMat);
+        h.scale.setScalar(f.eyeW * 0.37);
+        h.position.set(-f.eyeW * 0.24, f.eyeH * 0.4, f.eyeW * 0.34);
+        open.add(h);
+      } else if (f.highlights === 2) {
         const h1 = new THREE.Mesh(hiGeo, hiMat);
         h1.scale.setScalar(f.eyeW * 0.36);
-        h1.position.set(f.eyeW * 0.32, f.eyeH * 0.34, f.eyeW * (f.iris ? 0.5 : 0.4));
+        h1.position.set(f.eyeW * 0.32, f.eyeH * 0.34, f.eyeW * 0.4);
         const h2 = new THREE.Mesh(hiGeo, hiMat);
         h2.scale.setScalar(f.eyeW * 0.16);
-        h2.position.set(-f.eyeW * 0.3, -f.eyeH * 0.32, f.eyeW * (f.iris ? 0.48 : 0.38));
+        h2.position.set(-f.eyeW * 0.3, -f.eyeH * 0.32, f.eyeW * 0.38);
         open.add(h1, h2);
       }
       anchor.add(open);
@@ -589,89 +693,161 @@ export class PetRig {
       this.openEyeMeshes.push(open);
       // happy eyes ∩
       const happy = new THREE.Mesh(this.geo(arcGeometry(f.eyeW * 0.95, f.arcTube)), arcMat);
-      happy.position.y = -f.eyeH * 0.25;
+      happy.position.set(0, -f.eyeH * 0.25, f.arcTube * 0.9); // sit on the skin, not half inside it
       anchor.add(happy);
       this.eyesBy.happy.push(happy);
       // closed eyes ∪
       const closed = new THREE.Mesh(this.geo(arcGeometry(f.eyeW * 0.95, f.arcTube)), arcMat);
       closed.rotation.z = Math.PI;
-      closed.position.y = f.eyeH * 0.1;
+      closed.position.set(0, f.eyeH * 0.1, f.arcTube * 0.9);
       anchor.add(closed);
       this.eyesBy.closed.push(closed);
     }
-    // blush
+    // blush (hidden at rest when blushBase is 0 — ref 2 only blushes when delighted)
     const blushGeo = this.geo(new THREE.CircleGeometry(1, 28));
+    // soft-edged blush (a feathered disc), drawn after the body so glass forms keep it
+    blushTex ??= radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.55);
     const blushMat = this.sticker(f.blushColor, 0.75);
+    blushMat.alphaMap = blushTex;
+    blushMat.transparent = true;
+    blushMat.depthWrite = false;
     for (const side of [-1, 1]) {
       const b = new THREE.Mesh(blushGeo, blushMat);
-      placeOnSurface(b, body, side * f.blushX, f.blushY, 0.006);
-      b.scale.set(f.blushW, f.blushW * 0.58, 1);
+      b.renderOrder = 3;
+      placeOnSurface(b, body, side * f.blushX, f.blushY, 0.01);
+      b.scale.set(f.blushW, f.blushH ?? f.blushW * 0.62, 1);
       this.faceGroup.add(b);
       this.blushMeshes.push(b);
     }
     this.blushBase = f.blushBase;
-    // mouths
+    this.facePivotY = f.y;
+    // mouths — the resting smile is a shallow curve hugging the face, like the refs
     const mouthAnchor = new THREE.Group();
-    placeOnSurface(mouthAnchor, body, 0, f.mouthY, 0.004);
+    placeOnSurface(mouthAnchor, body, 0, f.mouthY, 0.003);
     this.faceGroup.add(mouthAnchor);
     const mouthMat = this.sticker(f.mouthColor);
-    const smile = new THREE.Mesh(this.geo(arcGeometry(f.mouthW, f.arcTube * 0.9)), mouthMat);
-    smile.rotation.z = Math.PI;
-    smile.position.y = f.mouthW * 0.55;
+    const bend = Math.max(0.2, body.radiusAt(f.mouthY));
+    const smile = new THREE.Mesh(this.geo(smileGeometry(f.mouthW * 2, f.smileDepth, f.mouthTube, bend)), mouthMat);
     mouthAnchor.add(smile);
     this.mouthBy.smile = smile;
-    const small = smile.clone();
-    small.scale.setScalar(0.6);
-    small.position.y = f.mouthW * 0.35;
+    const small = new THREE.Group();
+    small.add(smile.clone());
+    small.scale.setScalar(0.62);
+    small.position.y = -f.smileDepth * 0.25;
     mouthAnchor.add(small);
     this.mouthBy.small = small;
+    const openColor = f.openColor ?? '#7a2f3a';
+    const rimW = f.mouthTube * 1.1;
     const openG = new THREE.Group();
-    const openM = new THREE.Mesh(this.geo(openMouthGeometry(f.mouthW * 1.05, f.mouthW * 1.0)), this.sticker('#7a2f3a'));
+    const openM = new THREE.Mesh(this.geo(openMouthGeometry(f.mouthW * 0.9, f.mouthW * 0.95)), this.sticker(openColor));
     const tongue = new THREE.Mesh(this.geo(new THREE.CircleGeometry(1, 20)), this.sticker('#f48a9a'));
-    tongue.scale.set(f.mouthW * 0.5, f.mouthW * 0.26, 1);
-    tongue.position.set(0, -f.mouthW * 0.66, 0.002);
+    tongue.scale.set(f.mouthW * 0.45, f.mouthW * 0.24, 1);
+    tongue.position.set(0, -f.mouthW * 0.62, 0.002);
     openM.renderOrder = 3;
     tongue.renderOrder = 4;
+    if (f.mouthRim) {
+      const rim = new THREE.Mesh(this.geo(openMouthGeometry(f.mouthW * 0.9 + rimW, f.mouthW * 0.95 + rimW)), this.sticker(f.mouthRim));
+      rim.position.set(0, rimW * 0.55, -0.0012);
+      rim.renderOrder = 2;
+      openG.add(rim);
+    }
     openG.add(openM, tongue);
-    openG.position.y = f.mouthW * 0.25;
+    openG.position.y = -f.smileDepth * 0.2;
     mouthAnchor.add(openG);
     this.mouthBy.open = openG;
     const grin = openG.clone();
-    grin.scale.set(1.3, 1.25, 1);
+    grin.scale.set(1.25, 1.2, 1);
     mouthAnchor.add(grin);
     this.mouthBy.grin = grin;
-    const o = new THREE.Mesh(this.geo(new THREE.CircleGeometry(1, 24)), this.sticker('#7a2f3a'));
-    o.scale.set(f.mouthW * 0.42, f.mouthW * 0.5, 1);
+    const o = new THREE.Mesh(this.geo(new THREE.CircleGeometry(1, 24)), this.sticker(openColor));
+    o.scale.set(f.mouthW * 0.36, f.mouthW * 0.44, 1);
+    o.renderOrder = 3;
     // Wrap so animated mouth scaling multiplies the base size instead of replacing it.
     const oG = new THREE.Group();
+    if (f.mouthRim) {
+      const ring = new THREE.Mesh(this.geo(new THREE.CircleGeometry(1, 24)), this.sticker(f.mouthRim));
+      ring.scale.set(f.mouthW * 0.36 + rimW, f.mouthW * 0.44 + rimW, 1);
+      ring.position.z = -0.0012;
+      ring.renderOrder = 2;
+      oG.add(ring);
+    }
     oG.add(o);
+    oG.position.y = -f.smileDepth;
     mouthAnchor.add(oG);
     this.mouthBy.o = oG;
   }
 
-  private addArms(y: number, angle: number, radius: number, length: number, color: ToonGlossOptions, ink: [string, number][]) {
-    const geo = new THREE.CapsuleGeometry(radius, length, 6, 16);
-    geo.translate(0, -length / 2, 0);
-    const mat = this.toon({ ...color, yMin: -length - radius, yMax: radius });
+  /**
+   * The Sprout's face (owner ref 1): round eyes with one sparkle upper-left, a shallow smile and
+   * pink blush. Measured on the Sprout's 0.5-radius ball and scaled to any head of half-width `rx`
+   * whose widest line is at `headY`. The owner asked for it on Budling, Starbloom and Prism too.
+   */
+  private sproutFace(rx: number, headY: number, o: Partial<FaceSpec> = {}): FaceSpec {
+    const k = rx / 0.5;
+    return {
+      y: headY + 0.021 * k,
+      eyeX: 0.186 * k,
+      eyeW: 0.056 * k,
+      eyeH: 0.061 * k,
+      eyeColor: '#0d150b',
+      highlights: 1,
+      mouthY: headY - 0.032 * k,
+      mouthW: 0.07 * k,
+      smileDepth: 0.034 * k,
+      mouthTube: 0.0095 * k,
+      mouthColor: '#0d150b',
+      blushX: 0.28 * k,
+      blushY: headY - 0.053 * k,
+      blushW: 0.049 * k,
+      blushH: 0.035 * k,
+      blushColor: '#ffb2a8',
+      blushBase: 0.95,
+      arcTube: 0.011 * k,
+      ...o,
+    };
+  }
+
+  /**
+   * Shared chibi build for the evolved forms (refs 2–5 all share it): a wide, slightly
+   * squashed head, a neck crease where stubby arms sprout, and two stub feet with a notch.
+   */
+  private chibi(spec: ChibiSpec, look: Look, ink: [string, number][], limbs: Look, o: LimbOptions = {}): void {
+    const rx = spec.rx;
+    const lathe = profileBody(chibiProfile(spec));
+    // feet: two stubs under the torso with a clear notch between them — static, so they are
+    // merged into the body mesh (one material, one ink hull, two fewer draw calls each)
+    const legX = (o.legX ?? 0.4) * rx;
+    const [lx, ly, lz] = (o.legR ?? [0.21, 0.19, 0.24]).map((v) => v * rx) as [number, number, number];
+    const feet = [-1, 1].map((side) => {
+      const g = new THREE.SphereGeometry(1, 24, 16);
+      g.scale(lx, ly, lz);
+      g.translate(side * legX, ly * 0.92, 0.07 * rx);
+      return g;
+    });
+    const merged = mergeGeometries([lathe.geometry, ...feet])!;
+    lathe.geometry.dispose();
+    for (const f of feet) f.dispose();
+    this.body = { ...lathe, geometry: merged };
+    this.part(this.bodyGroup, merged, this.toon({ ...look, yMin: 0, yMax: lathe.height }), ink, 'body');
+    // arms: chunky nubs right under the crease, pointing down and out (~35°)
+    const armR = (o.armR ?? 0.13) * rx;
+    const armLen = (o.armLen ?? 0.24) * rx;
+    const y = (spec.neckY - 0.12) * rx;
+    const geo = new THREE.CapsuleGeometry(armR, armLen, 6, 16);
+    geo.translate(0, -armLen / 2, 0);
+    const armMat = this.toon({ ...limbs, yMin: -armLen - armR, yMax: armR });
     for (const side of [-1, 1] as const) {
-      const r = this.body.radiusAt(y) * 0.93;
+      const r = this.body.radiusAt(y) * 0.86;
+      const ang = 1.3;
       const pivot = new THREE.Group();
-      pivot.position.set(side * Math.sin(angle) * r, y, Math.cos(angle) * r);
+      pivot.position.set(side * Math.sin(ang) * r, y, Math.cos(ang) * r);
       this.bodyGroup.add(pivot);
-      this.part(pivot, side === -1 ? geo : geo.clone(), mat, ink, side === -1 ? 'armL' : 'armR');
+      this.part(pivot, side === -1 ? geo : geo.clone(), armMat, ink, side === -1 ? 'armL' : 'armR');
       if (side === -1) this.armL = pivot;
       else this.armR = pivot;
     }
-  }
-
-  private addLegs(x: number, size: [number, number, number], z: number, color: ToonGlossOptions, ink: [string, number][]) {
-    const mat = this.toon({ ...color, yMin: -size[1], yMax: size[1] });
-    for (const side of [-1, 1]) {
-      const g = new THREE.SphereGeometry(1, 24, 16);
-      g.scale(...size);
-      const leg = this.part(this.bodyGroup, g, mat, ink, 'leg');
-      leg.position.set(side * x, size[1] * 0.92, z);
-    }
+    this.armRest = 0.72;
+    this.footprint = 2 * rx;
   }
 
   // ---------------------------------------------------------------- stages
@@ -688,6 +864,7 @@ export class PetRig {
       [0, 0.82],
     ]);
     this.height = 0.95;
+    this.footprint = 0.72;
     const mat = this.toon({
       top: '#f3fbdf',
       bottom: '#d3ecb0',
@@ -715,7 +892,7 @@ export class PetRig {
     this.leaf(
       lp,
       { length: 0.17, width: 0.075, cup: 0.4, curl: 0.12 },
-      { top: '#b4e07c', bottom: '#8cc657', inner: '#6fae44', vein: '#4e8a33' },
+      { top: '#b4e07c', bottom: '#8cc657', inner: '#6fae44', vein: '#4e8a33', leafInner: 0.75, leafShift: -0.3 },
       [['#2f5e2a', 0.014]],
     );
     this.addFace({
@@ -724,9 +901,11 @@ export class PetRig {
       eyeW: 0.036,
       eyeH: 0.044,
       eyeColor: '#1e2b1c',
-      highlight: true,
-      mouthY: 0.29,
+      highlights: 2,
+      mouthY: 0.3,
       mouthW: 0.026,
+      smileDepth: 0.013,
+      mouthTube: 0.0075,
       mouthColor: '#1e2b1c',
       blushX: 0.2,
       blushY: 0.3,
@@ -738,318 +917,426 @@ export class PetRig {
     this.headTop.set(0, 0.95, 0);
   }
 
+  /** Owner ref 1 (measured): lime jelly ball, thick forest ink, oval gloss, jelly band, two long almond leaves. */
   private buildSprout() {
     const R = 0.5;
-    this.body = sphereBody(R, 0.97);
-    this.height = 0.97 + 0.32;
+    const SQ = 0.913;
+    this.body = sphereBody(R, SQ);
+    const H = 2 * R * SQ;
     const mat = this.toon({
-      top: '#e9f8c2',
-      bottom: '#c9e993',
-      yMax: 0.97,
-      shade: '#a6c38f',
-      rim: 0.3,
-      rimColor: '#f6ffdc',
-      bandColor: '#a5d36a',
-      band: 0.75,
-      spec: 0.4,
+      top: '#e8f8b0',
+      bottom: '#dcf0a2',
+      yMax: H,
+      shade: '#cddcb4',
+      rim: 0.16,
+      rimColor: '#f4ffd8',
+      bandColor: '#a6cd7a',
+      band: 0.9,
+      spec: 0.15,
       gloss: 1,
-      glossPos: [-0.42, 0.5],
-      glossSize: [0.2, 0.105],
-      glossAngle: 0.62,
+      glossPos: [-0.5, 0.58],
+      glossSize: [0.2, 0.1],
+      glossAngle: -0.55,
     });
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#2f5e2a', 0.026]], 'body');
-    const top = new THREE.Group();
-    top.position.set(0, 0.94, -0.02);
-    this.headGroup.add(top);
-    const stem = new THREE.CapsuleGeometry(0.03, 0.05, 4, 10);
-    stem.translate(0, 0.03, 0);
-    this.part(top, stem, this.toon({ top: '#9fd47a', bottom: '#79b84f', yMax: 0.08, shade: '#8fa889' }), [['#2f5e2a', 0.016]], 'stem');
-    const leafColors = { top: '#b6e27c', bottom: '#93cb5c', inner: '#6fb046', vein: '#4a8a33' };
+    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', 0.027]], 'body');
+    const crown = new THREE.Group();
+    crown.position.set(0, H - 0.03, -0.015);
+    this.headGroup.add(crown);
+    const leafA = 0.89;
+    const leafL = 0.58;
     for (const side of [-1, 1]) {
-      const p = this.addAppendage(top, [side * 0.02, 0.06, 0], [-0.12, side * 0.2, -side * 0.86], {
-        stiffness: 150,
+      const p = this.addAppendage(crown, [side * 0.045, 0, 0], [-0.02, side * 0.1, -side * leafA], { stiffness: 150, floppiness: 1.2 });
+      this.leaf(
+        p,
+        { length: leafL, width: 0.122, cup: 0.16, curl: 0.03, taper: 0.3, flipU: side > 0 },
+        {
+          top: '#a2cd6a',
+          bottom: '#94c260',
+          inner: '#76a656',
+          vein: '#c9e67d',
+          leafInner: 1,
+          leafShift: -0.2,
+          veinAmount: 0.7,
+          veinRange: [0.14, 0.84],
+          veinOffset: 0.74,
+          veinBow: 0.04,
+        },
+        [['#28552c', 0.02]],
+      );
+    }
+    this.addFace(this.sproutFace(R, R * SQ));
+    this.sparkles = createSparkleField({ count: 8, color: '#f4ffd0', radius: 0.62, height: [0.6, 1.2], size: 0.045 });
+    this.bodyGroup.add(this.sparkles.points);
+    this.height = H - 0.03 + leafL * Math.cos(leafA);
+    this.footprint = 2 * R;
+    this.headTop.set(0, H - 0.02, 0.02);
+  }
+
+  /** Owner ref (added 2026-11-28, measured): lime chibi, deep-green ink, two broad leaves, one cream flower, the Sprout's face. */
+  private buildBudling() {
+    const spec: ChibiSpec = { rx: 0.5, ryTop: 0.8, ryBot: 0.77, neckY: 0.94, neckR: 0.7, hipR: 0.66, hipY: 0.45, baseY: 0.16 };
+    const rx = spec.rx;
+    const ink: [string, number][] = [['#1f4a2e', 0.024]];
+    this.chibi(
+      spec,
+      { top: '#b6e46c', bottom: '#b0e166', shade: '#e4edd2', rim: 0.12, rimColor: '#efffd0', spec: 0.03, gloss: 0.85, glossPos: [-0.6, 0.48], glossSize: [0.15, 0.09], glossAngle: -0.6 },
+      ink,
+      { top: '#b0e166', bottom: '#acdf63', shade: '#e4edd2', rim: 0.1, rimColor: '#efffd0', spec: 0.02 },
+      { legX: 0.45, legR: [0.2, 0.17, 0.23], armR: 0.13, armLen: 0.24 },
+    );
+    const topY = chibiTopY(spec);
+    const leafA = 0.91;
+    const leafL = 1.2 * rx;
+    for (const side of [-1, 1]) {
+      const p = this.addAppendage(this.headGroup, [side * 0.36 * rx, topY - 0.07, -0.05], [-0.1, side * 0.1, -side * leafA], {
+        stiffness: 130,
+        floppiness: 1.3,
+      });
+      this.leaf(
+        p,
+        { length: leafL, width: 0.26 * rx, cup: 0.14, curl: 0.03, taper: 0.3, flipU: side > 0 },
+        {
+          top: '#4aa63e',
+          bottom: '#3c9a36',
+          inner: '#2d8a2d',
+          vein: '#1d6a25',
+          leafInner: 0.55,
+          leafShift: -0.45,
+          veinAmount: 1,
+          veinRange: [0.05, 0.8],
+          veinOffset: 0.04,
+          veinBow: 0.16,
+          shade: '#b9c9b0',
+          rim: '#e6ffd0',
+        },
+        ink,
+      );
+    }
+    // one cream flower on a short pale stalk, nodding gently
+    const stalk = this.addAppendage(this.headGroup, [0, topY - 0.04, 0.0], [-0.06, 0, 0], { stiffness: 150, floppiness: 0.9, perkScale: 0.18 });
+    const stemGeo = new THREE.CapsuleGeometry(0.045 * rx, 0.62 * rx, 4, 10);
+    stemGeo.translate(0, 0.31 * rx, 0);
+    this.part(
+      stalk,
+      stemGeo,
+      this.toon({ top: '#dcf3c6', bottom: '#c6e9aa', yMax: 0.7 * rx, shade: '#d4e2ba', rim: 0.1, spec: 0.05 }),
+      [['#1f4a2e', 0.012]],
+      'stem',
+    );
+    const bloom = new THREE.Group();
+    bloom.position.set(0, 0.71 * rx + 0.04, 0.02);
+    bloom.rotation.x = -0.12;
+    stalk.add(bloom);
+    this.bloom(bloom, 0.49 * rx, '#fbf6d4', '#1f4a2e', '#f4d977', 0.016);
+    this.addFace(this.sproutFace(rx, chibiHeadY(spec)));
+    this.sparkles = createSparkleField({ count: 8, color: '#f4ffd0', radius: 0.75, height: [0.5, 1.6], size: 0.05 });
+    this.bodyGroup.add(this.sparkles.points);
+    this.height = topY + 1.2 * rx;
+    this.headTop.set(0, topY - 0.02, 0.06);
+  }
+
+  /** Owner ref 2 (measured): golden chibi, long leaf ears, daisy + pink/lilac/sky blooms, brown face. */
+  private buildBlossom() {
+    const spec: ChibiSpec = { rx: 0.52, ryTop: 0.84, ryBot: 0.76, neckY: 0.82, neckR: 0.68, hipR: 0.6, hipY: 0.42, baseY: 0.23 };
+    const rx = spec.rx;
+    const ink: [string, number][] = [['#cf8f09', 0.024]];
+    this.chibi(
+      spec,
+      { top: '#ffd43a', bottom: '#fdcc2c', shade: '#fbe9c4', rim: 0.28, rimColor: '#fff3b0', spec: 0.03, gloss: 0, emissive: '#261a00' },
+      ink,
+      { top: '#fdcc2c', bottom: '#fcc828', shade: '#fbe9c4', rim: 0.22, rimColor: '#fff3b0', spec: 0.02, emissive: '#261a00' },
+      { legX: 0.37, legR: [0.2, 0.18, 0.22], armR: 0.13, armLen: 0.24 },
+    );
+    const headY = chibiHeadY(spec);
+    const topY = chibiTopY(spec);
+    // long leaf ears flung out in a wide V, a crease line down the middle
+    for (const side of [-1, 1]) {
+      const p = this.addAppendage(this.headGroup, [side * 0.54 * rx, headY + 0.72 * rx, -0.1], [-0.12, side * 0.08, -side * 0.83], {
+        stiffness: 90,
+        damping: 7,
+        floppiness: 1.5,
+        perkScale: 0.3,
+      });
+      this.leaf(
+        p,
+        { length: 2.0 * rx, width: 0.36 * rx, cup: 0.1, curl: -0.02, taper: 0.25, flipU: side > 0 },
+        {
+          top: '#fbc624',
+          bottom: '#f8c322',
+          vein: '#cf8f09',
+          veinAmount: 0.95,
+          veinRange: [0.0, 0.74],
+          veinOffset: 0.12,
+          veinBow: 0.06,
+          shade: '#f6dc9c',
+          rim: '#fff3b0',
+          rimAmount: 0.2,
+          emissive: '#1c1300',
+        },
+        ink,
+      );
+    }
+    // flower crown: pink, lilac (in front) and sky-blue blooms fanned above a cream daisy
+    const crown = new THREE.Group();
+    crown.position.set(0, topY, 0);
+    this.headGroup.add(crown);
+    const stalkMat = this.toon({ top: '#e2a81e', bottom: '#d69a14', yMax: 1, shade: '#ead0a0', rim: 0.08, spec: 0.05 });
+    const back: [number, number, number, string, string, number, number][] = [
+      [-0.64, 1.12, 0.43, '#f38d9a', '#c65a6e', -0.08, 0.22],
+      [0.59, 1.07, 0.46, '#82d9f4', '#2a9fd0', -0.08, -0.18],
+      [0, 1.3, 0.45, '#a47bca', '#5d3a9a', -0.035, 0],
+    ];
+    for (const [x, y, r, petal, inkC, z, rot] of back) {
+      const pivot = this.addAppendage(crown, [x * 0.25 * rx, -0.04, z], [0, 0, 0], { stiffness: 150, floppiness: 0.8, perkScale: 0.12 });
+      const tip = new THREE.Vector3(x * 0.75 * rx, y * rx + 0.04, 0);
+      const len = tip.length();
+      const sg = new THREE.CylinderGeometry(0.02 * rx, 0.026 * rx, len, 8);
+      sg.translate(0, len / 2, 0);
+      const stalk = new THREE.Mesh(this.geo(sg), stalkMat);
+      stalk.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tip.clone().normalize());
+      pivot.add(stalk);
+      const b = new THREE.Group();
+      b.position.copy(tip);
+      b.rotation.x = -0.1;
+      pivot.add(b);
+      this.bloom(b, r * rx, petal, inkC, '#f4dc7a', 0.016, rot);
+    }
+    const daisy = this.addAppendage(crown, [0, -0.02, 0.1], [-0.18, 0, 0], { stiffness: 190, floppiness: 0.6, perkScale: 0.12 });
+    const dg = new THREE.Group();
+    dg.position.set(0, 0.4 * rx, 0);
+    daisy.add(dg);
+    this.bloom(dg, 0.49 * rx, '#fff6dc', '#c98c21', '#ffd63c', 0.018);
+    this.addFace({
+      y: headY + 0.065 * rx,
+      eyeX: 0.345 * rx,
+      eyeW: 0.14 * rx,
+      eyeH: 0.175 * rx,
+      eyeColor: '#76490e',
+      highlights: 0,
+      mouthY: headY - 0.087 * rx,
+      mouthW: 0.17 * rx,
+      smileDepth: 0.08 * rx,
+      mouthTube: 0.034 * rx,
+      mouthColor: '#76490e',
+      blushX: 0.56 * rx,
+      blushY: headY - 0.1 * rx,
+      blushW: 0.1 * rx,
+      blushH: 0.065 * rx,
+      blushColor: '#ff9e6e',
+      blushBase: 0,
+      arcTube: 0.028 * rx,
+    });
+    this.addAura('255,206,60', 3.0, headY, 0.42);
+    this.sparkles = createSparkleField({ count: 14, color: '#ffe07a', radius: 1.0, height: [0.3, 2.0], size: 0.085 });
+    this.bodyGroup.add(this.sparkles.points);
+    this.height = topY + 1.84 * rx;
+    this.headTop.set(0, topY, 0.1);
+  }
+
+  /** Owner ref 3 (measured): midnight-blue starry chibi, double ink, crystal crown, green leaves; the Sprout's face in white. */
+  private buildStarbloom() {
+    const spec: ChibiSpec = { rx: 0.54, ryTop: 0.85, ryBot: 0.7, neckY: 0.9, neckR: 0.68, hipR: 0.62, hipY: 0.45, baseY: 0.2 };
+    const rx = spec.rx;
+    const gold = '#c69713';
+    const ink: [string, number][] = [
+      ['#134939', 0.02],
+      [gold, 0.056],
+    ];
+    this.chibi(
+      spec,
+      {
+        top: '#26449a',
+        bottom: '#1f74a6',
+        shade: '#c4cbee',
+        rim: 0.3,
+        rimColor: '#8fd0ff',
+        spec: 0.04,
+        gloss: 1,
+        glossPos: [-0.6, 0.46],
+        glossSize: [0.17, 0.11],
+        glossAngle: -0.45,
+        pattern: 1,
+        patternStrength: 1.05,
+        emissive: '#030a1c',
+      },
+      ink,
+      { top: '#2068a2', bottom: '#1f78a9', shade: '#c4cbee', rim: 0.25, rimColor: '#8fd0ff', spec: 0.03, pattern: 1, patternStrength: 0.9, emissive: '#030a1c' },
+      { armR: 0.14, armLen: 0.24, legX: 0.4, legR: [0.22, 0.19, 0.24] },
+    );
+    const topY = chibiTopY(spec);
+    // crystal crown: magenta + aqua leaning out, the sapphire spire in the middle
+    const crystals: [number, number, number, number, string, string, string, number][] = [
+      [-0.42, 1.5, 0.27, 0.62, '#b93fc2', '#f08ef0', '#5a2378', -0.12],
+      [0.42, 1.5, 0.27, -0.62, '#1fb4d0', '#8ff4f2', '#1a5a8a', -0.12],
+      [0, 1.66, 0.38, 0, '#2c63d2', '#7cc0f8', '#163a7c', -0.06],
+    ];
+    for (const [x, h, r, tilt, bottom, top, inner, z] of crystals) {
+      const p = this.addAppendage(this.headGroup, [x * rx, topY - (x === 0 ? 0.26 : 0.2) * rx, z], [0, 0, tilt], {
+        stiffness: 240,
+        floppiness: 0.3,
+        perkScale: 0.06,
+      });
+      const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#9a9ad8', rim: 0.45, rimColor: '#e8fbff', spec: 0.8, flat: true, emissive: bottom, pattern: 1, patternStrength: 0.35 });
+      mat.uniforms.uEmissive.value.multiplyScalar(0.12);
+      this.part(p, crystalGeometry(h * rx, r * rx), mat, [[inner, 0.016], [gold, 0.05]], 'crystal');
+    }
+    // broad green leaves, nearly level, in front of the side crystals
+    for (const side of [-1, 1]) {
+      const p = this.addAppendage(this.headGroup, [side * 0.5 * rx, topY - 0.12 * rx, 0.06], [-0.04, side * 0.15, -side * 1.1], {
+        stiffness: 120,
         floppiness: 1.2,
       });
-      this.leaf(p, { length: 0.38, width: 0.135, cup: 0.45, curl: 0.06, taper: 0.4 }, leafColors, [['#2f5e2a', 0.018]]);
+      this.leaf(
+        p,
+        { length: 1.34 * rx, width: 0.24 * rx, cup: 0.18, curl: 0.04, taper: 0.35, flipU: side > 0 },
+        {
+          top: '#52a442',
+          bottom: '#479838',
+          vein: '#16493a',
+          veinAmount: 1,
+          veinRange: [0.0, 0.8],
+          veinOffset: 0.0,
+          veinBow: 0.25,
+          shade: '#b0c4a8',
+          rim: '#e0ffd0',
+        },
+        [
+          ['#134939', 0.016],
+          [gold, 0.05],
+        ],
+      );
     }
-    this.addFace({
-      y: 0.47,
-      eyeX: 0.155,
-      eyeW: 0.054,
-      eyeH: 0.064,
-      eyeColor: '#1d2a1b',
-      highlight: true,
-      mouthY: 0.375,
-      mouthW: 0.04,
-      mouthColor: '#1d2a1b',
-      blushX: 0.285,
-      blushY: 0.395,
-      blushW: 0.062,
-      blushColor: '#f59a9a',
-      blushBase: 0.85,
-      arcTube: 0.012,
-    });
-    this.sparkles = createSparkleField({ count: 10, color: '#f4ffd0', radius: 0.62, height: [0.6, 1.2], size: 0.05 });
+    // the Sprout's face, white so it reads on the night sky (no sparkle: white on white)
+    this.addFace(
+      this.sproutFace(rx, chibiHeadY(spec), {
+        eyeColor: '#ffffff',
+        highlights: 0,
+        mouthColor: '#ffffff',
+        openColor: '#2a1a4e',
+        mouthRim: '#ffffff',
+        blushColor: '#ff9fcf',
+      }),
+    );
+    this.sparkles = createSparkleField({ count: 22, color: '#cfefff', radius: 1.05, height: [0.4, 2.3], size: 0.075 });
     this.bodyGroup.add(this.sparkles.points);
-    this.headTop.set(0, 0.98, 0);
+    this.height = topY + 1.4 * rx;
+    this.headTop.set(0, topY - 0.04, 0.2);
   }
 
   /**
-   * Chibi body for the evolved forms (owner refs 2–4): a big round head, a
-   * soft neck pinch, a smaller belly, and two stubby feet with a gap.
+   * Owner ref 4 (measured silhouette): chibi body, rainbow arch, three gems, pale diamond, leaves, the Sprout's face.
+   * Made of clear crystal glass at the owner's request (D-039) instead of the sheet's honey gold: a clear centre,
+   * cool periwinkle edges, a prismatic fringe and a rainbow refracted inside, arching over the eyes.
    */
-  private chibiBody(scale = 1): BodyShape {
-    const P: [number, number][] = [
-      [0, 0],
-      [0.14, 0.012],
-      [0.25, 0.06],
-      [0.315, 0.15],
-      [0.33, 0.26],
-      [0.33, 0.34],
-      [0.345, 0.41],
-      [0.385, 0.48],
-      [0.445, 0.56],
-      [0.52, 0.68],
-      [0.548, 0.8],
-      [0.532, 0.93],
-      [0.465, 1.05],
-      [0.335, 1.15],
-      [0.17, 1.21],
-      [0, 1.23],
-    ];
-    return latheBody(P.map(([r, y]) => [r * scale, y * scale]));
-  }
-
-  private chibiLimbs(color: ToonGlossOptions, ink: [string, number][]) {
-    this.addArms(0.3, 1.36, 0.072, 0.1, color, ink);
-    this.addLegs(0.165, [0.14, 0.12, 0.15], 0.08, color, ink);
-  }
-
-  private buildBlossom() {
-    this.body = this.chibiBody();
-    this.height = 1.23 + 0.5;
-    const lemon = { top: '#fff07a', bottom: '#ffd640' };
-    const bodyMat = this.toon({
-      ...lemon,
-      yMax: 1.23,
-      shade: '#f8dc96',
-      rim: 0.45,
-      rimColor: '#fff8c8',
-      spec: 0.35,
-      gloss: 0.85,
-      glossPos: [-0.42, 0.52],
-      glossSize: [0.17, 0.09],
-      emissive: '#231a00',
-    });
-    const ink: [string, number][] = [['#c98a0c', 0.024]];
-    this.part(this.bodyGroup, this.body.geometry, bodyMat, ink, 'body');
-    this.chibiLimbs({ top: '#ffec70', bottom: '#ffd640', shade: '#f8dc96', rim: 0.3, rimColor: '#fff8c8' }, ink);
-    // long leaf ears
-    for (const side of [-1, 1]) {
-      const p = this.addAppendage(this.headGroup, [side * 0.24, 1.08, -0.04], [-0.08, side * 0.1, -side * 0.64], {
-        stiffness: 90,
-        damping: 7,
-        floppiness: 1.6,
-        perkScale: 0.35,
-      });
-      this.leaf(
-        p,
-        { length: 0.66, width: 0.18, cup: 0.3, curl: -0.08, taper: 0.55 },
-        { top: '#fff27e', bottom: '#ffdb48', inner: '#f8c436', vein: '#c98a0c', shade: '#f8dc96', rim: '#fff8c8' },
-        ink,
-      );
-    }
-    // flower crown — flat five-petal blooms like the reference
-    const flowers: [string, string, string, number, [number, number, number], [number, number, number]][] = [
-      ['#f48aa0', '#ffd84a', '#c8566e', 0.21, [-0.23, 1.31, -0.05], [-0.2, 0, 0.42]],
-      ['#a983e0', '#ffd84a', '#6b49a8', 0.22, [0, 1.43, -0.09], [-0.25, 0, 0]],
-      ['#7fd6f2', '#ffd84a', '#2e9cc8', 0.21, [0.23, 1.31, -0.05], [-0.2, 0, -0.42]],
-      ['#fff6dc', '#ffd23a', '#c9a24a', 0.23, [0, 1.27, 0.15], [-0.36, 0, 0]],
-    ];
-    for (const [petal, center, inkColor, r, pos, rot] of flowers) {
-      const p = this.addAppendage(this.headGroup, pos, rot, { stiffness: 170, floppiness: 0.6, perkScale: 0.15 });
-      const mat = this.toon({ top: '#ffffff', yMax: 1, shade: '#d8c6d4', rim: 0.25, spec: 0.3, vertexColors: true, emissive: '#100808' });
-      this.part(p, flowerGeometry(r, petal, center), mat, [[inkColor, 0.014]], 'flower');
-    }
-    this.addFace({
-      y: 0.8,
-      eyeX: 0.16,
-      eyeW: 0.048,
-      eyeH: 0.074,
-      eyeColor: '#5a3509',
-      highlight: true,
-      mouthY: 0.685,
-      mouthW: 0.042,
-      mouthColor: '#5a3509',
-      blushX: 0.3,
-      blushY: 0.7,
-      blushW: 0.06,
-      blushColor: '#ff9a7a',
-      blushBase: 0.4,
-      arcTube: 0.012,
-    });
-    this.sparkles = createSparkleField({ count: 16, color: '#fff0a0', radius: 0.85, height: [0.3, 1.7], size: 0.07 });
-    this.bodyGroup.add(this.sparkles.points);
-    this.headTop.set(0, 1.3, 0.02);
-  }
-
-  private buildStarbloom() {
-    this.body = this.chibiBody(1.02);
-    this.height = 1.25 + 0.8;
-    const bodyMat = this.toon({
-      top: '#2a3c96',
-      bottom: '#2d8bc2',
-      yMax: 1.25,
-      shade: '#7d86c8',
-      rim: 0.6,
-      rimColor: '#8fd8ff',
-      spec: 0.45,
-      gloss: 0.9,
-      glossPos: [-0.42, 0.52],
-      glossSize: [0.16, 0.09],
-      pattern: 1,
-      patternStrength: 1.15,
-      emissive: '#030818',
-    });
-    const ink: [string, number][] = [
-      ['#14402f', 0.018],
-      ['#d9a426', 0.05],
-    ];
-    this.part(this.bodyGroup, this.body.geometry, bodyMat, ink, 'body');
-    this.chibiLimbs({ top: '#2c6fb0', bottom: '#2d8bc2', shade: '#7d86c8', rim: 0.5, rimColor: '#8fd8ff', pattern: 1 }, ink);
-    for (const side of [-1, 1]) {
-      const p = this.addAppendage(this.headGroup, [side * 0.38, 1.06, -0.02], [-0.05, side * 0.2, -side * 1.1], {
-        stiffness: 120,
-        floppiness: 1.2,
-      });
-      this.leaf(
-        p,
-        { length: 0.46, width: 0.19, cup: 0.35, curl: 0.05, taper: 0.45 },
-        { top: '#6cc05a', bottom: '#4fa84a', inner: '#3e9440', vein: '#256b2c' },
-        ink,
-      );
-    }
-    // crystal crown — tall central spire like the reference
-    const crystals: [string, string, number, [number, number, number], number][] = [
-      ['#b347d6', '#f0a0f6', 0.54, [-0.2, 1.1, -0.02], 0.36],
-      ['#2c5ad6', '#88bcff', 0.82, [0, 1.13, -0.04], 0],
-      ['#1fb2d6', '#a6f5f8', 0.54, [0.2, 1.1, -0.02], -0.36],
-    ];
-    for (const [bottom, top, h, pos, rz] of crystals) {
-      const p = this.addAppendage(this.headGroup, pos, [0, 0, rz], { stiffness: 240, floppiness: 0.3, perkScale: 0.06 });
-      const mat = this.toon({ top, bottom, yMax: h, shade: '#8a8ad0', rim: 0.55, rimColor: '#e8fbff', spec: 0.9, flat: true, emissive: bottom });
-      mat.uniforms.uEmissive.value.multiplyScalar(0.18);
-      this.part(p, crystalGeometry(h, h * 0.2), mat, ink, 'crystal');
-    }
-    this.addFace({
-      y: 0.81,
-      eyeX: 0.165,
-      eyeW: 0.052,
-      eyeH: 0.074,
-      eyeColor: '#e8fbff',
-      eyeGlow: true,
-      iris: '#1a2766',
-      highlight: true,
-      mouthY: 0.69,
-      mouthW: 0.042,
-      mouthColor: '#c9f0ff',
-      blushX: 0.31,
-      blushY: 0.71,
-      blushW: 0.06,
-      blushColor: '#f59ac8',
-      blushBase: 0.45,
-      arcTube: 0.012,
-    });
-    this.sparkles = createSparkleField({ count: 26, color: '#cfefff', radius: 0.95, height: [0.4, 2.0], size: 0.075 });
-    this.bodyGroup.add(this.sparkles.points);
-    this.headTop.set(0, 1.2, 0.24);
-  }
-
   private buildPrism() {
-    this.body = this.chibiBody(1.04);
-    this.height = 1.28 + 0.95;
-    const bodyMat = this.toon({
-      top: '#ffde66',
-      bottom: '#f6b432',
-      yMax: 1.28,
-      shade: '#e8b070',
-      rim: 0.55,
-      rimColor: '#fff1c2',
-      spec: 0.5,
-      gloss: 0.95,
-      glossPos: [-0.42, 0.52],
-      glossSize: [0.16, 0.09],
-      pattern: 2,
-      patternStrength: 0.9,
-      emissive: '#201000',
-    });
-    const ink: [string, number][] = [['#7a4a1a', 0.026]];
-    this.part(this.bodyGroup, this.body.geometry, bodyMat, ink, 'body');
-    this.chibiLimbs({ top: '#ffd856', bottom: '#f6b432', shade: '#e8b070', rim: 0.45, rimColor: '#fff1c2' }, ink);
-    for (const side of [-1, 1]) {
-      const p = this.addAppendage(this.headGroup, [side * 0.4, 1.08, -0.04], [-0.05, side * 0.2, -side * 1.06], {
-        stiffness: 120,
-        floppiness: 1.2,
-      });
-      this.leaf(
-        p,
-        { length: 0.5, width: 0.21, cup: 0.35, curl: 0.05, taper: 0.45 },
-        { top: '#6fd0b0', bottom: '#2f9a7a', inner: '#2a8a86', vein: '#1d5e58', rim: '#e8fff6', emissive: '#02100c' },
-        ink,
-      );
-    }
-    // large translucent diamond halo behind the crystals (reference 4)
-    const haloMat = this.toon({
-      top: '#fbffe8',
-      bottom: '#e8f4cc',
-      yMin: -0.6,
-      yMax: 0.6,
-      shade: '#eef0dc',
-      rim: 1.0,
+    const spec: ChibiSpec = { rx: 0.56, ryTop: 0.82, ryBot: 0.745, neckY: 0.92, neckR: 0.66, hipR: 0.63, hipY: 0.47, baseY: 0.27 };
+    const rx = spec.rx;
+    const headY = chibiHeadY(spec);
+    const topY = chibiTopY(spec);
+    const brown = '#4f5f9e'; // cool periwinkle ink for the crystal form
+    const ink: [string, number][] = [[brown, 0.022]];
+    const glass = {
+      top: '#ffffff',
+      bottom: '#d9e4fb',
+      shade: '#dfe6f6',
+      bandColor: '#8199e0',
+      rim: 0.5,
       rimColor: '#ffffff',
       spec: 0.6,
+      pattern: 5 as const,
+      opacity: 0.76,
+      transparent: true,
+      emissive: '#080a14',
+    };
+    this.chibi(
+      spec,
+      {
+        ...glass,
+        gloss: 1,
+        glossPos: [-0.56, 0.55],
+        glossSize: [0.18, 0.1],
+        glossAngle: -0.5,
+        rainbow: [0, headY - 0.28 * rx, 0.78 * rx, 0.09 * rx],
+      },
+      ink,
+      { ...glass, rainbow: [0, -9, 0.01, 0.001] },
+      { armR: 0.15, armLen: 0.26, legX: 0.45, legR: [0.2, 0.2, 0.24] },
+    );
+    // big pale diamond floating behind the gems
+    const haloGeo = new THREE.OctahedronGeometry(1, 0);
+    haloGeo.scale(0.72 * rx, 0.77 * rx, 0.1 * rx);
+    const haloMat = this.toon({
+      top: '#ffffff',
+      bottom: '#eef3ff',
+      yMin: -0.77 * rx,
+      yMax: 0.77 * rx,
+      shade: '#e6ecfa',
+      rim: 0.85,
+      rimColor: '#ffffff',
+      spec: 0.9,
       flat: true,
-      opacity: 0.55,
+      opacity: 0.62,
       transparent: true,
       depthWrite: false,
-      emissive: '#3a3a28',
+      emissive: '#3a3c48',
     });
-    const halo = new THREE.Mesh(this.geo(haloGeometry(0.8)), haloMat);
-    halo.position.set(0, 1.62, -0.32);
+    const halo = new THREE.Mesh(this.geo(haloGeo), haloMat);
+    this.haloY = topY + 0.87 * rx;
+    halo.position.set(0, this.haloY, -0.3);
     halo.renderOrder = -1;
     this.headGroup.add(halo);
     this.halo = halo;
-    const crystals: [string, string, number, [number, number, number], number][] = [
-      ['#f29a2a', '#ffd982', 0.5, [-0.21, 1.11, 0.0], 0.42],
-      ['#ee86ab', '#cfa8f4', 0.76, [0, 1.15, -0.02], 0],
-      ['#8c9cea', '#c4e2f8', 0.52, [0.21, 1.11, 0.0], -0.42],
-    ];
-    for (const [bottom, top, h, pos, rz] of crystals) {
-      const p = this.addAppendage(this.headGroup, pos, [0, 0, rz], { stiffness: 240, floppiness: 0.3, perkScale: 0.06 });
-      const mat = this.toon({ top, bottom, yMax: h, shade: '#d0a8a0', rim: 0.6, rimColor: '#fffdf0', spec: 1, flat: true, emissive: top });
-      mat.uniforms.uEmissive.value.multiplyScalar(0.12);
-      this.part(p, crystalGeometry(h, h * 0.28), mat, ink, 'crystal');
+    // broad teal leaves fanning out behind the gems, glittering
+    for (const side of [-1, 1]) {
+      const p = this.addAppendage(this.headGroup, [side * 0.6 * rx, topY - 0.14 * rx, -0.14], [0.04, side * 0.1, -side * 0.85], {
+        stiffness: 120,
+        floppiness: 1.2,
+      });
+      this.leaf(
+        p,
+        { length: 1.28 * rx, width: 0.34 * rx, cup: 0.16, curl: 0.04, taper: 0.2, flipU: side > 0 },
+        {
+          // icy aqua crystal leaves to match the glass body
+          top: '#bdeee2',
+          bottom: '#94d8cc',
+          inner: '#6cbcc2',
+          leafInner: 0.6,
+          leafShift: -0.4,
+          vein: '#ffffff',
+          veinAmount: 0.45,
+          veinRange: [0.05, 0.85],
+          veinOffset: 0.05,
+          veinBow: 0.05,
+          sparkle: 0.5,
+          shade: '#c4d6dc',
+          rim: '#ffffff',
+          rimAmount: 0.35,
+          emissive: '#04100e',
+        },
+        [['#3f7f8a', 0.02]],
+      );
     }
-    this.addFace({
-      y: 0.83,
-      eyeX: 0.17,
-      eyeW: 0.052,
-      eyeH: 0.074,
-      eyeColor: '#4a2a12',
-      highlight: true,
-      mouthY: 0.71,
-      mouthW: 0.044,
-      mouthColor: '#4a2a12',
-      blushX: 0.32,
-      blushY: 0.73,
-      blushW: 0.062,
-      blushColor: '#f7a1a8',
-      blushBase: 0.6,
-      arcTube: 0.012,
-    });
-    this.sparkles = createSparkleField({ count: 34, color: '#fff6d8', radius: 1.0, height: [0.3, 2.2], size: 0.08, rainbow: true });
+    // three faceted gems sitting in the crown: amber, rose-lilac (centre), periwinkle
+    const gems: [number, number, number, number, number, string, string][] = [
+      [-0.65, 0.3, 0.95, 0.27, 0.2, '#f2a63c', '#ffdc84'],
+      [0.64, 0.33, 0.95, 0.27, -0.2, '#8f9fe0', '#c6def6'],
+      [0, 0.54, 1.19, 0.38, 0, '#c290d2', '#f8b4a8'],
+    ];
+    for (const [x, yc, h, r, tilt, bottom, top] of gems) {
+      const p = this.addAppendage(this.headGroup, [x * rx, topY + (yc - h / 2) * rx, x === 0 ? 0.02 : -0.03], [0, 0, tilt], {
+        stiffness: 240,
+        floppiness: 0.3,
+        perkScale: 0.06,
+      });
+      const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#d8b8b0', rim: 0.5, rimColor: '#fffdf0', spec: 1, flat: true, emissive: top });
+      mat.uniforms.uEmissive.value.multiplyScalar(0.1);
+      this.part(p, gemGeometry(h * rx, r * rx, 0.27, 0.2), mat, [[brown, 0.018]], 'gem');
+    }
+    this.addFace(this.sproutFace(rx, headY));
+    this.sparkles = createSparkleField({ count: 30, color: '#fff6d8', radius: 1.05, height: [0.3, 2.3], size: 0.08, rainbow: true });
     this.bodyGroup.add(this.sparkles.points);
-    this.headTop.set(0, 1.22, 0.26);
+    this.height = this.haloY + 0.77 * rx;
+    this.headTop.set(0, topY - 0.04, 0.22);
   }
 
   // ---------------------------------------------------------------- accessories
@@ -1246,7 +1533,11 @@ export class PetRig {
     this.squashGroup.scale.set(sx * p.sx, p.sy, sx * p.sx);
     this.bodyGroup.rotation.set(p.tiltX - this.look.y * 0.08, 0, p.tiltZ);
     this.yawGroup.rotation.y = p.yaw + this.look.x * 0.28;
-    this.faceGroup.position.set(this.look.x * 0.025, this.look.y * 0.02, 0);
+    // The face follows the gaze by turning around the head's axis (decals stay on the curved skin);
+    // sliding it sideways pushed blush and eye arcs into the head at three-quarter angles.
+    this.faceGroup.rotation.set(-this.look.y * 0.04, this.look.x * 0.055, 0);
+    this.facePivot.set(0, this.facePivotY, 0).applyEuler(this.faceGroup.rotation);
+    this.faceGroup.position.set(-this.facePivot.x, this.facePivotY - this.facePivot.y, -this.facePivot.z);
     this.headGroup.rotation.z = -this.look.x * 0.03;
 
     if (this.armL && this.armR) {
@@ -1273,7 +1564,9 @@ export class PetRig {
     const m = this.mouthBy[p.mouth];
     if (m && (p.mouth === 'o' || p.mouth === 'open')) m.scale.setScalar(p.mouthScale);
     for (const b of this.blushMeshes) {
-      (b.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.65 * clamp01(p.blush);
+      const op = 0.85 * clamp01(p.blush);
+      (b.material as THREE.MeshBasicMaterial).opacity = op;
+      b.visible = op > 0.01;
     }
 
     // Glow + flash
@@ -1321,7 +1614,7 @@ export class PetRig {
     if (this.halo) {
       this.halo.rotation.y = Math.sin(t * 0.55) * 0.32;
       this.halo.rotation.z = Math.sin(t * 0.4) * 0.05;
-      this.halo.position.y = 1.62 + 0.035 * Math.sin(t * 1.4);
+      this.halo.position.y = this.haloY + 0.035 * Math.sin(t * 1.4);
       const pulse = 1 + 0.03 * Math.sin(t * 2.1);
       this.halo.scale.setScalar(pulse);
     }
@@ -1330,7 +1623,7 @@ export class PetRig {
     // Contact shadow follows the hop
     const lift = p.hop + p.float;
     const ss = Math.max(0.45, 1 - lift * 0.9);
-    const base = 0.62 + this.height * 0.5;
+    const base = 0.25 + this.footprint;
     this.shadow.scale.set(base * ss, base * 0.82 * ss, 1);
     this.shadow.position.x = p.offsetX;
     (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.25, 1 - lift * 1.2);

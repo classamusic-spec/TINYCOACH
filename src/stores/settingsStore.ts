@@ -25,6 +25,8 @@ export interface NotificationPrefs {
   quietStart: string; // HH:MM
   quietEnd: string;
   maxPerDay: number;
+  /** Preferred moment for the daily nudge (HH:MM). Optional for older saved settings. */
+  reminderTime?: string;
 }
 
 export interface SettingsState {
@@ -70,6 +72,7 @@ const defaults = () => ({
     quietStart: '21:30',
     quietEnd: '08:00',
     maxPerDay: 3,
+    reminderTime: '09:00',
   },
   timeZone: detectTimeZone(),
   dayStartHour: 0,

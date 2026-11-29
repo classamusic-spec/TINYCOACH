@@ -56,8 +56,10 @@ export function ParentMenu({ onClose }: { onClose: () => void }) {
             variant={reached ? 'primary' : 'secondary'}
             icon={<Home size={20} />}
             onClick={() => {
-              endSession();
+              // Leave first: ending the session while still on a game route let RequireSession's redirect
+              // to the locked start screen win over the trip to the parent area.
               navigate('/parent', { replace: true, state: { fromChild: true } });
+              window.setTimeout(endSession, 0);
             }}
             block
           >

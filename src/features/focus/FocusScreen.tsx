@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
@@ -43,6 +43,33 @@ export default function FocusScreen() {
   const ambient = useSettings((s) => s.sound.ambient);
   const setSound = useSettings((s) => s.setSound);
   const worldReady = useStage((s) => s.ready);
+  // Tell the camera where the open sky is (above the panel on phones, left of it on desktop), so the
+  // companion stays clear of the card at any text size.
+  const panelRef = useRef<HTMLElement>(null);
+  const setBand = useStage((s) => s.setBand);
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const publish = () => {
+      const r = el.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      setBand(
+        vw >= 1024
+          ? { top: 0.08, bottom: 0.94, left: 0.02, right: Math.max(0.4, r.left / vw) }
+          : { top: Math.min(0.3, 76 / vh), bottom: Math.max(0.3, r.top / vh), left: 0, right: 1 },
+      );
+    };
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    window.addEventListener('resize', publish);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', publish);
+      setBand(null);
+    };
+  }, [setBand]);
 
   // Wall-clock tick: cheap, and correct after tab switches.
   useEffect(() => {
@@ -116,6 +143,7 @@ export default function FocusScreen() {
 
       <div className="safe-px pb-[calc(var(--safe-bottom)+16px)] lg:pointer-events-none lg:fixed lg:inset-y-0 lg:right-0 lg:flex lg:items-center lg:pr-[max(48px,var(--safe-right))] lg:pb-0">
         <motion.section
+          ref={panelRef}
           layout
           className="glass mx-auto w-full max-w-md rounded-[2rem] p-5 sm:p-6 lg:pointer-events-auto lg:w-[400px]"
           transition={{ type: 'spring', stiffness: 220, damping: 28 }}
@@ -262,7 +290,7 @@ function Setup({ initialMinutes, initialTask }: { initialMinutes?: number | unde
         ))}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <div
           className={clsx(
             'flex items-center rounded-full bg-surface/70 ring-1 ring-line',
@@ -282,7 +310,7 @@ function Setup({ initialMinutes, initialTask }: { initialMinutes?: number | unde
           >
             −
           </IconButton>
-          <span className="w-14 text-center font-display font-semibold text-ink tabular">{minutes} min</span>
+          <span className="min-w-14 px-1 text-center font-display font-semibold whitespace-nowrap text-ink tabular">{minutes} min</span>
           <IconButton
             label="One minute more"
             tone="plain"
@@ -304,7 +332,7 @@ function Setup({ initialMinutes, initialTask }: { initialMinutes?: number | unde
             setPrefs({ offerBreak: !offerBreak });
           }}
           className={clsx(
-            'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition',
+            'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold whitespace-nowrap transition',
             offerBreak ? 'bg-[#e4f5d2] text-[#2f6a2a] dark:bg-[#2b4630] dark:text-lime' : 'bg-surface/70 text-ink-soft ring-1 ring-line',
           )}
         >

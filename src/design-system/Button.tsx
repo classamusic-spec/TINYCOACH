@@ -31,7 +31,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'min-h-10 px-4 text-sm gap-1.5',
+  sm: 'min-h-11 px-4 text-sm gap-1.5', // ≥44px adult touch target
   md: 'min-h-12 px-5 text-base gap-2',
   lg: 'min-h-14 px-7 text-lg gap-2.5',
   xl: 'min-h-16 px-8 text-xl gap-3',

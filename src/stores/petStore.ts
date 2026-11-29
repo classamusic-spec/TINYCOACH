@@ -8,6 +8,8 @@ export interface PetState {
   lastCare: Partial<Record<CareAction, number>>;
   careCount: number;
   asleep: boolean;
+  /** Last time the companion was woken (tap, "Wake", care) — it stays up for a while after. */
+  wokeAt: number;
   /** Owned + equipped cosmetics (catalog in features/garden/catalog.ts). */
   owned: string[];
   equippedHat: string | null;
@@ -29,6 +31,7 @@ const defaults = () => ({
   lastCare: {} as Partial<Record<CareAction, number>>,
   careCount: 0,
   asleep: false,
+  wokeAt: 0,
   owned: ['env-meadow', 'decor-lanterns'],
   equippedHat: null as string | null,
   environment: 'env-meadow',
@@ -55,7 +58,7 @@ export const usePet = create<PetState>()(
         const s = get();
         return Math.max(JOY_FLOOR, decayedJoy(s.joy, s.joyUpdatedAt, now));
       },
-      setAsleep: (asleep) => set({ asleep }),
+      setAsleep: (asleep) => set(asleep ? { asleep } : { asleep, wokeAt: Date.now() }),
       grant: (itemId) => set((s) => (s.owned.includes(itemId) ? s : { owned: [...s.owned, itemId] })),
       equipHat: (itemId) => set({ equippedHat: itemId }),
       setEnvironment: (envId) => set({ environment: envId }),

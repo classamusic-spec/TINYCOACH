@@ -233,7 +233,8 @@ export function buildFlowers(max = 220): FlowerField {
   };
 }
 
-function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7): THREE.BufferGeometry {
+/** Lumpy vertex-coloured canopy (light on top, dark below), shared by trees, bushes and the realms. */
+export function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7): THREE.BufferGeometry {
   const rand = seededRandom(seed);
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < lumps; i += 1) {

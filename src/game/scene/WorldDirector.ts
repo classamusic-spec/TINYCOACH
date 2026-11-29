@@ -22,6 +22,7 @@ import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
 import { TREE_A, TREE_B } from '@/game/world/layout';
 import { VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
+import { buildRealms, type Realm } from '@/game/world/realms';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
 
@@ -38,6 +39,8 @@ export interface DirectorInput {
   cinematic: null | { kind: 'evolve' | 'hatch'; from: number; to: number; startedAt: number };
   hatchProgress: number;
   band?: { top: number; bottom: number; left: number; right: number } | null;
+  /** Onboarding-only framing hint (see stageStore.CameraHint). */
+  cameraHint?: 'wide' | 'medium' | 'close' | null;
 }
 
 export type DirectorEvent =
@@ -45,7 +48,11 @@ export type DirectorEvent =
   | { type: 'cinematic-phase'; phase: 'swap' | 'reveal' }
   | { type: 'woke' };
 
-const STAGE_SCALE = [0.95, 0.92, 0.86, 0.84, 0.82];
+const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
+/** The companion is lit like the owner's sticker art (key light from the upper left, in view space). */
+const PET_STUDIO_LIGHT = new THREE.Vector3(-0.5, 0.72, 0.48).normalize();
+const PET_WHITE = new THREE.Color(1, 1, 1);
+const PET_AMBIENT_NEUTRAL = new THREE.Color('#eef0f6');
 
 const MAGIC = {
   top: new THREE.Color('#1d1a46'),
@@ -84,6 +91,10 @@ export class WorldDirector {
   private cottageWindow: THREE.MeshStandardMaterial;
   private rocks: ReturnType<typeof buildIsland>['rocks'];
   private envGroups: Record<string, THREE.Group> = {};
+  /** The meadow's two trees (realms swap them for their own pieces). */
+  private meadowTrees = new THREE.Group();
+  private realms: Record<string, Realm> = {};
+  private activeRealm: Realm | null = null;
   private glowShrooms: THREE.MeshStandardMaterial[] = [];
   batchStats = { before: 0, after: 0 };
   private cottage!: THREE.Group;
@@ -107,8 +118,9 @@ export class WorldDirector {
   private focus = new THREE.Vector2(0.5, 0.36);
   private cine = { active: false, kind: 'evolve' as 'evolve' | 'hatch', t: 0, swapped: false, revealed: false, from: 0, to: 0, startedAt: 0 };
   private lastHatch = 0;
-  private wokeUntil = 0;
   private orbit = false;
+  /** Studio orbit controls (set by WorldCanvas) so framing can re-aim them per evolution. */
+  controls: { target: THREE.Vector3; update: () => void } | null = null;
   private tmp = new THREE.Vector3();
 
   constructor(private camera: THREE.PerspectiveCamera, stage: number) {
@@ -139,7 +151,9 @@ export class WorldDirector {
     treeA.position.set(TREE_A.x, groundHeight(TREE_A.x, TREE_A.z), TREE_A.z);
     const treeB = buildTree('blossom', 9, 0.95);
     treeB.position.set(TREE_B.x, groundHeight(TREE_B.x, TREE_B.z), TREE_B.z);
-    this.root.add(treeA, treeB);
+    this.meadowTrees.add(treeA, treeB);
+    this.meadowTrees.userData.dynamic = true; // batched separately so realms can hide it
+    this.root.add(this.meadowTrees);
     const bushes: [number, number, string, string][] = [
       [-2.7, 0.6, '#5fae4e', '#ffffff'],
       [2.75, 1.25, '#64b552', '#ffd0e0'],
@@ -222,17 +236,25 @@ export class WorldDirector {
     const greenhouse = new THREE.Group();
     greenhouse.add(buildGreenhouse(), buildPuddles());
     this.envGroups['env-greenhouse'] = greenhouse;
+    // Evolution realms (Blossom, Starbloom, Prism): each a whole place of its own.
+    const realmGlow: THREE.Material[] = [];
+    for (const r of buildRealms()) {
+      this.realms[r.id] = r;
+      this.envGroups[r.id] = r.group;
+      realmGlow.push(...r.glowMats);
+    }
     for (const g of Object.values(this.envGroups)) {
       g.visible = false;
       this.root.add(g);
     }
 
     // Static batching: one draw per material look for all non-moving scenery.
-    const dynamicMats = new Set<THREE.Material>([...this.lanterns.map((l) => l.pane), this.cottageWindow, ...this.glowShrooms]);
+    const dynamicMats = new Set<THREE.Material>([...this.lanterns.map((l) => l.pane), this.cottageWindow, ...this.glowShrooms, ...realmGlow]);
     for (const g of Object.values(this.envGroups)) g.userData.dynamic = true;
     this.batchStats = batchStatic(this.root, dynamicMats);
     for (const g of Object.values(this.envGroups)) batchStatic(g, dynamicMats);
     batchStatic(this.cottage, dynamicMats);
+    batchStatic(this.meadowTrees, dynamicMats);
 
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
@@ -321,6 +343,11 @@ export class WorldDirector {
     camera.far = 200;
   }
 
+  /** Forget the studio framing so the next studio frame re-places camera + orbit target. */
+  refitStudio() {
+    this.studioStage = -1;
+  }
+
   setOrbit(v: boolean) {
     this.orbit = v;
   }
@@ -364,13 +391,11 @@ export class WorldDirector {
 
   play(action: PetAction): void {
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
-      this.wokeUntil = this.time + 20 * 60;
       this.pet.setBase('idle');
       this.pet.play('wake');
       this.onEvent?.({ type: 'woke' });
       return;
     }
-    if (action === 'wake') this.wokeUntil = this.time + 20 * 60;
     this.pet.play(action);
   }
 
@@ -407,9 +432,14 @@ export class WorldDirector {
     if (input.environment !== this.currentEnv) {
       this.currentEnv = input.environment;
       for (const [id, g] of Object.entries(this.envGroups)) g.visible = id === input.environment;
+      const realm = this.realms[input.environment] ?? null;
+      this.activeRealm = realm;
+      this.meadowTrees.visible = !realm;
+      this.atmosphere.setIslets(!realm);
+      this.sky.uniforms.uAurora.value = input.environment === 'env-starbloom' ? 1 : 0;
       this.atmosphere.setRain(input.environment === 'env-greenhouse');
-      this.cottage.visible = input.environment !== 'env-greenhouse';
-      this.atmosphere.setSmoke(input.environment !== 'env-greenhouse');
+      this.cottage.visible = input.environment !== 'env-greenhouse' && !realm?.hideCottage;
+      this.atmosphere.setSmoke(this.cottage.visible);
       this.atmosphere.setFireflyBoost(input.environment === 'env-moonlight' || input.environment === 'env-woodland' ? 0.4 : 0);
       WIND.value = input.environment === 'env-greenhouse' ? 1.6 : 1;
     }
@@ -423,10 +453,11 @@ export class WorldDirector {
     const pal = paletteAt(this.hourSmoothed, input.environment, this.palette);
     const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.revealed ? 0.4 : 1) : 0;
     this.applyPalette(pal, dim);
+    this.activeRealm?.update(t, pal.night);
 
-    // ---- sleep logic: nighttime naps unless recently woken; explicit tuck-ins always sleep.
-    const nightNap = pal.night > 0.7 && t > this.wokeUntil;
-    const shouldSleep = !this.cine.active && input.view !== 'focus' && (input.asleep || nightNap) && this.pet.stage > 0;
+    // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
+    // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree.
+    const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && this.pet.stage > 0;
     const base = this.pet.getBase();
     if (input.view === 'focus') {
       if (base !== 'focus') this.pet.setBase('focus');
@@ -517,9 +548,10 @@ export class WorldDirector {
     CLOUD_UNIFORMS.uCloudShade.value.copy(p.cloudShade).multiplyScalar(1 - dim * 0.5);
     this.atmosphere.setNight(p.night);
     // Pet toon lighting follows the same key light, in view space.
-    PET_GLOBALS.uLightDirV.value.copy(dir).transformDirection(this.camera.matrixWorldInverse);
-    PET_GLOBALS.uLightColor.value.copy(p.petLight).multiplyScalar(1 - dim * 0.15);
-    PET_GLOBALS.uAmbient.value.copy(p.petAmbient);
+    PET_GLOBALS.uLightDirV.value.copy(dir).transformDirection(this.camera.matrixWorldInverse).lerp(PET_STUDIO_LIGHT, 0.75).normalize();
+    // Character light: the companion keeps its sticker colours (owner refs) and only takes a tint of the hour.
+    PET_GLOBALS.uLightColor.value.copy(p.petLight).lerp(PET_WHITE, 0.45).multiplyScalar(1 - dim * 0.15);
+    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45);
     PET_GLOBALS.uNight.value = p.night;
     // Practical lights
     const lit = THREE.MathUtils.smoothstep(p.night, 0.15, 0.7);
@@ -696,9 +728,17 @@ export class WorldDirector {
       if (this.lastView !== 'studio' || this.studioStage !== this.pet.stage) {
         this.studioStage = this.pet.stage;
         const fit = portrait ? Math.min(2.0, Math.pow(0.95 / Math.max(0.35, input.aspect), 0.62)) : 1;
-        const growS = 1 + Math.max(0, this.pet.stage - 1) * 0.12;
-        this.camera.position.set(...shot.target).add(new THREE.Vector3(...shot.offset).multiplyScalar(fit * growS));
+        // Fit the whole silhouette (crowns included) into about half the view height.
+        const h = Math.max(0.9, this.pet.height * this.stageScale());
+        const ty = h * 0.5;
+        const dist = (h / (2 * 0.5 * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)))) * fit;
+        const dir = new THREE.Vector3(...shot.offset).normalize();
+        this.camera.position.set(0, ty, 0).addScaledVector(dir, dist);
         this.camera.fov = shot.fov;
+        if (this.controls) {
+          this.controls.target.set(0, ty, 0);
+          this.controls.update();
+        }
       }
       this.lastView = 'studio';
       this.focus.lerp(new THREE.Vector2(0.5, portrait ? 0.4 : 0.36), 1 - Math.exp(-dt * 3));
@@ -713,14 +753,14 @@ export class WorldDirector {
     const offset = new THREE.Vector3(...shot.offset).multiplyScalar(fit);
     if (input.view === 'home' || input.view === 'studio' || input.view === 'focus') {
       // Bigger evolved forms get a touch more room.
-      const grow = 1 + (this.pet.stage - 1) * 0.06;
+      const grow = 1 + Math.max(0, this.pet.stage - 1) * 0.045;
       offset.multiplyScalar(grow);
       target.y *= grow;
     }
     // Focus point on screen (UI-aware): portrait keeps the pet above the sheet; wide screens leave room for the side panel.
     let fx = 0.5;
     let fy = 0.5;
-    if (input.view === 'home' && input.band) {
+    if ((input.view === 'home' || input.view === 'focus') && input.band) {
       // Fit the companion inside the free band the UI leaves (between HUD and sheet/panel).
       const b = input.band;
       fx = (b.left + b.right) / 2;
@@ -735,7 +775,16 @@ export class WorldDirector {
       fy = portrait ? 0.37 : 0.52;
       if (portrait) offset.multiplyScalar(1.1);
     } else if (input.view === 'onboarding') {
-      fy = portrait ? 0.34 : 0.34;
+      // Per-step hint from the onboarding flow. Desktop docks the card on the right, so the seed sits left of centre.
+      const hint = input.cameraHint ?? 'medium';
+      fx = portrait ? 0.5 : 0.36;
+      fy = portrait ? (hint === 'wide' ? 0.2 : hint === 'close' ? 0.26 : 0.31) : hint === 'wide' ? 0.42 : 0.45;
+      if (hint === 'wide') {
+        offset.multiplyScalar(portrait ? 2.1 : 1.8);
+        target.y += 0.15;
+      } else if (hint === 'close') {
+        offset.multiplyScalar(0.84);
+      }
     } else if (input.view === 'focus') {
       fy = portrait ? 0.33 : 0.42;
     } else if (input.view === 'garden') {
@@ -751,12 +800,20 @@ export class WorldDirector {
       target.lerp(new THREE.Vector3(0, h * 0.55, 0), ease);
       const orbitA = this.cine.t * 0.12;
       const close = new THREE.Vector3(Math.sin(orbitA) * 0.8, 0.45, 2.9 + h * 1.05).multiplyScalar(fit);
-      offset.lerp(close, ease);
       const revealLift = this.cine.revealed ? 1 : 0;
-      const hatch = this.cine.kind === 'hatch';
-      // Hatch reveals use a bottom-centered card everywhere; evolution reveals dock right on wide screens.
-      fy = THREE.MathUtils.lerp(fy, portrait ? 0.36 - revealLift * 0.18 : hatch ? 0.32 : 0.47, ease);
-      fx = THREE.MathUtils.lerp(fx, !portrait && revealLift && !hatch ? 0.36 : 0.5, ease);
+      if (portrait) {
+        // Phones: keep the whole form (crown included) in frame — ~50% of the view height while charging,
+        // ~36% above the reveal card once it slides up. Tall forms (Blossom's ears, Starbloom's spire,
+        // Prism's diamond, the hatch burst's leaves) used to lose their tops.
+        const frac = revealLift ? 0.36 : 0.5;
+        const fitDist = Math.max(0.8, h) / (2 * frac * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)));
+        close.setLength(Math.max(close.length(), fitDist));
+      }
+      offset.lerp(close, ease);
+      // Phones: reveal cards sit at the bottom. Wide screens: both the hatch card (onboarding docks its cards
+      // right) and the evolution card dock right, so the new form is framed left of centre.
+      fy = THREE.MathUtils.lerp(fy, portrait ? 0.36 - revealLift * 0.1 : 0.47, ease);
+      fx = THREE.MathUtils.lerp(fx, !portrait && revealLift ? 0.36 : 0.5, ease);
     }
     // gentle breathing sway
     offset.x += Math.sin(this.time * 0.13) * 0.12;

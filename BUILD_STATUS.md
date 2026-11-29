@@ -7,12 +7,12 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Check | Command | Result |
 |---|---|---|
 | Typecheck (strict) | `npm run typecheck` | 0 errors |
-| Unit tests | `npm test` | 9 files, **90 passed** |
-| E2E (all specs) | `npm run e2e` (+ `TC_PREVIEW_URL` for offline) | **14 passed** across mobile + desktop; core loop: **4 passed** (mobile iPhone 13 + desktop 1280×800): onboarding → 3-tap hatch → habit XP exactly once → undo → reload persists; demo → 2 steps → evolution cinematic → Blossom |
+| Unit tests | `npm test` | 10 files, **94 passed** (incl. 6-stage rules, v1→v2 save migration, tailored habit picks) |
+| E2E (all specs) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test` | **20 passed** across mobile + desktop: onboarding v2 → 3-tap hatch → Home tour → habit XP exactly once → undo → reload persists; demo → 2 steps → evolution cinematic → Budling; splash once per session; intro dots/swipe/skip; tour skip remembered |
 | E2E garden, care, simplified, reduced motion | `npx playwright test garden-care --project=mobile` | **4 passed**: buy + equip spends Dewdrops once; unaffordable never charges; care raises joy, cooldown can't farm; simplified Done/Not now; OS reduced-motion reaches the app |
 | E2E offline (prod SW) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test offline --project=mobile` | **1 passed**: Little Sprouts + app shell render with the network off |
-| Production build | `npm run build` | passes; PWA service worker precaches 64 entries (2.4 MB) |
-| Canvas inspector (prod preview, hardware GPU) | `npm run inspect:canvas -- --url …/studio [--mobile]` | nonblank; heaviest state (Prism + woodland): desktop 140 calls / 147k tris / 24 textures, mobile 111 calls / 137k tris; across 30 review captures max 144 desktop — all within budgets (static batching) |
+| Production build | `npm run build` | passes; PWA service worker precaches 62 entries (2.4 MB) |
+| Canvas inspector (prod preview, hardware GPU) | `npm run inspect:canvas -- --url …/studio --state "stage=3;env=env-woodland" [--mobile]` | nonblank; heaviest state is now Blossom (4 blooms + leaf ears) + woodland: desktop 155 calls / 180k tris / 103 geometries, mobile 130 calls / 171k tris / 86 geometries — within budgets (≤300/750k, ≤150/300k); Home sweep of all 5 forms: mobile max 139, desktop max 165, 58–61 fps |
 | Network audit (prod preview) | `/welcome /studio /little-sprouts /parent /legal` | 157 requests, **0 external**, SW active, 0 errors |
 | Little Sprouts audit (agent, dev) | Playwright capture | 3,225 requests, 0 external, 0 console errors |
 
@@ -21,11 +21,17 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 |---|---|---|---|---|
 | Design system (tokens, light/dark/high-contrast, text scale, reduced motion, candy buttons, sheets/dialogs/toasts) | §6 | TESTED (visual) | `src/index.css`, `src/design-system/*` | screenshots light/dark; adult agent 90 shots |
 | App shell, routing, lazy screens, child-session guard | §5, §13 | TESTED | `src/app/*` | e2e; guard per D-016 |
-| Onboarding (8 steps, consent, demo path, interactive hatch) | §7 | TESTED | `src/features/onboarding/OnboardingFlow.tsx` | e2e steps 01–04 |
-| 3D companion: 5 stages, expressions, 13 animation clips + sleep/focus bases, springs, look-at, accessories | §11, §19 | TESTED (visual + e2e) | `src/game/pet/*` | studio shots, e2e |
+| Onboarding v2 (intro carousel, consent, demo path, name, goals, experience, tailored multi-habit picks, reminders & comfort, companion name, interactive hatch, vine progress, camera hints) | §7 | TESTED | `src/features/onboarding/*` | `core-loop.spec.ts`, `first-run.spec.ts`, `tests/unit/habitPicks.test.ts`; shots in `artifacts/ui-polish/` |
+| 3D companion: 6 stages matched to owner refs (measured silhouettes), expressions, 13 animation clips + sleep/focus bases, springs, look-at, accessories | §11, §19 | TESTED (visual + e2e) | `src/game/pet/*` | studio shots, e2e |
+| Crystal-glass Prism Guardian + character polish pass (D-039) | §11 | TESTED (visual) | `materials.ts` (pattern 5, occlusion, face-clear, glint), `PetRig.ts`, `sparkles.ts`, `StagePortrait.tsx` | 2× studio close-ups of every form, day/night/realm |
+| Faces on Budling / Starbloom (white) / Prism (Sprout's face, D-037) | §11 | TESTED (visual) | `PetRig.ts` (`sproutFace`), `StagePortrait.tsx` | studio shots of open/happy/closed/o mouths per form; portrait sheet |
+| Evolution realms: Honey bloom garden, Starlight grove, Prism isle (D-038) | §12 | TESTED (unit + visual + flow) | `src/game/world/realms.ts`, `palette.ts`, `sky.ts`, `WorldDirector.ts`, garden `catalog.ts`, `CelebrationLayer.tsx` | `tests/unit/realms.test.ts`; Home/studio shots day, dusk, night; Budling→Blossom reveal moves into the garden |
 | Evolution cinematic + reveal; hatch cinematic | §11 | TESTED | `WorldDirector.ts`, `CelebrationLayer.tsx` | e2e 06–08 |
 | 3D world: island, foliage (blooms with progress), props, pond shader, sky/time-of-day, atmosphere, 4 places | §12 | TESTED (visual) | `src/game/world/*` | day/dusk/night/moonlight shots |
-| Home (HUD, care dock, thought bubbles, Today, Sunbeam, recommended step, routines) | §8 | TESTED | `src/features/home/*` | e2e + shots |
+| Home (HUD, care dock, thought bubbles, Today sheet v2: suggestion card, Sunbeam trail, soft habit cards that sink when done, reward chips) | §8 | TESTED | `src/features/home/*` | e2e + `artifacts/ui-polish/` shots (light/dark, mobile/desktop) |
+| Docked tab bar (duotone icons, desktop dock) | §6 | TESTED (visual + e2e navigation) | `src/app/AppShell.tsx`, `src/design-system/navIcons.tsx` | shots; `garden-care.spec.ts` navigates via the bar |
+| Brand splash + logo (once per session, theme before first paint) | §6 | TESTED | `src/app/SplashScreen.tsx`, `src/design-system/BrandLogo.tsx`, `index.html` | `first-run.spec.ts` (appears, lifts, not again on reload) |
+| First-run Home tour (coach marks) | §7 | TESTED | `src/features/home/CoachMarks.tsx` | `core-loop.spec.ts` walks it; `first-run.spec.ts` skip persists |
 | Simplified (ADHD-friendly) Home | §10 | TESTED | `SimplifiedToday.tsx` | `garden-care.spec.ts` (Done completes, Not now never penalizes) + screenshot |
 | XP / levels / evolution / Dewdrops / Sunbeam ledger | §9, §20 | TESTED | `src/game/rules/*`, `progressStore.ts`, `services/*` | `tests/unit/progression.test.ts`, `rules.test.ts` |
 | Care (water/sun/play/tuck/pat), joy floor | §11 | TESTED | `rules/care.ts`, `CareDock.tsx` | unit tests + `garden-care.spec.ts` |
@@ -51,7 +57,7 @@ Round 1: 1.9 → round 2: 2.0 → round 3: **2.1** (hero 3, all other categories
 round 3 are self-verified only. Full evidence: `artifacts/final-report.md` (audit script passes).
 
 ## Owner review needed
-1. Faces added to Starbloom/Prism (refs have none) — D-005.
+1. ~~Faces added to Starbloom/Prism~~ — owner asked for the Sprout's face on Budling, Starbloom and Prism (D-037).
 2. Seedling Pod design (original; not in the reference sheet).
 3. Legal drafts; COPPA/Families review before any child-facing launch.
 4. Audio: procedural dev fallback is not final brand audio; approve the ElevenLabs batch when a key is available.

@@ -14,6 +14,7 @@ import { useStage, type StageView } from './stageStore';
 import { useSettings, prefersReducedMotion, type GraphicsQuality } from '@/stores/settingsStore';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
+import { companionAsleep } from '@/game/rules/care';
 import { useHabits } from '@/stores/habitStore';
 import { gameEvents, type PetAction } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
@@ -63,10 +64,16 @@ const testState: { hour?: number; stage?: number; env?: string; hat?: string | n
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
   const { camera, scene, gl, size } = useThree();
+  const controls = useThree((s) => s.controls);
   const director = useMemo(() => {
     const p = useProgress.getState();
     return new WorldDirector(camera as THREE.PerspectiveCamera, p.hatched ? p.stage : 0);
   }, [camera]);
+  useEffect(() => {
+    director.controls = (controls as unknown as { target: THREE.Vector3; update: () => void } | null) ?? null;
+    // Re-fit next frame so a freshly mounted studio camera aims at this evolution's centre.
+    director.refitStudio();
+  }, [controls, director]);
   const hour = useRef(12);
   const hourTick = useRef(0);
   const screenTick = useRef(0);
@@ -83,6 +90,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         const st = useStage.getState();
         st.setCinematicPhase(e.phase);
         if (e.phase === 'swap') {
+          // a new form is wide awake, even at bedtime (starts the after-wake grace)
+          usePet.getState().setAsleep(false);
           sound.play(st.cinematic?.kind === 'hatch' ? 'pet_hatch' : 'evolution_levelup_chime', { force: true });
           haptic('celebrate');
         }
@@ -193,19 +202,21 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     const pet = usePet.getState();
     const override = stage.override ?? {};
     const completions = Object.keys(useHabits.getState().completions).length;
+    const shownHour = testState.hour ?? override.hour ?? hour.current;
     const input: DirectorInput = {
       view: testState.view ?? stage.view,
-      hour: testState.hour ?? override.hour ?? hour.current,
+      hour: shownHour,
       environment: testState.env ?? override.environment ?? pet.environment,
       stage: testState.stage ?? override.stage ?? (progress.hatched ? progress.stage : 0),
       hat: testState.hat !== undefined ? testState.hat : override.hat !== undefined ? override.hat : pet.equippedHat,
-      asleep: testState.asleep ?? override.asleep ?? pet.asleep,
+      asleep: testState.asleep ?? override.asleep ?? companionAsleep(pet, settings, shownHour, Date.now()),
       bloom: 36 + completions * 2,
       reduced: prefersReducedMotion(settings.motion),
       aspect: size.width / Math.max(1, size.height),
       cinematic: stage.cinematic,
       hatchProgress: stage.hatchProgress,
       band: stage.band,
+      cameraHint: stage.cameraHint,
     };
     if (stage.renderedStage !== input.stage) useStage.setState({ renderedStage: input.stage });
     if (stage.renderedHour === null || Math.abs(stage.renderedHour - input.hour) > 0.25) useStage.setState({ renderedHour: input.hour });

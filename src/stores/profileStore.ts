@@ -29,9 +29,11 @@ export interface ProfileState {
   petName: string;
   goals: GoalId[];
   wantsLittleSprouts: boolean;
+  /** First-run Home coach marks were finished or skipped. */
+  tutorialDone: boolean;
   createdAt: string;
   consents: ConsentRecord[];
-  set: (patch: Partial<Pick<ProfileState, 'displayName' | 'petName' | 'goals' | 'wantsLittleSprouts' | 'demo'>>) => void;
+  set: (patch: Partial<Pick<ProfileState, 'displayName' | 'petName' | 'goals' | 'wantsLittleSprouts' | 'demo' | 'tutorialDone'>>) => void;
   recordConsent: (key: ConsentRecord['key'], granted: boolean) => void;
   completeOnboarding: () => void;
   reset: () => void;
@@ -44,6 +46,7 @@ const defaults = () => ({
   petName: '',
   goals: [] as GoalId[],
   wantsLittleSprouts: false,
+  tutorialDone: false,
   createdAt: new Date().toISOString(),
   consents: [] as ConsentRecord[],
 });

@@ -90,7 +90,33 @@ export function createPalette(): Palette {
   };
 }
 
-export type EnvironmentId = 'env-meadow' | 'env-moonlight' | 'env-greenhouse' | 'env-woodland' | 'env-windowsill';
+export type EnvironmentId =
+  | 'env-meadow'
+  | 'env-moonlight'
+  | 'env-greenhouse'
+  | 'env-woodland'
+  | 'env-windowsill'
+  | 'env-blossom'
+  | 'env-starbloom'
+  | 'env-prism';
+
+/** Realm looks (src/game/world/realms.ts): colours sampled from each form's reference sheet. */
+const C = (hex: string) => new THREE.Color(hex);
+const REALM = {
+  blossom: {
+    top: C('#6fb6f2'), horizon: C('#ffe2a0'), below: C('#ffe9c8'), fog: C('#ffe7b4'), sun: C('#ffe3a0'),
+    hemiSky: C('#fff0c4'), hemiGround: C('#c8a040'), grass: C('#fff2b0'), cloud: C('#fffaf0'), cloudShade: C('#fbe3bc'), petLight: C('#fff0d0'),
+  },
+  starbloom: {
+    top: C('#0a1238'), horizon: C('#3b3f9c'), below: C('#1a2058'), fog: C('#262c6e'), sun: C('#b8c8ff'),
+    hemiSky: C('#6f7ae0'), hemiGround: C('#1a2a5a'), grass: C('#9fb8ff'), cloud: C('#3a4092'), cloudShade: C('#1a1f58'),
+    petLight: C('#dfe4ff'), petAmb: C('#a8b0ff'),
+  },
+  prism: {
+    top: C('#a9b9ff'), horizon: C('#ffdcea'), below: C('#fff0e2'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
+    hemiSky: C('#fff0fa'), hemiGround: C('#b8a0c8'), grass: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'), petLight: C('#fff6fa'),
+  },
+};
 
 /** Environments override the hour (moonlight) or tint the result (rainy, woodland). */
 export function effectiveHour(hour: number, env: string): number {
@@ -134,6 +160,57 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
     out.fog.lerp(grey, 0.6);
     out.sunIntensity *= 0.6;
     out.cloud.lerp(new THREE.Color('#d9e1e8'), 0.5);
+  } else if (env === 'env-blossom') {
+    // Honey bloom garden: golden hour all day, softening at night.
+    const r = REALM.blossom;
+    const k = 0.6 * (1 - out.night * 0.7);
+    out.skyTop.lerp(r.top, k * 0.5);
+    out.skyHorizon.lerp(r.horizon, k);
+    out.skyBelow.lerp(r.below, k);
+    out.fog.lerp(r.fog, k);
+    out.sun.lerp(r.sun, k);
+    out.hemiSky.lerp(r.hemiSky, k);
+    out.hemiGround.lerp(r.hemiGround, k * 0.5);
+    out.grassTint.lerp(r.grass, k * 0.7);
+    out.cloud.lerp(r.cloud, k);
+    out.cloudShade.lerp(r.cloudShade, k);
+    out.petLight.lerp(r.petLight, k * 0.5);
+  } else if (env === 'env-starbloom') {
+    // Starlight grove: a starry dusk that never quite ends (night stays under the nap threshold by day).
+    const r = REALM.starbloom;
+    const k = 0.88;
+    out.skyTop.lerp(r.top, k);
+    out.skyHorizon.lerp(r.horizon, k);
+    out.skyBelow.lerp(r.below, k);
+    out.fog.lerp(r.fog, k);
+    out.sun.lerp(r.sun, k);
+    out.sunIntensity = lerp(out.sunIntensity, 0.62, k);
+    out.sunElevation = lerp(out.sunElevation, 38, k);
+    out.hemiSky.lerp(r.hemiSky, k);
+    out.hemiGround.lerp(r.hemiGround, k);
+    out.hemiIntensity = lerp(out.hemiIntensity, 0.62, k);
+    out.grassTint.lerp(r.grass, k * 0.8);
+    out.cloud.lerp(r.cloud, k);
+    out.cloudShade.lerp(r.cloudShade, k);
+    out.petLight.lerp(r.petLight, k * 0.7);
+    out.petAmbient.lerp(r.petAmb, k * 0.5);
+    out.stars = Math.max(out.stars, 0.95);
+    out.night = Math.max(out.night, 0.62);
+  } else if (env === 'env-prism') {
+    // Prism isle: pastel periwinkle → blush sky, soft bright light.
+    const r = REALM.prism;
+    const k = 0.65 * (1 - out.night * 0.5);
+    out.skyTop.lerp(r.top, k);
+    out.skyHorizon.lerp(r.horizon, k);
+    out.skyBelow.lerp(r.below, k);
+    out.fog.lerp(r.fog, k);
+    out.sun.lerp(r.sun, k);
+    out.hemiSky.lerp(r.hemiSky, k);
+    out.hemiGround.lerp(r.hemiGround, k * 0.6);
+    out.grassTint.lerp(r.grass, k * 0.6);
+    out.cloud.lerp(r.cloud, k);
+    out.cloudShade.lerp(r.cloudShade, k);
+    out.petLight.lerp(r.petLight, k * 0.4);
   } else if (env === 'env-woodland') {
     out.skyHorizon.lerp(new THREE.Color('#c8f0d8'), 0.35);
     out.fog.lerp(new THREE.Color('#a8d8c0'), 0.4);

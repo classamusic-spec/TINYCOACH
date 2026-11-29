@@ -29,6 +29,9 @@ void main() {
   vec3 p = vec3(c * position.x - s * position.z, position.y + 0.06 * sin(uTime * (0.8 + aSeed) + aSeed * 12.0), s * position.x + c * position.z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vTw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.6 + aSeed * 2.4) + aSeed * 40.0), 2.0);
+  // keep the face clean: fade sparkles crossing in front of it, and any right at the lens
+  float front = smoothstep(0.05, 0.3, p.z) * (1.0 - smoothstep(0.25, 0.6, abs(p.x)));
+  vTw *= (1.0 - 0.9 * front) * smoothstep(1.2, 2.4, -mv.z);
   gl_PointSize = aSize * uPointScale / -mv.z * (0.5 + 0.5 * vTw) * uIntensity;
   gl_Position = projectionMatrix * mv;
 }

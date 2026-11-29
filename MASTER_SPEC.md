@@ -34,12 +34,14 @@ as you take small, kind steps for yourself. It feels like a premium cozy game. I
 |---|-------|--------|------------------------|-------------|-----------------|
 | 0 | Seedling Pod | onboarding | Original: glossy speckled mint egg-seed with a curled leaf, dreaming face | Sleepy, full of promise | Cracks with golden light when tapped |
 | 1 | Sprout | hatch (0 XP) | Ref 1: lime jelly sphere, two leaves, kawaii face, blush, oval gloss | Curious, giggly | Leaf wiggle, dew sparkle |
-| 2 | Blossom | 100 XP | Ref 2: lemon gumdrop, long leaf ears, 4-flower crown, stubby limbs | Cheerful, a bit dramatic | Golden glow, drifting petals |
-| 3 | Starbloom | 300 XP | Ref 3: night-sky body with twinkling stars, crystal crown, gold double ink | Dreamy, quietly wise | Body stars, stardust |
-| 4 | Prism Guardian | 700 XP | Ref 4: iridescent gold, prism crystals, floating diamond halo, teal leaves | Serene, protective | Rainbow sheen, halo, prism motes |
+| 2 | Budling | 100 XP | Owner ref (added 2026-11-28): lime chibi, deep-green ink, two broad leaves, one cream flower on a stalk | Earnest, bouncy | Flower bob, leafy wave |
+| 3 | Blossom | 250 XP | Ref 2: golden chibi, long leaf ears, daisy + pink/lilac/sky flower crown, brown oval eyes | Cheerful, a bit dramatic | Golden glow, drifting petals |
+| 4 | Starbloom | 500 XP | Ref 3: night-sky chibi with twinkling stars, crystal crown, green leaves, gold double ink | Dreamy, quietly wise | Body stars, stardust |
+| 5 | Prism Guardian | 900 XP | Ref 4: honey-gold chibi, rainbow arch, three gems, pale diamond, teal leaves | Serene, protective | Rainbow sheen, diamond, prism motes |
 
-Refs 3 and 4 have no faces in the sheets; the build gives every stage a face so the companion can emote (starlit eyes
-with irises for Starbloom). This is recorded as an owner-review item.
+Stages 2–5 share one measured chibi build (wide head, neck notch, nub arms, stub feet; see ART_BIBLE). Budling,
+Starbloom and Prism Guardian are **faceless**, exactly as the owner drew them; they emote through motion, sparkles and
+their crowns. Sprout and Blossom keep the faces from their sheets.
 
 **Animation states** (all procedural, see `src/game/pet/PetRig.ts`): idle breathing + sway, blink (incl. double blinks),
 look-at (follows pointer/finger), random idle flourishes, happy hop, celebrate (spin-jump + burst), tap giggle (squash),
@@ -72,7 +74,7 @@ a cloud sea below, distant islets, butterflies by day and fireflies by night.
 
 - 5–30 s loop: open → see companion → do one step → feel it (orbs, chime, hop, bloom).
 - Daily loop: fill the Sunbeam (5 tiny steps) → postcard keepsake from the companion.
-- Weekly+ loop: levels every 50 XP, evolutions at 100/300/700 XP with full cinematics, cosmetics to unlock.
+- Weekly+ loop: levels every 50 XP, evolutions at 100/250/500/900 XP with full cinematics, cosmetics to unlock.
 
 Full numbers: `docs/game-design/ECONOMY.md`. Design brief and pacing: `docs/game-design/CORE_LOOP.md`.
 

@@ -1,8 +1,10 @@
 /**
- * Core loop through real input: onboarding → 3-tap hatch → complete a habit
- * (XP exactly once, undo reverts) → evolution cinematic → Blossom.
+ * Core loop through real input: intro → onboarding → 3-tap hatch → first-run
+ * tour → complete a habit (XP exactly once, undo reverts) → evolution
+ * cinematic → Budling (the first evolution).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { finishTour, skipIntro, skipSplash, skipTour } from './helpers';
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-${name}.png` });
@@ -14,24 +16,35 @@ async function readXp(page: Page): Promise<number> {
 }
 
 test.beforeEach(async ({ page }) => {
+  await skipSplash(page);
   await page.goto('/welcome');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/welcome');
 });
 
 test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
+  // Intro carousel: three slides, then the welcome card.
+  await expect(page.getByRole('heading', { name: 'A tiny friend for tiny steps' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByRole('heading', { name: /forms to discover/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('button', { name: 'Get started' }).click();
   await expect(page.getByRole('heading', { name: 'Tiny Coach' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
-  await page.getByRole('button', { name: 'Say hello' }).click();
-  await page.getByRole('button', { name: /Improve focus/ }).click();
+
+  await expect(page.getByRole('progressbar', { name: 'Step 1 of 7' })).toBeVisible();
+  await page.getByLabel('Your name').fill('Sam');
+  await page.getByRole('button', { name: 'Nice to meet you, Sam!' }).click();
+  await page.getByRole('button', { name: /Practice self-care/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
+  // Suggestions are tailored to the goal: self-care pre-picks water.
+  await expect(page.getByRole('button', { name: /Drink a glass of water/ })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Plant 1 habit' }).click();
   await page.getByRole('button', { name: 'Looks good' }).click();
   await page.getByLabel('Companion name').fill('Mochi');
   await page.getByRole('button', { name: 'Hello, Mochi!' }).click();
-  await page.getByRole('button', { name: /Drink a glass of water/ }).click();
-  await page.getByRole('button', { name: 'Plant it' }).click();
 
   const tap = page.getByRole('button', { name: 'Tap the seed' });
   await tap.click();
@@ -47,8 +60,11 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await shot(page, '03-hatch-reveal');
   await page.getByRole('button', { name: 'Let’s grow together' }).click();
 
-  // Home
+  // Home: the first-run tour walks the three spotlights once.
   await expect(page).toHaveURL(/\/$/);
+  await finishTour(page);
+  // The name from onboarding greets you on Home (greeting text depends on the time of day).
+  await expect(page.getByText(/, Sam$/).first()).toBeVisible();
   const habit = page.getByRole('button', { name: 'Complete Drink a glass of water' }).first();
   await expect(habit).toBeVisible();
   await page.waitForTimeout(1500);
@@ -65,19 +81,22 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await page.getByRole('button', { name: 'Complete Drink a glass of water' }).first().click();
   await page.waitForTimeout(600);
   expect(await readXp(page)).toBe(5);
-  // Persistence across reload
+  // Persistence across reload — and the tour never comes back.
   await page.reload();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1800);
   expect(await readXp(page)).toBe(5);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('demo → two steps → evolution cinematic → Blossom', async ({ page }) => {
+test('demo → two steps → evolution cinematic → Budling', async ({ page }) => {
+  await skipIntro(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /Explore the demo/ }).click();
   await expect(page).toHaveURL(/\/$/);
-  await page.waitForTimeout(1500);
+  await skipTour(page);
+  await page.waitForTimeout(600);
   expect(await readXp(page)).toBe(80);
-  // Complete two 10-XP habits → 100 XP → Blossom is due.
+  // Complete two 10-XP habits → 100 XP → Budling is due.
   for (const name of ['Make the bed', 'Stretch for 2 minutes']) {
     await page.getByRole('button', { name: `Complete ${name}` }).last().click();
     await page.waitForTimeout(700);
@@ -90,7 +109,7 @@ test('demo → two steps → evolution cinematic → Blossom', async ({ page }) 
   await page.waitForTimeout(1000);
   await shot(page, '07-evolution-reveal');
   await page.getByRole('button', { name: 'Wonderful!' }).click();
-  await expect(page.getByText('· Blossom').first()).toBeVisible();
+  await expect(page.getByText('· Budling').first()).toBeVisible();
   await page.waitForTimeout(1800);
-  await shot(page, '08-home-blossom');
+  await shot(page, '08-home-budling');
 });

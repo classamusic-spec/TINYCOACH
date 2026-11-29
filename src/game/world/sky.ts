@@ -1,5 +1,5 @@
 /**
- * Gradient sky dome with sun disc + halo, a moon, and twinkling stars.
+ * Gradient sky dome with sun disc + halo, a moon, twinkling stars and (Starlight grove) an aurora.
  * One draw call (shader-cookbook "Gradient Sky Dome", extended).
  */
 import * as THREE from 'three';
@@ -15,6 +15,8 @@ export function createSky() {
     uNight: { value: 0 },
     uTime: { value: 0 },
     uDim: { value: 0 },
+    /** 0..1 aurora ribbons (Starbloom's realm). */
+    uAurora: { value: 0 },
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -31,7 +33,7 @@ export function createSky() {
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
       uniform vec3 uTop, uHorizon, uBelow, uSunColor, uSunDir;
-      uniform float uStars, uNight, uTime, uDim;
+      uniform float uStars, uNight, uTime, uDim, uAurora;
       float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 d = normalize(vDir);
@@ -56,6 +58,15 @@ export function createSky() {
           float star = step(0.985, r) * smoothstep(0.32, 0.0, length(f));
           float tw = 0.6 + 0.4 * sin(uTime * (1.0 + r * 3.0) + r * 50.0);
           col += vec3(0.9, 0.93, 1.0) * star * tw * uStars * smoothstep(-0.05, 0.25, y) * 1.4;
+        }
+        // aurora: soft teal → violet curtains drifting above the horizon
+        if (uAurora > 0.01 && y > 0.0) {
+          float az = atan(d.x, -d.z);
+          float wave = sin(az * 3.0 + uTime * 0.06) * 0.05 + sin(az * 7.0 - uTime * 0.045) * 0.025;
+          float band = exp(-pow((y - (0.4 + wave)) / 0.15, 2.0));
+          float curtain = 0.5 + 0.5 * sin(az * 19.0 + uTime * 0.22 + sin(az * 4.0 + uTime * 0.05) * 2.5);
+          vec3 ac = mix(vec3(0.3, 1.0, 0.82), vec3(0.82, 0.42, 1.0), smoothstep(0.3, 0.58, y + wave * 2.0));
+          col += ac * band * (0.35 + 0.65 * curtain) * 0.5 * uAurora * smoothstep(0.02, 0.16, y);
         }
         col *= 1.0 - uDim * 0.55;
         gl_FragColor = vec4(col, 1.0);

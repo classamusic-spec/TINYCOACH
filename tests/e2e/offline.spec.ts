@@ -23,7 +23,7 @@ test('Little Sprouts and the app shell load with the network off', async ({ page
   await page.goto(`${PREVIEW}/little-sprouts`);
   await expect(page.getByRole('heading', { name: 'Little Sprouts' }).first()).toBeVisible({ timeout: 15_000 });
   await page.goto(`${PREVIEW}/welcome`);
-  await expect(page.getByRole('heading', { name: 'Tiny Coach' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-10-offline-welcome.png` });
   await context.setOffline(false);
 });

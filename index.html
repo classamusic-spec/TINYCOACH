@@ -10,6 +10,14 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Tiny Coach</title>
+    <script>
+      // Apply the saved theme before first paint (no flash of the wrong theme behind the splash).
+      try {
+        var tcs = (JSON.parse(localStorage.getItem('tc.settings.v1') || '{}').state || {}).theme || 'system';
+        var tcd = tcs === 'dark' || (tcs === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = tcd ? 'dark' : 'light';
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

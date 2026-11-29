@@ -28,7 +28,7 @@ function inked(geo: THREE.BufferGeometry, top: string, bottom: string, ink: stri
   return mesh;
 }
 
-const STAGE_SCALE = [0.7, 0.85, 0.95, 0.82, 0.82];
+const STAGE_SCALE = [0.7, 0.85, 0.88, 0.95, 0.82, 0.82];
 
 export function buildHat(id: string, stage: number): THREE.Group | null {
   const g = new THREE.Group();

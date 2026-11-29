@@ -71,6 +71,8 @@ export interface Atmosphere {
   setRain: (on: boolean) => void;
   setFireflyBoost: (v: number) => void;
   setSmoke: (on: boolean) => void;
+  /** The default distant islets (realms bring their own). */
+  setIslets: (on: boolean) => void;
 }
 
 export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
@@ -120,7 +122,7 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   const seed = new Float32Array(count);
   for (let i = 0; i < count; i += 1) {
     const a = rand() * Math.PI * 2;
-    const r = 0.6 + rand() * 3.2;
+    const r = 1.15 + rand() * 2.65; // clear of the companion's spot
     pos.set([Math.cos(a) * r, 0.1 + rand() * 1.8, Math.sin(a) * r], i * 3);
     seed[i] = rand();
   }
@@ -144,6 +146,8 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float blink = pow(0.5 + 0.5 * sin(uTime * (1.5 + aSeed * 2.0) + aSeed * 50.0), 3.0);
         vA = mix(0.35, blink, uNight) * (aSeed < (0.45 + uNight * 0.55 + uBoost) ? 1.0 : 0.0);
+        // fade motes that drift close to the camera (they'd read as blurry smudges over the companion)
+        vA *= smoothstep(1.4, 3.0, -mv.z);
         vNightish = uNight;
         gl_PointSize = mix(0.05, 0.09, uNight) * uPointScale / -mv.z;
         gl_Position = projectionMatrix * mv;
@@ -238,6 +242,9 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     },
     setSmoke: (on) => {
       for (const p of smoke) p.s.visible = on;
+    },
+    setIslets: (on) => {
+      for (const i of islets) i.g.visible = on;
     },
     update: (t, dt) => {
       for (const c of clouds) {

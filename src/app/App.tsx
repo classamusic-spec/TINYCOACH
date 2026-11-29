@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { AppShell } from './AppShell';
 import { SettingsSync } from './SettingsSync';
+import { SplashScreen } from './SplashScreen';
 import { ToastViewport } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
@@ -115,6 +116,7 @@ export function App() {
       </Suspense>
       <CelebrationLayer />
       <ToastViewport />
+      <SplashScreen />
     </BrowserRouter>
   );
 }

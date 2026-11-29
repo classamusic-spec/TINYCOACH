@@ -3,10 +3,11 @@
  * and lore. Thresholds are configurable here only (MASTER_SPEC §5).
  *
  * Art for every stage comes from the owner's reference sheets in
- * docs/design/reference (stage0 is an original hatch form).
+ * docs/design/reference (stage0 is an original hatch form). The owner
+ * inserted Budling (stage 2) between Sprout and Blossom on 2026-11-28.
  */
 
-export type StageId = 'seed' | 'sprout' | 'blossom' | 'starbloom' | 'prism';
+export type StageId = 'seed' | 'sprout' | 'budling' | 'blossom' | 'starbloom' | 'prism';
 
 export interface StageDef {
   id: StageId;
@@ -45,37 +46,48 @@ export const STAGES: readonly StageDef[] = [
     reference: 'docs/design/reference/stage1-sprout.png',
   },
   {
-    id: 'blossom',
+    id: 'budling',
     index: 2,
-    name: 'Blossom',
+    name: 'Budling',
     minXp: 100,
+    tagline: 'Two big leaves, one brave little flower.',
+    personality: 'Earnest, bouncy, proud of its flower',
+    signature: 'Flower bob and a leafy wave',
+    accent: '#5FB04A',
+    reference: 'docs/design/reference/stage2-budling.png',
+  },
+  {
+    id: 'blossom',
+    index: 3,
+    name: 'Blossom',
+    minXp: 250,
     tagline: 'Sun-warmed and wearing a crown of flowers.',
     personality: 'Cheerful, warm, a little bit dramatic',
     signature: 'Golden glow and drifting petals',
     accent: '#F5B829',
-    reference: 'docs/design/reference/stage2-blossom.png',
+    reference: 'docs/design/reference/stage3-blossom.png',
   },
   {
     id: 'starbloom',
-    index: 3,
+    index: 4,
     name: 'Starbloom',
-    minXp: 300,
+    minXp: 500,
     tagline: 'A pocket of night sky, crowned in crystal.',
     personality: 'Dreamy, thoughtful, quietly wise',
     signature: 'Twinkling body-stars and stardust',
     accent: '#3B6FD8',
-    reference: 'docs/design/reference/stage3-starbloom.png',
+    reference: 'docs/design/reference/stage4-starbloom.png',
   },
   {
     id: 'prism',
-    index: 4,
+    index: 5,
     name: 'Prism Guardian',
-    minXp: 700,
+    minXp: 900,
     tagline: 'Rainbow light, prism crystals, a gentle guardian.',
     personality: 'Serene, protective, endlessly kind',
-    signature: 'Iridescent sheen and a floating diamond halo',
-    accent: '#E8A33A',
-    reference: 'docs/design/reference/stage4-prism-guardian.png',
+    signature: 'Clear crystal glass and a floating diamond halo',
+    accent: '#7F97E0',
+    reference: 'docs/design/reference/stage5-prism-guardian.png',
   },
 ] as const;
 

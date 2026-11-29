@@ -8,7 +8,7 @@ import { Link } from 'react-router';
 import { ArrowLeft, Moon, Sparkles } from 'lucide-react';
 import clsx from 'clsx';
 import { useStage, useStageView } from '@/game/scene/stageStore';
-import { STAGES } from '@/game/rules/evolution';
+import { MAX_STAGE, STAGES } from '@/game/rules/evolution';
 import { ACTION_NAMES } from '@/game/pet/PetRig';
 import { HAT_IDS } from '@/game/pet/hats';
 import { Segmented, Slider } from '@/design-system';
@@ -19,6 +19,9 @@ const ENVS = [
   { id: 'env-moonlight', label: 'Moonlight garden' },
   { id: 'env-greenhouse', label: 'Rainy greenhouse' },
   { id: 'env-woodland', label: 'Magical woodland' },
+  { id: 'env-blossom', label: 'Honey bloom garden' },
+  { id: 'env-starbloom', label: 'Starlight grove' },
+  { id: 'env-prism', label: 'Prism isle' },
 ];
 
 export default function StudioScreen() {
@@ -126,7 +129,7 @@ export default function StudioScreen() {
               </button>
               <button
                 type="button"
-                disabled={stage >= 4 || stage < 1 || !!cinematic}
+                disabled={stage >= MAX_STAGE || stage < 1 || !!cinematic}
                 onClick={() => {
                   sound.play('evolution_charge', { force: true });
                   startCinematic('evolve', stage, stage + 1);

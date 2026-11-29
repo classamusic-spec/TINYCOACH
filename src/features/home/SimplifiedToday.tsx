@@ -8,16 +8,18 @@ import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
 import { Button } from '@/design-system';
-import { HABIT_XP } from '@/game/rules/economy';
+import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { useToday } from './useToday';
 import { useCompleteHabit } from './HabitRow';
-import { SunbeamMeter } from './HomeHud';
+import { RewardChips, SunbeamTrail } from './TodayBits';
+import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 
 export function SimplifiedToday() {
   const today = useToday();
   const complete = useCompleteHabit();
-  const sunbeam = useProgress((s) => s.sunbeam[today.day]?.keys.length ?? 0);
+  const sunbeam = useProgress((s) => s.sunbeam[today.day]);
+  const petName = useProfile((s) => s.petName) || 'Your companion';
   const [skipped, setSkipped] = useState<string[]>([]);
   const open = today.scheduled.filter((h) => !today.isDone(h));
   const queue = [...open.filter((h) => !skipped.includes(h.id)), ...open.filter((h) => skipped.includes(h.id))];
@@ -25,9 +27,11 @@ export function SimplifiedToday() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between">
-        <h2 className="text-[1.35rem] leading-none font-semibold text-ink">One thing at a time</h2>
-        <SunbeamMeter count={sunbeam} compact />
+      <header className="flex items-center justify-between gap-3">
+        <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
+        <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-xs font-extrabold text-ink-soft dark:bg-surface-3">
+          {today.doneCount}/{today.total} today
+        </span>
       </header>
       <AnimatePresence mode="wait">
         {current ? (
@@ -37,6 +41,7 @@ export function SimplifiedToday() {
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -40 }}
             className="rounded-[1.8rem] bg-[linear-gradient(160deg,#eef9df,#d8f0bd)] p-4 text-center ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#243a2b,#1d3124)] dark:ring-[#2f4a37]"
+            id="tc-next-step"
             aria-label="Current tiny step"
           >
             <div className="flex items-center justify-center gap-3">
@@ -45,7 +50,7 @@ export function SimplifiedToday() {
               </span>
               <span className="text-left">
                 <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
-                <span className="block font-bold text-ink-soft">+{HABIT_XP[current.size]} XP</span>
+                <RewardChips className="mt-1.5" xp={HABIT_XP[current.size]} dew={HABIT_DEW[current.size]} />
               </span>
             </div>
             <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget)}>
@@ -82,6 +87,7 @@ export function SimplifiedToday() {
           </motion.section>
         )}
       </AnimatePresence>
+      {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} petName={petName} />}
       <Link to="/focus">
         <Button variant="cosmic" size="lg" block icon={<Timer size={22} />}>
           5-minute focus
