@@ -32,7 +32,7 @@ const MARKS: Mark[] = [
   {
     target: 'tc-sunbeam',
     title: 'Fill today’s Sunbeam',
-    body: (pet) => `Every tiny step adds a sunbeam. Fill all five and ${pet} sends you a postcard from the garden.`,
+    body: (pet) => `Every tiny step adds a sunbeam. Finish today’s tiny steps and ${pet} sends you a postcard from the garden.`,
   },
 ];
 

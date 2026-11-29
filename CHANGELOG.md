@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Audit fixes and retention quick wins (2026-11-29)
+- **Child safety:** the parental gate takes a typed times-table answer (no multiple choice), sends wrong answers back
+  to the hold step and locks for a minute after three; "Forgot PIN?" can never let anyone straight through; gate
+  passes are one-time, so Back during play meets the gate again.
+- **Fixes:** Garden can't charge twice (closing dialogs go inert); weekly habits stop being "due" once the week's
+  goal is met; undo un-queues the evolution it triggered (and no Undo offers mid-evolution); a leftover onboarding
+  draft can't pre-tick Terms and deep links can't skip them; legal pages no longer trap you in a Back loop; old saves
+  with Blossom queued go through Budling.
+- **Faster first load:** React gets its own chunk; three.js and the 3D layer load only with the world (≈220 KB
+  less compressed JS before the first screen); the splash lifts sooner on slow devices.
+- **Retention:** the Sunbeam fits your plan (1–5 steps) so everyone can earn the daily postcard; hatching is the
+  first tiny step (and a head start toward the first postcard); a warm welcome back with a small gift and a
+  "fresh start" choice after a long break, including a gentle week; focus can no longer be farmed for Dewdrops.
+
 ## Unreleased — Evolution looks match the owner's art; Budling; UI polish (Finch-feel bottom, splash, onboarding v2)
 - Evolution line is now 6 stages: Seedling Pod → Sprout → **Budling** (new owner art) → Blossom → Starbloom → Prism
   Guardian, thresholds 0/100/250/500/900; saved progress migrates without anyone changing form or losing Dewdrops.

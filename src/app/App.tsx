@@ -8,6 +8,7 @@ import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 import { HomeScreen } from '@/features/home/HomeScreen';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
+import { SafetyLayer } from '@/features/safety/SafetyLayer';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 
 const WorldCanvas = lazy(() => import('@/game/scene/WorldCanvas'));
@@ -115,6 +116,7 @@ export function App() {
         </ChildSessionGuard>
       </Suspense>
       <CelebrationLayer />
+      <SafetyLayer />
       <ToastViewport />
       <SplashScreen />
     </BrowserRouter>

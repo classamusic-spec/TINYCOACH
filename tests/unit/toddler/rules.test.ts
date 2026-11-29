@@ -103,15 +103,13 @@ describe('session limit', () => {
 });
 
 describe('parental gate', () => {
-  it('asks arithmetic in words only, with the answer among 4 options', () => {
+  it('asks a times-table question in words only, answered by typing two digits', () => {
     for (let seed = 1; seed < 50; seed += 1) {
       const c = makeGateChallenge(seededRandom(seed));
       expect(c.question).not.toMatch(/\d/);
-      expect(c.options).toHaveLength(4);
-      expect(new Set(c.options).size).toBe(4);
-      expect(c.options).toContain(c.answer);
-      const [, a, b] = c.question.match(/What is (\w+) plus (\w+)\?/) ?? [];
-      expect(NUMBER_WORDS.indexOf(a as never) + NUMBER_WORDS.indexOf(b as never)).toBe(c.answer);
+      expect(c.digits).toBe(2);
+      const [, a, b] = c.question.match(/What is (\w+) times (\w+)\?/) ?? [];
+      expect(NUMBER_WORDS.indexOf(a as never) * NUMBER_WORDS.indexOf(b as never)).toBe(c.answer);
     }
   });
 

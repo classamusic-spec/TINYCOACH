@@ -7,11 +7,11 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Check | Command | Result |
 |---|---|---|
 | Typecheck (strict) | `npm run typecheck` | 0 errors |
-| Unit tests | `npm test` | 12 files, **99 passed** (incl. 6-stage rules, v1→v2 save migration, tailored habit picks, realms, bedtime naps) |
-| E2E (all specs) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test` | **20 passed** across mobile + desktop: onboarding v2 → 3-tap hatch → Home tour → habit XP exactly once → undo → reload persists; demo → 2 steps → evolution cinematic → Budling; splash once per session; intro dots/swipe/skip; tour skip remembered |
+| Unit tests | `npm test` | 22 files, **215 passed** (incl. gate safety, weekly habits, Sunbeam goal, welcome back, focus caps, backups, postcards, companion lines, loop-health ledger) |
+| E2E (all specs) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test` | **26 passed** across mobile + desktop: onboarding (6 steps) → hatch (first tiny step) → tour → first habit fills the Sunbeam → first postcard → XP once → undo → reload; demo → evolution → Budling; splash; intro; tour skip; backup/restore/install flows |
 | E2E garden, care, simplified, reduced motion | `npx playwright test garden-care --project=mobile` | **4 passed**: buy + equip spends Dewdrops once; unaffordable never charges; care raises joy, cooldown can't farm; simplified Done/Not now; OS reduced-motion reaches the app |
 | E2E offline (prod SW) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test offline --project=mobile` | **1 passed**: Little Sprouts + app shell render with the network off |
-| Production build | `npm run build` | passes; PWA service worker precaches 62 entries (2.4 MB) |
+| Production build | `npm run build` | passes; 64 precache entries; first screen loads ≈120 KB gz JS (app 51 + React 70) — three.js (189) and r3f (102) load only with the 3D world |
 | Canvas inspector (prod preview, hardware GPU) | `npm run inspect:canvas -- --url …/studio --state "stage=3;env=env-woodland" [--mobile]` | nonblank; heaviest state is now Blossom (4 blooms + leaf ears) + woodland: desktop 155 calls / 180k tris / 103 geometries, mobile 130 calls / 171k tris / 86 geometries — within budgets (≤300/750k, ≤150/300k); Home sweep of all 5 forms: mobile max 139, desktop max 165, 58–61 fps |
 | Page-by-page QA audit (agent, dev, 2026-11-28) | 15 routes × mobile/desktop × light/dark + flows | 0 page errors, 0 failed/external requests, 0 overflow; 8 P2 + ~18 P3 findings → fixed: bedtime sleep model (D-040), Today sheet scroll reset, Little Sprouts "End play" lands in the parent area, dark segmented contrast, larger-text Home/Garden/Focus, desktop hatch framing, "Habit planted" copy, 44px targets (reorder arrows, tiny chips, `sm` buttons, dots, sheet handle), no-spin "z", face decals on curved heads, hats on crowned forms, phone cinematic framing, Garden tab scroll + keepsake text, safe dialog focus, single desktop greeting, onboarding back/reload (D-041), toast stack, reminder toggles. Not changed: two-step child exit (safety), focus-timer indicator on Home (feature) |
 | Network audit (prod preview) | `/welcome /studio /little-sprouts /parent /legal` | 157 requests, **0 external**, SW active, 0 errors |
@@ -20,6 +20,11 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 ## Features
 | Feature | Spec | Status | Key files | Evidence |
 |---|---|---|---|---|
+| Parental gate v2 (typed times-table answer, lockout, safe PIN reset, one-time passes) | §Little Sprouts | TESTED (unit + component) | `src/game/toddler/engine/gate.ts`, `ParentGate.tsx`, `ParentArea.tsx` | tests/unit/toddler/gate-safety.test.tsx |
+| Sunbeam fits your plan; hatch = first tiny step; welcome back + gentle week; focus caps | retention QW | TESTED (unit + e2e) | `progression.ts`, `economy.ts`, `WelcomeBack.tsx`, `OnboardingFlow.tsx` | progression/welcome-back/focus tests, core-loop e2e |
+| Keep Pip safe: backups, restore (file or transfer code), persistent storage, install moment, Bring Pip home | retention QW | TESTED (unit + e2e; iOS emulated) | `src/features/safety/*`, `dataTools.ts` | tests/unit/backup.test.ts, tests/e2e/backup.spec.ts |
+| 54 postcards in 6 sets + album; ~200 context-aware companion lines | retention QW | TESTED (unit) | `postcards.ts`, `petLines.ts`, Garden → Keepsakes | tests/unit/postcards.test.ts, petLines.test.ts |
+| On-device loop-health ledger (Studio → Health) | retention QW | TESTED (unit) | `metricsStore.ts`, `loopMetrics.ts`, `LoopHealthPanel.tsx` | tests/unit/loopMetrics.test.ts |
 | Design system (tokens, light/dark/high-contrast, text scale, reduced motion, candy buttons, sheets/dialogs/toasts) | §6 | TESTED (visual) | `src/index.css`, `src/design-system/*` | screenshots light/dark; adult agent 90 shots |
 | App shell, routing, lazy screens, child-session guard | §5, §13 | TESTED | `src/app/*` | e2e; guard per D-016 |
 | Onboarding v2 (intro carousel, consent, demo path, name, goals, experience, tailored multi-habit picks, reminders & comfort, companion name, interactive hatch, vine progress, camera hints) | §7 | TESTED | `src/features/onboarding/*` | `core-loop.spec.ts`, `first-run.spec.ts`, `tests/unit/habitPicks.test.ts`; shots in `artifacts/ui-polish/` |

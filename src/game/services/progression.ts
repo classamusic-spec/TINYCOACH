@@ -6,7 +6,9 @@
 import { gameEvents } from '@/game/core/events';
 import { useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
-import { SUNBEAM_GOAL } from '@/game/rules/economy';
+import { sunbeamGoalFor } from '@/game/rules/economy';
+import { isExpectedOn, useHabits } from '@/stores/habitStore';
+import { useProfile } from '@/stores/profileStore';
 import { dateKey, type DateKey } from '@/utils/time';
 
 export function todayKey(now: Date = new Date()): DateKey {
@@ -21,12 +23,34 @@ export interface GrantInput {
   dateKey: DateKey;
   /** Counts as a "tiny step" toward today's Sunbeam (default true). */
   sunbeam?: boolean;
+  /**
+   * Extra planned steps when this grant starts the day's Sunbeam. The hatch is a head start ("1 of 2"), not
+   * the finish line: the first real tiny step after it is what earns the first postcard.
+   */
+  sunbeamGoalExtra?: number;
 }
 
 export interface GrantResult extends AwardResult {
   sunbeamCount: number;
   sunbeamFull: boolean;
   postcardId: string | null;
+}
+
+/**
+ * How many tiny steps are planned for a day: habits still expected that day (weekly goals already met don't
+ * count). A rest day or a gentle week plans just one gentle step.
+ */
+export function plannedSteps(day: DateKey): number {
+  const hs = useHabits.getState();
+  if (hs.restDays.includes(day)) return 1;
+  const gentle = useProfile.getState().gentleUntil;
+  if (gentle && gentle >= day) return 1;
+  return hs.habits.filter((h) => isExpectedOn(h, day, hs.completions)).length;
+}
+
+/** The Sunbeam goal for a day: the stored one once the day has started, otherwise today's plan (1–5). */
+export function sunbeamGoalToday(day: DateKey): number {
+  return useProgress.getState().sunbeam[day]?.goal ?? sunbeamGoalFor(plannedSteps(day));
 }
 
 export function grant(key: string, input: GrantInput): GrantResult {
@@ -39,11 +63,13 @@ export function grant(key: string, input: GrantInput): GrantResult {
     gameEvents.emit('xp:changed', { delta: input.xp, total: useProgress.getState().xpTotal, reason: input.reason });
     for (const level of res.levelsGained) gameEvents.emit('level:up', { level, dew: 10 });
     if (input.sunbeam !== false) {
-      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key);
+      const started = useProgress.getState().sunbeam[input.dateKey]?.goal !== undefined;
+      const goal = started ? sunbeamGoalToday(input.dateKey) : sunbeamGoalFor(plannedSteps(input.dateKey) + (input.sunbeamGoalExtra ?? 0));
+      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key, goal);
       sunbeamCount = sb.count;
       sunbeamFull = sb.becameFull;
       postcardId = sb.postcardId;
-      gameEvents.emit('sunbeam:progress', { count: sb.count, goal: SUNBEAM_GOAL });
+      gameEvents.emit('sunbeam:progress', { count: sb.count, goal: sb.goal });
       if (sb.becameFull && sb.postcardId) {
         gameEvents.emit('sunbeam:full', { dateKey: input.dateKey, postcardId: sb.postcardId });
       }
@@ -63,7 +89,7 @@ export function ungrant(key: string, day: DateKey): boolean {
   if (ok) {
     store.removeSunbeamStep(day, key);
     const sb = useProgress.getState().sunbeam[day];
-    gameEvents.emit('sunbeam:progress', { count: sb?.keys.length ?? 0, goal: SUNBEAM_GOAL });
+    gameEvents.emit('sunbeam:progress', { count: sb?.keys.length ?? 0, goal: sunbeamGoalToday(day) });
     gameEvents.emit('xp:changed', {
       delta: -(award?.amount ?? 0),
       total: useProgress.getState().xpTotal,

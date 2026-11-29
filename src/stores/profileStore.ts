@@ -33,7 +33,20 @@ export interface ProfileState {
   tutorialDone: boolean;
   createdAt: string;
   consents: ConsentRecord[];
-  set: (patch: Partial<Pick<ProfileState, 'displayName' | 'petName' | 'goals' | 'wantsLittleSprouts' | 'demo' | 'tutorialDone'>>) => void;
+  /** Last day the app was opened to Home (drives the gentle welcome-back moment). */
+  lastActiveDay: string | null;
+  /** Day the last welcome-back gift was given (at most one a week). */
+  welcomedOn: string | null;
+  /** A chosen "gentle week" runs through this day: tiny versions first, a one-step Sunbeam. */
+  gentleUntil: string | null;
+  set: (
+    patch: Partial<
+      Pick<
+        ProfileState,
+        'displayName' | 'petName' | 'goals' | 'wantsLittleSprouts' | 'demo' | 'tutorialDone' | 'lastActiveDay' | 'welcomedOn' | 'gentleUntil'
+      >
+    >,
+  ) => void;
   recordConsent: (key: ConsentRecord['key'], granted: boolean) => void;
   completeOnboarding: () => void;
   reset: () => void;
@@ -49,6 +62,9 @@ const defaults = () => ({
   tutorialDone: false,
   createdAt: new Date().toISOString(),
   consents: [] as ConsentRecord[],
+  lastActiveDay: null as string | null,
+  welcomedOn: null as string | null,
+  gentleUntil: null as string | null,
 });
 
 export const useProfile = create<ProfileState>()(

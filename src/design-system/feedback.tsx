@@ -4,7 +4,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
@@ -129,6 +129,19 @@ function useFocusFirst(open: boolean) {
   return ref;
 }
 
+/**
+ * Modal wrapper that goes inert while its exit animation plays, so a fast second tap can't hit the
+ * old buttons (e.g. a double "Unlock" charging twice).
+ */
+function ModalFrame({ className, children }: { className: string; children: ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <div className={clsx(className, !present && 'pointer-events-none')} role="presentation" inert={!present || undefined}>
+      {children}
+    </div>
+  );
+}
+
 export function Sheet({
   open,
   onClose,
@@ -152,7 +165,7 @@ export function Sheet({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center" role="presentation">
+        <ModalFrame key="sheet" className="fixed inset-0 z-[60] flex items-end justify-center">
           <motion.div
             className="absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]"
             initial={{ opacity: 0 }}
@@ -197,7 +210,7 @@ export function Sheet({
             <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>
             {footer && <div className="px-5 pt-2">{footer}</div>}
           </motion.div>
-        </div>
+        </ModalFrame>
       )}
     </AnimatePresence>,
     document.body,
@@ -224,7 +237,7 @@ export function Dialog({
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-[70] grid place-items-center p-5" role="presentation">
+        <ModalFrame key="dialog" className="fixed inset-0 z-[70] grid place-items-center p-5">
           <motion.div
             className="absolute inset-0 bg-[rgba(20,32,26,0.45)]"
             initial={{ opacity: 0 }}
@@ -249,7 +262,7 @@ export function Dialog({
             <div className="mt-2 text-ink-soft">{children}</div>
             {actions && <div className="mt-6 flex flex-col gap-2">{actions}</div>}
           </motion.div>
-        </div>
+        </ModalFrame>
       )}
     </AnimatePresence>,
     document.body,
@@ -271,6 +284,8 @@ interface ToastState {
   toasts: Toast[];
   push: (t: Omit<Toast, 'id'>) => number;
   dismiss: (id: number) => void;
+  /** Drop every toast (e.g. Undo offers once an evolution is under way). */
+  clear: () => void;
 }
 
 let toastSeq = 1;
@@ -285,6 +300,7 @@ export const useToasts = create<ToastState>((set, get) => ({
     return id;
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((x) => x.id !== id) }),
+  clear: () => set({ toasts: [] }),
 }));
 
 export function toast(t: Omit<Toast, 'id'>): number {

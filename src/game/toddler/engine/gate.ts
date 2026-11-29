@@ -28,32 +28,95 @@ export const NUMBER_WORDS = [
   'twenty',
 ] as const;
 
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'] as const;
+
+/** Spell out 0–199 for gate questions (pre-readers can't decode words). */
+export function numberWords(n: number): string {
+  if (n < 0 || n > 199 || !Number.isInteger(n)) throw new Error(`numberWords: ${n}`);
+  if (n <= 20) return NUMBER_WORDS[n]!;
+  if (n < 100) {
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return o ? `${TENS[t]}-${NUMBER_WORDS[o]}` : TENS[t]!;
+  }
+  const rest = n % 100;
+  return rest ? `one hundred ${numberWords(rest)}` : 'one hundred';
+}
+
 export interface GateChallenge {
   question: string;
   answer: number;
-  options: number[];
+  /** How many digits the grown-up types on the keypad. */
+  digits: number;
 }
 
+/**
+ * Grown-up question: a times-table product written in words, typed on a keypad (always two digits).
+ * Random tapping can't pass: one guess in ~90, and wrong answers send you back to the hold step.
+ */
 export function makeGateChallenge(rand: () => number = Math.random): GateChallenge {
-  const a = 3 + Math.floor(rand() * 7); // 3..9
-  const b = 3 + Math.floor(rand() * 7);
-  const answer = a + b; // 6..18
-  const opts = new Set<number>([answer]);
-  const deltas = [-3, -2, -1, 1, 2, 3, 4];
-  let guard = 0;
-  while (opts.size < 4 && guard < 50) {
-    const d = deltas[Math.floor(rand() * deltas.length)]!;
-    const v = answer + d;
-    if (v > 0 && v <= 20) opts.add(v);
-    guard += 1;
+  const a = 4 + Math.floor(rand() * 6); // 4..9
+  const b = 4 + Math.floor(rand() * 6);
+  const answer = a * b; // 16..81
+  return { question: `What is ${NUMBER_WORDS[a]} times ${NUMBER_WORDS[b]}?`, answer, digits: String(answer).length };
+}
+
+/** Harder question before a forgotten PIN can be removed: a sum with a three-digit answer. */
+export function makeResetChallenge(rand: () => number = Math.random): GateChallenge {
+  const a = 55 + Math.floor(rand() * 45); // 55..99
+  const b = 46 + Math.floor(rand() * 54); // 46..99 → 101..198
+  const answer = a + b;
+  return { question: `What is ${numberWords(a)} plus ${numberWords(b)}?`, answer, digits: 3 };
+}
+
+/* ---------- Lockout: three wrong answers (or PINs) lock the gate for a minute ---------- */
+export const GATE_MAX_FAILS = 3;
+export const GATE_LOCK_MS = 60_000;
+const LOCK_KEY = 'tc.gate.lock';
+interface LockState {
+  fails: number;
+  lockedUntil: number;
+}
+let memLock: LockState = { fails: 0, lockedUntil: 0 };
+
+function readLock(): LockState {
+  try {
+    const raw = sessionStorage.getItem(LOCK_KEY);
+    if (raw) {
+      const v = JSON.parse(raw) as Partial<LockState>;
+      return { fails: Number(v.fails) || 0, lockedUntil: Number(v.lockedUntil) || 0 };
+    }
+  } catch {
+    /* private mode */
   }
-  for (let v = answer + 5; opts.size < 4; v += 1) opts.add(v);
-  const options = [...opts];
-  for (let i = options.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rand() * (i + 1));
-    [options[i], options[j]] = [options[j]!, options[i]!];
+  return memLock;
+}
+
+function writeLock(v: LockState): void {
+  memLock = v;
+  try {
+    sessionStorage.setItem(LOCK_KEY, JSON.stringify(v));
+  } catch {
+    /* private mode */
   }
-  return { question: `What is ${NUMBER_WORDS[a]} plus ${NUMBER_WORDS[b]}?`, answer, options };
+}
+
+export function gateLockRemaining(now = Date.now()): number {
+  return Math.max(0, readLock().lockedUntil - now);
+}
+
+/** Count a wrong answer or PIN. Returns how long the gate is now locked for (0 = not locked). */
+export function registerGateFailure(now = Date.now()): number {
+  const st = readLock();
+  if (st.lockedUntil > now) return st.lockedUntil - now;
+  const fails = st.fails + 1;
+  const next = fails >= GATE_MAX_FAILS ? { fails: 0, lockedUntil: now + GATE_LOCK_MS } : { fails, lockedUntil: 0 };
+  writeLock(next);
+  return Math.max(0, next.lockedUntil - now);
+}
+
+export function resetGateFailures(): void {
+  writeLock({ fails: 0, lockedUntil: 0 });
 }
 
 export function isValidPin(pin: string): boolean {
@@ -100,18 +163,28 @@ export async function verifyPin(pin: string, salt: string, expectedHash: string)
   return (await hashPin(pin, salt)) === expectedHash;
 }
 
-/** In-memory "grown-up recently verified" window so parents aren't re-gated on every screen. */
-let unlockedUntil = 0;
-export const PARENT_UNLOCK_MS = 10 * 60_000;
+/**
+ * One-time "a grown-up just passed the gate" pass. The parent area uses it up on arrival, so pressing
+ * Back during play later meets the gate again (it used to be a 10-minute window). Expires after a minute.
+ */
+let passUntil = 0;
+export const PARENT_PASS_MS = 60_000;
 
 export function markParentVerified(now = Date.now()): void {
-  unlockedUntil = now + PARENT_UNLOCK_MS;
+  passUntil = now + PARENT_PASS_MS;
+}
+
+/** True once if a fresh pass exists; the pass is spent either way. */
+export function consumeParentPass(now = Date.now()): boolean {
+  const ok = now < passUntil;
+  passUntil = 0;
+  return ok;
 }
 
 export function isParentVerified(now = Date.now()): boolean {
-  return now < unlockedUntil;
+  return now < passUntil;
 }
 
 export function clearParentVerified(): void {
-  unlockedUntil = 0;
+  passUntil = 0;
 }

@@ -33,7 +33,7 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
 
-  await expect(page.getByRole('progressbar', { name: 'Step 1 of 7' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Step 1 of 6' })).toBeVisible();
   await page.getByLabel('Your name').fill('Sam');
   await page.getByRole('button', { name: 'Nice to meet you, Sam!' }).click();
   await page.getByRole('button', { name: /Practice self-care/ }).click();
@@ -42,7 +42,6 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   // Suggestions are tailored to the goal: self-care pre-picks water.
   await expect(page.getByRole('button', { name: /Drink a glass of water/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Plant 1 habit' }).click();
-  await page.getByRole('button', { name: 'Looks good' }).click();
   await page.getByLabel('Companion name').fill('Mochi');
   await page.getByRole('button', { name: 'Hello, Mochi!' }).click();
 
@@ -69,22 +68,27 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await expect(habit).toBeVisible();
   await page.waitForTimeout(1500);
   await shot(page, '04-home');
-  expect(await readXp(page)).toBe(0);
-  await habit.click();
-  await page.waitForTimeout(1200);
-  await shot(page, '05-habit-complete');
+  // Hatching was the first tiny step: +5 XP before any habit.
   expect(await readXp(page)).toBe(5);
+  await habit.click();
+  // Hatching was step one of two, so this first real habit fills the Sunbeam: the first postcard arrives.
+  const postcard = page.getByRole('dialog').filter({ hasText: 'Keep it' });
+  await expect(postcard).toBeVisible({ timeout: 10_000 });
+  await shot(page, '05-first-postcard');
+  await postcard.getByRole('button', { name: 'Keep it' }).click();
+  await expect(postcard).toHaveCount(0);
+  expect(await readXp(page)).toBe(10);
   // A second tap on the completed habit unchecks it (undo) — no double award.
   await page.getByRole('button', { name: 'Uncheck Drink a glass of water' }).first().click();
   await page.waitForTimeout(400);
-  expect(await readXp(page)).toBe(0);
+  expect(await readXp(page)).toBe(5);
   await page.getByRole('button', { name: 'Complete Drink a glass of water' }).first().click();
   await page.waitForTimeout(600);
-  expect(await readXp(page)).toBe(5);
+  expect(await readXp(page)).toBe(10);
   // Persistence across reload — and the tour never comes back.
   await page.reload();
   await page.waitForTimeout(1800);
-  expect(await readXp(page)).toBe(5);
+  expect(await readXp(page)).toBe(10);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { HabitSize } from '@/game/rules/economy';
 import type { DateKey } from '@/utils/time';
-import { weekdayOfKey } from '@/utils/time';
+import { addDays, weekdayOfKey } from '@/utils/time';
 import { uid } from '@/utils/id';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
@@ -158,6 +158,30 @@ export function isScheduledOn(habit: Habit, dateKey: DateKey): boolean {
     case 'weekly':
       return true; // offered every day until the weekly goal is met
   }
+}
+
+/** Check-ins for a habit in the Monday-based week of `dateKey`, up to and including that day. */
+export function weekCheckIns(habitId: string, dateKey: DateKey, completions: Record<string, Completion>): number {
+  const start = addDays(dateKey, -((weekdayOfKey(dateKey) + 6) % 7));
+  let n = 0;
+  for (let i = 0; i < 7; i += 1) {
+    const d = addDays(start, i);
+    if (d > dateKey) break;
+    if (completions[completionKey(habitId, d)]) n += 1;
+  }
+  return n;
+}
+
+/**
+ * Is the habit still *expected* on this day? Same as isScheduledOn, except a weekly habit whose goal is
+ * already met this week stops counting as due (unless it was done today, so it still shows as done).
+ * Use this for "today" totals, routine bonuses, suggestions and the Sunbeam goal.
+ */
+export function isExpectedOn(habit: Habit, dateKey: DateKey, completions: Record<string, Completion>): boolean {
+  if (!isScheduledOn(habit, dateKey)) return false;
+  if (habit.schedule.kind !== 'weekly') return true;
+  if (completions[completionKey(habit.id, dateKey)]) return true;
+  return weekCheckIns(habit.id, dateKey, completions) < habit.schedule.timesPerWeek;
 }
 
 export const TIME_OF_DAY_ORDER: TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];

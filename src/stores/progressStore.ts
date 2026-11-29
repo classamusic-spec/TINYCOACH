@@ -13,7 +13,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
-import { POSTCARDS } from '@/game/rules/postcards';
+import { nextPostcardId } from '@/game/rules/postcards';
 import type { DateKey } from '@/utils/time';
 
 export type XpReason = 'habit' | 'routine' | 'focus' | 'mood' | 'sunbeam' | 'bonus' | 'demo';
@@ -41,6 +41,12 @@ export interface AwardResult {
   evolutionDue: number | null;
 }
 
+export interface SunbeamDay {
+  keys: string[];
+  claimed: boolean;
+  goal?: number;
+}
+
 export interface ProgressState {
   hatched: boolean;
   stage: number;
@@ -50,9 +56,12 @@ export interface ProgressState {
   claimedLevel: number;
   pendingEvolution: number | null;
   evolutionHistory: { stage: number; at: string; xp: number }[];
-  sunbeam: Record<DateKey, { keys: string[]; claimed: boolean }>;
+  /** Per-day Sunbeam: steps so far, whether its postcard was sent, and the day's goal (fixed at the first step). */
+  sunbeam: Record<DateKey, SunbeamDay>;
   postcards: { id: string; at: string; dateKey: DateKey }[];
   history: HistoryEntry[];
+  /** Per-user seed for the postcard deck order (set once, kept forever). */
+  deckSeed: string;
 
   award: (key: string, a: Omit<Award, 'at'>) => AwardResult;
   revoke: (key: string) => boolean;
@@ -60,9 +69,10 @@ export interface ProgressState {
   hatch: () => void;
   completeEvolution: () => number | null;
   spendDew: (amount: number, key: string) => boolean;
-  addSunbeamStep: (dateKey: DateKey, key: string) => { count: number; becameFull: boolean; postcardId: string | null };
+  addSunbeamStep: (dateKey: DateKey, key: string, goal?: number) => { count: number; goal: number; becameFull: boolean; postcardId: string | null };
   removeSunbeamStep: (dateKey: DateKey, key: string) => void;
   xpEarnedToday: (dateKey: DateKey, reason?: XpReason) => number;
+  dewEarnedToday: (dateKey: DateKey, reason?: XpReason) => number;
   reset: () => void;
 }
 
@@ -77,9 +87,10 @@ const defaults = () => ({
   claimedLevel: 1,
   pendingEvolution: null as number | null,
   evolutionHistory: [] as { stage: number; at: string; xp: number }[],
-  sunbeam: {} as Record<DateKey, { keys: string[]; claimed: boolean }>,
+  sunbeam: {} as Record<DateKey, SunbeamDay>,
   postcards: [] as { id: string; at: string; dateKey: DateKey }[],
   history: [] as HistoryEntry[],
+  deckSeed: Math.random().toString(36).slice(2, 12),
 });
 
 const pushHistory = (h: HistoryEntry[], e: HistoryEntry) => [e, ...h].slice(0, HISTORY_CAP);
@@ -126,9 +137,12 @@ export const useProgress = create<ProgressState>()(
         if (!existing) return false;
         const { [key]: _removed, ...rest } = s.awards;
         void _removed;
+        const xpTotal = Math.max(0, s.xpTotal - existing.amount);
         set({
           awards: rest,
-          xpTotal: Math.max(0, s.xpTotal - existing.amount),
+          xpTotal,
+          // An undo that drops XP back under the threshold also un-queues the evolution it triggered.
+          pendingEvolution: s.hatched ? dueEvolution(s.stage, xpTotal) : s.pendingEvolution,
           dew: Math.max(0, s.dew - existing.dew),
           history: pushHistory(s.history, {
             at: new Date().toISOString(),
@@ -188,10 +202,11 @@ export const useProgress = create<ProgressState>()(
         return true;
       },
 
-      addSunbeamStep: (dateKey, key) => {
+      addSunbeamStep: (dateKey, key, goal = SUNBEAM_GOAL) => {
         const s = get();
-        const day = s.sunbeam[dateKey] ?? { keys: [], claimed: false };
-        if (day.keys.includes(key)) return { count: day.keys.length, becameFull: false, postcardId: null };
+        const day: SunbeamDay = s.sunbeam[dateKey] ?? { keys: [], claimed: false };
+        const dayGoal = day.goal ?? goal;
+        if (day.keys.includes(key)) return { count: day.keys.length, goal: dayGoal, becameFull: false, postcardId: null };
         const keys = [...day.keys, key];
         let becameFull = false;
         let postcardId: string | null = null;
@@ -199,12 +214,16 @@ export const useProgress = create<ProgressState>()(
         let dew = s.dew;
         let postcards = s.postcards;
         let history = s.history;
-        if (!claimed && keys.length >= SUNBEAM_GOAL) {
+        if (!claimed && keys.length >= dayGoal) {
           becameFull = true;
           claimed = true;
-          const card = POSTCARDS[s.postcards.length % POSTCARDS.length]!;
-          postcardId = card.id;
-          postcards = [...s.postcards, { id: card.id, at: new Date().toISOString(), dateKey }];
+          const cardId = nextPostcardId(
+            s.postcards.map((p) => p.id),
+            s.deckSeed,
+            s.stage,
+          );
+          postcardId = cardId;
+          postcards = [...s.postcards, { id: cardId, at: new Date().toISOString(), dateKey }];
           dew += SUNBEAM_DEW;
           history = pushHistory(history, {
             at: new Date().toISOString(),
@@ -215,11 +234,11 @@ export const useProgress = create<ProgressState>()(
           });
         }
         // Keep only the last 60 days of sunbeam bookkeeping.
-        const entries = Object.entries({ ...s.sunbeam, [dateKey]: { keys, claimed } })
+        const entries = Object.entries({ ...s.sunbeam, [dateKey]: { keys, claimed, goal: dayGoal } })
           .sort(([a], [b]) => (a < b ? 1 : -1))
           .slice(0, 60);
         set({ sunbeam: Object.fromEntries(entries), dew, postcards, history });
-        return { count: keys.length, becameFull, postcardId };
+        return { count: keys.length, goal: dayGoal, becameFull, postcardId };
       },
 
       removeSunbeamStep: (dateKey, key) => {
@@ -234,6 +253,11 @@ export const useProgress = create<ProgressState>()(
         Object.values(get().awards)
           .filter((a) => a.dateKey === dateKey && (!reason || a.reason === reason))
           .reduce((sum, a) => sum + a.amount, 0),
+
+      dewEarnedToday: (dateKey, reason) =>
+        Object.values(get().awards)
+          .filter((a) => a.dateKey === dateKey && (!reason || a.reason === reason))
+          .reduce((sum, a) => sum + a.dew, 0),
 
       reset: () => set(defaults()),
     }),
@@ -250,7 +274,8 @@ export const useProgress = create<ProgressState>()(
         return {
           ...st,
           stage: up(st.stage) ?? 0,
-          pendingEvolution: up(st.pendingEvolution) ?? null,
+          // Recompute instead of shifting: an old "Blossom is due" must now go through Budling first.
+          pendingEvolution: st.hatched ? dueEvolution(up(st.stage) ?? 1, st.xpTotal ?? 0) : null,
           evolutionHistory: (st.evolutionHistory ?? []).map((e) => ({ ...e, stage: up(e.stage) ?? e.stage })),
           history: (st.history ?? []).map((h) => {
             const m = /^evolution:(\d+)$/.exec(h.key);

@@ -14,7 +14,7 @@ import { gameEvents } from '@/game/core/events';
 import { haptic } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
-import { CARE_LINES, pick } from './petLines';
+import { careLine } from './petLines';
 import { useProfile } from '@/stores/profileStore';
 
 const ITEMS: { id: CareAction; label: string; icon: typeof Droplets; tint: string; fill: string }[] = [
@@ -59,7 +59,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
     const { rewarded } = care(id);
     trigger(id === 'sunlight' ? 'sunlight' : id === 'water' ? 'water' : 'play');
     gameEvents.emit('care:done', { action: id, rewarded });
-    window.setTimeout(() => say(pick(CARE_LINES[id] ?? ['Yay!'])), 700);
+    window.setTimeout(() => say(careLine(id)), 700);
   };
 
   return (

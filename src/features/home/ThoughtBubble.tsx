@@ -6,8 +6,26 @@ import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
 import { useStage } from '@/game/scene/stageStore';
-import { dayPartForHour } from '@/utils/time';
-import { idleLine } from './petLines';
+import { useProgress } from '@/stores/progressStore';
+import { usePet } from '@/stores/petStore';
+import { useHabits } from '@/stores/habitStore';
+import { useSettings } from '@/stores/settingsStore';
+import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
+import { idleLine, type LineContext } from './petLines';
+
+/** What the companion knows right now: its form, its place, how long you've been friends, today's steps. */
+function lineContext(hour: number, greeting = false): LineContext {
+  const { timeZone, dayStartHour } = useSettings.getState();
+  const { stage, evolutionHistory } = useProgress.getState();
+  const today = dateKey(new Date(), timeZone, dayStartHour);
+  const hatchedAt = Date.parse(evolutionHistory[0]?.at ?? '');
+  const daysTogether = Number.isFinite(hatchedAt)
+    ? diffDays(today, dateKey(new Date(hatchedAt), timeZone, dayStartHour)) + 1
+    : null;
+  let stepsToday = 0;
+  for (const c of Object.values(useHabits.getState().completions)) if (c.dateKey === today) stepsToday += 1;
+  return { part: dayPartForHour(hour), stage, world: usePet.getState().environment, daysTogether, stepsToday, greeting };
+}
 
 interface LineState {
   text: string | null;
@@ -38,14 +56,13 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const pos = useStage((s) => s.petScreen);
   const cinematic = useStage((s) => s.cinematic);
 
-  // Occasional ambient thoughts (never more than one every ~30s).
+  // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said.
   useEffect(() => {
-    let n = Math.floor(Math.random() * 50);
     const first = window.setTimeout(() => {
-      if (!asleep) say(idleLine(dayPartForHour(hour), n++));
+      if (!asleep) say(idleLine(lineContext(hour, true)));
     }, 2500);
     const t = window.setInterval(() => {
-      if (!asleep && document.visibilityState === 'visible') say(idleLine(dayPartForHour(hour), n++));
+      if (!asleep && document.visibilityState === 'visible') say(idleLine(lineContext(hour)));
     }, 32_000);
     return () => {
       window.clearTimeout(first);

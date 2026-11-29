@@ -3,7 +3,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useHabits, completionKey } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { completeHabit, undoHabit, syncRoutineBonus } from '@/game/services/habitService';
-import { grant, todayKey } from '@/game/services/progression';
+import { grant, plannedSteps, sunbeamGoalToday, todayKey } from '@/game/services/progression';
 import { gameEvents } from '@/game/core/events';
 import { EVOLUTION_DEW, HABIT_XP, LEVEL_UP_DEW, ROUTINE_BONUS_XP, SUNBEAM_GOAL } from '@/game/rules/economy';
 
@@ -58,6 +58,18 @@ describe('progress ledger', () => {
     expect(s.pendingEvolution).toBeNull();
   });
 
+  it('undoing the step that crossed a threshold also un-queues the evolution (audit F1)', () => {
+    useProgress.getState().award('a', { amount: 95, dew: 0, reason: 'habit', dateKey: 'd' });
+    expect(useProgress.getState().pendingEvolution).toBeNull();
+    useProgress.getState().award('b', { amount: 10, dew: 0, reason: 'habit', dateKey: 'd' });
+    expect(useProgress.getState().pendingEvolution).toBe(2);
+    useProgress.getState().revoke('b');
+    expect(useProgress.getState().xpTotal).toBe(95);
+    expect(useProgress.getState().pendingEvolution).toBeNull();
+    expect(useProgress.getState().completeEvolution()).toBeNull();
+    expect(useProgress.getState().stage).toBe(1);
+  });
+
   it('never regresses a stage when XP is revoked', () => {
     useProgress.getState().award('big', { amount: 120, dew: 0, reason: 'bonus', dateKey: 'd' });
     useProgress.getState().completeEvolution();
@@ -94,11 +106,21 @@ describe('progress ledger', () => {
     await useProgress.persist.rehydrate();
     const s = useProgress.getState();
     expect(s.stage).toBe(4); // still Starbloom
-    expect(s.pendingEvolution).toBe(5); // still Prism Guardian
+    expect(s.pendingEvolution).toBeNull(); // 420 XP is short of the new Prism threshold (900)
     expect(s.evolutionHistory.map((e) => e.stage)).toEqual([1, 3, 4]);
     expect(s.history.map((h) => h.key)).toEqual(['evolution:3', 'evolution:4', 'habit:a:2026-11-01']);
     expect(s.xpTotal).toBe(420);
     expect(s.dew).toBe(77);
+  });
+
+  it('migrating a v1 save with Blossom queued goes through Budling first (audit F2)', async () => {
+    localStorage.setItem(
+      'tc.progress.v1',
+      JSON.stringify({ version: 1, state: { hatched: true, stage: 1, xpTotal: 120, dew: 0, pendingEvolution: 2, evolutionHistory: [], history: [] } }),
+    );
+    await useProgress.persist.rehydrate();
+    expect(useProgress.getState().pendingEvolution).toBe(2);
+    expect(useProgress.getState().completeEvolution()).toBe(2); // Budling
   });
 
   it('refuses to spend more Dewdrops than owned', () => {
@@ -153,12 +175,44 @@ describe('habit completion service', () => {
 
   it('fills the Sunbeam after the daily goal and awards one postcard', () => {
     const day = todayKey();
+    for (let i = 0; i < 7; i += 1) addHabit(`Habit ${i}`);
     for (let i = 0; i < SUNBEAM_GOAL + 2; i += 1) {
       grant(`step-${i}`, { xp: 1, dew: 0, reason: 'bonus', dateKey: day });
     }
     const s = useProgress.getState();
+    expect(s.sunbeam[day]?.goal).toBe(SUNBEAM_GOAL); // seven planned habits cap at five
     expect(s.sunbeam[day]?.claimed).toBe(true);
     expect(s.postcards).toHaveLength(1);
+  });
+
+  it('a one-habit plan fills the Sunbeam with one step; the goal is fixed at the first step (QW1)', () => {
+    const day = todayKey();
+    addHabit('Drink water');
+    grant('step-a', { xp: 1, dew: 0, reason: 'bonus', dateKey: day });
+    expect(useProgress.getState().sunbeam[day]).toMatchObject({ goal: 1, claimed: true });
+    expect(useProgress.getState().postcards).toHaveLength(1);
+    // adding habits later the same day doesn't move the finish line
+    addHabit('Stretch');
+    addHabit('Read');
+    expect(sunbeamGoalToday(day)).toBe(1);
+  });
+
+  it('the hatch is a head start: with one habit planned, the first real step earns the first postcard (QW4)', () => {
+    const day = todayKey();
+    addHabit('Drink water');
+    grant('hatch:first-step', { xp: 5, dew: 1, reason: 'bonus', dateKey: day, sunbeamGoalExtra: 1 });
+    expect(useProgress.getState().sunbeam[day]).toMatchObject({ goal: 2, claimed: false, keys: ['hatch:first-step'] });
+    grant('habit:first', { xp: 5, dew: 1, reason: 'habit', dateKey: day });
+    expect(useProgress.getState().sunbeam[day]?.claimed).toBe(true);
+    expect(useProgress.getState().postcards).toHaveLength(1);
+  });
+
+  it('nothing planned (or a rest day) still lets one gentle step fill the Sunbeam', () => {
+    const day = todayKey();
+    expect(plannedSteps(day)).toBe(0);
+    expect(sunbeamGoalToday(day)).toBe(1);
+    grant('mood:x', { xp: 3, dew: 0, reason: 'mood', dateKey: day });
+    expect(useProgress.getState().sunbeam[day]?.claimed).toBe(true);
   });
 
   it('emits presentation events for the 3D companion', () => {
@@ -166,6 +220,7 @@ describe('habit completion service', () => {
     gameEvents.on('habit:completed', () => seen.push('completed'));
     gameEvents.on('pet:react', (p) => seen.push(`pet:${p.action}`));
     const h = addHabit();
+    addHabit('Stretch'); // two planned steps: the first one is a plain happy hop, not the Sunbeam finale
     completeHabit(h.id);
     expect(seen).toEqual(['completed', 'pet:happy']);
   });

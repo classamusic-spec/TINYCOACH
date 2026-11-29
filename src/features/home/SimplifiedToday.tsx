@@ -4,6 +4,7 @@
  * An interface preference — not a diagnosis or treatment.
  */
 import { useState } from 'react';
+import { sunbeamGoalToday } from '@/game/services/progression';
 import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
@@ -87,7 +88,7 @@ export function SimplifiedToday() {
           </motion.section>
         )}
       </AnimatePresence>
-      {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} petName={petName} />}
+      {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} />}
       <Link to="/focus">
         <Button variant="cosmic" size="lg" block icon={<Timer size={22} />}>
           5-minute focus

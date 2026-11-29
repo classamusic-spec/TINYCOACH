@@ -14,7 +14,7 @@ import {
   finishBreak,
   formatClock,
 } from '@/game/services/focusService';
-import { FOCUS_DEW, FOCUS_XP_DAILY_CAP, FOCUS_XP_SESSION_CAP } from '@/game/rules/economy';
+import { FOCUS_DEW, FOCUS_DEW_DAILY_CAP, FOCUS_XP_DAILY_CAP, FOCUS_XP_SESSION_CAP, focusDew } from '@/game/rules/economy';
 
 const T0 = Date.parse('2026-06-01T10:00:00Z');
 
@@ -49,7 +49,7 @@ describe('focus rewards', () => {
     startFocus('Deep work', 10, T0);
     const s = completeFocus({ now: T0 + 10 * 60_000 })!;
     expect(s.xp).toBe(10);
-    expect(s.dew).toBe(FOCUS_DEW);
+    expect(s.dew).toBe(2); // 10–24 minutes
     expect(useProgress.getState().xpTotal).toBe(10);
     // Completing again with no active session is a no-op.
     expect(completeFocus({ now: T0 + 11 * 60_000 })).toBeNull();
@@ -67,6 +67,21 @@ describe('focus rewards', () => {
     expect(third.xp).toBe(0);
     expect(third.dew).toBe(0);
     expect(useProgress.getState().xpEarnedToday('2026-06-01', 'focus')).toBe(FOCUS_XP_DAILY_CAP);
+  });
+
+  it('two-minute sessions can no longer farm Dewdrops or the Sunbeam (QW housekeeping)', () => {
+    let t = T0;
+    let dew = 0;
+    for (let i = 0; i < 10; i += 1) {
+      startFocus(`Tiny ${i}`, 2, t);
+      dew += completeFocus({ now: t + 2 * 60_000 })!.dew;
+      t += 3 * 60_000;
+    }
+    expect(dew).toBe(FOCUS_DEW_DAILY_CAP);
+    const rays = (useProgress.getState().sunbeam['2026-06-01']?.keys ?? []).filter((k) => k.startsWith('focus:'));
+    expect(rays).toHaveLength(1);
+    expect(focusDew(30, 0)).toBe(FOCUS_DEW);
+    expect(focusDew(1, 0)).toBe(0);
   });
 
   it('ending early still counts minutes focused past the minimum', () => {

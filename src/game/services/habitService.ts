@@ -1,6 +1,6 @@
 import { gameEvents } from '@/game/core/events';
 import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP, ROUTINE_BONUS_XP } from '@/game/rules/economy';
-import { completionKey, isScheduledOn, useHabits, type TimeOfDay } from '@/stores/habitStore';
+import { completionKey, useHabits, type TimeOfDay, isExpectedOn } from '@/stores/habitStore';
 import { grant, todayKey, ungrant, type GrantResult } from './progression';
 import type { DateKey } from '@/utils/time';
 import { useProgress } from '@/stores/progressStore';
@@ -59,7 +59,7 @@ export function isCompleted(habitId: string, day: DateKey): boolean {
 export function syncRoutineBonus(part: TimeOfDay, day: DateKey): boolean {
   if (part === 'anytime') return false;
   const hs = useHabits.getState();
-  const members = hs.habits.filter((h) => h.timeOfDay === part && isScheduledOn(h, day));
+  const members = hs.habits.filter((h) => h.timeOfDay === part && isExpectedOn(h, day, hs.completions));
   const key = `routine:${part}:${day}`;
   const done = members.length >= 2 && members.every((h) => hs.completions[completionKey(h.id, day)]);
   const has = useProgress.getState().hasAward(key);

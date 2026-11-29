@@ -59,6 +59,17 @@ const RIG_SOUNDS: Record<string, Parameters<typeof sound.play>[0]> = {
   yawn: 'ambient_sleep_soft',
 };
 
+/** Completion count, recomputed only when the completions object changes (not every frame). */
+let countedCompletions: object | null = null;
+let completionTotal = 0;
+function completionCount(c: Record<string, unknown>): number {
+  if (c !== countedCompletions) {
+    countedCompletions = c;
+    completionTotal = Object.keys(c).length;
+  }
+  return completionTotal;
+}
+
 /** QA overrides (window.__THREE_GAME_TEST_HOOKS__.setState). */
 const testState: { hour?: number; stage?: number; env?: string; hat?: string | null; asleep?: boolean; view?: StageView } = {};
 
@@ -201,7 +212,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     const progress = useProgress.getState();
     const pet = usePet.getState();
     const override = stage.override ?? {};
-    const completions = Object.keys(useHabits.getState().completions).length;
+    const completions = completionCount(useHabits.getState().completions);
     const shownHour = testState.hour ?? override.hour ?? hour.current;
     const input: DirectorInput = {
       view: testState.view ?? stage.view,
@@ -210,7 +221,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       stage: testState.stage ?? override.stage ?? (progress.hatched ? progress.stage : 0),
       hat: testState.hat !== undefined ? testState.hat : override.hat !== undefined ? override.hat : pet.equippedHat,
       asleep: testState.asleep ?? override.asleep ?? companionAsleep(pet, settings, shownHour, Date.now()),
-      bloom: 36 + completions * 2,
+      // Hatching is the first tiny step, so it plants the first bloom too.
+      bloom: 36 + (completions + (progress.hatched ? 1 : 0)) * 2,
       reduced: prefersReducedMotion(settings.motion),
       aspect: size.width / Math.max(1, size.height),
       cinematic: stage.cinematic,

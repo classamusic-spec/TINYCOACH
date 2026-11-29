@@ -1,7 +1,7 @@
 /**
  * /parent — adult-only area for Little Sprouts. Protected by the parental gate
- * (press-and-hold + PIN or worded arithmetic). Arriving from child mode after
- * passing the gate there skips the second gate for a few minutes.
+ * (press-and-hold + PIN or a worded times-table question). Arriving from child mode right after passing
+ * the gate there skips the second gate once; the pass is spent on arrival.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -9,12 +9,13 @@ import { ArrowLeft } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button } from '@/design-system';
 import { ParentGate } from '@/game/toddler/controls/ParentGate';
-import { isParentVerified } from '@/game/toddler/engine/gate';
+import { consumeParentPass } from '@/game/toddler/engine/gate';
 import { ParentDashboard } from './ParentDashboard';
 
 export default function ParentArea() {
   const navigate = useNavigate();
-  const [verified, setVerified] = useState(() => isParentVerified());
+  // A gate pass is good for one arrival only: Back during play later meets the gate again.
+  const [verified, setVerified] = useState(() => consumeParentPass());
 
   if (verified) return <ParentDashboard />;
 

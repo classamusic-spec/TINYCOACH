@@ -30,6 +30,15 @@ export const FOCUS_XP_PER_MINUTE = 1;
 export const FOCUS_XP_SESSION_CAP = 25;
 export const FOCUS_XP_DAILY_CAP = 50;
 export const FOCUS_DEW = 3;
+/** Focus Dewdrops per day (two-minute sessions used to farm up to 75 a day). */
+export const FOCUS_DEW_DAILY_CAP = 6;
+
+/** Dewdrops for one focus session: 1 (under 10 min), 2 (10–24), 3 (25+), within the daily cap. */
+export function focusDew(minutesCompleted: number, dewAlreadyToday: number): number {
+  if (minutesCompleted < FOCUS_MIN_MINUTES_FOR_REWARD) return 0;
+  const base = minutesCompleted >= 25 ? FOCUS_DEW : minutesCompleted >= 10 ? 2 : 1;
+  return Math.max(0, Math.min(base, FOCUS_DEW_DAILY_CAP - dewAlreadyToday));
+}
 export const FOCUS_MIN_MINUTES_FOR_REWARD = 2;
 
 export const LEVEL_UP_DEW = 10;
@@ -37,6 +46,18 @@ export const EVOLUTION_DEW = 30;
 
 /** Sunbeam: the daily "tiny steps" meter. */
 export const SUNBEAM_GOAL = 5;
+/**
+ * The day's Sunbeam fits your plan: as many steps as you planned (1–5). A one-habit plan fills it with one
+ * step, so everyone can reach the daily postcard; bigger plans cap at five.
+ */
+export function sunbeamGoalFor(plannedSteps: number): number {
+  return Math.max(1, Math.min(SUNBEAM_GOAL, Math.floor(plannedSteps)));
+}
+/** Hatching counts as the first tiny step (onboarding). */
+export const HATCH_XP = 5;
+export const HATCH_DEW = 1;
+/** Welcome-back gift after 2+ days away: fixed, at most once a week, never grows with absence. */
+export const WELCOME_GIFT_DEW = 5;
 export const SUNBEAM_DEW = 15;
 
 export function levelForXp(xp: number): number {

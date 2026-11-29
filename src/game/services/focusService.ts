@@ -4,7 +4,7 @@
  * never pay twice, and `focusXp()` enforces per-session and daily caps.
  */
 import { gameEvents } from '@/game/core/events';
-import { FOCUS_DEW, FOCUS_MIN_MINUTES_FOR_REWARD, focusXp } from '@/game/rules/economy';
+import { FOCUS_MIN_MINUTES_FOR_REWARD, focusXp, focusDew } from '@/game/rules/economy';
 import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
 import { useFocus, type ActiveFocus, type FocusSession } from '@/stores/focusStore';
@@ -114,10 +114,13 @@ export function completeFocus(
     return null;
   }
   const dateKey = todayKey(new Date(now));
-  const already = useProgress.getState().xpEarnedToday(dateKey, 'focus');
+  const progress = useProgress.getState();
+  const already = progress.xpEarnedToday(dateKey, 'focus');
   const xp = focusXp(focusedMinutes, already);
-  const dew = xp > 0 ? FOCUS_DEW : 0;
-  if (xp > 0 || dew > 0) grant(`focus:${a.id}`, { xp, dew, reason: 'focus', dateKey });
+  const dew = xp > 0 ? focusDew(focusedMinutes, progress.dewEarnedToday(dateKey, 'focus')) : 0;
+  // Focus adds at most one ray to the day's Sunbeam, however many sessions you run.
+  const focusRayToday = (progress.sunbeam[dateKey]?.keys ?? []).some((k) => k.startsWith('focus:'));
+  if (xp > 0 || dew > 0) grant(`focus:${a.id}`, { xp, dew, reason: 'focus', dateKey, sunbeam: !focusRayToday });
   const session: FocusSession = {
     id: a.id,
     task: a.task,

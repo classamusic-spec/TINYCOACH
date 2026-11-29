@@ -4,6 +4,7 @@
  * (open steps first; finished ones sink to the bottom) → gentle extras.
  */
 import { Link } from 'react-router';
+import { sunbeamGoalToday } from '@/game/services/progression';
 import { motion, useReducedMotion } from 'motion/react';
 import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
 import { Button } from '@/design-system';
@@ -31,6 +32,7 @@ export function TodayPanel() {
   const complete = useCompleteHabit();
   const name = useProfile((s) => s.displayName);
   const petName = useProfile((s) => s.petName) || 'Your companion';
+  const gentleUntil = useProfile((s) => s.gentleUntil);
   const worldHour = useStage((s) => s.renderedHour);
   const reduce = useReducedMotion();
   const rec = today.recommended;
@@ -44,6 +46,11 @@ export function TodayPanel() {
             {greetingForHour(worldHour ?? today.hour)}
             {name ? `, ${name}` : ''}
           </p>
+          {gentleUntil && gentleUntil >= today.day && (
+            <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] px-2 py-0.5 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
+              🍃 Gentle week · tiny versions first
+            </p>
+          )}
           <h2 className="mt-0.5 flex items-baseline gap-2 leading-none">
             <span className="text-[1.65rem] font-semibold text-ink">Today</span>
             <span className="truncate text-sm font-bold text-ink-faint">{prettyDate(new Date(), timeZone)}</span>
@@ -149,7 +156,7 @@ export function TodayPanel() {
       )}
 
       {today.total > 0 && !today.isRestDay && (
-        <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} petName={petName} />
+        <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} />
       )}
 
       {today.groups.map((g) => {

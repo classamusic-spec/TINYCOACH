@@ -14,8 +14,9 @@ import { worldForStage } from '@/features/garden/catalog';
 import { gameEvents } from '@/game/core/events';
 import { stageDef } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, SUNBEAM_DEW } from '@/game/rules/economy';
-import { POSTCARDS, type Postcard } from '@/game/rules/postcards';
-import { Button, DewdropIcon, haptic, toast } from '@/design-system';
+import { postcardById, postcardNote, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { useHabits } from '@/stores/habitStore';
+import { Button, DewdropIcon, haptic, toast, useToasts } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
 
@@ -174,58 +175,97 @@ function LevelBanner() {
 }
 
 function PostcardModal() {
-  const [card, setCard] = useState<Postcard | null>(null);
+  const [arrival, setArrival] = useState<{ card: Postcard; day: string } | null>(null);
+  // A card that arrives mid-evolution waits for the cinematic to finish.
+  const cinematic = useStage((s) => s.cinematic);
+  const card = cinematic ? null : (arrival?.card ?? null);
+  const day = arrival?.day ?? '';
   const petName = useProfile((s) => s.petName) || 'your sprout';
+  // That day's completed steps, read straight from the habit ledger (low-energy versions count too).
+  const steps = useHabits((s) => {
+    if (!day) return 0;
+    let n = 0;
+    for (const c of Object.values(s.completions)) if (c.dateKey === day) n += 1;
+    return n;
+  });
+  const collected = useProgress((s) => s.postcards);
+  const set = card ? postcardSet(card.set) : undefined;
+  const progress = card ? setProgress(collected.map((p) => p.id)).find((p) => p.id === card.set) : undefined;
   useEffect(
     () =>
-      gameEvents.on('sunbeam:full', ({ postcardId }) => {
-        const c = POSTCARDS.find((p) => p.id === postcardId) ?? null;
-        window.setTimeout(() => {
-          setCard(c);
-          sound.play('sunbeam_full');
-          haptic('celebrate');
-        }, 2400);
+      gameEvents.on('sunbeam:full', ({ postcardId, dateKey }) => {
+        const c = postcardById(postcardId);
+        window.setTimeout(() => setArrival(c ? { card: c, day: dateKey } : null), 2400);
       }),
     [],
   );
+  useEffect(() => {
+    if (!card) return;
+    // Chime when the card is actually on screen (not while it waits behind an evolution).
+    sound.play('sunbeam_full');
+    haptic('celebrate');
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setArrival(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card]);
   return (
     <AnimatePresence>
       {card && (
-        <div className="fixed inset-0 z-[74] grid place-items-center p-6" role="dialog" aria-modal="true" aria-labelledby="pc-title">
-          <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setCard(null)} />
-          <motion.div
-            initial={{ opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
-            animate={{ opacity: 1, rotate: -2, y: 0, scale: 1 }}
-            exit={{ opacity: 0, rotate: 6, y: 40 }}
-            transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-            className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
-            style={{ background: '#fffaf0' }}
-          >
-            <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1rem]" style={{ background: `linear-gradient(160deg, ${card.tint}, #fff)` }}>
-              <span className="text-8xl drop-shadow-[0_10px_10px_rgba(0,0,0,0.15)]" aria-hidden>
-                {card.emoji}
-              </span>
-              <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
-                Sunbeam post
-              </span>
-            </div>
-            <div className="px-2 pt-3 pb-1 text-[#3b3226]">
-              <p className="text-xs font-extrabold tracking-widest text-[#b0946a] uppercase">Today’s Sunbeam is full!</p>
-              <h2 id="pc-title" className="mt-1 font-display text-2xl font-semibold">
-                {card.title}
-              </h2>
-              <p className="mt-1 font-semibold text-[#5d5040]">{card.text}</p>
-              <p className="mt-2 text-right font-display text-[#8a7a60]">— {petName}</p>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <span className="flex items-center gap-1 font-display font-semibold">
-                  +{SUNBEAM_DEW} <DewdropIcon size={18} />
+        // Above the step's toasts (z-80) so nothing covers "Keep it"; below the parental gate (z-90).
+        // Scrolls instead of clipping when large text makes the card taller than a short screen.
+        <div className="fixed inset-0 z-[85] overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="pc-title" aria-describedby="pc-text pc-note">
+          <div className="relative grid min-h-full place-items-center p-6">
+            <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setArrival(null)} />
+            <motion.div
+              initial={{ opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
+              animate={{ opacity: 1, rotate: -2, y: 0, scale: 1 }}
+              exit={{ opacity: 0, rotate: 6, y: 40 }}
+              transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+              className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
+              style={{ background: '#fffaf0' }}
+            >
+              <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1rem] [@media(max-height:700px)]:h-36" style={{ background: `linear-gradient(160deg, ${card.tint}, #fff)` }}>
+                <span className="text-8xl drop-shadow-[0_10px_10px_rgba(0,0,0,0.15)] [@media(max-height:700px)]:text-7xl" aria-hidden>
+                  {card.emoji}
                 </span>
-                <Button size="md" onClick={() => setCard(null)} sfx="ui_tap_confirm">
-                  Keep it
-                </Button>
+                <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
+                  Sunbeam post
+                </span>
+                {set && progress && (
+                  <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.75rem] font-extrabold text-[#5d5040] shadow-[0_2px_8px_-3px_rgba(60,40,10,0.35)]">
+                    <span aria-hidden>{set.emoji}</span>
+                    <span aria-hidden>
+                      {set.label} · {progress.owned}/{progress.total}
+                    </span>
+                    <span className="sr-only">
+                      {set.label}: {progress.owned} of {progress.total} found
+                    </span>
+                  </span>
+                )}
               </div>
-            </div>
-          </motion.div>
+              <div className="px-2 pt-3 pb-1 text-[#3b3226]">
+                <p className="text-xs font-extrabold tracking-widest text-[#b0946a] uppercase">Today’s Sunbeam is full!</p>
+                <h2 id="pc-title" className="mt-1 font-display text-2xl font-semibold">
+                  {card.title}
+                </h2>
+                <p id="pc-text" className="mt-1 font-semibold text-[#5d5040]">
+                  {card.text}
+                </p>
+                <p id="pc-note" className="mt-2 text-[0.92rem] font-bold text-[#5f7035]">
+                  <span className="font-extrabold">P.S.</span> {postcardNote(steps, card.set)}
+                </p>
+                <p className="mt-1.5 text-right font-display text-[#8a7a60]">— {petName}</p>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1 font-display font-semibold">
+                    +{SUNBEAM_DEW} <DewdropIcon size={18} />
+                  </span>
+                  <Button size="md" onClick={() => setArrival(null)} sfx="ui_tap_confirm" autoFocus>
+                    Keep it
+                  </Button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
         </div>
       )}
     </AnimatePresence>
@@ -246,6 +286,8 @@ export function CelebrationLayer() {
     const t = window.setTimeout(() => {
       sound.play('evolution_charge', { force: true });
       haptic('medium');
+      // The step that triggered this is now part of the story: no Undo offers mid-evolution.
+      useToasts.getState().clear();
       startCinematic('evolve', stage, pending);
     }, 1700);
     return () => window.clearTimeout(t);

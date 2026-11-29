@@ -24,8 +24,12 @@ export default function LegalScreen() {
           <>
             <TopBar
               onBack={() => {
+                // Go back to wherever you came from (Settings, onboarding, the index). Pushing the index here
+                // made index ⇄ document loop forever with no way out (audit H1).
                 sound.play('ui_back_soft');
-                navigate('/legal/index');
+                const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+                if (idx > 0) navigate(-1);
+                else navigate('/legal/index', { replace: true });
               }}
               title={<span className="truncate">{meta.title}</span>}
             />

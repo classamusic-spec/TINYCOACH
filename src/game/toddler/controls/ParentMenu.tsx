@@ -32,7 +32,15 @@ export function ParentMenu({ onClose }: { onClose: () => void }) {
         </p>
         <div className="mt-5 flex flex-col gap-3">
           {!reached && (
-            <Button size="lg" icon={<Play size={20} />} onClick={onClose} block>
+            <Button
+              size="lg"
+              icon={<Play size={20} />}
+              onClick={() => {
+                clearParentVerified();
+                onClose();
+              }}
+              block
+            >
               Keep playing
             </Button>
           )}
@@ -42,6 +50,7 @@ export function ParentMenu({ onClose }: { onClose: () => void }) {
               variant="secondary"
               icon={<Clock size={20} />}
               onClick={() => {
+                clearParentVerified();
                 extend(5);
                 onClose();
                 navigate('/little-sprouts', { replace: true });

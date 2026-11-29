@@ -7,7 +7,6 @@ import {
   Brush,
   Clock,
   Database,
-  Download,
   FileText,
   HeartHandshake,
   Info,
@@ -26,7 +25,8 @@ import { useProfile } from '@/stores/profileStore';
 import { seedDemo } from '@/game/services/demo';
 import { sound } from '@/sound/soundEngine';
 import type { SoundCategory } from '@/sound/soundEvents';
-import { deleteAllLocalData, exportAllData } from './dataTools';
+import { BackupRows } from '@/features/safety/BackupSettings';
+import { deleteAllLocalData, sealAppStorage } from './dataTools';
 import { LinkRow, SectionCard, Portal } from './chrome';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
@@ -296,15 +296,7 @@ export default function SettingsScreen() {
 
         <SectionCard title="Your data" icon={<Database size={18} />} description="Everything is stored on this device only.">
           <div className="space-y-1">
-            <LinkRow
-              icon={<Download size={20} />}
-              label="Export my data"
-              description="Download everything as a JSON file."
-              onClick={() => {
-                exportAllData();
-                toast({ title: 'Export ready', body: 'Your data was downloaded.', icon: '📦' });
-              }}
-            />
+            <BackupRows />
             <LinkRow icon={<Sparkles size={20} />} label="Load demo data" description="Sample habits and progress to explore." onClick={() => setConfirm('demo')} />
             <LinkRow icon={<RefreshCcw size={20} />} label="Replay welcome" description="See the onboarding again." onClick={() => setConfirm('replay')} />
             <LinkRow icon={<Trash2 size={20} />} label="Delete all data" description="Erase every Tiny Coach item on this device." onClick={() => setConfirm('delete')} />
@@ -337,6 +329,7 @@ export default function SettingsScreen() {
               block
               onClick={() => {
                 deleteAllLocalData();
+                sealAppStorage(); // nothing in memory may write back before the reload
                 window.location.assign('/welcome');
               }}
             >
@@ -349,7 +342,7 @@ export default function SettingsScreen() {
         }
       >
         Habits, progress, your companion, moods, chats, and Little Sprouts progress will be erased from this device. This can’t
-        be undone — export first if you want a copy.
+        be undone — save a backup first if you want a copy.
       </Dialog></Portal>
 
       <Portal><Dialog

@@ -11,7 +11,7 @@ import { sound } from '@/sound/soundEngine';
 import { haptic, toast } from '@/design-system';
 import { burstAt, flyOrbs } from './flyOrb';
 import { usePetLine } from './ThoughtBubble';
-import { AFTER_STEP, pick } from './petLines';
+import { afterStepLine } from './petLines';
 import { BigCheck, RewardChips } from './TodayBits';
 
 export { CheckCircle } from './TodayBits';
@@ -28,7 +28,7 @@ export function useCompleteHabit() {
     burstAt(from.x, from.y);
     flyOrbs({ from, targetId: 'tc-xp-target', count: 3, color: '#9fe06a' });
     window.setTimeout(() => flyOrbs({ from, targetId: 'tc-dew-target', count: 1, color: '#6cc6f5' }), 160);
-    say(pick(AFTER_STEP));
+    say(afterStepLine(habit.category));
     toast({
       icon: '🌱',
       title: `+${res.xp} XP · +${res.dew} Dewdrop${res.dew === 1 ? '' : 's'}`,

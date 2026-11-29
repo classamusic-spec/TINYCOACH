@@ -1,30 +1,228 @@
 /**
  * Sunbeam postcards — tiny keepsakes your companion "brings back" when the
- * day's Sunbeam fills. Deterministic sequence (no random rewards).
+ * day's Sunbeam fills. Six sets, one per corner of its world: the starter
+ * island (Meadow, Pond, Sky) and one for each realm a later form opens.
+ *
+ * Rules: every card is equal (no rarity, no odds). The order is a per-user
+ * seeded deck, so nothing is random at draw time, and a card never repeats
+ * until every card the companion can reach has arrived.
  */
+export type PostcardSetId = 'meadow' | 'pond' | 'sky' | 'honey' | 'starlight' | 'prism';
+
 export interface Postcard {
   id: string;
+  set: PostcardSetId;
   title: string;
   emoji: string;
   text: string;
   tint: string;
 }
 
+export interface PostcardSet {
+  id: PostcardSetId;
+  /** The place the cards come from. */
+  name: string;
+  /** Collection name shown in the album and on the card ("Pond friends · 4/9"). */
+  label: string;
+  emoji: string;
+  /** Stage index (see STAGES in evolution.ts) that opens this set. */
+  minStage: number;
+  /** Who "noticed" the day's steps on a fresh card ("The meadow noticed."). */
+  noticedBy: string;
+  cardIds: readonly string[];
+}
+
+// The original 16 ids (pc-acorn … pc-moon, no set prefix) are already in people's albums: keep them forever.
 export const POSTCARDS: readonly Postcard[] = [
-  { id: 'pc-pebble', title: 'A shiny pebble', emoji: '🪨', text: 'Found by the pond. It looks like a tiny moon.', tint: '#DCE6F2' },
-  { id: 'pc-feather', title: 'A blue feather', emoji: '🪶', text: 'A bird left it on the fence. Very fancy.', tint: '#D8ECF7' },
-  { id: 'pc-acorn', title: 'Acorn hat', emoji: '🌰', text: 'It fits perfectly. Do not tell the squirrels.', tint: '#F3E3CF' },
-  { id: 'pc-cloud', title: 'Cloud shaped like you', emoji: '☁️', text: 'It floated by and waved. Probably.', tint: '#EEF2FA' },
-  { id: 'pc-snail', title: 'A slow friend', emoji: '🐌', text: 'We walked together for a while. No rush at all.', tint: '#EAF2DA' },
-  { id: 'pc-clover', title: 'Four-leaf clover', emoji: '🍀', text: 'Counted the leaves three times. Still four!', tint: '#DDF0D5' },
-  { id: 'pc-rainbow', title: 'Half a rainbow', emoji: '🌈', text: 'The other half is probably on its way.', tint: '#F6E6F2' },
-  { id: 'pc-shell', title: 'A spiral shell', emoji: '🐚', text: 'If you listen closely it sounds like a nap.', tint: '#F7E7DF' },
-  { id: 'pc-mushroom', title: 'Polite mushroom', emoji: '🍄', text: 'It said nothing, which felt very respectful.', tint: '#F6DCD8' },
-  { id: 'pc-firefly', title: 'A firefly hello', emoji: '✨', text: 'It blinked twice. That means “good job” in firefly.', tint: '#FFF4CC' },
-  { id: 'pc-leaf', title: 'The perfect leaf', emoji: '🍁', text: 'Crunchy level: maximum. Kept it for you.', tint: '#F9E1C8' },
-  { id: 'pc-bee', title: 'A busy bee', emoji: '🐝', text: 'It was very busy. We waved anyway.', tint: '#FFF0BF' },
-  { id: 'pc-dew', title: 'Morning dew', emoji: '💧', text: 'Each drop had a tiny sunrise inside.', tint: '#DDF0F8' },
-  { id: 'pc-star', title: 'A wishing star', emoji: '🌟', text: 'I wished for your day to feel a little lighter.', tint: '#FFF2C7' },
-  { id: 'pc-ladybug', title: 'Ladybug parade', emoji: '🐞', text: 'Seven spots. Seven tiny steps. Coincidence?', tint: '#F8D9D6' },
-  { id: 'pc-moon', title: 'Moon puddle', emoji: '🌙', text: 'The moon took a bath in the pond tonight.', tint: '#E1E1F6' },
+  // Meadow
+  { id: 'pc-acorn', set: 'meadow', title: 'Acorn hat', emoji: '🌰', text: 'It fits perfectly. Do not tell the squirrels.', tint: '#F3E3CF' },
+  { id: 'pc-snail', set: 'meadow', title: 'A slow friend', emoji: '🐌', text: 'We walked together for a while. No rush at all.', tint: '#EAF2DA' },
+  { id: 'pc-clover', set: 'meadow', title: 'Four-leaf clover', emoji: '🍀', text: 'Counted the leaves three times. Still four!', tint: '#DDF0D5' },
+  { id: 'pc-mushroom', set: 'meadow', title: 'Polite mushroom', emoji: '🍄', text: 'It said nothing, which felt very respectful.', tint: '#F6DCD8' },
+  { id: 'pc-leaf', set: 'meadow', title: 'The perfect leaf', emoji: '🍁', text: 'Crunchy level: maximum. Kept it for you.', tint: '#F9E1C8' },
+  { id: 'pc-bee', set: 'meadow', title: 'A busy bee', emoji: '🐝', text: 'It was very busy. We waved anyway.', tint: '#FFF0BF' },
+  { id: 'pc-ladybug', set: 'meadow', title: 'Ladybug parade', emoji: '🐞', text: 'Seven spots. Seven tiny steps. Coincidence?', tint: '#F8D9D6' },
+  { id: 'pc-meadow-butterfly', set: 'meadow', title: 'Butterfly tag', emoji: '🦋', text: 'It was “it” the whole time. Nobody minded one bit.', tint: '#E9E2F7' },
+  { id: 'pc-meadow-strawberry', set: 'meadow', title: 'Tiny strawberry', emoji: '🍓', text: 'Smaller than a button. Sweeter than a song.', tint: '#FBDDE0' },
+  { id: 'pc-meadow-sunflower', set: 'meadow', title: 'Sunflower nod', emoji: '🌻', text: 'It nodded at the sun, so I nodded too. We agree.', tint: '#FFF1C2' },
+  // Pond
+  { id: 'pc-pebble', set: 'pond', title: 'A shiny pebble', emoji: '🪨', text: 'Found by the pond. It looks like a tiny moon.', tint: '#DCE6F2' },
+  { id: 'pc-shell', set: 'pond', title: 'A spiral shell', emoji: '🐚', text: 'If you listen closely it sounds like a nap.', tint: '#F7E7DF' },
+  { id: 'pc-dew', set: 'pond', title: 'Morning dew', emoji: '💧', text: 'Each drop had a tiny sunrise inside.', tint: '#DDF0F8' },
+  { id: 'pc-moon', set: 'pond', title: 'Moon puddle', emoji: '🌙', text: 'The moon took a bath in the pond tonight.', tint: '#E1E1F6' },
+  { id: 'pc-firefly', set: 'pond', title: 'A firefly hello', emoji: '✨', text: 'It blinked twice. That means “good job” in firefly.', tint: '#FFF4CC' },
+  { id: 'pc-pond-frog', set: 'pond', title: 'Lily pad nap', emoji: '🐸', text: 'A frog shared its lily pad. We said nothing. Perfect.', tint: '#DDF1DC' },
+  { id: 'pc-pond-duck', set: 'pond', title: 'Duck hello', emoji: '🦆', text: 'It said “quack.” I said “quack.” Instant friends.', tint: '#E4F1EA' },
+  { id: 'pc-pond-bubbles', set: 'pond', title: 'Pond bubbles', emoji: '🫧', text: 'A fish said hello in bubbles. I think it meant you.', tint: '#DCEFF5' },
+  { id: 'pc-pond-turtle', set: 'pond', title: 'Turtle crossing', emoji: '🐢', text: 'It took the long way over the stepping stones. So did we.', tint: '#E3EDD5' },
+  // Sky
+  { id: 'pc-feather', set: 'sky', title: 'A blue feather', emoji: '🪶', text: 'A bird left it on the fence. Very fancy.', tint: '#D8ECF7' },
+  { id: 'pc-cloud', set: 'sky', title: 'Cloud shaped like you', emoji: '☁️', text: 'It floated by and waved. Probably.', tint: '#EEF2FA' },
+  { id: 'pc-rainbow', set: 'sky', title: 'Half a rainbow', emoji: '🌈', text: 'The other half is probably on its way.', tint: '#F6E6F2' },
+  { id: 'pc-star', set: 'sky', title: 'A wishing star', emoji: '🌟', text: 'I wished for your day to feel a little lighter.', tint: '#FFF2C7' },
+  { id: 'pc-sky-kite', set: 'sky', title: 'A kite said hi', emoji: '🪁', text: 'It was having the best day up there. I could tell.', tint: '#E2EEFB' },
+  { id: 'pc-sky-balloon', set: 'sky', title: 'Humming balloon', emoji: '🎈', text: 'A balloon drifted by, humming. I hummed along.', tint: '#FBE0DE' },
+  { id: 'pc-sky-sunrise', set: 'sky', title: 'Sunrise sip', emoji: '🧃', text: 'The sky poured itself a cup of orange. I had one too.', tint: '#FCE6D2' },
+  { id: 'pc-sky-bird', set: 'sky', title: 'A tiny tweet', emoji: '🐦', text: 'A bird sang three notes. I sang the fourth.', tint: '#E3F0F7' },
+  { id: 'pc-sky-shooting', set: 'sky', title: 'Shooting star', emoji: '☄️', text: 'It zipped by so fast I wished twice. Both for you.', tint: '#E6E4F7' },
+  // Honey bloom garden (opens with Blossom)
+  { id: 'pc-honey-jar', set: 'honey', title: 'Honey jar', emoji: '🍯', text: 'The bees said I could have one drop. I saved it for you.', tint: '#FCE7B8' },
+  { id: 'pc-honey-petal', set: 'honey', title: 'Petal parachute', emoji: '🌸', text: 'One petal floated down slowly, like it had all day.', tint: '#FBE1EA' },
+  { id: 'pc-honey-cookie', set: 'honey', title: 'Cookie bloom', emoji: '🍪', text: 'This flower looks exactly like a cookie. I did not nibble. Mostly.', tint: '#F6E2C4' },
+  { id: 'pc-honey-daisy', set: 'honey', title: 'Giant daisy', emoji: '🌼', text: 'I sat right in the middle, like a sunny little chair.', tint: '#FFF3C9' },
+  { id: 'pc-honey-bouquet', set: 'honey', title: 'A tiny bouquet', emoji: '💐', text: 'One of every color. Even the shy ones.', tint: '#F7DDEB' },
+  { id: 'pc-honey-golden', set: 'honey', title: 'Golden hour', emoji: '☀️', text: 'Everything turned honey-colored. Even my leaves.', tint: '#FFE9B0' },
+  { id: 'pc-honey-tulip', set: 'honey', title: 'Tulip teacup', emoji: '🌷', text: 'It held exactly one raindrop. A very small tea party.', tint: '#FADAE0' },
+  { id: 'pc-honey-tea', set: 'honey', title: 'Honey tea', emoji: '🫖', text: 'Warm, sweet, and just the right size for two.', tint: '#F3E4CC' },
+  { id: 'pc-honey-frond', set: 'honey', title: 'Golden frond', emoji: '🌿', text: 'A big leaf made a patch of shade just for me. So polite.', tint: '#EAF0C8' },
+  // Starlight grove (opens with Starbloom)
+  { id: 'pc-star-aurora', set: 'starlight', title: 'Aurora ribbon', emoji: '🎀', text: 'The sky put on its fanciest ribbon tonight.', tint: '#DCE4F7' },
+  { id: 'pc-star-crystal', set: 'starlight', title: 'Humming crystal', emoji: '🔮', text: 'It hums a little when you sit close. I sat very close.', tint: '#E8DDF5' },
+  { id: 'pc-star-gold', set: 'starlight', title: 'A visiting star', emoji: '⭐', text: 'A gold star drifted down to visit. Warm, like cocoa.', tint: '#FFF0C2' },
+  { id: 'pc-star-constellation', set: 'starlight', title: 'New constellation', emoji: '💫', text: 'I joined the dots. It looks like a sprout, waving.', tint: '#E2E6F8' },
+  { id: 'pc-star-telescope', set: 'starlight', title: 'Telescope peek', emoji: '🔭', text: 'I looked at the moon. The moon looked back. We both blinked.', tint: '#DDE3F2' },
+  { id: 'pc-star-owl', set: 'starlight', title: 'Night owl', emoji: '🦉', text: 'An owl asked “who?” and I said “me!” Good chat.', tint: '#E6E0D8' },
+  { id: 'pc-star-moonbeam', set: 'starlight', title: 'Moonbeam slide', emoji: '🌛', text: 'Slid down a moonbeam. Landed softly in the moss.', tint: '#E4E2F6' },
+  { id: 'pc-star-planet', set: 'starlight', title: 'Tiny planet', emoji: '🪐', text: 'It spun by with its little ring, like a hula hoop.', tint: '#F2E3D9' },
+  { id: 'pc-star-chimes', set: 'starlight', title: 'Crystal chimes', emoji: '🎐', text: 'The crystals chimed in the breeze. It sounded like good news.', tint: '#DDF0F3' },
+  // Prism isle (opens with Prism Guardian)
+  { id: 'pc-prism-rainbow', set: 'prism', title: 'The other half', emoji: '🌈', text: 'Remember half a rainbow? Found the rest. It fits!', tint: '#F3E5F5' },
+  { id: 'pc-prism-gem', set: 'prism', title: 'Pocket gem', emoji: '💎', text: 'It caught the light and tossed tiny rainbows everywhere. Show-off.', tint: '#E3E8FA' },
+  { id: 'pc-prism-diamond', set: 'prism', title: 'Floating diamond', emoji: '💠', text: 'It floats above the isle like a quiet night-light.', tint: '#E2F0F8' },
+  { id: 'pc-prism-berries', set: 'prism', title: 'Gem berries', emoji: '🫐', text: 'They sparkle instead of taste. I admired them politely.', tint: '#DFE5F7' },
+  { id: 'pc-prism-glitter', set: 'prism', title: 'Glitter tree', emoji: '🌳', text: 'It sneezed sparkles on me. I am now a little bit fancy.', tint: '#D9F1EE' },
+  { id: 'pc-prism-disco', set: 'prism', title: 'Mirror ball', emoji: '🪩', text: 'The isle threw a tiny dance party. We were both invited.', tint: '#EEE6F6' },
+  { id: 'pc-prism-amber', set: 'prism', title: 'Amber gem', emoji: '🔶', text: 'Warm as a sunset you can hold in one leaf.', tint: '#FCE8CF' },
+  { id: 'pc-prism-note', set: 'prism', title: 'A thank-you note', emoji: '💝', text: 'From me, to you, for every tiny step that grew us here.', tint: '#FBE3EC' },
 ];
+
+const SET_INFO: readonly Omit<PostcardSet, 'cardIds'>[] = [
+  { id: 'meadow', name: 'Meadow', label: 'Meadow finds', emoji: '🍀', minStage: 1, noticedBy: 'meadow' },
+  { id: 'pond', name: 'Pond', label: 'Pond friends', emoji: '🐸', minStage: 1, noticedBy: 'pond' },
+  { id: 'sky', name: 'Sky', label: 'Sky notes', emoji: '☁️', minStage: 1, noticedBy: 'clouds' },
+  { id: 'honey', name: 'Honey bloom garden', label: 'Honey blooms', emoji: '🍯', minStage: 3, noticedBy: 'honey blooms' },
+  { id: 'starlight', name: 'Starlight grove', label: 'Starlight wishes', emoji: '⭐', minStage: 4, noticedBy: 'stars' },
+  { id: 'prism', name: 'Prism isle', label: 'Prism gleams', emoji: '💎', minStage: 5, noticedBy: 'rainbow' },
+];
+
+export const POSTCARD_SETS: readonly PostcardSet[] = SET_INFO.map((s) => ({
+  ...s,
+  cardIds: POSTCARDS.filter((p) => p.set === s.id).map((p) => p.id),
+}));
+
+const CARD_BY_ID = new Map(POSTCARDS.map((p) => [p.id, p]));
+const SET_BY_ID = new Map(POSTCARD_SETS.map((s) => [s.id, s]));
+const LAST_STAGE = Math.max(...POSTCARD_SETS.map((s) => s.minStage));
+
+export function postcardById(id: string): Postcard | undefined {
+  return CARD_BY_ID.get(id);
+}
+
+export function postcardSet(id: PostcardSetId): PostcardSet | undefined {
+  return SET_BY_ID.get(id);
+}
+
+/** Sets the companion can reach at `stage`. The starter sets also cover the pod (stage 0). */
+export function availableSets(stage: number): PostcardSet[] {
+  const s = Number.isFinite(stage) ? Math.max(1, stage) : LAST_STAGE;
+  return POSTCARD_SETS.filter((set) => set.minStage <= s);
+}
+
+export interface SetProgress {
+  id: PostcardSetId;
+  name: string;
+  label: string;
+  owned: number;
+  total: number;
+  complete: boolean;
+}
+
+/** Album progress per set, in set order. Repeats count once; unknown ids are ignored. */
+export function setProgress(collected: readonly string[]): SetProgress[] {
+  const have = new Set(collected);
+  return POSTCARD_SETS.map((s) => {
+    const owned = s.cardIds.filter((id) => have.has(id)).length;
+    return { id: s.id, name: s.name, label: s.label, owned, total: s.cardIds.length, complete: owned === s.cardIds.length };
+  });
+}
+
+/** The personal line on a fresh card, from the day's completed steps: "3 tiny steps today. The meadow noticed." */
+export function postcardNote(steps: number, setId: PostcardSetId): string {
+  const who = SET_BY_ID.get(setId)?.noticedBy ?? 'meadow';
+  const n = Number.isFinite(steps) ? Math.max(0, Math.floor(steps)) : 0;
+  if (n === 0) return `A full Sunbeam today. The ${who} noticed.`;
+  return `${n} tiny step${n === 1 ? '' : 's'} today. The ${who} noticed.`;
+}
+
+// ------------------------------------------------------------------ deck
+
+function hashSeed(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function mulberry32(a: number): () => number {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffled<T>(items: readonly T[], rand: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
+/**
+ * This user's deck order: each set is shuffled with its own seed, then the sets are dealt in turns
+ * (the turn order rotates every round) so neighbouring cards come from different places. Seeded per
+ * user, so everyone's journey differs but nothing is random at draw time. With `stage`, only the cards
+ * the companion can reach are listed, in the same relative order.
+ */
+export function deckOrder(seed: string, stage = LAST_STAGE): string[] {
+  const key = String(seed ?? '');
+  const turns = shuffled(POSTCARD_SETS, mulberry32(hashSeed(key)));
+  const piles = turns.map((s) => shuffled(s.cardIds, mulberry32(hashSeed(`${key}:${s.id}`))));
+  const rounds = Math.max(...piles.map((p) => p.length));
+  const open = new Set(availableSets(stage).map((s) => s.id));
+  const deck: string[] = [];
+  for (let r = 0; r < rounds; r += 1) {
+    for (let k = 0; k < turns.length; k += 1) {
+      const i = (r + k) % turns.length;
+      const card = piles[i]![r];
+      if (card && open.has(turns[i]!.id)) deck.push(card);
+    }
+  }
+  return deck;
+}
+
+/**
+ * Next postcard for a full Sunbeam: the first card in this user's deck order that has arrived the
+ * fewest times. So cards never repeat until every reachable card is in the album; then a gentle second
+ * round walks the same order again (and a newly opened set always comes before any repeat).
+ * Sets above `stage` wait until the matching form is reached. Equal value, no rarity, no odds.
+ */
+export function nextPostcardId(collected: readonly string[], seed: string, stage = 5): string {
+  const deck = deckOrder(seed, stage);
+  const counts = new Map<string, number>();
+  for (const id of collected) counts.set(id, (counts.get(id) ?? 0) + 1);
+  let best = deck[0]!;
+  let fewest = Infinity;
+  for (const id of deck) {
+    const n = counts.get(id) ?? 0;
+    if (n < fewest) {
+      best = id;
+      fewest = n;
+      if (n === 0) break;
+    }
+  }
+  return best;
+}

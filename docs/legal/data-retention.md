@@ -17,6 +17,22 @@ All data is stored in **your browser’s local storage on this device**. Nothing
 | Coach chat | tc.coach.v1 | Conversation history | No one | You delete it | Coach → Delete conversation |
 | Support requests | tc.support.v1 | Saved help requests | No one (inbox not connected) | You delete it | Delete all data |
 | Little Sprouts | tc.littleSprouts.v1 | Anonymous game progress, parent settings | No one | You delete it | Parent area → Reset, or delete all data |
+| Loop health ledger | tc.metrics.v1 | Whether the daily loop works: counts and yes/no per day, no content | No one | Day records 120 days; the rest until you delete it | Design studio → Loop health → Reset ledger, or delete all data |
+
+## Loop health ledger (on-device)
+To learn whether the daily loop helps (do people come back, how often the Sunbeam fills, do they return after a
+break), the app keeps a small ledger of **facts, never content** under `tc.metrics.v1`:
+- **Per local day, kept 120 days then pruned:** opened (yes/no), sessions, steps, low-energy steps, Sunbeam filled,
+  mood check-in (yes/no, never the mood), focus sessions, care actions, rest day, postcards, level-ups, and how many
+  sessions started between 23:00 and 05:00.
+- **Kept until you delete it:** hatch day, installed app or browser, platform family (iOS / Android / desktop / other),
+  milestone days (first step and how soon after hatching, first full Sunbeam, the day each form was reached, demo
+  used) and day-1/7/30 return (yes/no).
+- **Never stored:** habit titles or categories, mood values, notes, names, IDs, or clock times (day keys only).
+- **Little Sprouts records nothing:** while a child session is active, or on child screens, nothing is written.
+- **Nothing leaves the device:** no network call, no analytics SDK. The design studio's “Copy anonymous summary”
+  copies aggregates (no content, no IDs, no dates) to the clipboard only when someone taps it, for example a beta
+  tester who chooses to share it.
 
 ## Future server retention
 When cloud features launch, server-side retention periods ([RETENTION PERIOD]) and automated cleanup jobs will be documented here before any data is collected.

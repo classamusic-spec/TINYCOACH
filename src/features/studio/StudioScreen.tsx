@@ -13,6 +13,7 @@ import { ACTION_NAMES } from '@/game/pet/PetRig';
 import { HAT_IDS } from '@/game/pet/hats';
 import { Segmented, Slider } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
+import { LoopHealthPanel } from './LoopHealthPanel';
 
 const ENVS = [
   { id: 'env-meadow', label: 'Sunny meadow' },
@@ -36,7 +37,7 @@ export default function StudioScreen() {
   const [env, setEnv] = useState('env-meadow');
   const [hat, setHat] = useState<string | null>(null);
   const [asleep, setAsleep] = useState(false);
-  const [tab, setTab] = useState<'pose' | 'look' | 'world'>('pose');
+  const [tab, setTab] = useState<'pose' | 'look' | 'world' | 'health'>('pose');
 
   useEffect(() => {
     setOverride({ stage, hour, environment: env, hat, asleep });
@@ -99,6 +100,7 @@ export default function StudioScreen() {
             { value: 'pose', label: 'Animations' },
             { value: 'look', label: 'Accessories' },
             { value: 'world', label: 'World' },
+            { value: 'health', label: 'Health' },
           ]}
         />
         <div className="mt-3 sm:min-h-[112px]">
@@ -185,6 +187,7 @@ export default function StudioScreen() {
               </div>
             </div>
           )}
+          {tab === 'health' && <LoopHealthPanel />}
         </div>
       </section>
     </div>

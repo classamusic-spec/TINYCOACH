@@ -4,7 +4,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { gameEvents } from '@/game/core/events';
 import { deleteMoodEntry, exportMoodJson, logMood } from '@/game/services/moodService';
-import { MOOD_CHECKIN_DEW, MOOD_CHECKIN_XP } from '@/game/rules/economy';
+import { MOOD_CHECKIN_DEW, MOOD_CHECKIN_XP, SUNBEAM_DEW } from '@/game/rules/economy';
 
 const SECRET = 'private note: rough meeting with Sam';
 
@@ -26,7 +26,8 @@ describe('mood check-ins', () => {
     expect(second.awarded).toBe(false);
     expect(useMood.getState().entries).toHaveLength(2);
     expect(useProgress.getState().xpTotal).toBe(MOOD_CHECKIN_XP);
-    expect(useProgress.getState().dew).toBe(MOOD_CHECKIN_DEW);
+    // Nothing else was planned today, so this one gentle step also filled the Sunbeam (QW1).
+    expect(useProgress.getState().dew).toBe(MOOD_CHECKIN_DEW + SUNBEAM_DEW);
     const nextDay = logMood({ mood: 'happy', now: new Date('2026-06-02T09:00:00Z') });
     expect(nextDay.awarded).toBe(true);
   });

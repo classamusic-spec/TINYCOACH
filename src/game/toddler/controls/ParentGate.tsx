@@ -1,18 +1,57 @@
 /**
  * Parental gate (UI protection only — see docs/game-design/LITTLE_SPROUTS.md).
  * Step 1: press and hold for two seconds.
- * Step 2: the parent PIN if one is set, otherwise an arithmetic question
- * written in words. "Forgot PIN?" falls back to arithmetic and removes the PIN.
+ * Step 2: the parent PIN if one is set, otherwise a times-table question written in words, typed on a keypad.
+ * A wrong answer sends you back to the hold step; three wrong answers (or PINs) lock the gate for a minute.
+ * "Forgot PIN?" appears only after two wrong PINs, needs a harder question, removes the PIN and then still
+ * asks the normal question — it never lets anyone straight through.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Delete, Lock, ShieldCheck, X } from 'lucide-react';
 import { HoldButton } from './HoldButton';
-import { makeGateChallenge, markParentVerified, verifyPin } from '../engine/gate';
+import {
+  gateLockRemaining,
+  makeGateChallenge,
+  makeResetChallenge,
+  markParentVerified,
+  registerGateFailure,
+  resetGateFailures,
+  verifyPin,
+} from '../engine/gate';
 import { useLittleSprouts } from '../local-storage/toddlerStore';
 import { sound } from '@/sound/soundEngine';
 
-type Step = 'hold' | 'pin' | 'challenge' | 'forgot';
+type Step = 'hold' | 'pin' | 'challenge' | 'forgot' | 'locked';
+
+function Keypad({ onDigit, onDelete, label }: { onDigit: (d: string) => void; onDelete: () => void; label: string }) {
+  return (
+    <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2.5" role="group" aria-label={label}>
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
+        <button
+          key={d}
+          type="button"
+          onClick={() => onDigit(d)}
+          className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95"
+        >
+          {d}
+        </button>
+      ))}
+      <span />
+      <button type="button" onClick={() => onDigit('0')} className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95">
+        0
+      </button>
+      <button
+        type="button"
+        aria-label="Delete last digit"
+        onClick={onDelete}
+        className="grid min-h-14 place-items-center rounded-2xl text-ink-soft active:scale-95"
+      >
+        <Delete size={22} />
+      </button>
+    </div>
+  );
+}
 
 export function ParentGate({
   open,
@@ -34,22 +73,48 @@ export function ParentGate({
   const clearPin = useLittleSprouts((s) => s.clearPin);
   const [step, setStep] = useState<Step>('hold');
   const [seed, setSeed] = useState(0);
-  const challenge = useMemo(() => makeGateChallenge(), [seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const challenge = useMemo(() => (step === 'forgot' ? makeResetChallenge() : makeGateChallenge()), [seed, step === 'forgot']); // eslint-disable-line react-hooks/exhaustive-deps
   const [message, setMessage] = useState<string | null>(null);
+  const [entry, setEntry] = useState('');
   const [pin, setPin] = useState('');
   const [wrongPins, setWrongPins] = useState(0);
+  const [lockLeft, setLockLeft] = useState(0);
   const [shake, setShake] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
 
+  const goLocked = useCallback((ms: number) => {
+    setLockLeft(Math.ceil(ms / 1000));
+    setStep('locked');
+    setEntry('');
+    setPin('');
+    setMessage(null);
+  }, []);
+
   useEffect(() => {
     if (open) {
-      setStep('hold');
+      const left = gateLockRemaining();
       setMessage(null);
+      setEntry('');
       setPin('');
       setWrongPins(0);
       setSeed((s) => s + 1);
+      if (left > 0) goLocked(left);
+      else setStep('hold');
     }
-  }, [open]);
+  }, [open, goLocked]);
+
+  // Locked countdown: back to the hold step when the minute is up.
+  useEffect(() => {
+    if (step !== 'locked') return;
+    const t = window.setInterval(() => {
+      const left = gateLockRemaining();
+      if (left <= 0) {
+        setStep('hold');
+        setLockLeft(0);
+      } else setLockLeft(Math.ceil(left / 1000));
+    }, 500);
+    return () => window.clearInterval(t);
+  }, [step]);
 
   useEffect(() => {
     if (!open) return;
@@ -58,34 +123,56 @@ export function ParentGate({
   }, [open, step]);
 
   const pass = useCallback(() => {
+    resetGateFailures();
     markParentVerified();
     sound.play('ui_tap_confirm');
     onPass();
   }, [onPass]);
 
+  const fail = useCallback(
+    (msg: string) => {
+      const lockMs = registerGateFailure();
+      setShake(true);
+      window.setTimeout(() => setShake(false), 450);
+      sound.play('ui_error_gentle');
+      if (lockMs > 0) {
+        goLocked(lockMs);
+        return;
+      }
+      setEntry('');
+      setPin('');
+      setSeed((s) => s + 1);
+      setStep('hold');
+      setMessage(msg);
+    },
+    [goLocked],
+  );
+
   const afterHold = useCallback(() => {
     sound.play('ui_toggle_on');
+    setEntry('');
     setStep(pinHash ? 'pin' : 'challenge');
   }, [pinHash]);
 
   const tryPin = useCallback(
     async (value: string) => {
       if (!pinHash || !pinSalt) return;
-      const ok = await verifyPin(value, pinSalt, pinHash);
-      if (ok) {
+      if (await verifyPin(value, pinSalt, pinHash)) {
         pass();
         return;
       }
       setWrongPins((n) => n + 1);
+      const lockMs = registerGateFailure();
       setShake(true);
       window.setTimeout(() => setShake(false), 450);
       setPin('');
-      setMessage('That PIN didn’t match. Try again, or use “Forgot PIN?”.');
+      if (lockMs > 0) goLocked(lockMs);
+      else setMessage('That PIN didn’t match. Try again.');
     },
-    [pinHash, pinSalt, pass],
+    [pinHash, pinSalt, pass, goLocked],
   );
 
-  const pressDigit = (d: string) => {
+  const pressPinDigit = (d: string) => {
     if (pin.length >= 4) return;
     const next = pin + d;
     setPin(next);
@@ -93,20 +180,32 @@ export function ParentGate({
     if (next.length === 4) void tryPin(next);
   };
 
-  const answer = (n: number) => {
-    if (n === challenge.answer) {
-      if (step === 'forgot') {
+  const pressAnswerDigit = (d: string) => {
+    if (entry.length >= challenge.digits) return;
+    const next = entry + d;
+    setEntry(next);
+    setMessage(null);
+    if (next.length < challenge.digits) return;
+    const correct = Number(next) === challenge.answer;
+    if (step === 'forgot') {
+      if (correct) {
         clearPin();
-        setMessage(null);
-      }
-      pass();
-    } else {
-      setMessage('Not quite — here’s another one.');
-      setSeed((s) => s + 1);
+        resetGateFailures();
+        setWrongPins(0);
+        setEntry('');
+        setSeed((s) => s + 1);
+        setStep('challenge');
+        setMessage('PIN removed. One more question, then you’re in. You can set a new PIN in the parent area.');
+      } else fail('Not quite. Press and hold to try again.');
+      return;
     }
+    if (correct) pass();
+    else fail('Not quite. Press and hold to try again.');
   };
 
   if (!open) return null;
+
+  const asking = step === 'challenge' || step === 'forgot';
 
   const body = (
     <div
@@ -114,10 +213,7 @@ export function ParentGate({
       role="dialog"
       aria-modal={variant === 'overlay'}
       aria-labelledby="ls-gate-title"
-      className={clsx(
-        'card-soft relative w-full max-w-md p-6 text-center text-ink sm:p-8',
-        shake && 'ls-wiggle',
-      )}
+      className={clsx('card-soft relative w-full max-w-md p-6 text-center text-ink sm:p-8', shake && 'ls-wiggle')}
       style={{ fontFamily: 'var(--font-sans)' }}
     >
       {onCancel && (
@@ -149,26 +245,40 @@ export function ParentGate({
         </div>
       )}
 
-      {(step === 'challenge' || step === 'forgot') && (
+      {step === 'locked' && (
+        <div className="mt-6 flex flex-col items-center gap-2" role="status" aria-live="polite">
+          <span className="grid size-24 place-items-center rounded-full bg-surface-2 text-ink-faint">
+            <Lock size={34} />
+          </span>
+          <p className="font-semibold text-ink">Too many tries</p>
+          <p className="text-ink-soft">
+            Try again in <span className="tabular font-bold">{lockLeft}</span> s
+          </p>
+        </div>
+      )}
+
+      {asking && (
         <div className="mt-5">
           {step === 'forgot' && (
-            <p className="mb-2 text-sm text-ink-soft">Answer this to remove the parent PIN. You can set a new one in the parent area.</p>
+            <p className="mb-2 text-sm text-ink-soft">Answer this to remove the parent PIN. You’ll answer one more question after.</p>
           )}
           <p className="text-lg font-bold" aria-live="polite">
             {challenge.question}
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            {challenge.options.map((o) => (
-              <button
-                key={`${seed}-${o}`}
-                type="button"
-                onClick={() => answer(o)}
-                className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-95"
+          <div className="my-4 flex justify-center gap-2" aria-label={`${entry.length} of ${challenge.digits} digits typed`}>
+            {Array.from({ length: challenge.digits }, (_, i) => (
+              <span
+                key={i}
+                className={clsx(
+                  'grid h-12 w-10 place-items-center rounded-xl text-xl font-bold ring-2',
+                  i < entry.length ? 'bg-surface ring-forest/50' : 'bg-surface-2 ring-line',
+                )}
               >
-                {o}
-              </button>
+                {entry[i] ?? ''}
+              </span>
             ))}
           </div>
+          <Keypad label="Answer keypad" onDigit={pressAnswerDigit} onDelete={() => setEntry((e) => e.slice(0, -1))} />
         </div>
       )}
 
@@ -183,41 +293,21 @@ export function ParentGate({
               />
             ))}
           </div>
-          <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2.5">
-            {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => pressDigit(d)}
-                className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95"
-              >
-                {d}
-              </button>
-            ))}
-            <span />
-            <button type="button" onClick={() => pressDigit('0')} className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95">
-              0
-            </button>
+          <Keypad label="PIN keypad" onDigit={pressPinDigit} onDelete={() => setPin((p) => p.slice(0, -1))} />
+          {wrongPins >= 2 && (
             <button
               type="button"
-              aria-label="Delete last digit"
-              onClick={() => setPin((p) => p.slice(0, -1))}
-              className="grid min-h-14 place-items-center rounded-2xl text-ink-soft active:scale-95"
+              onClick={() => {
+                setStep('forgot');
+                setEntry('');
+                setSeed((s) => s + 1);
+                setMessage(null);
+              }}
+              className="mt-4 min-h-11 rounded-full px-4 text-sm font-bold text-primary-strong underline hover:bg-surface-2"
             >
-              <Delete size={22} />
+              Forgot PIN?
             </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setStep('forgot');
-              setSeed((s) => s + 1);
-              setMessage(null);
-            }}
-            className={clsx('mt-4 min-h-11 rounded-full px-4 text-sm font-bold text-primary-strong hover:bg-surface-2', wrongPins >= 2 && 'underline')}
-          >
-            Forgot PIN?
-          </button>
+          )}
         </div>
       )}
 

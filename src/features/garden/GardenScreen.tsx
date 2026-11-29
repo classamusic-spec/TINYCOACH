@@ -11,7 +11,7 @@ import { usePet } from '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
 import { useHabits } from '@/stores/habitStore';
 import { STAGES } from '@/game/rules/evolution';
-import { POSTCARDS } from '@/game/rules/postcards';
+import { POSTCARD_SETS, postcardById, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
 import { Button, Dialog, DewdropIcon, Segmented, haptic, toast } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from '@/features/home/StagePortrait';
@@ -53,6 +53,151 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
         </span>
       )}
     </button>
+  );
+}
+
+const arrivedOn = (iso: string) => {
+  const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '';
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) }).format(d);
+};
+
+/**
+ * Keepsakes → the postcard album: one page per set, a "?" silhouette for cards still on their way,
+ * and later sets waiting for the form that opens them. Tap a card to read it again.
+ */
+function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string; at: string }[]; stage: number }) {
+  const [viewing, setViewing] = useState<Postcard | null>(null);
+  const [open, setOpen] = useState(false);
+  const firstAt = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const p of postcards) if (!m.has(p.id)) m.set(p.id, p.at);
+    return m;
+  }, [postcards]);
+  const progress = useMemo(() => setProgress(postcards.map((p) => p.id)), [postcards]);
+  const found = progress.reduce((n, p) => n + p.owned, 0);
+  const viewingSet = viewing ? postcardSet(viewing.set) : undefined;
+  const arrived = viewing ? arrivedOn(firstAt.get(viewing.id) ?? '') : '';
+  return (
+    <section aria-labelledby="album-title">
+      <div className="mb-1 flex items-baseline justify-between gap-2">
+        <h2 id="album-title" className="font-display text-lg font-semibold text-ink">
+          Sunbeam postcards
+        </h2>
+        <span className="text-sm font-bold text-ink-soft tabular-nums">{found} found</span>
+      </div>
+      {found === 0 ? (
+        <p className="mb-3 rounded-2xl bg-surface-2 p-4 text-sm text-ink-soft">Fill today’s Sunbeam with tiny steps and your companion will bring back a postcard.</p>
+      ) : (
+        <p className="mb-3 text-sm font-semibold text-ink-soft">A new one arrives with every full Sunbeam. Tap a card to read it.</p>
+      )}
+      <div className="flex flex-col gap-4">
+        {POSTCARD_SETS.map((s, i) => {
+          const p = progress[i]!;
+          // A set opens with its form; anything already in the album always shows.
+          const unlocked = s.minStage <= Math.max(1, stage) || p.owned > 0;
+          return (
+            <div key={s.id} role="group" aria-labelledby={`album-${s.id}`}>
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <h3 id={`album-${s.id}`} className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
+                  <span aria-hidden>{s.emoji}</span> {s.label}
+                </h3>
+                {unlocked && (
+                  <span className="text-sm font-bold text-ink-soft tabular-nums">
+                    <span aria-hidden>
+                      {p.owned}/{p.total}
+                    </span>
+                    <span className="sr-only">
+                      {p.owned} of {p.total} found
+                    </span>
+                  </span>
+                )}
+              </div>
+              {unlocked ? (
+                <ul className="grid grid-cols-4 gap-2">
+                  {s.cardIds.map((id) => {
+                    const c = postcardById(id)!;
+                    return (
+                      <li key={id} className="list-none">
+                        {firstAt.has(id) ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sound.play('ui_tap_soft');
+                              setViewing(c);
+                              setOpen(true);
+                            }}
+                            aria-label={`${c.title}, read postcard`}
+                            className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-1 rounded-2xl p-1.5 text-center shadow-[0_6px_14px_-10px_rgba(60,40,10,0.6)] ring-1 ring-black/5 transition active:scale-95"
+                            style={{ background: c.tint }}
+                          >
+                            <span className="text-[1.85rem] leading-none" aria-hidden>
+                              {c.emoji}
+                            </span>
+                            <span className="line-clamp-2 text-[0.68rem] leading-tight font-bold text-[#3b3226]">{c.title}</span>
+                          </button>
+                        ) : (
+                          <div className="relative grid aspect-[4/5] place-items-center rounded-2xl border-2 border-dashed border-line bg-surface-2/70">
+                            <span className="text-[1.85rem] leading-none opacity-[0.13] brightness-0 grayscale dark:opacity-[0.16] dark:invert" aria-hidden>
+                              {c.emoji}
+                            </span>
+                            <span className="absolute font-display text-xl font-semibold text-ink-faint" aria-hidden>
+                              ?
+                            </span>
+                            <span className="sr-only">Still on its way</span>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="flex items-center gap-2.5 rounded-2xl border-2 border-dashed border-line bg-surface-2/60 px-3 py-2.5 text-sm text-ink-soft">
+                  <Lock size={16} className="shrink-0 text-ink-faint" aria-hidden />
+                  <span>
+                    <span className="block font-extrabold text-ink">Unlocks with {STAGES[s.minStage]?.name}</span>
+                    <span className="block">
+                      {s.cardIds.length} postcards from the {s.name}
+                    </span>
+                  </span>
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        title={viewing?.title ?? ''}
+        actions={
+          <Button block variant="secondary" onClick={() => setOpen(false)}>
+            Back to the album
+          </Button>
+        }
+      >
+        {viewing && (
+          <>
+            <div className="relative mt-1 grid h-40 place-items-center overflow-hidden rounded-2xl" style={{ background: `linear-gradient(160deg, ${viewing.tint}, #fff)` }}>
+              <span className="text-7xl drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" aria-hidden>
+                {viewing.emoji}
+              </span>
+              <span className="absolute top-2.5 right-2.5 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-1.5 py-0.5 text-[0.6rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
+                Sunbeam post
+              </span>
+            </div>
+            <p className="mt-3 font-semibold text-ink">{viewing.text}</p>
+            {viewingSet && (
+              <p className="mt-2 text-sm font-bold text-ink-soft">
+                <span aria-hidden>{viewingSet.emoji}</span> {viewingSet.label}
+                {arrived && ` · arrived ${arrived}`}
+              </p>
+            )}
+          </>
+        )}
+      </Dialog>
+    </section>
   );
 }
 
@@ -106,6 +251,11 @@ export default function GardenScreen() {
   };
 
   const buy = (item: CatalogItem) => {
+    // Read live state: a second tap from the closing dialog must never charge again.
+    if (usePet.getState().owned.includes(item.id)) {
+      setConfirm(null);
+      return;
+    }
     if (!spendDew(item.price, `purchase:${item.id}`)) {
       sound.play('ui_error_gentle');
       toast({ icon: '💧', title: 'Not enough Dewdrops yet', body: 'Tiny steps and Sunbeams earn more.' });
@@ -251,26 +401,7 @@ export default function GardenScreen() {
           )}
           {tab === 'keepsakes' && (
             <div className="flex flex-col gap-5">
-              <section>
-                <h2 className="mb-2 font-display text-lg font-semibold text-ink">Sunbeam postcards · {postcards.length}</h2>
-                {postcards.length === 0 ? (
-                  <p className="rounded-2xl bg-surface-2 p-4 text-sm text-ink-soft">Fill today’s Sunbeam with 5 tiny steps and your companion will bring back a postcard.</p>
-                ) : (
-                  <div className="grid grid-cols-3 gap-2">
-                    {postcards.map((p, i) => {
-                      const c = POSTCARDS.find((x) => x.id === p.id);
-                      return (
-                        <div key={`${p.id}-${i}`} className="flex aspect-[4/5] flex-col items-center justify-center rounded-2xl p-2 text-center shadow-sm" style={{ background: c?.tint }}>
-                          <span className="text-3xl" aria-hidden>
-                            {c?.emoji}
-                          </span>
-                          <span className="mt-1 text-[0.7rem] leading-tight font-bold text-[#3b3226]">{c?.title}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
+              <PostcardAlbum postcards={postcards} stage={stage} />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>
                 <ul className="grid grid-cols-2 gap-2">

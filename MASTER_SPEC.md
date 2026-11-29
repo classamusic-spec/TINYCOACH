@@ -73,7 +73,7 @@ a cloud sea below, distant islets, butterflies by day and fireflies by night.
 > reactions**; "failure" costs **nothing** — tomorrow is a fresh start, rest days are first-class.
 
 - 5–30 s loop: open → see companion → do one step → feel it (orbs, chime, hop, bloom).
-- Daily loop: fill the Sunbeam (5 tiny steps) → postcard keepsake from the companion.
+- Daily loop: fill the Sunbeam (the day's planned tiny steps (1–5)) → postcard keepsake from the companion.
 - Weekly+ loop: levels every 50 XP, evolutions at 100/250/500/900 XP with full cinematics, cosmetics to unlock.
 
 Full numbers: `docs/game-design/ECONOMY.md`. Design brief and pacing: `docs/game-design/CORE_LOOP.md`.

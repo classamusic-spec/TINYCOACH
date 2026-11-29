@@ -50,11 +50,13 @@ export function PostcardIcon({ size = 26, open = false }: { size?: number; open?
 }
 
 /** Chunky progress trail for today's Sunbeam. Five segments, a shimmering fill, a postcard at the end. */
-export function SunbeamTrail({ count, claimed, petName }: { count: number; claimed?: boolean; petName: string }) {
+export function SunbeamTrail({ count, claimed, petName, goal = SUNBEAM_GOAL }: { count: number; claimed?: boolean; petName: string; goal?: number }) {
   const reduce = useReducedMotion();
-  const filled = Math.min(SUNBEAM_GOAL, count);
-  const left = SUNBEAM_GOAL - filled;
-  const full = filled >= SUNBEAM_GOAL;
+  const g = Math.max(1, goal);
+  const filled = Math.min(g, count);
+  // A claimed Sunbeam stays full even if a step is undone later (it never promises a second postcard).
+  const full = !!claimed || filled >= g;
+  const left = full ? 0 : g - filled;
   return (
     <div
       id="tc-sunbeam"
@@ -78,9 +80,9 @@ export function SunbeamTrail({ count, claimed, petName }: { count: number; claim
           role="progressbar"
           aria-label="Sunbeam: tiny steps toward today's postcard"
           aria-valuemin={0}
-          aria-valuemax={SUNBEAM_GOAL}
+          aria-valuemax={g}
           aria-valuenow={filled}
-          aria-valuetext={`${filled} of ${SUNBEAM_GOAL} tiny steps`}
+          aria-valuetext={`${full ? g : filled} of ${g} tiny steps`}
         >
           <motion.div
             className={clsx(
@@ -88,15 +90,15 @@ export function SunbeamTrail({ count, claimed, petName }: { count: number; claim
               filled > 0 && !reduce && 'tc-shimmer',
             )}
             initial={false}
-            animate={{ width: `${(filled / SUNBEAM_GOAL) * 100}%` }}
+            animate={{ width: `${((full ? g : filled) / g) * 100}%` }}
             transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 140, damping: 20 }}
           />
-          {Array.from({ length: SUNBEAM_GOAL - 1 }, (_, i) => (
+          {Array.from({ length: g - 1 }, (_, i) => (
             <span
               key={i}
               aria-hidden
               className="absolute top-[3px] bottom-[3px] w-[2px] -translate-x-1/2 rounded-full bg-[#f3e2b0] mix-blend-multiply dark:bg-white/15 dark:mix-blend-normal"
-              style={{ left: `${((i + 1) / SUNBEAM_GOAL) * 100}%` }}
+              style={{ left: `${((i + 1) / g) * 100}%` }}
             />
           ))}
         </div>

@@ -11,7 +11,7 @@ import { useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
 
 const MIN_MS = 1600;
-const MAX_MS = 3400;
+const MAX_MS = 2600;
 
 function Star({ x, y, s, d }: { x: string; y: string; s: number; d: number }) {
   return (

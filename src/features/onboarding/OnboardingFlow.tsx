@@ -1,8 +1,10 @@
 /**
  * Onboarding v2 — a short story over the live 3D island:
  * intro carousel → welcome (terms) → about you → goals → experience →
- * first habits (tailored, up to 3) → reminders & comfort → name your
- * companion → tap-to-hatch. A growing vine shows progress and each step
+ * first habits (tailored, up to 3) → name your companion → tap-to-hatch,
+ * which counts as the first tiny step (XP, a Dewdrop, a Sunbeam step).
+ * Reminder questions wait until reminders can actually be delivered.
+ * A growing vine shows progress and each step
  * nudges the camera (wide / medium / close). Nothing here requires a
  * diagnosis, notifications, sound, or analytics consent.
  */
@@ -18,6 +20,8 @@ import { useHabits } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
 import { seedDemo } from '@/game/services/demo';
+import { grant, todayKey } from '@/game/services/progression';
+import { HATCH_DEW, HATCH_XP } from '@/game/rules/economy';
 import { Button, Chip, LogoMark, TextField, Wordmark, useIsDark } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
@@ -26,15 +30,15 @@ import { VineProgress } from './VineProgress';
 import { suggestFirstHabits } from './habitPicks';
 import { Card, ExperienceStep, GoalsStep, Kicker, StepTitle, YouStep } from './parts';
 import { HabitsStep } from './HabitsStep';
-import { PrefsStep } from './PrefsStep';
 
-const STEPS = ['intro', 'welcome', 'you', 'goals', 'experience', 'habits', 'prefs', 'name', 'hatch'] as const;
+const STEPS = ['intro', 'welcome', 'you', 'goals', 'experience', 'habits', 'name', 'hatch'] as const;
 type Step = (typeof STEPS)[number];
 const isStep = (v: string | null): v is Step => !!v && (STEPS as readonly string[]).includes(v);
 
 /** Answers so far, kept for this browser session so a reload resumes the step without losing them. */
 const DRAFT_KEY = 'tc.onboarding.draft';
-type Draft = { displayName?: string; goals?: GoalId[]; name?: string; accepted?: boolean };
+// Never holds consent: the Terms tick must be given in this session (audit F14).
+type Draft = { displayName?: string; goals?: GoalId[]; name?: string };
 const readDraft = (): Draft => {
   try {
     return JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') as Draft;
@@ -50,7 +54,6 @@ const HINT: Record<Step, CameraHint> = {
   goals: 'wide',
   experience: 'wide',
   habits: 'wide',
-  prefs: 'wide',
   name: 'close',
   hatch: 'close',
 };
@@ -105,14 +108,29 @@ export default function OnboardingFlow() {
   const [name, setName] = useState(draft.name ?? profile.petName);
   const [pickedRaw, setPicked] = useState<string[] | null>(null);
   const [custom, setCustom] = useState('');
-  const [accepted, setAccepted] = useState(draft.accepted ?? false);
+  const [accepted, setAccepted] = useState(false);
   useEffect(() => {
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ displayName, goals, name, accepted } satisfies Draft));
+      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ displayName, goals, name } satisfies Draft));
     } catch {
       /* private mode: resuming is a nicety */
     }
-  }, [displayName, goals, name, accepted]);
+  }, [displayName, goals, name]);
+  const clearDraft = () => {
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* private mode */
+    }
+  };
+
+  // Deep links can't skip the Terms: any step after the welcome card needs a recorded consent (audit H3).
+  const consented = profile.consents.some((c) => c.key === 'terms' && c.granted);
+  useEffect(() => {
+    if (STEPS.indexOf(step) > STEPS.indexOf('welcome') && !consented && !hatched) {
+      setParams({ step: 'welcome' }, { replace: true });
+    }
+  }, [step, consented, hatched, setParams]);
   const index = STEPS.indexOf(step);
   const hatchStarted = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -169,10 +187,14 @@ export default function OnboardingFlow() {
 
   const finish = () => {
     hatch();
+    // Hatching is the first tiny step: a little XP, a Dewdrop, the first Sunbeam ray and the first bloom.
+    grant('hatch:first-step', { xp: HATCH_XP, dew: HATCH_DEW, reason: 'bonus', dateKey: todayKey(), sunbeamGoalExtra: 1 });
+    if (!useProfile.getState().petName.trim()) profile.set({ petName: 'Pip' });
     resetHatch();
     endCinematic();
     setOverride(null);
     profile.completeOnboarding();
+    clearDraft();
     haptic('celebrate');
     navigate('/', { replace: true });
   };
@@ -262,6 +284,7 @@ export default function OnboardingFlow() {
                 profile.set({ demo: true, petName: 'Pip' });
                 setOverride(null);
                 profile.completeOnboarding();
+                clearDraft();
                 navigate('/', { replace: true });
               }}
             >
@@ -313,9 +336,6 @@ export default function OnboardingFlow() {
       break;
     case 'habits':
       body = <HabitsStep options={options} picked={picked} onPicked={setPicked} custom={custom} onCustom={setCustom} onPlant={plantHabits} />;
-      break;
-    case 'prefs':
-      body = <PrefsStep onNext={next} />;
       break;
     case 'name':
       body = (
@@ -369,6 +389,9 @@ export default function OnboardingFlow() {
           </p>
           <h2 className="mt-1 text-[2.2rem] leading-tight font-semibold text-ink">Meet {petName}!</h2>
           <p className="mt-2 text-ink-soft">A jelly-soft Sprout with two brave leaves. Every tiny step helps {petName} grow — all the way to a Prism Guardian.</p>
+          <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#e9f6da] px-3 py-1 text-sm font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
+            That was your first tiny step · +{HATCH_XP} XP · +{HATCH_DEW} Dewdrop
+          </p>
           <Button block size="lg" variant="sun" className="mt-5" onClick={finish} sfx="ui_tap_confirm">
             Let’s grow together
           </Button>
@@ -376,7 +399,7 @@ export default function OnboardingFlow() {
       ) : (
         <Card className="text-center">
           <h2 className="text-[1.7rem] leading-tight font-semibold text-ink">{hatching ? 'Here it comes…' : 'Help your seed sprout'}</h2>
-          <p className="mt-1 text-ink-soft">{hatching ? 'Hold on to your leaves!' : 'Tap the seed three times.'}</p>
+          <p className="mt-1 text-ink-soft">{hatching ? 'Hold on to your leaves!' : 'Three slow breaths together: breathe in… and tap the seed.'}</p>
           <div className="mt-4 flex justify-center gap-2" aria-label={`${hatchProgress} of 3 taps`}>
             {[0, 1, 2].map((i) => (
               <motion.span

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { completionKey, isScheduledOn, TIME_OF_DAY_ORDER, useHabits, type Habit, type TimeOfDay } from '@/stores/habitStore';
+import { completionKey, isExpectedOn, TIME_OF_DAY_ORDER, useHabits, type Habit, type TimeOfDay } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { dateKey, dayPartForHour, localHour, type DateKey } from '@/utils/time';
 
@@ -36,7 +36,8 @@ export function useToday() {
   return useMemo(() => {
     const day: DateKey = dateKey(now, timeZone, dayStartHour);
     const hour = localHour(now, timeZone);
-    const scheduled = habits.filter((h) => isScheduledOn(h, day)).sort((a, b) => a.order - b.order);
+    // Weekly habits whose goal is met this week aren't due today (they stay on the Habits tab).
+    const scheduled = habits.filter((h) => isExpectedOn(h, day, completions)).sort((a, b) => a.order - b.order);
     const isDone = (h: Habit) => !!completions[completionKey(h.id, day)];
     const groups: TodayGroup[] = TIME_OF_DAY_ORDER.map((part) => {
       const items = scheduled.filter((h) => h.timeOfDay === part);

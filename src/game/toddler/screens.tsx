@@ -5,6 +5,7 @@ import { Sprout } from './art/Sprout';
 import { Cloud, Moon, Star } from './art/nature';
 import { ParentCorner } from './controls/kit';
 import { ParentGate } from './controls/ParentGate';
+import { clearParentVerified } from './engine/gate';
 import { ParentMenu } from './controls/ParentMenu';
 import { useLittleSprouts } from './local-storage/toddlerStore';
 import { sayLine, sfx } from './engine/audio';
@@ -99,6 +100,7 @@ export function StartScreen() {
           title="Start Little Sprouts"
           subtitle="Grown-ups: press and hold, then answer the question."
           onPass={() => {
+            clearParentVerified();
             startSession();
             sayLine('toddler_voice_welcome');
             navigate('/little-sprouts', { replace: true });

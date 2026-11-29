@@ -1,0 +1,60 @@
+/**
+ * "Keep Pip safe" record for this browser (`tc.safety.v1`): did we ask for
+ * persistent storage and what did the browser say, when was the last backup
+ * saved, and has the once-only install moment happened. It describes the
+ * device, not the garden, so a restore keeps this device's copy.
+ */
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { SAFETY_STORAGE_KEY } from '@/features/settings/dataTools';
+
+export interface SafetyRecord {
+  /** navigator.storage.persist() was asked once, after onboarding. */
+  persistAsked: boolean;
+  /** The browser promised not to clear this site's data. */
+  persisted: boolean;
+  /** When "Save a backup" last produced a file. */
+  lastBackupAt: string | null;
+  /** First full Sunbeam or first evolution seen: the install moment is due. */
+  installEligibleAt: string | null;
+  /** The install moment was shown (it never shows again by itself). */
+  installShownAt: string | null;
+  /** "Start fresh" on the Home Screen welcome-back card. */
+  welcomeOfferDismissedAt: string | null;
+}
+
+interface SafetyState extends SafetyRecord {
+  patch: (p: Partial<SafetyRecord>) => void;
+}
+
+const defaults = (): SafetyRecord => ({
+  persistAsked: false,
+  persisted: false,
+  lastBackupAt: null,
+  installEligibleAt: null,
+  installShownAt: null,
+  welcomeOfferDismissedAt: null,
+});
+
+export const useSafety = create<SafetyState>()(
+  persist(
+    (set) => ({
+      ...defaults(),
+      patch: (p) => set(p),
+    }),
+    { name: SAFETY_STORAGE_KEY, version: 1, storage: createJSONStorage(() => localStorage) },
+  ),
+);
+
+/** Which "Keep Pip safe" sheet is open (not persisted). */
+interface SafetyUiState {
+  installOpen: boolean;
+  openInstall: () => void;
+  closeInstall: () => void;
+}
+
+export const useSafetyUi = create<SafetyUiState>((set) => ({
+  installOpen: false,
+  openInstall: () => set({ installOpen: true }),
+  closeInstall: () => set({ installOpen: false }),
+}));

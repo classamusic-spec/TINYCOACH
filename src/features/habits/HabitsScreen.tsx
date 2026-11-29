@@ -9,7 +9,8 @@ import { useHabits, TIME_OF_DAY_LABEL, TIME_OF_DAY_ORDER, type Habit } from '@/s
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { todayKey } from '@/game/services/progression';
-import { SUNBEAM_GOAL, HABIT_XP } from '@/game/rules/economy';
+import { HABIT_XP } from '@/game/rules/economy';
+import { sunbeamGoalToday } from '@/game/services/progression';
 import { prettyDate } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
 import { HabitRow, EmojiTile } from './HabitRow';
@@ -70,9 +71,12 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
 
   const entries = useMemo(() => todaysEntries(habits, completions, day), [habits, completions, day]);
   const isRest = restDays.includes(day);
-  const doneCount = entries.filter((e) => e.done).length;
+  // A weekly habit whose goal is already met isn't due today: keep it listed, but out of the ring.
+  const due = entries.filter((e) => e.done || !e.weekly?.met);
+  const doneCount = due.filter((e) => e.done).length;
   const showed = showedUpDays(completions, day, 7);
-  const sunCount = Math.min(SUNBEAM_GOAL, sunbeam?.keys.length ?? 0);
+  const sunGoal = sunbeamGoalToday(day);
+  const sunCount = sunbeam?.claimed ? sunGoal : Math.min(sunGoal, sunbeam?.keys.length ?? 0);
 
   if (habits.filter((h) => !h.archived).length === 0) {
     return (
@@ -94,29 +98,29 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
       <section className="card-soft overflow-hidden">
         <div className="flex items-center gap-4 p-5">
           <ProgressRing
-            value={entries.length ? doneCount / entries.length : 0}
+            value={due.length ? doneCount / due.length : 0}
             size={68}
             stroke={8}
             track="rgba(127,140,130,0.24)"
             label="Today’s habits completed"
           >
             <span className="font-display text-lg font-semibold text-ink tabular">
-              {doneCount}/{entries.length}
+              {doneCount}/{due.length}
             </span>
           </ProgressRing>
           <div className="min-w-0 flex-1">
             <p className="font-display text-lg font-semibold text-ink">
               {doneCount === 0
                 ? 'One tiny step is plenty.'
-                : doneCount >= entries.length && entries.length > 0
+                : doneCount >= due.length && due.length > 0
                   ? 'Everything done. Wow.'
                   : 'You’re on your way.'}
             </p>
             <p className="text-sm text-ink-soft">{gentleConsistencyLine(showed)}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <SunbeamIcon size={20} />
-              <div className="flex gap-1" aria-label={`Sunbeam ${sunCount} of ${SUNBEAM_GOAL}`} role="img">
-                {Array.from({ length: SUNBEAM_GOAL }, (_, i) => (
+              <div className="flex gap-1" aria-label={`Sunbeam ${sunCount} of ${sunGoal}`} role="img">
+                {Array.from({ length: sunGoal }, (_, i) => (
                   <span
                     key={i}
                     className={clsx(
@@ -127,7 +131,7 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
                 ))}
               </div>
               <span className="text-xs font-bold text-ink-soft tabular">
-                {sunbeam?.claimed ? 'Sunbeam full!' : `${sunCount}/${SUNBEAM_GOAL}`}
+                {sunbeam?.claimed ? 'Sunbeam full!' : `${sunCount}/${sunGoal}`}
               </span>
             </div>
           </div>

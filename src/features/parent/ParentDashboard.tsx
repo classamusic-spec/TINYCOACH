@@ -57,9 +57,11 @@ export function ParentDashboard() {
   const keys = useMemo(() => listLittleSproutsKeys(), [progress, parent]);
 
   const start = () => {
+    // Play starts: the grown-up pass is spent and the dashboard leaves history, so Back can't reopen it.
+    clearParentVerified();
     startSession();
     sayLine('toddler_voice_welcome');
-    navigate('/little-sprouts');
+    navigate('/little-sprouts', { replace: true });
   };
 
   return (

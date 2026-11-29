@@ -53,10 +53,15 @@ export default defineConfig({
     chunkSizeWarningLimit: 1600,
     rollupOptions: {
       output: {
-        manualChunks(id: string) {
-          if (id.includes('node_modules/three/')) return 'three';
-          if (id.includes('@react-three') || id.includes('postprocessing')) return 'r3f';
-          return undefined;
+        // Rolldown chunk groups (priority wins). A plain manualChunks rule pulled r3f's dependencies (React,
+        // zustand, all of three.js) into one 'r3f' chunk that the entry then had to preload on every route.
+        // Keep React in its own chunk and three/r3f lazy behind WorldCanvas.
+        advancedChunks: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand|use-sync-external-store)[\\/]/, priority: 30 },
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 20 },
+            { name: 'r3f', test: /node_modules[\\/](@react-three|postprocessing|its-fine|suspend-react|react-reconciler)/, priority: 10 },
+          ],
         },
       },
     },
