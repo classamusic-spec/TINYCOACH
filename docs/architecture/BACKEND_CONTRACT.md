@@ -36,3 +36,25 @@ thin API clients.
 `elevenLabsBatchManifest()` (`src/sound/soundManifest.ts`) exports a dry-run batch for owner-approved generation via a
 server-side ElevenLabs adapter; generated files are written to `public/sounds/<category>/<key>.v1.mp3` and the manifest's
 `assetPath`/`provenance`/`approved` fields are updated. Runtime never calls ElevenLabs.
+
+## Push reminders (needs owner approval before anything is deployed)
+
+**Today (no server):** reminders live in the person's own calendar (D-050). Settings → Reminders links to a static
+`/reminders/daily-HHMM.ics` (one per 15-minute slot, built by the `reminderFiles` Vite plugin, identical for everyone)
+or opens Google Calendar's prefilled event page. Nothing is stored or sent by us.
+
+**Later (real notifications):** Web Push needs a small relay, which means a deployed backend holding personal data
+(a push subscription endpoint counts as personal data). Nothing below exists yet; it is the contract to build once the
+owner approves the hosting, the cost and the privacy-policy update.
+
+| Piece | Plan |
+|---|---|
+| Keys | One VAPID key pair. The private key lives only in server env (`VAPID_PRIVATE_KEY`); the public key ships to the client. No `VITE_` secrets. |
+| Client | Ask permission only from a tap in Settings → Reminders (never on load, never in Little Sprouts). `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`, then send the subscription and the preferences. Turning reminders off unsubscribes locally **and** deletes the row. |
+| iOS | Web Push works only for the Home Screen web app (iOS/iPadOS 16.4+), so the Settings card offers "Add to Home Screen" first (the existing install sheet). Use Declarative Web Push payloads where supported (Safari 18.4+) so a notification shows even if the service worker is evicted, and the classic `push` handler elsewhere. |
+| API | `POST /api/push/subscribe` `{ subscription, reminderTime, timeZone, quietStart, quietEnd, maxPerDay }` → 204 · `PATCH /api/push/preferences` · `POST /api/push/unsubscribe` `{ endpoint }` → 204. Zod-validated, rate-limited per IP; until accounts exist the endpoint itself is the capability (no other identifier). |
+| Table | `push_subscriptions(endpoint text unique, p256dh, auth, reminder_minute smallint, time_zone text, quiet_start, quiet_end, max_per_day, last_sent_local_date date, last_seen_at timestamptz, created_at)`. No habit names, mood data or pet details. |
+| Sender | A cron every 15 minutes picks rows whose local time (their IANA zone) is in the current slot, outside quiet hours, not yet sent today, and sends one generic gentle message ("Ready for one small step today? 🌱"). The payload is encrypted end to end (RFC 8291), so the push service can't read it. 404/410 responses delete the row. |
+| Gentleness | At most `max_per_day`, never during quiet hours, never more than one a day by default. The client refreshes `last_seen_at` when the app opens (at most daily); after 14 days without an open the relay sends one "the garden is here whenever you are" note and then pauses itself until the next open. No streak or loss wording, ever. |
+| Children | Little Sprouts never subscribes, never shows a prompt, and has no reminder settings. |
+| Launch checklist | Privacy policy + data-retention updates (subscription data, deletion on unsubscribe, 30-day purge of paused rows), DPIA note, owner sign-off on hosting cost. |

@@ -37,6 +37,16 @@ const SIZES: Record<ButtonSize, string> = {
   xl: 'min-h-16 px-8 text-xl gap-3',
 };
 
+/** Button look for elements that must stay links (e.g. a real file a calendar app opens). */
+export function buttonClassName(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', block?: boolean): string {
+  return clsx(
+    'inline-flex select-none items-center justify-center font-display font-semibold tracking-normal',
+    VARIANTS[variant],
+    SIZES[size],
+    block && 'w-full',
+  );
+}
+
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'primary', size = 'md', icon, iconRight, block, sfx = 'ui_tap_soft', className, onClick, children, type, ...rest },
   ref,
@@ -46,13 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type ?? 'button'}
       data-variant={variant}
-      className={clsx(
-        'inline-flex select-none items-center justify-center font-display font-semibold tracking-normal',
-        VARIANTS[variant],
-        SIZES[size],
-        block && 'w-full',
-        className,
-      )}
+      className={clsx(buttonClassName(variant, size, block), className)}
       onClick={(e) => {
         if (sfx) sound.play(sfx);
         haptic('light');

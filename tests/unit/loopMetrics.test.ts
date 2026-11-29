@@ -466,7 +466,9 @@ describe('loop metrics — passive listeners', () => {
     expect(ledger().milestones.formDays['3']).toBeUndefined();
 
     clock = new Date('2026-03-12T09:00:00Z');
-    useProgress.getState().award('big', { amount: 130, dew: 0, reason: 'bonus', dateKey: '2026-03-12' });
+    // Forms are reached by days showed up (D-048): two days → Budling.
+    useProgress.getState().markShowedUp('2026-03-11');
+    useProgress.getState().markShowedUp('2026-03-12');
     expect(useProgress.getState().completeEvolution()).toBe(2);
     expect(ledger().milestones.formDays).toEqual({ '1': DAY, '2': '2026-03-12' });
   });

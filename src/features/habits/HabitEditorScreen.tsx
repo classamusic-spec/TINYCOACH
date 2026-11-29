@@ -466,7 +466,9 @@ export default function HabitEditorScreen() {
               <span className="flex items-center gap-2 text-lg font-semibold text-ink">
                 <Bell size={18} /> Reminder time
               </span>
-              <span className="block text-sm text-ink-soft">Local preference — notifications coming soon.</span>
+              <span className="block text-sm text-ink-soft">
+                Saved for when notifications arrive. For a nudge today, add a calendar reminder in Settings.
+              </span>
             </span>
             <input
               type="time"

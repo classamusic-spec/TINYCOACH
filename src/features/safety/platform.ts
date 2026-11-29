@@ -1,5 +1,5 @@
 /**
- * Browser capabilities for "Keep Pip safe": standalone/iOS detection, the
+ * Browser capabilities for "Keep Mallow safe": standalone/iOS detection, the
  * Chromium install prompt, persistent storage, clipboard and file saving.
  * Every call is guarded: missing APIs degrade to a quieter path, never an error.
  */

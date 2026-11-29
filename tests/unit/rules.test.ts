@@ -1,41 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import { dueEvolution, evolutionProgress, stageForXp, STAGES } from '@/game/rules/evolution';
+import { dueEvolution, evolutionProgress, stageForDays, STAGES } from '@/game/rules/evolution';
 import { focusXp, levelForXp, levelProgress, FOCUS_XP_DAILY_CAP, FOCUS_XP_SESSION_CAP } from '@/game/rules/economy';
 import { applyCare, decayedJoy, JOY_FLOOR, JOY_MAX } from '@/game/rules/care';
 import { addDays, dateKey, diffDays, weekdayOfKey } from '@/utils/time';
 
-describe('evolution rules', () => {
-  it('has six stages (Budling between Sprout and Blossom) with ascending thresholds', () => {
+describe('evolution rules (grow by showing up)', () => {
+  it('has six stages with ascending day thresholds 0/2/7/20/45', () => {
     expect(STAGES.map((s) => s.id)).toEqual(['seed', 'sprout', 'budling', 'blossom', 'starbloom', 'prism']);
-    for (let i = 2; i < STAGES.length; i += 1) expect(STAGES[i]!.minXp).toBeGreaterThan(STAGES[i - 1]!.minXp);
+    expect(STAGES.slice(1).map((s) => s.minDays)).toEqual([0, 2, 7, 20, 45]);
   });
 
-  it('maps XP to the highest qualifying hatched stage', () => {
-    expect(stageForXp(0)).toBe(1);
-    expect(stageForXp(99)).toBe(1);
-    expect(stageForXp(100)).toBe(2);
-    expect(stageForXp(249)).toBe(2);
-    expect(stageForXp(250)).toBe(3);
-    expect(stageForXp(500)).toBe(4);
-    expect(stageForXp(5000)).toBe(5);
+  it('maps days showed up to the highest qualifying hatched stage', () => {
+    expect(stageForDays(0)).toBe(1);
+    expect(stageForDays(1)).toBe(1);
+    expect(stageForDays(2)).toBe(2);
+    expect(stageForDays(6)).toBe(2);
+    expect(stageForDays(7)).toBe(3);
+    expect(stageForDays(20)).toBe(4);
+    expect(stageForDays(45)).toBe(5);
+    expect(stageForDays(400)).toBe(5);
   });
 
   it('queues evolutions one stage at a time and never regresses', () => {
-    expect(dueEvolution(1, 50)).toBeNull();
-    expect(dueEvolution(1, 120)).toBe(2);
-    expect(dueEvolution(1, 900)).toBe(2); // one step at a time
-    expect(dueEvolution(3, 10)).toBeNull(); // low XP never pulls a stage down
-    expect(dueEvolution(0, 900)).toBeNull(); // the seed hatches via onboarding, not XP
-    expect(dueEvolution(5, 99999)).toBeNull();
+    expect(dueEvolution(1, 1)).toBeNull();
+    expect(dueEvolution(1, 2)).toBe(2);
+    expect(dueEvolution(1, 90)).toBe(2); // one step at a time
+    expect(dueEvolution(3, 1)).toBeNull(); // fewer days never pull a stage down
+    expect(dueEvolution(0, 90)).toBeNull(); // the seed hatches via onboarding, not by days
+    expect(dueEvolution(5, 999)).toBeNull();
   });
 
-  it('reports progress toward the next stage, preserving overflow', () => {
-    const p = evolutionProgress(2, 150);
-    expect(p.next?.id).toBe('blossom');
-    expect(p.xpIntoStage).toBe(50);
-    expect(p.xpForNext).toBe(150);
-    expect(p.ratio).toBeCloseTo(1 / 3);
-    expect(evolutionProgress(5, 1000).ratio).toBe(1);
+  it('reports progress toward the next form in days', () => {
+    const p = evolutionProgress(3, 12);
+    expect(p.next?.id).toBe('starbloom');
+    expect(p.days).toBe(12);
+    expect(p.daysNeeded).toBe(20);
+    expect(p.ratio).toBeCloseTo(5 / 13);
+    expect(evolutionProgress(5, 60).ratio).toBe(1);
   });
 });
 

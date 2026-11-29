@@ -17,10 +17,13 @@ Deterministic. No paid currency. No randomness in rewards.
 | Hatch (onboarding) | 5 | 1 | `hatch:first-step`; counts as the first Sunbeam ray, with the hatch day's goal = plan + 1 |
 | Welcome back (2+ days away) | — | 5 | `welcome:<date>`; at most once a week, never grows with absence |
 
-**Evolution thresholds:** Sprout 0 · Budling 100 · Blossom 250 · Starbloom 500 · Prism Guardian 900 (cumulative). Evolutions queue one
-stage at a time, never regress, and keep overflow.
+**Evolution by days showed up (since 2026-11-29, D-048):** Sprout at hatch · Budling after 2 days · Blossom 7 ·
+Starbloom 20 · Prism Guardian 45. A day counts when it holds at least one Sunbeam step (habit, mood check-in, focus or
+the hatch); undoing that day's only step un-counts it. Days need not be in a row, and nothing is lost by missing one.
+Evolutions queue one stage at a time and never regress. XP still drives **levels** and their Dewdrops.
 
-**Pacing:** ~4 small steps/day ≈ 40–55 XP/day → Blossom in ~2 days, Starbloom in ~1 week, Prism in ~2–3 weeks.
+**Pacing:** Budling on day 2, Blossom in the first week, Starbloom in about a month of ordinary use, Prism after ~2–3
+months: a long arc that rewards coming back, which XP alone could be ground out in a single long day.
 
 **Anti-farming:** awards are a set keyed by idempotency key; undo deletes the key, re-doing re-adds it, so net XP per key
 is 0 or 1×. Level and evolution Dewdrops use high-water marks so XP dips can't re-trigger them. Care actions give joy, not

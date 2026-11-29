@@ -1,5 +1,5 @@
 /**
- * "Keep Pip safe", app-wide and quiet:
+ * "Keep Mallow safe", app-wide and quiet:
  * - asks the browser once, after onboarding, to keep our data (persistent storage);
  * - after the first full Sunbeam or evolution, once, at a calm moment on Home,
  *   offers a home on the Home Screen (iOS steps) or an Install button (Chromium);

@@ -84,13 +84,15 @@ test('simplified mode: one step at a time, Done completes it, Not now never pena
   });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'One thing at a time' })).toBeVisible();
-  const xpText = async () => (await page.getByText(/XP to /).first().textContent()) ?? '';
-  const before = await xpText();
+  // Saved XP total (the HUD shows days showed up since D-048).
+  const xp = () =>
+    page.evaluate(() => Number(JSON.parse(localStorage.getItem('tc.progress.v1') ?? '{"state":{}}').state.xpTotal ?? 0));
+  const before = await xp();
   await page.getByRole('button', { name: 'Not now' }).click();
-  expect(await xpText()).toBe(before);
+  expect(await xp()).toBe(before);
   await page.getByRole('button', { name: 'Done!' }).click();
   await page.waitForTimeout(900);
-  expect(await xpText()).not.toBe(before);
+  expect(await xp()).toBeGreaterThan(before);
 });
 
 test('reduced motion: OS preference reaches the app', async ({ page }) => {

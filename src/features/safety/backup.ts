@@ -1,5 +1,5 @@
 /**
- * "Keep Pip safe" backups: reading and writing a garden outside this browser.
+ * "Keep Mallow safe" backups: reading and writing a garden outside this browser.
  *
  * Two carriers, one payload (the Settings export, `ExportPayload`):
  * - the backup file: the export as pretty JSON;

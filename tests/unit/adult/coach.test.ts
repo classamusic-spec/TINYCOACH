@@ -14,7 +14,7 @@ import {
 import { useHabits } from '@/stores/habitStore';
 import { addSuggestedHabit } from '@/features/coach/coachActions';
 
-const ctx: CoachContext = { habitsToday: 4, completedToday: 2, stageName: 'Sprout', petName: 'Pip', hour: 10 };
+const ctx: CoachContext = { habitsToday: 4, completedToday: 2, stageName: 'Sprout', petName: 'Mallow', hour: 10 };
 
 describe('coach safety', () => {
   it.each([

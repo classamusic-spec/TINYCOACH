@@ -1,15 +1,46 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
+import { buildReminderIcs, reminderFileName, reminderSlots } from './src/features/settings/reminderIcs';
+
+/** Public address written into the reminder files (override for other deploys). */
+const PUBLIC_ORIGIN = process.env.TC_PUBLIC_ORIGIN ?? 'https://tinycoach.vercel.app';
+
+/**
+ * Calendar reminders (D-050): one static .ics per 15-minute slot at /reminders/daily-HHMM.ics.
+ * Real files (not blobs) are what iOS opens in its "Add to Calendar" sheet, even from the installed app.
+ */
+function reminderFiles(): Plugin {
+  const make = (time: string, origin: string) =>
+    buildReminderIcs({ time, startDate: new Date().toISOString().slice(0, 10), stamp: new Date(), url: `${origin}/` });
+  return {
+    name: 'tc-reminder-files',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const m = /^\/reminders\/daily-(\d{2})(\d{2})\.ics$/.exec((req.url ?? '').split('?')[0]!);
+        const time = m ? `${m[1]}:${m[2]}` : '';
+        if (!m || !reminderSlots().includes(time)) return next();
+        res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+        res.end(make(time, `http://${req.headers.host ?? '127.0.0.1:5173'}`));
+      });
+    },
+    generateBundle() {
+      for (const time of reminderSlots()) {
+        this.emitFile({ type: 'asset', fileName: `reminders/${reminderFileName(time)}`, source: make(time, PUBLIC_ORIGIN) });
+      }
+    },
+  };
+}
 
 // Tiny Coach front end. The backend (Express + Supabase) is intentionally not
 // wired yet — see DECISIONS.md D-002. Everything runs local-first.
 export default defineConfig({
   plugins: [
     react(),
+    reminderFiles(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -35,6 +66,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',
+        // Reminder files must reach the calendar app, not the app shell.
+        navigateFallbackDenylist: [/^\/reminders\//],
       },
       devOptions: { enabled: false },
     }),

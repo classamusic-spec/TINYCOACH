@@ -1,5 +1,5 @@
 /**
- * Keep Pip safe: delete-all leaves no onboarding draft behind, a saved backup
+ * Keep Mallow safe: delete-all leaves no onboarding draft behind, a saved backup
  * restores (file and transfer code), and a fresh Home Screen app offers to
  * bring the garden over.
  */
@@ -15,7 +15,7 @@ async function gardenOnSettings(page: Page) {
   await page.evaluate(() => {
     (window as unknown as { __TC_DEV__: { seedDemo: () => void } }).__TC_DEV__.seedDemo();
     const p = JSON.parse(localStorage.getItem('tc.profile.v1') ?? '{"state":{},"version":1}');
-    Object.assign(p.state, { onboarded: true, tutorialDone: true, petName: 'Pip' });
+    Object.assign(p.state, { onboarded: true, tutorialDone: true, petName: 'Mallow' });
     localStorage.setItem('tc.profile.v1', JSON.stringify(p));
   });
   await page.goto('/settings');
@@ -84,8 +84,8 @@ test('save a backup, then restore it from the file and from a transfer code', as
   await expect(confirm).toContainText('This replaces everything on this device with the backup from');
   await confirm.getByRole('button', { name: 'Restore backup' }).click();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByText('Welcome home, Pip!')).toBeVisible({ timeout: 15_000 });
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName)).toBe('Pip');
+  await expect(page.getByText('Welcome home, Mallow!')).toBeVisible({ timeout: 15_000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName)).toBe('Mallow');
 
   // From a transfer code (plain form), with a bad code first.
   await page.goto('/settings');
@@ -97,11 +97,11 @@ test('save a backup, then restore it from the file and from a transfer code', as
   await expect(sheet.getByText(/doesn’t look like a transfer code/)).toBeVisible();
   await expect(sheet.getByRole('button', { name: 'Continue' })).toBeDisabled();
   await sheet.getByLabel('Transfer code').fill(plainCode(file));
-  await expect(sheet.getByText(/Found Pip’s garden/)).toBeVisible();
+  await expect(sheet.getByText(/Found Mallow’s garden/)).toBeVisible();
   await sheet.getByRole('button', { name: 'Continue' }).click();
   await confirm.getByRole('button', { name: 'Restore backup' }).click();
   await expect(page).toHaveURL(/\/$/);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName)).toBe('Pip');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName)).toBe('Mallow');
 });
 
 test('a fresh Home Screen app offers to bring the garden over', async ({ page, browser }) => {
@@ -120,9 +120,9 @@ test('a fresh Home Screen app offers to bring the garden over', async ({ page, b
   const card = fresh.getByRole('alertdialog', { name: 'Already growing a garden?' });
   await expect(card).toBeVisible();
   await card.getByLabel('Transfer code').fill(code);
-  await card.getByRole('button', { name: 'Bring Pip home' }).click();
+  await card.getByRole('button', { name: 'Bring Mallow home' }).click();
   await expect(fresh).toHaveURL(/\/$/);
-  await expect(fresh.getByText('Welcome home, Pip!')).toBeVisible({ timeout: 15_000 });
+  await expect(fresh.getByText('Welcome home, Mallow!')).toBeVisible({ timeout: 15_000 });
   await expect(card).toHaveCount(0);
   await app.close();
 });

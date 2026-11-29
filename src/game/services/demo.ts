@@ -1,7 +1,7 @@
 /**
  * Demo mode — clearly labeled sample data so the experience can be explored
- * without an account or any paid API. Starts close to the first evolution
- * so a tester sees the Blossom cinematic within two check-ins.
+ * without an account or any paid API. A Budling that showed up on six earlier
+ * days, so a tester's first check-in (day seven) brings the Blossom cinematic.
  */
 import { HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
 import { useHabits } from '@/stores/habitStore';
@@ -27,13 +27,13 @@ export function seedDemo(): void {
   // A little history so calendars and insights have something to show.
   const today = todayKey();
   const created = useHabits.getState().habits;
-  let xp = 0;
+  // Six earlier days of history (days you showed up). The demo companion grew into a Budling earlier this
+  // week, so today's first tiny step is day 7 — and Blossom arrives.
   for (let d = 6; d >= 1; d -= 1) {
     const day = addDays(today, -d);
     created.slice(0, 3 + (d % 3)).forEach((h, i) => {
       if ((d + i) % 4 === 0) return;
       const key = `habit:${h.id}:${day}`;
-      if (xp >= 80) return;
       useHabits.getState().setCompletion(key, {
         key,
         habitId: h.id,
@@ -43,8 +43,13 @@ export function seedDemo(): void {
         lowEnergy: false,
       });
       useProgress.getState().award(key, { amount: 10, dew: 2, reason: 'demo', dateKey: day });
-      xp += 10;
+      useProgress.getState().markShowedUp(day);
     });
   }
-  useProfile.getState().set({ demo: true, petName: useProfile.getState().petName || 'Pip' });
+  useProgress.setState((s) => ({
+    stage: 2,
+    pendingEvolution: null,
+    evolutionHistory: [...s.evolutionHistory, { stage: 2, at: new Date(Date.now() - 4 * 86_400_000).toISOString(), xp: s.xpTotal }],
+  }));
+  useProfile.getState().set({ demo: true, petName: useProfile.getState().petName || 'Mallow' });
 }

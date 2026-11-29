@@ -91,7 +91,7 @@ export const FAQ: FaqItem[] = [
     id: 'pet-evolve',
     category: 'Your companion',
     q: 'How does my companion evolve?',
-    a: 'It hatches from a seed, then evolves from Sprout to Budling (100 XP), Blossom (250 XP), Starbloom (500 XP), and Prism Guardian (900 XP). Evolutions never go backwards.',
+    a: 'It hatches from a seed, then grows with every day you show up — any day with at least one tiny step counts, and the count never resets or needs to be in a row: Budling after 2 days, Blossom after 7, Starbloom after 20, and Prism Guardian after 45. XP still raises your level and earns Dewdrops. Evolutions never go backwards.',
     tags: ['evolve', 'evolution', 'stage', 'grow', 'budling', 'blossom', 'starbloom', 'prism'],
   },
   {

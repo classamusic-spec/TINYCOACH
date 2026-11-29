@@ -189,7 +189,7 @@ export default function OnboardingFlow() {
     hatch();
     // Hatching is the first tiny step: a little XP, a Dewdrop, the first Sunbeam ray and the first bloom.
     grant('hatch:first-step', { xp: HATCH_XP, dew: HATCH_DEW, reason: 'bonus', dateKey: todayKey(), sunbeamGoalExtra: 1 });
-    if (!useProfile.getState().petName.trim()) profile.set({ petName: 'Pip' });
+    if (!useProfile.getState().petName.trim()) profile.set({ petName: 'Mallow' });
     resetHatch();
     endCinematic();
     setOverride(null);
@@ -220,7 +220,7 @@ export default function OnboardingFlow() {
     next();
   };
 
-  const petName = name.trim() || 'Pip';
+  const petName = name.trim() || 'Mallow';
   const revealed = cinematic?.kind === 'hatch' && cinematic.phase === 'reveal';
   const hatching = cinematic?.kind === 'hatch' && !revealed;
   const vineIndex = VINE.indexOf(step);
@@ -281,7 +281,7 @@ export default function OnboardingFlow() {
               onClick={() => {
                 acceptTerms();
                 seedDemo();
-                profile.set({ demo: true, petName: 'Pip' });
+                profile.set({ demo: true, petName: 'Mallow' });
                 setOverride(null);
                 profile.completeOnboarding();
                 clearDraft();
@@ -345,7 +345,7 @@ export default function OnboardingFlow() {
           <TextField
             className="mt-4"
             label="Companion name"
-            placeholder="Pip"
+            placeholder="Mallow"
             value={name}
             maxLength={20}
             onChange={(e) => {
@@ -376,7 +376,7 @@ export default function OnboardingFlow() {
               next();
             }}
           >
-            {name.trim() ? `Hello, ${petName}!` : 'Use “Pip”'}
+            {name.trim() ? `Hello, ${petName}!` : 'Use “Mallow”'}
           </Button>
         </Card>
       );

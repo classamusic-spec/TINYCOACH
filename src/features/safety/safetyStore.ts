@@ -1,5 +1,5 @@
 /**
- * "Keep Pip safe" record for this browser (`tc.safety.v1`): did we ask for
+ * "Keep Mallow safe" record for this browser (`tc.safety.v1`): did we ask for
  * persistent storage and what did the browser say, when was the last backup
  * saved, and has the once-only install moment happened. It describes the
  * device, not the garden, so a restore keeps this device's copy.
@@ -46,7 +46,7 @@ export const useSafety = create<SafetyState>()(
   ),
 );
 
-/** Which "Keep Pip safe" sheet is open (not persisted). */
+/** Which "Keep Mallow safe" sheet is open (not persisted). */
 interface SafetyUiState {
   installOpen: boolean;
   openInstall: () => void;

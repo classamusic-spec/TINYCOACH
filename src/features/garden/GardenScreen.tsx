@@ -386,7 +386,7 @@ export default function GardenScreen() {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block font-display text-lg font-semibold text-ink">{unlocked ? s.name : '???'}</span>
-                        <span className="block text-sm text-ink-soft">{unlocked ? s.tagline : s.index === 0 ? '' : `Grows at ${s.minXp} XP`}</span>
+                        <span className="block text-sm text-ink-soft">{unlocked ? s.tagline : s.index === 0 ? '' : `Grows after ${s.minDays} days you show up`}</span>
                       </span>
                       {unlocked ? (
                         <Sparkles size={18} className="shrink-0 text-honey" />

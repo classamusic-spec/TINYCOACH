@@ -62,12 +62,18 @@ export interface ProgressState {
   history: HistoryEntry[];
   /** Per-user seed for the postcard deck order (set once, kept forever). */
   deckSeed: string;
+  /** Every day with at least one tiny step (sorted, permanent). Forms are reached by this count (D-048). */
+  showedUpDays: DateKey[];
 
   award: (key: string, a: Omit<Award, 'at'>) => AwardResult;
   revoke: (key: string) => boolean;
   hasAward: (key: string) => boolean;
   hatch: () => void;
   completeEvolution: () => number | null;
+  /** A tiny step happened on this day: count it as a day you showed up (idempotent). */
+  markShowedUp: (dateKey: DateKey) => void;
+  /** The last step of this day was undone: it no longer counts. */
+  unmarkShowedUp: (dateKey: DateKey) => void;
   spendDew: (amount: number, key: string) => boolean;
   addSunbeamStep: (dateKey: DateKey, key: string, goal?: number) => { count: number; goal: number; becameFull: boolean; postcardId: string | null };
   removeSunbeamStep: (dateKey: DateKey, key: string) => void;
@@ -91,6 +97,7 @@ const defaults = () => ({
   postcards: [] as { id: string; at: string; dateKey: DateKey }[],
   history: [] as HistoryEntry[],
   deckSeed: Math.random().toString(36).slice(2, 12),
+  showedUpDays: [] as DateKey[],
 });
 
 const pushHistory = (h: HistoryEntry[], e: HistoryEntry) => [e, ...h].slice(0, HISTORY_CAP);
@@ -118,8 +125,8 @@ export const useProgress = create<ProgressState>()(
         for (const l of levelsGained) {
           history = pushHistory(history, { at, key: `level:${l}`, xp: 0, dew: LEVEL_UP_DEW, reason: 'level' });
         }
-        const evolutionDue =
-          s.hatched && s.pendingEvolution === null ? dueEvolution(s.stage, xpTotal) : s.pendingEvolution;
+        // Forms are reached by days showed up (markShowedUp), not by XP.
+        const evolutionDue = s.pendingEvolution;
         set({
           awards: { ...s.awards, [key]: { ...a, at } },
           xpTotal,
@@ -141,8 +148,6 @@ export const useProgress = create<ProgressState>()(
         set({
           awards: rest,
           xpTotal,
-          // An undo that drops XP back under the threshold also un-queues the evolution it triggered.
-          pendingEvolution: s.hatched ? dueEvolution(s.stage, xpTotal) : s.pendingEvolution,
           dew: Math.max(0, s.dew - existing.dew),
           history: pushHistory(s.history, {
             at: new Date().toISOString(),
@@ -163,7 +168,7 @@ export const useProgress = create<ProgressState>()(
           hatched: true,
           stage: 1,
           evolutionHistory: [...s.evolutionHistory, { stage: 1, at, xp: s.xpTotal }],
-          pendingEvolution: dueEvolution(1, s.xpTotal),
+          pendingEvolution: dueEvolution(1, s.showedUpDays.length),
         });
       },
 
@@ -181,9 +186,27 @@ export const useProgress = create<ProgressState>()(
           history: alreadyPaid
             ? s.history
             : pushHistory(s.history, { at, key: evoKey, xp: 0, dew: EVOLUTION_DEW, reason: 'evolution' }),
-          pendingEvolution: dueEvolution(stage, s.xpTotal),
+          pendingEvolution: dueEvolution(stage, s.showedUpDays.length),
         });
         return stage;
+      },
+
+      markShowedUp: (dateKey) => {
+        const s = get();
+        if (s.showedUpDays.includes(dateKey)) return;
+        const showedUpDays = [...s.showedUpDays, dateKey].sort();
+        set({
+          showedUpDays,
+          pendingEvolution: s.hatched && s.pendingEvolution === null ? dueEvolution(s.stage, showedUpDays.length) : s.pendingEvolution,
+        });
+      },
+
+      unmarkShowedUp: (dateKey) => {
+        const s = get();
+        if (!s.showedUpDays.includes(dateKey)) return;
+        const showedUpDays = s.showedUpDays.filter((d) => d !== dateKey);
+        // Undoing the step that would have grown the companion also un-queues that evolution (audit F1).
+        set({ showedUpDays, pendingEvolution: s.hatched ? dueEvolution(s.stage, showedUpDays.length) : s.pendingEvolution });
       },
 
       spendDew: (amount, key) => {
@@ -263,25 +286,38 @@ export const useProgress = create<ProgressState>()(
     }),
     {
       name: 'tc.progress.v1',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
       // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
       // (same form, same Dewdrops already paid — evolution keys move with them).
       migrate: (persisted, version) => {
-        const st = persisted as Partial<ProgressState> | undefined;
-        if (!st || version >= 2) return st as ProgressState;
-        const up = (n: number | null | undefined) => (typeof n === 'number' && n >= 2 ? n + 1 : n);
-        return {
-          ...st,
-          stage: up(st.stage) ?? 0,
-          // Recompute instead of shifting: an old "Blossom is due" must now go through Budling first.
-          pendingEvolution: st.hatched ? dueEvolution(up(st.stage) ?? 1, st.xpTotal ?? 0) : null,
-          evolutionHistory: (st.evolutionHistory ?? []).map((e) => ({ ...e, stage: up(e.stage) ?? e.stage })),
-          history: (st.history ?? []).map((h) => {
-            const m = /^evolution:(\d+)$/.exec(h.key);
-            return m ? { ...h, key: `evolution:${up(Number(m[1]))}` } : h;
-          }),
-        } as ProgressState;
+        let st = (persisted ?? {}) as Partial<ProgressState>;
+        if (version < 2) {
+          // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
+          // (same form, same Dewdrops already paid — evolution keys move with them).
+          const up = (n: number | null | undefined) => (typeof n === 'number' && n >= 2 ? n + 1 : n);
+          st = {
+            ...st,
+            stage: up(st.stage) ?? 0,
+            evolutionHistory: (st.evolutionHistory ?? []).map((e) => ({ ...e, stage: up(e.stage) ?? e.stage })),
+            history: (st.history ?? []).map((h) => {
+              const m = /^evolution:(\d+)$/.exec(h.key);
+              return m ? { ...h, key: `evolution:${up(Number(m[1]))}` } : h;
+            }),
+          };
+        }
+        if (version < 3) {
+          // v3: forms are reached by days showed up. Rebuild that count from the award ledger (steps only).
+          const stepReasons = new Set(['habit', 'mood', 'focus', 'demo']);
+          const days = new Set<string>();
+          for (const [key, a] of Object.entries(st.awards ?? {})) {
+            if (stepReasons.has(a.reason) || key === 'hatch:first-step') days.add(a.dateKey);
+          }
+          st = { ...st, showedUpDays: [...days].sort() };
+        }
+        // Never regress a form; queue the next one only if the (new) rule says it's due.
+        st = { ...st, pendingEvolution: st.hatched ? dueEvolution(st.stage ?? 1, (st.showedUpDays ?? []).length) : null };
+        return st as ProgressState;
       },
     },
   ),

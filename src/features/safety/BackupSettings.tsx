@@ -1,5 +1,5 @@
 /**
- * Settings → Your data, the "Keep Pip safe" part: protection status, the
+ * Settings → Your data, the "Keep Mallow safe" part: protection status, the
  * only backup nudge in the app ("Last backup: …" + Save a backup), Restore
  * from a backup (file or transfer code), and the way back to the install sheet.
  */
@@ -39,7 +39,7 @@ export function BackupRows() {
   const lastBackupAt = useSafety((s) => s.lastBackupAt);
   const isProtected = useProtected();
   const path = useInstallPath();
-  const petName = useProfile((s) => s.petName).trim() || 'Pip';
+  const petName = useProfile((s) => s.petName).trim() || 'Mallow';
   const openInstall = useSafetyUi((s) => s.openInstall);
   const [restoreOpen, setRestoreOpen] = useState(false);
 

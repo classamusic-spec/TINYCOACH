@@ -1,5 +1,5 @@
 /**
- * "Keep Pip on your Home Screen": the once-only install moment, also opened
+ * "Keep Mallow on your Home Screen": the once-only install moment, also opened
  * from Settings → Your data. iPhone/iPad: copy the garden first (a Home Screen
  * app starts with empty storage), then Share → Add to Home Screen. Chromium:
  * our own Install button over the captured `beforeinstallprompt`.
@@ -17,7 +17,7 @@ export function InstallSheet() {
   const open = useSafetyUi((s) => s.installOpen);
   const close = useSafetyUi((s) => s.closeInstall);
   const path = useInstallPath();
-  const petName = useProfile((s) => s.petName).trim() || 'Pip';
+  const petName = useProfile((s) => s.petName).trim() || 'Mallow';
 
   const title =
     path === 'ios' ? `Keep ${petName} on your Home Screen` : path === 'prompt' ? 'Install Tiny Coach' : `Keep ${petName} safe`;

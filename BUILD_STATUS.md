@@ -1,4 +1,4 @@
-# Build status — 2026-11-28 (v0.1.0, local-first preview)
+# Build status — 2026-11-29 (v0.1.0, local-first preview)
 
 Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED_UNTESTED · TESTED · MOCK_ONLY · BLOCKED · OWNER_REVIEW_REQUIRED.
 Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
@@ -7,8 +7,8 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Check | Command | Result |
 |---|---|---|
 | Typecheck (strict) | `npm run typecheck` | 0 errors |
-| Unit tests | `npm test` | 22 files, **215 passed** (incl. gate safety, weekly habits, Sunbeam goal, welcome back, focus caps, backups, postcards, companion lines, loop-health ledger) |
-| E2E (all specs) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test` | **26 passed** across mobile + desktop: onboarding (6 steps) → hatch (first tiny step) → tour → first habit fills the Sunbeam → first postcard → XP once → undo → reload; demo → evolution → Budling; splash; intro; tour skip; backup/restore/install flows |
+| Unit tests | `npm test` | 23 files, **227 passed** (incl. gate safety, weekly habits, Sunbeam goal, welcome back, focus caps, backups, postcards, companion lines, loop-health ledger, growth by days showed up, calendar reminders) |
+| E2E (all specs) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test` | **26 passed** across mobile + desktop: onboarding (6 steps) → hatch (first tiny step) → tour → first habit fills the Sunbeam → first postcard → XP once → undo → reload; demo on day 7 → evolution → Blossom; splash; intro; tour skip; backup/restore/install flows |
 | E2E garden, care, simplified, reduced motion | `npx playwright test garden-care --project=mobile` | **4 passed**: buy + equip spends Dewdrops once; unaffordable never charges; care raises joy, cooldown can't farm; simplified Done/Not now; OS reduced-motion reaches the app |
 | E2E offline (prod SW) | `TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test offline --project=mobile` | **1 passed**: Little Sprouts + app shell render with the network off |
 | Production build | `npm run build` | passes; 64 precache entries; first screen loads ≈120 KB gz JS (app 51 + React 70) — three.js (189) and r3f (102) load only with the 3D world |
@@ -22,9 +22,11 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 |---|---|---|---|---|
 | Parental gate v2 (typed times-table answer, lockout, safe PIN reset, one-time passes) | §Little Sprouts | TESTED (unit + component) | `src/game/toddler/engine/gate.ts`, `ParentGate.tsx`, `ParentArea.tsx` | tests/unit/toddler/gate-safety.test.tsx |
 | Sunbeam fits your plan; hatch = first tiny step; welcome back + gentle week; focus caps | retention QW | TESTED (unit + e2e) | `progression.ts`, `economy.ts`, `WelcomeBack.tsx`, `OnboardingFlow.tsx` | progression/welcome-back/focus tests, core-loop e2e |
-| Keep Pip safe: backups, restore (file or transfer code), persistent storage, install moment, Bring Pip home | retention QW | TESTED (unit + e2e; iOS emulated) | `src/features/safety/*`, `dataTools.ts` | tests/unit/backup.test.ts, tests/e2e/backup.spec.ts |
+| Keep Mallow safe: backups, restore (file or transfer code), persistent storage, install moment, Bring Mallow home | retention QW | TESTED (unit + e2e; iOS emulated) | `src/features/safety/*`, `dataTools.ts` | tests/unit/backup.test.ts, tests/e2e/backup.spec.ts |
 | 54 postcards in 6 sets + album; ~200 context-aware companion lines | retention QW | TESTED (unit) | `postcards.ts`, `petLines.ts`, Garden → Keepsakes | tests/unit/postcards.test.ts, petLines.test.ts |
 | On-device loop-health ledger (Studio → Health) | retention QW | TESTED (unit) | `metricsStore.ts`, `loopMetrics.ts`, `LoopHealthPanel.tsx` | tests/unit/loopMetrics.test.ts |
+| Forms grow by days showed up (2/7/20/45), progress v3 migration, demo starts on day 6 (D-048) | roadmap | TESTED (unit + e2e) | `evolution.ts`, `progressStore.ts`, `progression.ts`, `demo.ts`, `HomeHud.tsx` | rules/progression/loopMetrics tests; core-loop e2e (demo → Blossom) |
+| Calendar reminders: static .ics per 15-minute slot + Google Calendar link; one-time Today nudge (D-050) | roadmap | TESTED (unit + Chromium); the iPhone calendar sheet not yet tried on a real device | `reminderIcs.ts`, `CalendarReminder.tsx`, `ReminderNudge.tsx`, `vite.config.ts`, `vercel.json` | tests/unit/calendar-reminder.test.tsx |
 | Design system (tokens, light/dark/high-contrast, text scale, reduced motion, candy buttons, sheets/dialogs/toasts) | §6 | TESTED (visual) | `src/index.css`, `src/design-system/*` | screenshots light/dark; adult agent 90 shots |
 | App shell, routing, lazy screens, child-session guard | §5, §13 | TESTED | `src/app/*` | e2e; guard per D-016 |
 | Onboarding v2 (intro carousel, consent, demo path, name, goals, experience, tailored multi-habit picks, reminders & comfort, companion name, interactive hatch, vine progress, camera hints) | §7 | TESTED | `src/features/onboarding/*` | `core-loop.spec.ts`, `first-run.spec.ts`, `tests/unit/habitPicks.test.ts`; shots in `artifacts/ui-polish/` |

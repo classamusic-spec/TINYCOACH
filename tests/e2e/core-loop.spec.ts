@@ -1,7 +1,7 @@
 /**
  * Core loop through real input: intro → onboarding → 3-tap hatch → first-run
- * tour → complete a habit (XP exactly once, undo reverts) → evolution
- * cinematic → Budling (the first evolution).
+ * tour → complete a habit (XP exactly once, undo reverts) → demo on its 7th day
+ * showed up → evolution cinematic → Blossom.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { finishTour, skipIntro, skipSplash, skipTour } from './helpers';
@@ -9,10 +9,12 @@ import { finishTour, skipIntro, skipSplash, skipTour } from './helpers';
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-${name}.png` });
 
+/** Total XP as saved (the HUD shows days showed up, not XP, since D-048). */
 async function readXp(page: Page): Promise<number> {
-  const text = (await page.getByText(/XP to |XP · fully grown/).first().textContent()) ?? '';
-  const m = text.match(/(\d+)\s*\/\s*(\d+)/);
-  return m ? Number(m[1]) : Number.NaN;
+  return page.evaluate(() => {
+    const raw = localStorage.getItem('tc.progress.v1');
+    return raw ? Number((JSON.parse(raw) as { state: { xpTotal?: number } }).state.xpTotal ?? Number.NaN) : Number.NaN;
+  });
 }
 
 test.beforeEach(async ({ page }) => {
@@ -92,20 +94,19 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('demo → two steps → evolution cinematic → Budling', async ({ page }) => {
+test('demo → day 7 showed up → evolution cinematic → Blossom', async ({ page }) => {
   await skipIntro(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /Explore the demo/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await skipTour(page);
   await page.waitForTimeout(600);
-  expect(await readXp(page)).toBe(80);
-  // Complete two 10-XP habits → 100 XP → Budling is due.
-  for (const name of ['Make the bed', 'Stretch for 2 minutes']) {
-    await page.getByRole('button', { name: `Complete ${name}` }).last().click();
-    await page.waitForTimeout(700);
-  }
-  expect(await readXp(page)).toBeGreaterThanOrEqual(0);
+  // The demo Budling showed up on six earlier days; today's first tiny step is day seven.
+  await expect(page.getByText(/6\/7 days to Blossom/).first()).toBeVisible();
+  const xpBefore = await readXp(page);
+  await page.getByRole('button', { name: 'Complete Make the bed' }).last().click();
+  await page.waitForTimeout(700);
+  expect(await readXp(page)).toBe(xpBefore + 10);
   await expect(page.getByText(/is growing…/)).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(1600);
   await shot(page, '06-evolution-charging');
@@ -113,7 +114,7 @@ test('demo → two steps → evolution cinematic → Budling', async ({ page }) 
   await page.waitForTimeout(1000);
   await shot(page, '07-evolution-reveal');
   await page.getByRole('button', { name: 'Wonderful!' }).click();
-  await expect(page.getByText('· Budling').first()).toBeVisible();
+  await expect(page.getByText('· Blossom').first()).toBeVisible();
   await page.waitForTimeout(1800);
-  await shot(page, '08-home-budling');
+  await shot(page, '08-home-blossom');
 });

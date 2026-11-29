@@ -4,7 +4,8 @@
  *
  * Art for every stage comes from the owner's reference sheets in
  * docs/design/reference (stage0 is an original hatch form). The owner
- * inserted Budling (stage 2) between Sprout and Blossom on 2026-11-28.
+ * inserted Budling (stage 2) between Sprout and Blossom on 2026-11-28. Since 2026-11-29 forms are
+ * reached by days you showed up (D-048), so the arc spans habit formation (~2 months) for every plan size.
  */
 
 export type StageId = 'seed' | 'sprout' | 'budling' | 'blossom' | 'starbloom' | 'prism';
@@ -13,8 +14,11 @@ export interface StageDef {
   id: StageId;
   index: number;
   name: string;
-  /** Cumulative XP needed (after hatching). Seed is pre-hatch. */
-  minXp: number;
+  /**
+   * Days you showed up (any day with at least one tiny step; never resets, needn't be in a row) needed to
+   * reach this form. Seed is pre-hatch. XP still drives levels and Dewdrops.
+   */
+  minDays: number;
   tagline: string;
   personality: string;
   signature: string;
@@ -28,7 +32,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'seed',
     index: 0,
     name: 'Seedling Pod',
-    minXp: 0,
+    minDays: 0,
     tagline: 'Something small is dreaming in there.',
     personality: 'Sleepy and full of promise',
     signature: 'Wiggles when you say hello',
@@ -38,7 +42,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'sprout',
     index: 1,
     name: 'Sprout',
-    minXp: 0,
+    minDays: 0,
     tagline: 'A jelly-soft sprout with two brave leaves.',
     personality: 'Curious, giggly, easily delighted',
     signature: 'Leaf wiggle and dewdrop sparkle',
@@ -49,7 +53,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'budling',
     index: 2,
     name: 'Budling',
-    minXp: 100,
+    minDays: 2,
     tagline: 'Two big leaves, one brave little flower.',
     personality: 'Earnest, bouncy, proud of its flower',
     signature: 'Flower bob and a leafy wave',
@@ -60,7 +64,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'blossom',
     index: 3,
     name: 'Blossom',
-    minXp: 250,
+    minDays: 7,
     tagline: 'Sun-warmed and wearing a crown of flowers.',
     personality: 'Cheerful, warm, a little bit dramatic',
     signature: 'Golden glow and drifting petals',
@@ -71,7 +75,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'starbloom',
     index: 4,
     name: 'Starbloom',
-    minXp: 500,
+    minDays: 20,
     tagline: 'A pocket of night sky, crowned in crystal.',
     personality: 'Dreamy, thoughtful, quietly wise',
     signature: 'Twinkling body-stars and stardust',
@@ -82,7 +86,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'prism',
     index: 5,
     name: 'Prism Guardian',
-    minXp: 900,
+    minDays: 45,
     tagline: 'Rainbow light, prism crystals, a gentle guardian.',
     personality: 'Serene, protective, endlessly kind',
     signature: 'Clear crystal glass and a floating diamond halo',
@@ -97,11 +101,11 @@ export function stageDef(index: number): StageDef {
   return STAGES[Math.max(0, Math.min(MAX_STAGE, index))]!;
 }
 
-/** Highest stage the XP total qualifies for (assuming hatched). */
-export function stageForXp(xp: number): number {
+/** Highest stage the days-showed-up count qualifies for (assuming hatched). */
+export function stageForDays(days: number): number {
   let best = 1;
   for (const s of STAGES) {
-    if (s.index >= 1 && xp >= s.minXp) best = s.index;
+    if (s.index >= 1 && days >= s.minDays) best = s.index;
   }
   return best;
 }
@@ -110,27 +114,27 @@ export function stageForXp(xp: number): number {
  * Next stage to evolve into, one step at a time, never regressing.
  * Returns null when no evolution is due.
  */
-export function dueEvolution(currentStage: number, xp: number): number | null {
-  if (currentStage < 1) return null; // seed hatches via onboarding, not XP
-  const target = stageForXp(xp);
+export function dueEvolution(currentStage: number, daysShowedUp: number): number | null {
+  if (currentStage < 1) return null; // seed hatches via onboarding, not by days
+  const target = stageForDays(daysShowedUp);
   return target > currentStage ? currentStage + 1 : null;
 }
 
 export interface EvolutionProgress {
   current: StageDef;
   next: StageDef | null;
-  xpIntoStage: number;
-  xpForNext: number;
+  /** Days showed up so far (all-time). */
+  days: number;
+  /** Days needed for the next form (absolute), or 0 at the last form. */
+  daysNeeded: number;
   ratio: number;
 }
 
-export function evolutionProgress(stageIndex: number, xp: number): EvolutionProgress {
+export function evolutionProgress(stageIndex: number, daysShowedUp: number): EvolutionProgress {
   const current = stageDef(stageIndex);
   const next = stageIndex < MAX_STAGE ? stageDef(stageIndex + 1) : null;
-  if (!next) {
-    return { current, next: null, xpIntoStage: xp - current.minXp, xpForNext: 0, ratio: 1 };
-  }
-  const span = Math.max(1, next.minXp - current.minXp);
-  const into = Math.max(0, xp - current.minXp);
-  return { current, next, xpIntoStage: into, xpForNext: span, ratio: Math.min(1, into / span) };
+  if (!next) return { current, next: null, days: daysShowedUp, daysNeeded: 0, ratio: 1 };
+  const span = Math.max(1, next.minDays - current.minDays);
+  const into = Math.max(0, daysShowedUp - current.minDays);
+  return { current, next, days: daysShowedUp, daysNeeded: next.minDays, ratio: Math.min(1, into / span) };
 }

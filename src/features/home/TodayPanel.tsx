@@ -20,6 +20,7 @@ import { BigCheck, RewardChips, SunbeamTrail } from './TodayBits';
 import { useToday } from './useToday';
 import { ALL_DONE } from './petLines';
 import { StagePortrait } from './StagePortrait';
+import { ReminderNudge } from './ReminderNudge';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -158,6 +159,9 @@ export function TodayPanel() {
       {today.total > 0 && !today.isRestDay && (
         <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} />
       )}
+
+      {/* One-time, after-a-win offer of a calendar reminder (D-050); renders nothing otherwise. */}
+      <ReminderNudge />
 
       {today.groups.map((g) => {
         const sorted = [...g.items].sort((a, b) => Number(today.isDone(a)) - Number(today.isDone(b)));

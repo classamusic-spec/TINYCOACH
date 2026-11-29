@@ -3,7 +3,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useHabits, completionKey } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { completeHabit, undoHabit, syncRoutineBonus } from '@/game/services/habitService';
-import { grant, plannedSteps, sunbeamGoalToday, todayKey } from '@/game/services/progression';
+import { grant, plannedSteps, sunbeamGoalToday, todayKey, ungrant } from '@/game/services/progression';
 import { gameEvents } from '@/game/core/events';
 import { EVOLUTION_DEW, HABIT_XP, LEVEL_UP_DEW, ROUTINE_BONUS_XP, SUNBEAM_GOAL } from '@/game/rules/economy';
 
@@ -46,36 +46,40 @@ describe('progress ledger', () => {
     expect(useProgress.getState().dew).toBe(LEVEL_UP_DEW);
   });
 
-  it('queues evolution, preserves XP overflow, and pays evolution Dewdrops once', () => {
-    useProgress.getState().award('big', { amount: 130, dew: 0, reason: 'bonus', dateKey: 'd' });
+  it('two days showed up queue Budling; the evolution pays Dewdrops once and XP is untouched', () => {
+    grant('a', { xp: 130, dew: 0, reason: 'bonus', dateKey: '2026-06-01' });
+    expect(useProgress.getState().pendingEvolution).toBeNull(); // XP alone never grows the companion now
+    grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02']);
     expect(useProgress.getState().pendingEvolution).toBe(2);
     const dewBefore = useProgress.getState().dew;
     expect(useProgress.getState().completeEvolution()).toBe(2);
     const s = useProgress.getState();
     expect(s.stage).toBe(2);
-    expect(s.xpTotal).toBe(130); // overflow kept
+    expect(s.xpTotal).toBe(135);
     expect(s.dew).toBe(dewBefore + EVOLUTION_DEW);
     expect(s.pendingEvolution).toBeNull();
   });
 
-  it('undoing the step that crossed a threshold also un-queues the evolution (audit F1)', () => {
-    useProgress.getState().award('a', { amount: 95, dew: 0, reason: 'habit', dateKey: 'd' });
-    expect(useProgress.getState().pendingEvolution).toBeNull();
-    useProgress.getState().award('b', { amount: 10, dew: 0, reason: 'habit', dateKey: 'd' });
+  it('undoing the only step of the day that would have grown the companion un-queues it (audit F1)', () => {
+    grant('a', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-01' });
+    grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
     expect(useProgress.getState().pendingEvolution).toBe(2);
-    useProgress.getState().revoke('b');
-    expect(useProgress.getState().xpTotal).toBe(95);
+    ungrant('b', '2026-06-02');
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01']);
     expect(useProgress.getState().pendingEvolution).toBeNull();
     expect(useProgress.getState().completeEvolution()).toBeNull();
     expect(useProgress.getState().stage).toBe(1);
   });
 
-  it('never regresses a stage when XP is revoked', () => {
-    useProgress.getState().award('big', { amount: 120, dew: 0, reason: 'bonus', dateKey: 'd' });
+  it('never regresses a form when steps are undone later', () => {
+    grant('a', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-01' });
+    grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
     useProgress.getState().completeEvolution();
-    useProgress.getState().revoke('big');
+    ungrant('b', '2026-06-02');
+    ungrant('a', '2026-06-01');
     expect(useProgress.getState().stage).toBe(2);
-    expect(useProgress.getState().xpTotal).toBe(0);
+    expect(useProgress.getState().showedUpDays).toEqual([]);
   });
 
   it('migrates v1 saves: Budling was inserted, so later forms shift up and keep their paid Dewdrops', async () => {
@@ -116,9 +120,25 @@ describe('progress ledger', () => {
   it('migrating a v1 save with Blossom queued goes through Budling first (audit F2)', async () => {
     localStorage.setItem(
       'tc.progress.v1',
-      JSON.stringify({ version: 1, state: { hatched: true, stage: 1, xpTotal: 120, dew: 0, pendingEvolution: 2, evolutionHistory: [], history: [] } }),
+      JSON.stringify({
+        version: 1,
+        state: {
+          hatched: true,
+          stage: 1,
+          xpTotal: 120,
+          dew: 0,
+          pendingEvolution: 2,
+          evolutionHistory: [],
+          history: [],
+          awards: {
+            'habit:a:2026-06-01': { amount: 60, dew: 0, reason: 'habit', dateKey: '2026-06-01', at: '2026-06-01T08:00:00Z' },
+            'habit:a:2026-06-02': { amount: 60, dew: 0, reason: 'habit', dateKey: '2026-06-02', at: '2026-06-02T08:00:00Z' },
+          },
+        },
+      }),
     );
     await useProgress.persist.rehydrate();
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02']);
     expect(useProgress.getState().pendingEvolution).toBe(2);
     expect(useProgress.getState().completeEvolution()).toBe(2); // Budling
   });

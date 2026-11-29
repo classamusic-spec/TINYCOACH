@@ -27,6 +27,7 @@ import { sound } from '@/sound/soundEngine';
 import type { SoundCategory } from '@/sound/soundEvents';
 import { BackupRows } from '@/features/safety/BackupSettings';
 import { deleteAllLocalData, sealAppStorage } from './dataTools';
+import { CalendarReminder } from './CalendarReminder';
 import { LinkRow, SectionCard, Portal } from './chrome';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
@@ -213,13 +214,15 @@ export default function SettingsScreen() {
         <SectionCard
           title="Reminders"
           icon={<Bell size={18} />}
-          description="Preview: your choices are saved, but reminders aren’t delivered yet in this build."
+          description="Tiny Coach can’t send notifications yet, but your calendar can give you a gentle daily nudge."
         >
+          <CalendarReminder />
+          <p className="mt-5 text-sm font-bold text-ink-soft">Notifications from Tiny Coach · coming soon</p>
           <Toggle
             checked={s.notifications.enabled}
             onChange={(enabled) => s.setNotifications({ enabled })}
             label="Allow gentle reminders"
-            description="Like “Ready for one small step today?” — never guilt."
+            description="Saved for when the app can send them. Like “Ready for one small step today?”, never guilt."
           />
           {!s.notifications.enabled && (
             <p className="mt-2 text-sm text-ink-soft">Turn on gentle reminders to choose which ones you get and when.</p>

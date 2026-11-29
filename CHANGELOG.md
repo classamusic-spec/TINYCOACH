@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Grow by showing up, Mallow, calendar reminders (2026-11-29)
+- **Grow by showing up:** forms now grow after 2 / 7 / 20 / 45 days you showed up (any tiny step counts), not XP.
+  Undoing a day's only step un-counts that day; forms never go back. Saved progress rebuilds its days from past
+  steps. The demo starts on day 6, so its first check-in brings Blossom. XP still drives levels.
+- **Mallow:** the companion's suggested name is now Mallow (was Pip). Names people already chose are untouched.
+- **Gentle reminders without a server:** Settings → Reminders adds a daily reminder to your own calendar (Apple,
+  Outlook or Google) at the time you pick; the reminder holds no personal details and the calendar owns it. After a
+  win on day 2+, Today offers it once ("Not now" is forever). Real push notifications are planned in
+  `docs/architecture/BACKEND_CONTRACT.md`, waiting on owner approval.
+- **Roadmap:** `docs/ROADMAP.md` covers the next two months.
+
 ## Unreleased — Audit fixes and retention quick wins (2026-11-29)
 - **Child safety:** the parental gate takes a typed times-table answer (no multiple choice), sends wrong answers back
   to the hold step and locks for a minute after three; "Forgot PIN?" can never let anyone straight through; gate

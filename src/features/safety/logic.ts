@@ -1,5 +1,5 @@
 /**
- * Pure decisions behind "Keep Pip safe" (kept here so they're easy to test).
+ * Pure decisions behind "Keep Mallow safe" (kept here so they're easy to test).
  */
 import type { InstallPath } from './platform';
 

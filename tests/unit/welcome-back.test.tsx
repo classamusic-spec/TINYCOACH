@@ -20,7 +20,7 @@ beforeEach(() => {
   useProgress.getState().hatch();
   useHabits.getState().reset();
   useProfile.getState().reset();
-  useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Pip' });
+  useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
   document.documentElement.dataset.motion = 'reduced';
 });
 afterEach(() => {

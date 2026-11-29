@@ -76,7 +76,8 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
   const joyAt = usePet((s) => s.joyUpdatedAt);
   const joy = decayedJoy(joyRaw, joyAt, Date.now());
   usePulse('tc-xp-target');
-  const evo = evolutionProgress(stage, xp);
+  const days = useProgress((s) => s.showedUpDays.length);
+  const evo = evolutionProgress(stage, days);
   const lvl = levelProgress(xp);
   const def = stageDef(stage);
 
@@ -106,10 +107,17 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
               </div>
             </div>
             <div id="tc-xp-target" className="mt-1.5">
-              <ProgressBar value={evo.ratio} label="Growth toward next evolution" height={8} fill="linear-gradient(90deg,#b8ec7c,#6fc04a)" />
+              <ProgressBar
+                value={evo.ratio}
+                label={evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
+                height={8}
+                fill="linear-gradient(90deg,#b8ec7c,#6fc04a)"
+              />
             </div>
             <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink-soft">
-              {evo.next ? `${evo.xpIntoStage} / ${evo.xpForNext} XP to ${evo.next.name}` : `${xp} XP · fully grown`}
+              {evo.next
+                ? `${evo.days}/${evo.daysNeeded} days to ${evo.next.name} · Lv ${lvl.level}`
+                : `${evo.days} days together · Lv ${lvl.level}`}
             </p>
           </div>
         </div>

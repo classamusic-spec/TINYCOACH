@@ -27,6 +27,10 @@ export interface NotificationPrefs {
   maxPerDay: number;
   /** Preferred moment for the daily nudge (HH:MM). Optional for older saved settings. */
   reminderTime?: string;
+  /** The slot (HH:MM) last added to the person's calendar (D-050). Calendar-owned afterwards. */
+  calendarReminderAt?: string;
+  /** "Not now" on the one-time reminder nudge; it never comes back (Settings always has it). */
+  calendarNudgeDismissed?: boolean;
 }
 
 export interface SettingsState {

@@ -1,5 +1,5 @@
 /**
- * "Bring Pip home": a fresh Home Screen app (iOS gives it empty storage)
+ * "Bring Mallow home": a fresh Home Screen app (iOS gives it empty storage)
  * offers, over onboarding, to take in the garden copied from the browser.
  * Paste → validate → restore → reload. "Start fresh" dismisses it for good.
  */

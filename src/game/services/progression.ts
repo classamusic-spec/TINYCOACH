@@ -73,6 +73,8 @@ export function grant(key: string, input: GrantInput): GrantResult {
       if (sb.becameFull && sb.postcardId) {
         gameEvents.emit('sunbeam:full', { dateKey: input.dateKey, postcardId: sb.postcardId });
       }
+      // Any tiny step makes this a day you showed up — the count that grows the companion.
+      useProgress.getState().markShowedUp(input.dateKey);
     }
     const pending = useProgress.getState().pendingEvolution;
     if (pending !== null) {
@@ -89,6 +91,8 @@ export function ungrant(key: string, day: DateKey): boolean {
   if (ok) {
     store.removeSunbeamStep(day, key);
     const sb = useProgress.getState().sunbeam[day];
+    // Undoing the only step of a day means you didn't show up that day after all.
+    if (!sb || sb.keys.length === 0) useProgress.getState().unmarkShowedUp(day);
     gameEvents.emit('sunbeam:progress', { count: sb?.keys.length ?? 0, goal: sunbeamGoalToday(day) });
     gameEvents.emit('xp:changed', {
       delta: -(award?.amount ?? 0),

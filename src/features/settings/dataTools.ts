@@ -9,7 +9,7 @@ export const APP_STORAGE_PREFIX = 'tc.';
 /** App version written into every export; restore refuses backups from a newer version. */
 export const EXPORT_VERSION = '0.1.0';
 
-/** "Keep Pip safe" record about this browser (persistence, backups, install moment). */
+/** "Keep Mallow safe" record about this browser (persistence, backups, install moment). */
 export const SAFETY_STORAGE_KEY = 'tc.safety.v1';
 
 /**

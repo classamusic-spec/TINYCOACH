@@ -1,5 +1,5 @@
 /**
- * "Keep Pip safe": delete-all clears session keys (regression), backup files
+ * "Keep Mallow safe": delete-all clears session keys (regression), backup files
  * and transfer codes round-trip, anything odd is refused kindly, restores are
  * all-or-nothing, and the install moment / welcome-back offer stay polite.
  */
@@ -268,7 +268,7 @@ describe('restore', () => {
     const backup = validateBackupPayload(
       payload({
         data: {
-          'tc.profile.v1': { state: { onboarded: true, petName: 'Pip' }, version: 1 },
+          'tc.profile.v1': { state: { onboarded: true, petName: 'Mallow' }, version: 1 },
           'tc.progress.v1': { state: { stage: 4 }, version: 2 },
           [SAFETY_STORAGE_KEY]: { state: { persisted: false, lastBackupAt: 'theirs' }, version: 1 },
         },
@@ -277,7 +277,7 @@ describe('restore', () => {
     replaceAllLocalData(backup.entries);
 
     expect(listAppKeys()).toEqual(['tc.profile.v1', 'tc.progress.v1', SAFETY_STORAGE_KEY].sort());
-    expect(JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName).toBe('Pip');
+    expect(JSON.parse(localStorage.getItem('tc.profile.v1')!).state.petName).toBe('Mallow');
     expect(JSON.parse(localStorage.getItem(SAFETY_STORAGE_KEY)!).state.lastBackupAt).toBe('mine');
     expect(localStorage.getItem('other-site')).toBe('keep');
     expect(listAppKeys(sessionStorage)).toEqual([]);

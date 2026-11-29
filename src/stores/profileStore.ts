@@ -11,7 +11,7 @@ export const GOALS: { id: GoalId; label: string; emoji: string; blurb: string }[
   { id: 'easier', label: 'Make daily tasks easier', emoji: '🪜', blurb: 'Break big things into tiny ones' },
 ];
 
-export const PET_NAME_IDEAS = ['Pip', 'Mochi', 'Clover', 'Lumi', 'Bean', 'Juniper', 'Sprig', 'Dew'];
+export const PET_NAME_IDEAS = ['Mallow', 'Mochi', 'Clover', 'Lumi', 'Bean', 'Juniper', 'Sprig', 'Dew'];
 
 export const LEGAL_VERSION = '2026-11-draft-1';
 
