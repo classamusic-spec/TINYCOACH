@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { seededRandom } from './noise';
-import { islet } from './island';
+import { noise3, seededRandom } from './noise';
+import { groundHeight, islet } from './island';
 import { WORLD_TIME } from './foliage';
 import { NIGHT } from './props';
 import { POINT_SCALE } from '@/game/pet/sparkles';
@@ -73,6 +73,8 @@ export interface Atmosphere {
   setSmoke: (on: boolean) => void;
   /** The default distant islets (realms bring their own). */
   setIslets: (on: boolean) => void;
+  /** Winter snowfall: k fades it in (0 = off); reduced motion slows the flakes right down. */
+  setSnow: (k: number, reduced: boolean) => void;
 }
 
 export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
@@ -229,8 +231,13 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   rain.frustumCulled = false;
   group.add(rain);
 
+  // Winter snowfall — one Points draw, animated entirely on the GPU.
+  const snow = buildSnowfall(seededRandom(4321));
+  group.add(snow.points);
+
   return {
     group,
+    setSnow: snow.set,
     setNight: (n) => {
       NIGHT.value = n;
     },
@@ -281,6 +288,306 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         }
         arr.needsUpdate = true;
       }
+    },
+  };
+}
+
+// ------------------------------------------------------------------ winter
+
+const SNOW_COUNT = 460;
+const SNOW_TOP = 5.2;
+const SNOW_SPAN = 6.4;
+
+/** Gentle snowfall over and around the island: soft round flakes drifting down, faded near the lens. */
+function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: number, reduced: boolean) => void } {
+  const pos = new Float32Array(SNOW_COUNT * 3);
+  const seed = new Float32Array(SNOW_COUNT);
+  for (let i = 0; i < SNOW_COUNT; i += 1) {
+    let x = 0;
+    let z = 0;
+    // keep a little column around the companion clear so flakes don't sit on its face
+    do {
+      x = (rand() - 0.5) * 11;
+      z = (rand() - 0.5) * 9 + 0.4;
+    } while (Math.hypot(x, z) < 0.85);
+    pos.set([x, rand() * SNOW_SPAN, z], i * 3);
+    seed[i] = rand();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
+  const uniforms = {
+    uTime: WORLD_TIME,
+    uNight: NIGHT,
+    uPointScale: POINT_SCALE,
+    uOpacity: { value: 0 },
+    uFall: { value: 0 },
+  };
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms,
+    vertexShader: /* glsl */ `
+      attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uOpacity; uniform float uNight;
+      varying float vA;
+      void main(){
+        vec3 p = position;
+        float speed = 0.55 + aSeed * 0.5;
+        float h = mod(p.y - uFall * speed, ${SNOW_SPAN.toFixed(1)});
+        p.y = ${SNOW_TOP.toFixed(1)} - h;
+        float t = uTime * (0.35 + aSeed * 0.3);
+        p.x += sin(t + aSeed * 40.0) * 0.28;
+        p.z += cos(t * 0.8 + aSeed * 23.0) * 0.2;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
+        vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(-1.2, -0.4, p.y);
+        gl_PointSize = (0.04 + aSeed * 0.032) * (1.0 - uNight * 0.25) * uPointScale / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uNight;
+      varying float vA;
+      void main(){
+        float d = length(gl_PointCoord - 0.5);
+        // moonlit flakes are softer and dimmer so they never glare against the night sky
+        float a = smoothstep(0.5, 0.18, d) * vA * 0.9 * (1.0 - uNight * 0.45);
+        if (a < 0.01) discard;
+        vec3 c = mix(vec3(1.0, 1.0, 1.0), vec3(0.66, 0.72, 0.9), uNight * 0.85);
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  points.visible = false;
+  points.renderOrder = 3;
+  // The fall offset integrates speed over time, so slowing down (reduced motion) never makes flakes jump.
+  let speed = 1;
+  let last = -1;
+  points.onBeforeRender = () => {
+    const t = WORLD_TIME.value;
+    if (last >= 0) uniforms.uFall.value += Math.max(0, Math.min(0.1, t - last)) * speed;
+    last = t;
+  };
+  return {
+    points,
+    set: (k, reduced) => {
+      uniforms.uOpacity.value = k;
+      points.visible = k > 0.01;
+      speed = reduced ? 0.18 : 1;
+    },
+  };
+}
+
+export interface WinterSources {
+  /** Puffy tree crowns to dust with snow (the real canopy meshes, so caps always fit). */
+  crowns: THREE.Mesh[];
+  /** Pine tiers (cone meshes) — woodland only. */
+  pineTiers: THREE.Mesh[];
+  /** The cottage roof (cone mesh). */
+  roof: THREE.Mesh | null;
+  /** Where the snowman stands, and which way it faces. */
+  snowman: { x: number; z: number; yaw: number };
+}
+
+export interface WinterDressing {
+  /** One mesh: snow caps + snowman (1 draw + 1 shadow draw while shown). */
+  mesh: THREE.Mesh;
+  /** Draw only the pieces whose hosts are on the island right now (contiguous draw range). */
+  setScene: (o: { pines: boolean; trees: boolean; roof: boolean }) => void;
+}
+
+const SNOW = new THREE.Color('#fbfdff');
+const SNOW_SHADE = new THREE.Color('#d3dfee');
+
+/** Non-indexed, uv-free, with a colour attribute (constant, or from a function of position + normal). */
+function snowPaint(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation | ((p: THREE.Vector3, n: THREE.Vector3) => THREE.Color)): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+  if (!g.getAttribute('normal')) g.computeVertexNormals();
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const arr = new Float32Array(pos.count * 3);
+  const fixed = typeof color === 'function' ? null : new THREE.Color(color);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    const c = fixed ?? (color as (p: THREE.Vector3, n: THREE.Vector3) => THREE.Color)(p.fromBufferAttribute(pos, i), n.fromBufferAttribute(nor, i));
+    arr.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+}
+
+const snowTone = (_p: THREE.Vector3, n: THREE.Vector3) => new THREE.Color().copy(SNOW_SHADE).lerp(SNOW, THREE.MathUtils.smoothstep(n.y, 0.2, 0.9));
+
+/** A snow shell over the up-facing part of a canopy (world space), with a soft patchy edge. */
+function crownCap(mesh: THREE.Mesh): THREE.BufferGeometry {
+  mesh.updateWorldMatrix(true, false);
+  const g = mesh.geometry.clone();
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+  g.applyMatrix4(mesh.matrixWorld);
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const index = g.index;
+  const tri = index ? index.count / 3 : pos.count / 3;
+  const out: number[] = [];
+  const nrm: number[] = [];
+  const v = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  const idx = (k: number) => (index ? index.getX(k) : k);
+  for (let t = 0; t < tri; t += 1) {
+    const a = idx(t * 3);
+    const b = idx(t * 3 + 1);
+    const c = idx(t * 3 + 2);
+    const ny = Math.min(nor.getY(a), nor.getY(b), nor.getY(c));
+    const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
+    const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
+    const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
+    if (ny < 0.36 + (noise3(cx * 5, cy * 5, cz * 5, 21) - 0.5) * 0.5) continue;
+    for (const k of [a, b, c]) {
+      n.fromBufferAttribute(nor, k);
+      v.fromBufferAttribute(pos, k).addScaledVector(n, 0.028);
+      out.push(v.x, v.y, v.z);
+      nrm.push(n.x, n.y, n.z);
+    }
+  }
+  const cap = new THREE.BufferGeometry();
+  cap.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  cap.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  return snowPaint(cap, snowTone);
+}
+
+/** A snowy tip over a cone (pine tier or roof), its lower edge scalloped like settled snow. */
+function coneCap(mesh: THREE.Mesh, cover: number, drip: number, lobes: number): THREE.BufferGeometry {
+  const params = (mesh.geometry as THREE.ConeGeometry).parameters;
+  const R = params.radius;
+  const H = params.height;
+  const h = H * cover + 0.018;
+  const r = (R * cover) * 1.06 + 0.012;
+  const g = new THREE.ConeGeometry(r, h, params.radialSegments, 2);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i += 1) {
+    if (p.getY(i) > -h / 2 + 1e-4) continue;
+    const a = Math.atan2(p.getZ(i), p.getX(i));
+    p.setY(i, p.getY(i) - drip * Math.pow(Math.max(0, Math.cos(a * lobes)), 2));
+  }
+  g.computeVertexNormals();
+  g.translate(0, H / 2 - h / 2 + 0.016, 0);
+  mesh.updateWorldMatrix(true, false);
+  g.applyMatrix4(mesh.matrixWorld);
+  return snowPaint(g, snowTone);
+}
+
+/** A small snowman in a knit hat and scarf (vertex-coloured, origin on the ground, facing +z). */
+function snowman(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, c: THREE.ColorRepresentation | ((p: THREE.Vector3, n: THREE.Vector3) => THREE.Color)) => parts.push(snowPaint(g, c));
+  const body = (p: THREE.Vector3, n: THREE.Vector3) => new THREE.Color().copy(SNOW_SHADE).lerp(SNOW, THREE.MathUtils.smoothstep(n.y + p.y * 0.4, -0.4, 0.6));
+  const sphere = (r: number, y: number, sy = 1) => new THREE.SphereGeometry(r, 20, 14).scale(1, sy, 1).translate(0, y, 0);
+  add(sphere(0.13, 0.112, 0.9), body);
+  add(sphere(0.097, 0.288), body);
+  add(sphere(0.072, 0.43), body);
+  const coal = '#2c2b33';
+  const onHead = (ax: number, ay: number, r: number) => {
+    const d = new THREE.Vector3(Math.sin(ax) * Math.cos(ay), Math.sin(ay), Math.cos(ax) * Math.cos(ay)).multiplyScalar(0.07);
+    return new THREE.SphereGeometry(r, 8, 6).translate(d.x, 0.43 + d.y, d.z);
+  };
+  for (const s of [-1, 1]) add(onHead(s * 0.36, 0.22, 0.0115), coal);
+  for (let i = 0; i < 5; i += 1) add(onHead((i - 2) * 0.2, -0.3 - Math.cos((i - 2) * 0.55) * 0.06, 0.0068), coal);
+  for (const [y, z] of [
+    [0.33, 0.088],
+    [0.29, 0.097],
+    [0.25, 0.093],
+  ] as [number, number][]) add(new THREE.SphereGeometry(0.0115, 8, 6).translate(0, y, z), coal);
+  add(new THREE.ConeGeometry(0.015, 0.075, 8).rotateX(Math.PI / 2).translate(0, 0.425, 0.104), '#f39a3d');
+  // a berry-pink scarf with a tail, and a little icy-blue bobble hat
+  add(new THREE.TorusGeometry(0.073, 0.019, 8, 22).rotateX(Math.PI / 2).translate(0, 0.362, 0), '#ef7189');
+  add(new THREE.BoxGeometry(0.036, 0.1, 0.018).rotateZ(0.18).translate(0.048, 0.315, 0.072), '#ef7189');
+  add(new THREE.SphereGeometry(0.069, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.12, 1).translate(0, 0.468, 0), '#94c1f0');
+  add(new THREE.TorusGeometry(0.069, 0.015, 6, 20).rotateX(Math.PI / 2).translate(0, 0.472, 0), '#76a8e2');
+  add(new THREE.IcosahedronGeometry(0.026, 1).translate(0, 0.553, 0), '#fff8ee');
+  // twig arms
+  for (const s of [-1, 1]) {
+    const arm = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 5).translate(0, 0.085, 0).rotateZ(-s * 1.0).translate(s * 0.085, 0.3, 0);
+    add(arm, '#8a5a36');
+    const twig = new THREE.CylinderGeometry(0.004, 0.005, 0.05, 4).translate(0, 0.025, 0).rotateZ(-s * 0.35).translate(s * 0.19, 0.36, 0);
+    add(twig, '#8a5a36');
+  }
+  return mergeGeometries(parts)!;
+}
+
+/** Soft drifts of settled snow on the lawn (kept off the path, the pond, the week bed and visitors' spots). */
+const DRIFTS: [number, number, number][] = [
+  [-0.62, 0.72, 0.2],
+  [0.42, -0.98, 0.17],
+  [-1.6, 0.08, 0.24],
+  [1.3, 0.9, 0.22],
+  [0.98, 2.06, 0.19],
+  [-1.18, 1.86, 0.18],
+  [-2.35, -0.6, 0.26],
+  [2.45, 0.6, 0.22],
+  [-0.3, -2.3, 0.25],
+];
+
+function drifts(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  DRIFTS.forEach(([x, z, r], i) => {
+    const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+    const p = g.getAttribute('position');
+    for (let k = 0; k < p.count; k += 1) {
+      const px = p.getX(k);
+      const pz = p.getZ(k);
+      const lump = 1 + (noise3(px * 2.2 + i, 0, pz * 2.2 - i, 33) - 0.5) * 0.5;
+      p.setXYZ(k, px * r * (1 + (noise3(pz * 3, i, px * 3, 5) - 0.5) * 0.35), p.getY(k) * r * 0.28 * lump, pz * r * 0.8);
+    }
+    g.rotateY(i * 1.3);
+    g.computeVertexNormals();
+    g.translate(x, groundHeight(x, z) - 0.012, z);
+    parts.push(snowPaint(g, snowTone));
+  });
+  return mergeGeometries(parts)!;
+}
+
+/**
+ * Winter dressing: snow caps on the tree crowns, the woodland pines and the cottage roof, a snowman by the
+ * cottage door and a few drifts on the lawn — merged into ONE vertex-coloured mesh ordered
+ * [pines | crowns | snowman + drifts | roof] so any place can draw just its own contiguous slice.
+ */
+export function buildWinterDressing(src: WinterSources): WinterDressing {
+  const pines = src.pineTiers.length ? mergeGeometries(src.pineTiers.map((m) => coneCap(m, 0.5, 0.035, 4.5)))! : null;
+  const crowns = src.crowns.length ? mergeGeometries(src.crowns.map(crownCap))! : null;
+  const man = snowman();
+  man.applyMatrix4(
+    new THREE.Matrix4().compose(
+      new THREE.Vector3(src.snowman.x, groundHeight(src.snowman.x, src.snowman.z) - 0.01, src.snowman.z),
+      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), src.snowman.yaw),
+      new THREE.Vector3(1.1, 1.1, 1.1),
+    ),
+  );
+  const ground = mergeGeometries([man, drifts()])!;
+  man.dispose();
+  const roof = src.roof ? coneCap(src.roof, 0.6, 0.045, 8) : null;
+  const pieces = [pines, crowns, ground, roof];
+  const counts = pieces.map((g) => (g ? g.getAttribute('position').count : 0));
+  const start = { pines: 0, crowns: counts[0]!, man: counts[0]! + counts[1]!, roof: counts[0]! + counts[1]! + counts[2]! };
+  const total = start.roof + counts[3]!;
+  const geo = mergeGeometries(pieces.filter((g): g is THREE.BufferGeometry => !!g))!;
+  for (const g of pieces) g?.dispose();
+  geo.computeBoundingSphere();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: '#1a2230' });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'winter-dressing';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.dynamic = true;
+  mesh.visible = false;
+  return {
+    mesh,
+    setScene: ({ pines: p, trees, roof: r }) => {
+      const from = p && trees ? start.pines : trees ? start.crowns : start.man;
+      const to = r ? total : start.roof;
+      geo.setDrawRange(from, Math.max(0, to - from));
     },
   };
 }

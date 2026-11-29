@@ -2,7 +2,9 @@
  * Tamagotchi-style care actions. Every action always plays its animation;
  * joy only rises once per cooldown. Nothing here can ever make the
  * companion sad — skipping care has no consequences.
+ * After a tuck-in, a gentle "one tiny line about today?" may follow (at most once a day, never in the way).
  */
+import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useCompanionAsleep } from './useCompanionAsleep';
 import { Droplets, Moon, Sun, Volleyball } from 'lucide-react';
@@ -11,11 +13,17 @@ import { careAvailable } from '@/game/rules/care';
 import { usePet } from '@/stores/petStore';
 import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
-import { haptic } from '@/design-system';
+import { haptic, useToasts } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
 import { careLine } from './petLines';
 import { useProfile } from '@/stores/profileStore';
+import { todayKey } from '@/game/services/progression';
+import { tuckNoteDue, useMemories } from '@/stores/memoryStore';
+import { TuckNoteOffer } from '@/features/memories/TuckNoteOffer';
+
+/** The yawn plays first; the note offer arrives once the companion has settled. */
+const NOTE_OFFER_DELAY_MS = 1900;
 
 const ITEMS: { id: CareAction; label: string; icon: typeof Droplets; tint: string; fill: string }[] = [
   { id: 'water', label: 'Water', icon: Droplets, tint: '#2584c9', fill: 'linear-gradient(160deg,#e6f6ff,#a9dcf8)' },
@@ -34,12 +42,26 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
   const say = usePetLine();
   const petName = useProfile((s) => s.petName) || 'your sprout';
   const now = Date.now();
+  const [noteOpen, setNoteOpen] = useState(false);
+  const noteTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(noteTimer.current), []);
+
+  /** Offer one line about today once it's snuggled in — after any toast has had its moment, never if woken again. */
+  const offerNote = (tries = 0) => {
+    window.clearTimeout(noteTimer.current);
+    noteTimer.current = window.setTimeout(() => {
+      if (!usePet.getState().asleep) return;
+      if (useToasts.getState().toasts.length > 0 && tries < 8) return offerNote(tries + 1);
+      if (tuckNoteDue(useMemories.getState(), todayKey())) setNoteOpen(true);
+    }, tries ? 700 : NOTE_OFFER_DELAY_MS);
+  };
 
   const act = (id: CareAction) => {
     if (cinematic) return;
     haptic('light');
     if (id === 'tuck') {
       if (asleep) {
+        window.clearTimeout(noteTimer.current);
         setAsleep(false);
         trigger('wake');
         sound.play('pet_wake');
@@ -50,6 +72,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
       window.setTimeout(() => setAsleep(true), 1600);
       sound.play('pet_sleep');
       gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
+      if (useProfile.getState().tutorialDone && tuckNoteDue(useMemories.getState(), todayKey())) offerNote();
       return;
     }
     if (asleep) {
@@ -101,6 +124,8 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
           </button>
         );
       })}
+      {/* portalled to <body>: a small card above the nav, not part of the dock's layout */}
+      <TuckNoteOffer open={noteOpen} onClose={() => setNoteOpen(false)} />
     </div>
   );
 }

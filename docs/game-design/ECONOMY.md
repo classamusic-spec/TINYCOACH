@@ -36,3 +36,13 @@ XP or Dewdrops. Unit tests: `tests/unit/progression.test.ts`.
 expected — met weekly goals don't count), clamped to 1–5 and fixed at the day's first step. Rest days and a chosen
 "gentle week" plan a single step. Mood check-ins, focus (once a day) and low-energy versions all count. A claimed
 Sunbeam stays full even if a step is undone.
+
+**Roadmap batch (2026-11-29), no new currency:**
+- **Trips (D-051):** each full Sunbeam packs one trip (one at a time). Its postcard is the Sunbeam's postcard; every
+  3rd trip also brings a keepsake, in a fixed order (18 in all, then repeats). Dreams (night tuck-ins) bring a story only.
+  Nothing expires and nothing is lost by not opening the app.
+- **Bond (D-052):** +1 per care action at most once per that action's cooldown; never decreases. Milestones 10 / 25 /
+  50 / 100 / 200 unlock a favorite-care reaction and the tricks twirl, peekaboo, flower sniff and thank-you bow. No
+  XP or Dewdrops.
+- **Winter shelf:** Snowflake bobble hat (45) and Cloud earmuffs (40) are buyable only in winter and say "Returns next
+  winter" out of season; owned ones stay wearable all year. No countdowns, never "limited".

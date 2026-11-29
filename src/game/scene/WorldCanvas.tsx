@@ -16,10 +16,16 @@ import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
 import { companionAsleep } from '@/game/rules/care';
 import { useHabits } from '@/stores/habitStore';
+import { useFocus } from '@/stores/focusStore';
+import { useMood } from '@/stores/moodStore';
+import { useVisitors } from '@/stores/visitorStore';
+import { pickVisitors, VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
+import { weekBloom } from '@/game/world/weeklyBed';
+import { seasonFor, setSeasonOverride, useSeasonOverride, type Season } from '@/game/world/seasons';
 import { gameEvents, type PetAction } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
-import { localHour } from '@/utils/time';
+import { dateKey, localHour } from '@/utils/time';
 
 interface Quality {
   dpr: [number, number];
@@ -70,8 +76,52 @@ function completionCount(c: Record<string, unknown>): number {
   return completionTotal;
 }
 
+/** This week's flower bed (Monday first), recomputed only when the days showed up or the date change. */
+let weekMemo: { days: readonly string[] | null; today: string; week: boolean[] } = { days: null, today: '', week: [] };
+function weekFor(days: readonly string[], today: string): boolean[] {
+  if (days !== weekMemo.days || today !== weekMemo.today) weekMemo = { days, today, week: weekBloom(today, days) };
+  return weekMemo.week;
+}
+
+/** Today's garden visitors, recomputed only when the user's own data or the date change (read-only). */
+const visitorMemo: { deps: unknown[]; ids: VisitorId[] } = { deps: [], ids: [] };
+function visitorsFor(today: string): VisitorId[] {
+  const h = useHabits.getState();
+  const f = useFocus.getState();
+  const m = useMood.getState();
+  const d = visitorMemo.deps;
+  if (d[0] !== today || d[1] !== h.habits || d[2] !== h.completions || d[3] !== h.restDays || d[4] !== f.sessions || d[5] !== m.entries) {
+    visitorMemo.deps = [today, h.habits, h.completions, h.restDays, f.sessions, m.entries];
+    visitorMemo.ids = pickVisitors({
+      today,
+      habits: h.habits,
+      completions: h.completions,
+      restDays: h.restDays,
+      focusSessions: f.sessions,
+      moodDays: m.entries.map((e) => e.dateKey),
+    });
+  }
+  return visitorMemo.ids;
+}
+
+/** QA: "1010100" (Mon→Sun) or a count of days from Monday. */
+function parseWeek(v: string): boolean[] {
+  if (/^[01]{7}$/.test(v)) return [...v].map((c) => c === '1');
+  const n = Math.max(0, Math.min(7, Math.floor(Number(v) || 0)));
+  return Array.from({ length: 7 }, (_, i) => i < n);
+}
+
 /** QA overrides (window.__THREE_GAME_TEST_HOOKS__.setState). */
-const testState: { hour?: number; stage?: number; env?: string; hat?: string | null; asleep?: boolean; view?: StageView } = {};
+const testState: {
+  hour?: number;
+  stage?: number;
+  env?: string;
+  hat?: string | null;
+  asleep?: boolean;
+  view?: StageView;
+  week?: boolean[];
+  visitors?: VisitorId[];
+} = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
   const { camera, scene, gl, size } = useThree();
@@ -86,6 +136,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.refitStudio();
   }, [controls, director]);
   const hour = useRef(12);
+  const today = useRef(dateKey(new Date(), useSettings.getState().timeZone, useSettings.getState().dayStartHour));
+  const calendarSeason = useRef<Season>('none');
+  const lastInput = useRef<DirectorInput | null>(null);
+  const recorded = useRef<{ ids: readonly VisitorId[] | null; day: string }>({ ids: null, day: '' });
   const hourTick = useRef(0);
   const screenTick = useRef(0);
   const fps = useRef({ frames: 0, acc: 0, value: 60 });
@@ -153,10 +207,35 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get vfx() {
         return { activeParticles: director.vfx.activeCount };
       },
+      /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
+      get world() {
+        const i = lastInput.current;
+        return { season: i?.season ?? 'none', week: i?.week ?? [], visitors: [...director.visitors.shown] };
+      },
+      /** QA: every visible draw source (name, kind, shadow caster) — for draw-call budgeting. */
+      drawList: () => {
+        const out: { name: string; kind: string; cast: boolean }[] = [];
+        scene.traverseVisible((o) => {
+          const m = o as THREE.Mesh;
+          if (m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite || (o as THREE.Line).isLine) {
+            out.push({ name: o.name || o.parent?.name || '', kind: o.type, cast: o.castShadow });
+          }
+        });
+        return out;
+      },
+      /** QA: where a world point lands on screen (0..1, y down; z > 1 = behind the camera). */
+      project: (x: number, y: number, z: number) => {
+        const v = new THREE.Vector3(x, y, z).project(camera);
+        return { x: (v.x + 1) / 2, y: (1 - v.y) / 2, z: v.z };
+      },
     };
     w.__THREE_GAME_TEST_HOOKS__ = {
       seed: () => undefined,
-      /** e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0" */
+      /**
+       * e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0"
+       * World features: "season=winter|none|auto" (also drives the shop's winter shelf), "bed=1010100|3|auto",
+       * "visitors=frog+owl+bunny|none|auto" (`+` between ids).
+       */
       setState: (spec: string) => {
         for (const part of spec.split(/[;,]/)) {
           const [k, v] = part.split('=').map((x) => x?.trim());
@@ -169,11 +248,17 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'view') testState.view = v as StageView;
           if (k === 'action') director.play(v as PetAction);
           if (k === 'evolve') useStage.getState().startCinematic('evolve', Number(v) - 1, Number(v));
+          if (k === 'season') setSeasonOverride(v === 'winter' || v === 'none' ? v : null);
+          if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
+          if (k === 'visitors') {
+            testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
+          }
         }
         return true;
       },
       clear: () => {
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
+        setSeasonOverride(null);
       },
     };
     return () => {
@@ -207,7 +292,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     hourTick.current -= dt;
     if (hourTick.current <= 0) {
       hourTick.current = 1;
-      hour.current = localHour(new Date(), settings.timeZone);
+      const now = new Date();
+      hour.current = localHour(now, settings.timeZone);
+      today.current = dateKey(now, settings.timeZone, settings.dayStartHour);
+      calendarSeason.current = seasonFor(today.current, settings.timeZone);
     }
     const progress = useProgress.getState();
     const pet = usePet.getState();
@@ -229,7 +317,17 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       hatchProgress: stage.hatchProgress,
       band: stage.band,
       cameraHint: stage.cameraHint,
+      week: testState.week ?? weekFor(progress.showedUpDays, today.current),
+      visitors: testState.visitors ?? visitorsFor(today.current),
+      season: useSeasonOverride.getState().season ?? calendarSeason.current,
     };
+    lastInput.current = input;
+    // First visits for the Visitor book: once a visitor has actually been on the island (home / garden).
+    const seen = input.visitors!;
+    if (!testState.visitors && progress.hatched && (input.view === 'home' || input.view === 'garden') && (seen !== recorded.current.ids || today.current !== recorded.current.day)) {
+      recorded.current = { ids: seen, day: today.current };
+      useVisitors.getState().recordVisits(seen, today.current);
+    }
     if (stage.renderedStage !== input.stage) useStage.setState({ renderedStage: input.stage });
     if (stage.renderedHour === null || Math.abs(stage.renderedHour - input.hour) > 0.25) useStage.setState({ renderedHour: input.hour });
     director.setOrbit(input.view === 'studio');

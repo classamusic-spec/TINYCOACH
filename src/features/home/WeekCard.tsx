@@ -1,0 +1,221 @@
+/**
+ * "Week in bloom" — on the first Home visit of a new week (Monday or later), one card: last week in counts
+ * only (days you showed up, postcards, tiny steps — a zero is simply left out) and a seed for the week ahead:
+ * keep my plan, start gentle, add a habit, or pick a little theme.
+ *
+ * Once a week. Never on the day the companion hatched or the day after, never during the first-run tour or a
+ * cinematic, never stacked with the welcome back (a fresh start sets this week aside; its small gift card makes
+ * this wait for the next visit), and it only opens when nothing else modal is on screen and no evolution is
+ * about to play. It counts as this week's card only once it has actually opened.
+ * Decision rules: `weekCardDecision` in src/features/memories/recap.ts.
+ */
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
+import clsx from 'clsx';
+import { CalendarHeart, Leaf, Palette, Plus, Sprout } from 'lucide-react';
+import { Button, Dialog, haptic, toast } from '@/design-system';
+import { useStage } from '@/game/scene/stageStore';
+import { todayKey } from '@/game/services/progression';
+import { sound } from '@/sound/soundEngine';
+import { useHabits } from '@/stores/habitStore';
+import { useMemories, weekStartOf } from '@/stores/memoryStore';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { useProfile } from '@/stores/profileStore';
+import { useProgress } from '@/stores/progressStore';
+import { useSettings } from '@/stores/settingsStore';
+import { addDays, dateKey } from '@/utils/time';
+import { WEEK_THEMES, weekCardDecision, weekRecap, type WeekCardDecision, type WeekRecap } from '@/features/memories/recap';
+import { StagePortrait } from './StagePortrait';
+import { usePetLine } from './ThoughtBubble';
+
+/** First look a moment after Home settles, then keep checking for a calm moment for a little while. */
+const CALM_CHECK_MS = 700;
+const CALM_CHECK_TRIES = 30;
+
+interface Plan {
+  decision: WeekCardDecision;
+  week: string;
+  today: string;
+  recap: WeekRecap;
+}
+
+/** Read once, at mount — before WelcomeBack's effect moves `lastActiveDay` to today. */
+function planWeek(): Plan | null {
+  const profile = useProfile.getState();
+  if (!profile.onboarded || !profile.tutorialDone) return null;
+  const progress = useProgress.getState();
+  const settings = useSettings.getState();
+  const today = todayKey();
+  const week = weekStartOf(today);
+  const hatchedAt = progress.hatched ? Date.parse(progress.evolutionHistory[0]?.at ?? '') : NaN;
+  const hatchDay = Number.isFinite(hatchedAt) ? dateKey(new Date(hatchedAt), settings.timeZone, settings.dayStartHour) : null;
+  const decision = weekCardDecision({
+    today,
+    seenWeek: useMemories.getState().weekCardWeek,
+    hatchDay,
+    lastActiveDay: profile.lastActiveDay,
+    welcomedOn: profile.welcomedOn,
+  });
+  const recap = weekRecap(week, { showedUpDays: progress.showedUpDays, postcards: progress.postcards, completions: useHabits.getState().completions });
+  return { decision, week, today, recap };
+}
+
+/** One count from last week: a big number and a short label (read as one phrase by screen readers). */
+function Stat({ emoji, n, one, many }: { emoji: string; n: number; one: string; many: string }) {
+  const label = n === 1 ? one : many;
+  return (
+    <li className="flex min-w-0 flex-col items-center rounded-2xl bg-surface-2 px-1.5 pt-2 pb-2.5 text-center">
+      <span className="sr-only">{`${n} ${label}`}</span>
+      <span className="text-base leading-none" aria-hidden>
+        {emoji}
+      </span>
+      <span className="mt-1 font-display text-[1.6rem] leading-none font-semibold text-ink tabular-nums" aria-hidden>
+        {n}
+      </span>
+      <span className="mt-1 text-[0.72rem] leading-tight font-bold text-ink-soft" aria-hidden>
+        {label}
+      </span>
+    </li>
+  );
+}
+
+const shortDay = (day: string) =>
+  new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${day}T12:00:00Z`));
+
+export function WeekCard() {
+  const navigate = useNavigate();
+  const say = usePetLine();
+  const petName = useProfile((s) => s.petName) || 'Mallow';
+  const stage = useProgress((s) => s.stage);
+  const [plan] = useState(planWeek);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  useEffect(() => {
+    if (!plan) return;
+    if (plan.decision === 'skip') {
+      useMemories.getState().markWeekCard(plan.week);
+      return;
+    }
+    if (plan.decision !== 'show') return;
+    let tries = 0;
+    const id = window.setInterval(() => {
+      // A trip story waiting to be told goes first (one card at a time); waiting for it uses no tries.
+      if (useExpeditions.getState().stories.length > 0) return;
+      tries += 1;
+      // A cinematic, an evolution about to start, or any other dialog: wait for calm.
+      const busy =
+        !!useStage.getState().cinematic || useProgress.getState().pendingEvolution !== null || document.querySelector('[aria-modal="true"]') !== null;
+      if (busy && tries < CALM_CHECK_TRIES) return;
+      window.clearInterval(id);
+      if (busy) return; // still busy: the next Home visit this week tries again
+      useMemories.getState().markWeekCard(plan.week);
+      sound.play('ambient_soft_chime');
+      setOpen(true);
+    }, CALM_CHECK_MS);
+    return () => window.clearInterval(id);
+  }, [plan]);
+
+  if (!plan || plan.decision !== 'show') return null;
+  const { recap } = plan;
+  const any = recap.days + recap.postcards + recap.steps > 0;
+  const tiles = [recap.days, recap.postcards, recap.steps].filter((n) => n > 0).length;
+
+  const close = (line?: string) => {
+    setOpen(false);
+    setPicking(false);
+    if (line) window.setTimeout(() => say(line), 500);
+  };
+
+  return (
+    <Dialog open={open} onClose={() => close()} title="Week in bloom">
+      <div className="flex items-center gap-3">
+        <span className="grid size-16 shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_50%_40%,#fffdf5,#e9f6d6)] dark:bg-[radial-gradient(circle_at_50%_40%,#35513d,#22382a)]">
+          <StagePortrait stage={Math.max(1, stage)} size={56} />
+        </span>
+        {any ? (
+          <p className="text-ink-soft">
+            Last week with {petName}
+            <span className="block text-sm font-bold">
+              {shortDay(recap.from)} – {shortDay(recap.to)}
+            </span>
+          </p>
+        ) : (
+          <p className="text-ink-soft">A brand-new week with {petName}. Shall we plant a seed?</p>
+        )}
+      </div>
+      {any && (
+        <ul className={clsx('mt-3 grid gap-2', tiles === 3 ? 'grid-cols-3' : tiles === 2 ? 'grid-cols-2' : 'grid-cols-1')} aria-label="Last week">
+          {recap.days > 0 && <Stat emoji="🌱" n={recap.days} one="day you showed up" many="days you showed up" />}
+          {recap.postcards > 0 && <Stat emoji="💌" n={recap.postcards} one="postcard" many="postcards" />}
+          {recap.steps > 0 && <Stat emoji="✨" n={recap.steps} one="tiny step" many="tiny steps" />}
+        </ul>
+      )}
+
+      <h3 className="mt-5 mb-2 flex items-center gap-1.5 font-display text-base font-semibold text-ink">
+        <CalendarHeart size={18} aria-hidden /> A seed for this week
+      </h3>
+      {picking ? (
+        <div>
+          <ul className="grid grid-cols-2 gap-2" aria-label="Little themes">
+            {WEEK_THEMES.map((t) => (
+              <li key={t.label} className="list-none">
+                <button
+                  type="button"
+                  className="flex min-h-12 w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 text-left text-sm font-bold text-ink ring-1 ring-line transition active:scale-[0.97]"
+                  onClick={() => {
+                    useMemories.getState().setTheme(plan.week, t.label);
+                    sound.play('success_soft_chime');
+                    haptic('light');
+                    toast({ icon: t.emoji, title: `This week: ${t.label}`, body: `${petName} likes that one.` });
+                    close(`A ${t.label.toLowerCase()} week. I like it!`);
+                  }}
+                >
+                  <span className="text-lg" aria-hidden>
+                    {t.emoji}
+                  </span>
+                  {t.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Button block variant="ghost" className="mt-2" onClick={() => setPicking(false)}>
+            Back
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Button block icon={<Sprout size={18} />} onClick={() => close('Same cozy plan. One tiny step at a time.')}>
+            Keep my plan
+          </Button>
+          <Button
+            block
+            variant="secondary"
+            icon={<Leaf size={18} />}
+            onClick={() => {
+              useProfile.getState().set({ gentleUntil: addDays(plan.today, 6) });
+              toast({ icon: '🍃', title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
+              close('A gentle week. I’ll go slow with you.');
+            }}
+          >
+            Start gentle
+          </Button>
+          <Button
+            block
+            variant="soft"
+            icon={<Plus size={18} />}
+            onClick={() => {
+              close();
+              navigate('/habits/new');
+            }}
+          >
+            Add a habit
+          </Button>
+          <Button block variant="soft" icon={<Palette size={18} />} onClick={() => setPicking(true)}>
+            Pick a little theme
+          </Button>
+        </div>
+      )}
+    </Dialog>
+  );
+}

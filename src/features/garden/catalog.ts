@@ -2,7 +2,13 @@
  * Garden catalog — cosmetic only, bought with earned Dewdrops, fully
  * deterministic (no loot boxes, no paid currency, no limited-time pressure).
  * Nothing here is required to use any wellness feature.
+ *
+ * Seasonal items (winter) are on the shelf only in their season and simply come back every year:
+ * out of season the card says "Returns next winter" — never "Limited!", never a countdown. Anything
+ * already owned stays owned and can be worn all year.
  */
+import type { Season } from '@/game/world/seasons';
+
 export type ItemKind = 'hat' | 'environment';
 
 export interface CatalogItem {
@@ -14,6 +20,8 @@ export interface CatalogItem {
   description: string;
   /** Optional growth gate (cosmetic flavor, never pay-to-unlock). */
   minStage?: number;
+  /** Seasonal shelf: buyable only in this season (src/game/world/seasons.ts); returns every year. */
+  season?: Exclude<Season, 'none'>;
 }
 
 export const CATALOG: CatalogItem[] = [
@@ -25,6 +33,9 @@ export const CATALOG: CatalogItem[] = [
   { id: 'hat-mushroom', kind: 'hat', name: 'Toadstool cap', emoji: '🍄', price: 55, description: 'Polite, spotted, and very fashionable.' },
   { id: 'hat-crown', kind: 'hat', name: 'Little crown', emoji: '👑', price: 90, description: 'For a guardian in training.', minStage: 3 },
   { id: 'hat-wizard', kind: 'hat', name: 'Star wizard hat', emoji: '🪄', price: 120, description: 'Slightly bendy. Very magical.', minStage: 4 },
+  // Winter shelf: back every winter (Dec–Feb north, Jun–Aug south).
+  { id: 'hat-bobble', kind: 'hat', name: 'Snowflake bobble hat', emoji: '❄️', price: 45, season: 'winter', description: 'Striped knit, a fold-up cuff and a big snowball pom-pom.' },
+  { id: 'hat-earmuffs', kind: 'hat', name: 'Cloud earmuffs', emoji: '☁️', price: 40, season: 'winter', description: 'Two fluffy clouds to keep the chill away.' },
   { id: 'env-meadow', kind: 'environment', name: 'Sunny meadow', emoji: '🌤️', price: 0, description: 'Your floating home island.' },
   { id: 'env-moonlight', kind: 'environment', name: 'Moonlight garden', emoji: '🌙', price: 60, description: 'Glowing mushrooms and fireflies, always night.' },
   { id: 'env-greenhouse', kind: 'environment', name: 'Rainy greenhouse', emoji: '🌧️', price: 80, description: 'Soft rain and cozy grey light.' },
@@ -42,4 +53,14 @@ export function worldForStage(stage: number): CatalogItem | undefined {
 
 export function itemById(id: string): CatalogItem | undefined {
   return CATALOG.find((i) => i.id === id);
+}
+
+/** Can this item be bought right now? Non-seasonal items always can; seasonal ones only in their season. */
+export function onShelf(item: CatalogItem, season: Season): boolean {
+  return !item.season || item.season === season;
+}
+
+/** The gentle label a resting seasonal item wears out of season (no urgency, no countdown). */
+export function restingLabel(item: CatalogItem): string | null {
+  return item.season === 'winter' ? 'Returns next winter' : null;
 }

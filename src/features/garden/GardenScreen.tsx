@@ -17,27 +17,40 @@ import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { DewPill } from '@/features/home/HomeHud';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
-import { CATALOG, type CatalogItem } from './catalog';
+import { CATALOG, onShelf, restingLabel, type CatalogItem } from './catalog';
+import { useSeason } from '@/game/world/seasons';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { BondCard } from '@/features/memories/BondCard';
+import { MemoriesLink } from '@/features/memories/MemoriesLink';
+import { KeepsakeShelf } from './KeepsakeShelf';
+import { VisitorBook } from './VisitorBook';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 
 function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogItem; owned: boolean; equipped: boolean; locked: boolean; onPress: () => void }) {
+  // Seasonal items rest out of season (owned ones stay wearable): a gentle label, no price, no countdown.
+  const season = useSeason();
+  const resting = !owned && !onShelf(item, season) ? restingLabel(item) : null;
   return (
     <button
       type="button"
-      onClick={onPress}
+      onClick={resting ? () => toast({ icon: '❄️', title: resting, body: 'Winter things are resting for now. They come back every year.' }) : onPress}
       aria-pressed={equipped}
       className={clsx(
         'relative flex min-h-36 flex-col items-center justify-between gap-1 rounded-[1.4rem] p-3 text-center ring-2 transition active:scale-[0.97]',
         equipped ? 'bg-mint/70 ring-primary dark:bg-[#22382a]' : 'bg-surface ring-line',
-        locked && 'opacity-60',
+        (locked || resting) && 'opacity-60',
       )}
     >
       <span className="mt-1 text-4xl" aria-hidden>
         {item.emoji}
       </span>
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
-      {equipped ? (
+      {resting ? (
+        <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">
+          <span aria-hidden>❄</span> {resting}
+        </span>
+      ) : equipped ? (
         <span className="flex items-center gap-1 rounded-full bg-primary-strong px-2.5 py-1 text-xs font-extrabold text-on-primary">
           <Check size={14} /> On
         </span>
@@ -213,6 +226,14 @@ export default function GardenScreen() {
   const stage = useProgress((s) => s.stage);
   const spendDew = useProgress((s) => s.spendDew);
   const postcards = useProgress((s) => s.postcards);
+  // A postcard riding in a packed trip is revealed by the return card, so the album waits for it (D-051).
+  // Only that newest copy is held back: a card already found in an earlier round stays in the album.
+  const tripCard = useExpeditions((s) => (s.current?.kind === 'trip' ? s.current.postcardId : null));
+  const albumCards = useMemo(() => {
+    if (!tripCard) return postcards;
+    const i = postcards.map((p) => p.id).lastIndexOf(tripCard);
+    return i < 0 ? postcards : postcards.filter((_, k) => k !== i);
+  }, [postcards, tripCard]);
   const evolutionHistory = useProgress((s) => s.evolutionHistory);
   const level = useProgress((s) => s.claimedLevel);
   const completions = useHabits((s) => Object.keys(s.completions).length);
@@ -401,7 +422,11 @@ export default function GardenScreen() {
           )}
           {tab === 'keepsakes' && (
             <div className="flex flex-col gap-5">
-              <PostcardAlbum postcards={postcards} stage={stage} />
+              <BondCard />
+              <MemoriesLink />
+              <PostcardAlbum postcards={albumCards} stage={stage} />
+              <KeepsakeShelf />
+              <VisitorBook />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>
                 <ul className="grid grid-cols-2 gap-2">

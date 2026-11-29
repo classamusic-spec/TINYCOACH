@@ -8,6 +8,7 @@ import { useHabits } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
+import { useExpeditions } from '@/stores/expeditionStore';
 import { addDays } from '@/utils/time';
 import { todayKey } from './progression';
 
@@ -18,6 +19,8 @@ export function seedDemo(): void {
   habits.reset();
   useProgress.getState().reset();
   usePet.getState().reset();
+  // A trip packed before the demo would point at a postcard the demo never earned.
+  useExpeditions.getState().reset();
   for (const id of DEMO_HABITS) {
     const t = HABIT_TEMPLATES.find((x) => x.id === id);
     if (t) habits.addHabit(templateToInput(t));

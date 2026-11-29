@@ -25,6 +25,7 @@ const LegalScreen = lazy(() => import('@/features/legal/LegalScreen'));
 const ParentArea = lazy(() => import('@/features/parent/ParentArea'));
 const LittleSproutsApp = lazy(() => import('@/game/toddler/LittleSproutsApp'));
 const StudioScreen = lazy(() => import('@/features/studio/StudioScreen'));
+const MemoriesScreen = lazy(() => import('@/features/memories/MemoriesScreen'));
 
 function RequireOnboarding({ children }: { children: React.ReactNode }) {
   const onboarded = useProfile((s) => s.onboarded);
@@ -110,6 +111,7 @@ export function App() {
             <Route path="garden/*" element={<GardenScreen />} />
             <Route path="settings/*" element={<SettingsScreen />} />
             <Route path="support" element={<SupportScreen />} />
+            <Route path="memories" element={<MemoriesScreen />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

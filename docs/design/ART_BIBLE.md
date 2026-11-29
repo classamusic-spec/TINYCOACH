@@ -67,8 +67,22 @@ distant islets (and, for Starbloom and Prism, the cottage) for its own pieces, r
 | Honey bloom garden (`env-blossom`, stage 3) | golden horizon #ffe2a0, warm fog, creamy clouds | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
 | Starlight grove (`env-starbloom`, stage 4) | navy #0a1238 → indigo #3b3f9c, stars always on, aurora (sky `uAurora`), night held at 0.62 by day (below the nap threshold) | glowing crystal spires (#d152d3 / #3986de / #37d4e0) on slate with green #52a442 leaves, a grand cluster where the cottage was, floating gold stars, crystal islets, rising star motes |
 | Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
-Budget (measured, Home): mobile ≤140 calls / ≤252k tris, desktop ≤163 calls; world blooms use a lighter
-`puffyFlowerGeometry` (fewer segments) than the companion's.
+Budget (measured, Home): mobile ≤145 calls, desktop ≤168 calls in the heaviest state (woodland + Blossom + winter + 3
+visitors + a full week bed; limits 150 / 300); world blooms use a lighter `puffyFlowerGeometry` (fewer segments) than
+the companion's.
+
+## Living island (2026-11-29)
+- **Week in bloom bed** (`weeklyBed.ts`): two staggered rows of soil mounds with wooden edging by the cottage, one
+  puffy flower per day you showed up this week, Monday → Sunday in `WEEK_COLORS` (#ff9fb6 · #ffb98a · #ffe07a ·
+  #9fe6c8 · #8fd3f4 · #b9a3ee · #fff4e2). Soil and edging join the island's static batch; the flowers are 1 call.
+  Phones can't see the bed on Home (the care column covers the cottage), so the Today sheet shows the same seven
+  colours as a small strip.
+- **Garden visitors** (`world/visitors.ts`): frog, owl, hedgehog, songbird, bunny, ladybug and snail in the island's
+  flat-shaded vertex-colour style, one merged mesh with idle motion in the shader (1 call + 1 shadow); fixed spots
+  clear of the face, the path, the care buttons and the sheet; still under reduced motion.
+- **Winter** (`seasons.ts`, `atmosphere.ts`, `palette.ts`): GPU snowfall (1 call, 18% speed under reduced motion,
+  dimmed at night), a frosty palette tint, snow caps on canopies and the cottage roof, lawn drifts and a small
+  snowman (1 call + 1 shadow), warm window light.
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

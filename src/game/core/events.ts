@@ -6,6 +6,7 @@
  * a listener — listeners only present what already happened.
  */
 import type { CareAction } from '@/game/rules/care';
+import type { BondTrick } from '@/game/rules/bond';
 
 export type PetAction =
   | 'happy'
@@ -22,7 +23,9 @@ export type PetAction =
   | 'sleep'
   | 'wake'
   | 'focus'
-  | 'evolve';
+  | 'evolve'
+  // Bond tricks (rules/bond.ts), unlocked by care milestones and played through the same queue.
+  | BondTrick;
 
 export interface GameEventMap {
   'habit:completed': { habitId: string; title: string; xp: number; dew: number; key: string };

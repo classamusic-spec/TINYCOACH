@@ -16,9 +16,13 @@ import { stageDef } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, SUNBEAM_DEW } from '@/game/rules/economy';
 import { postcardById, postcardNote, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
 import { useHabits } from '@/stores/habitStore';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { tripStatusForSunbeam } from '@/game/services/expeditions';
+import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { Button, DewdropIcon, haptic, toast, useToasts } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
+import { PackingCard, reactIfAwake, useReduceMotion } from './ExpeditionCard';
 
 function EvolutionOverlay() {
   const cinematic = useStage((s) => s.cinematic);
@@ -174,13 +178,23 @@ function LevelBanner() {
   );
 }
 
+/**
+ * The Sunbeam moment. When the day's trip packed (Little Expeditions), a happy packing card: the postcard rides
+ * in the bag and the return card on Home reveals it after time away. When no trip could pack (one is already
+ * packed or away), the postcard itself shows right away, so a card is never held back.
+ */
 function PostcardModal() {
-  const [arrival, setArrival] = useState<{ card: Postcard; day: string } | null>(null);
+  const [arrival, setArrival] = useState<{ card: Postcard; day: string; mode: 'packing' | 'postcard'; world: string } | null>(null);
   // A card that arrives mid-evolution waits for the cinematic to finish.
   const cinematic = useStage((s) => s.cinematic);
   const card = cinematic ? null : (arrival?.card ?? null);
   const day = arrival?.day ?? '';
-  const petName = useProfile((s) => s.petName) || 'your sprout';
+  const packing = arrival?.mode === 'packing';
+  const rawName = useProfile((s) => s.petName);
+  const petName = rawName || 'your sprout';
+  const reduce = useReduceMotion();
+  // Live destination: an evolution can move the companion (and its packed trip) to a new world meanwhile.
+  const tripWorld = useExpeditions((s) => (s.current?.kind === 'trip' ? s.current.world : null));
   // That day's completed steps, read straight from the habit ledger (low-energy versions count too).
   const steps = useHabits((s) => {
     if (!day) return 0;
@@ -195,7 +209,14 @@ function PostcardModal() {
     () =>
       gameEvents.on('sunbeam:full', ({ postcardId, dateKey }) => {
         const c = postcardById(postcardId);
-        window.setTimeout(() => setArrival(c ? { card: c, day: dateKey } : null), 2400);
+        window.setTimeout(() => {
+          if (!c || littleSproutsActive(window.location.pathname)) return setArrival(null);
+          const trip = tripStatusForSunbeam(dateKey);
+          // Already home again (the app was away for hours meanwhile): the return card on Home reveals it.
+          if (trip === 'home') return;
+          const world = useExpeditions.getState().current?.world ?? usePet.getState().environment;
+          setArrival({ card: c, day: dateKey, mode: trip === 'packed' ? 'packing' : 'postcard', world });
+        }, 2400);
       }),
     [],
   );
@@ -211,16 +232,34 @@ function PostcardModal() {
   return (
     <AnimatePresence>
       {card && (
-        // Above the step's toasts (z-80) so nothing covers "Keep it"; below the parental gate (z-90).
+        // Above the step's toasts (z-80) so nothing covers its button; below the parental gate (z-90).
         // Scrolls instead of clipping when large text makes the card taller than a short screen.
-        <div className="fixed inset-0 z-[85] overflow-y-auto overscroll-contain" role="dialog" aria-modal="true" aria-labelledby="pc-title" aria-describedby="pc-text pc-note">
+        <div
+          className="fixed inset-0 z-[85] overflow-y-auto overscroll-contain"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pc-title"
+          aria-describedby={packing ? 'pc-text' : 'pc-text pc-note'}
+        >
           <div className="relative grid min-h-full place-items-center p-6">
             <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setArrival(null)} />
+            {packing ? (
+              <PackingCard
+                name={rawName || 'Mallow'}
+                world={tripWorld ?? arrival?.world ?? ''}
+                dew={SUNBEAM_DEW}
+                reduce={reduce}
+                onClose={() => {
+                  setArrival(null);
+                  reactIfAwake('wave');
+                }}
+              />
+            ) : (
             <motion.div
-              initial={{ opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
-              animate={{ opacity: 1, rotate: -2, y: 0, scale: 1 }}
-              exit={{ opacity: 0, rotate: 6, y: 40 }}
-              transition={{ type: 'spring', stiffness: 200, damping: 20 }}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, rotate: -2, y: 0, scale: 1 }}
+              exit={reduce ? { opacity: 0 } : { opacity: 0, rotate: 6, y: 40 }}
+              transition={reduce ? { duration: 0.18 } : { type: 'spring', stiffness: 200, damping: 20 }}
               className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
               style={{ background: '#fffaf0' }}
             >
@@ -265,6 +304,7 @@ function PostcardModal() {
                 </div>
               </div>
             </motion.div>
+            )}
           </div>
         </div>
       )}

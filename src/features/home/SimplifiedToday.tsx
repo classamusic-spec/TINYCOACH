@@ -88,7 +88,7 @@ export function SimplifiedToday() {
           </motion.section>
         )}
       </AnimatePresence>
-      {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} />}
+      {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
       <Link to="/focus">
         <Button variant="cosmic" size="lg" block icon={<Timer size={22} />}>
           5-minute focus

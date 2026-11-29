@@ -11,12 +11,12 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 | Feature | Status | What it does | Why it brings people back |
 |---|---|---|---|
 | Grow by showing up (D-048) | Live | Forms grow after 2 / 7 / 20 / 45 days showed up, not XP | Rewards coming back across days; can't be ground out in one sitting |
-| Little expeditions | In progress | When the Sunbeam fills, Mallow packs a bag; next time you open the app (4 h later or a new day) it's home with a 3-panel trip story, the day's postcard and, every third trip, a keepsake. Tucking in at night starts a dream trip | A built-in reason to open the app tomorrow, with nothing lost if you don't |
-| Week in bloom | In progress | A 7-spot flower bed by the cottage grows one flower for each day you showed up this week; a Monday card recaps last week (counts only) and offers a seed for the week | A visible weekly rhythm with a fresh start every Monday |
-| Bond moments | In progress | Care actions build a bond that only grows; milestones unlock new tricks, a favorite-care reaction and new lines | Care is play: something new keeps appearing |
-| Memory jar + monthly book | In progress | An optional one-line note at tuck-in; a jar of notes; a month page ("In November you showed up 19 days"), shareable | Personal meaning: the app holds your good days |
-| Garden visitors | In progress | Frog, owl, hedgehog, songbird, bunny, ladybug and snail visit based on your own recent habits; a visitor book | The island reflects what you actually did |
-| Winter on the island | In progress | 1 Dec – 28 Feb (1 Jun – 31 Aug south): snow, frosty light, snow caps, a snowman, two winter hats that "return next winter" | Seasons make the world feel alive; no countdowns |
+| Little expeditions | Live | When the Sunbeam fills, Mallow packs a bag; next time you open the app (4 h later or a new day) it's home with a 3-panel trip story, the day's postcard and, every third trip, a keepsake. Tucking in at night starts a dream trip | A built-in reason to open the app tomorrow, with nothing lost if you don't |
+| Week in bloom | Live | A 7-spot flower bed by the cottage (and a 7-flower strip in Today) grows one flower for each day you showed up this week; a Monday card recaps last week (counts only) and offers a seed for the week | A visible weekly rhythm with a fresh start every Monday |
+| Bond moments | Live | Care actions build a bond that only grows; milestones unlock new tricks, a favorite-care reaction and new lines | Care is play: something new keeps appearing |
+| Memory jar + monthly book | Live | An optional one-line note at tuck-in; a jar of notes; a month page ("In November you showed up 19 days"), shareable | Personal meaning: the app holds your good days |
+| Garden visitors | Live | Frog, owl, hedgehog, songbird, bunny, ladybug and snail visit based on your own recent habits; a visitor book | The island reflects what you actually did |
+| Winter on the island | Live | 1 Dec – 28 Feb (1 Jun – 31 Aug south): snow, frosty light, snow caps, a snowman, two winter hats that "return next winter" | Seasons make the world feel alive; no countdowns |
 | Gentle reminders (D-050) | Live | A daily reminder in your own calendar (Apple, Outlook, Google), plus a one-time nudge after a win on day 2+ | Reminders are the strongest return driver, and this needs no server |
 | Mallow (D-049) | Live | The companion's suggested name | Owner request |
 

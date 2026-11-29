@@ -1,0 +1,474 @@
+/**
+ * Garden visitors (3D) — seven small low-poly animals (rules: src/game/rules/visitors.ts). Only today's
+ * visitors (≤ 3) are merged into ONE flat-shaded, vertex-coloured mesh: one draw call plus one shadow call,
+ * however many visit. Idle motion runs in the vertex shader from per-vertex "part" data, so nothing moves
+ * on the CPU: the frog hops on its lily pad, the owl blinks, the bunny twitches an ear, the hedgehog
+ * breathes in its nap, the songbird tilts its head and flicks its tail, the snail waves its eye stalks and
+ * the ladybug turns about on its daisy. Reduced motion: everyone holds still.
+ *
+ * Each visitor has its own spot, chosen (and checked on a phone) to stay clear of the companion's face,
+ * the path and the line between the camera and the companion.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { VisitorId } from '@/game/rules/visitors';
+import { groundHeight } from './island';
+import { WORLD_TIME } from './foliage';
+
+/** Animation kinds (aAnim.x). */
+const A = { still: 0, hop: 1, blink: 2, twitch: 3, breathe: 4, sway: 5 } as const;
+
+type V3 = [number, number, number];
+
+interface PartOpts {
+  color: THREE.ColorRepresentation;
+  anim?: number;
+  pivot?: V3;
+  axis?: V3;
+  /** phase (cycles), amplitude, speed (cycles per second) */
+  phase?: number;
+  amp?: number;
+  speed?: number;
+}
+
+/** Bake colour + animation data into a primitive (non-indexed, position + colour + anim attributes). */
+function part(geo: THREE.BufferGeometry, o: PartOpts): THREE.BufferGeometry {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  for (const name of Object.keys(g.attributes)) if (name !== 'position') g.deleteAttribute(name);
+  const n = g.getAttribute('position').count;
+  const c = new THREE.Color(o.color);
+  const color = new Float32Array(n * 3);
+  const anim = new Float32Array(n * 4);
+  const pivot = new Float32Array(n * 3);
+  const axis = new Float32Array(n * 3);
+  const [px, py, pz] = o.pivot ?? [0, 0, 0];
+  const ax = new THREE.Vector3(...(o.axis ?? [1, 0, 0])).normalize();
+  for (let i = 0; i < n; i += 1) {
+    color.set([c.r, c.g, c.b], i * 3);
+    anim.set([o.anim ?? A.still, o.phase ?? 0, o.amp ?? 0, o.speed ?? 0], i * 4);
+    pivot.set([px, py, pz], i * 3);
+    axis.set([ax.x, ax.y, ax.z], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(color, 3));
+  g.setAttribute('aAnim', new THREE.BufferAttribute(anim, 4));
+  g.setAttribute('aPivot', new THREE.BufferAttribute(pivot, 3));
+  g.setAttribute('aAxis', new THREE.BufferAttribute(axis, 3));
+  return g;
+}
+
+// tiny primitive helpers (local units: metres, +y up, +z forward, origin on the ground under the animal)
+const ball = (r: number, at: V3, s: V3 = [1, 1, 1], detail = 1) => {
+  const g = new THREE.IcosahedronGeometry(r, detail);
+  g.scale(...s);
+  g.translate(...at);
+  return g;
+};
+const cone = (r: number, h: number, at: V3, rot: V3 = [0, 0, 0], segs = 5) => {
+  const g = new THREE.ConeGeometry(r, h, segs);
+  g.rotateX(rot[0]);
+  g.rotateY(rot[1]);
+  g.rotateZ(rot[2]);
+  g.translate(...at);
+  return g;
+};
+const rod = (r0: number, r1: number, h: number, at: V3, rot: V3 = [0, 0, 0], segs = 5) => {
+  const g = new THREE.CylinderGeometry(r1, r0, h, segs);
+  g.translate(0, h / 2, 0);
+  g.rotateX(rot[0]);
+  g.rotateZ(rot[2]);
+  g.translate(...at);
+  return g;
+};
+
+const INK = '#2b2320';
+const SHINE = '#ffffff';
+
+/** Two shiny dark eyes (with a sparkle), symmetric about x = 0. */
+function eyes(x: number, y: number, z: number, r: number, extra: Partial<PartOpts> = {}): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    out.push(part(ball(r, [s * x, y, z], [1, 1, 0.8], 1), { color: INK, ...extra }));
+    out.push(part(ball(r * 0.36, [s * x - r * 0.3, y + r * 0.38, z + r * 0.72], [1, 1, 1], 0), { color: SHINE, ...extra }));
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ the animals
+
+function frog(): THREE.BufferGeometry[] {
+  const hop: Partial<PartOpts> = { anim: A.hop, pivot: [0, 0.012, 0], amp: 0.06, speed: 1 / 3.4 };
+  const green = '#7ccf68';
+  const out: THREE.BufferGeometry[] = [];
+  // its own lily pad (with the notch), floating just above the pond
+  const pad = new THREE.CylinderGeometry(0.115, 0.115, 0.012, 14, 1, false, 0.35, Math.PI * 2 - 0.7);
+  pad.translate(0, 0.006, 0);
+  out.push(part(pad, { color: '#5fb04a' }));
+  out.push(part(ball(0.07, [0, 0.062, 0], [1.2, 0.72, 1.0]), { color: green, ...hop }));
+  out.push(part(ball(0.056, [0, 0.05, 0.03], [1.05, 0.62, 0.85]), { color: '#eef6c4', ...hop }));
+  for (const s of [-1, 1]) {
+    out.push(part(ball(0.028, [s * 0.04, 0.108, 0.03]), { color: green, ...hop }));
+    out.push(part(ball(0.036, [s * 0.072, 0.032, -0.012], [0.65, 0.5, 1.25]), { color: '#66b957', ...hop }));
+    out.push(part(ball(0.017, [s * 0.046, 0.022, 0.066], [1, 0.7, 1.2]), { color: '#66b957', ...hop }));
+    out.push(part(ball(0.012, [s * 0.06, 0.075, 0.058], [1, 0.7, 0.5], 0), { color: '#ffb0b8', ...hop }));
+  }
+  out.push(...eyes(0.042, 0.114, 0.05, 0.016, hop));
+  return out;
+}
+
+function owl(): THREE.BufferGeometry[] {
+  const brown = '#b08562';
+  const dark = '#8a6448';
+  const out: THREE.BufferGeometry[] = [];
+  out.push(part(ball(0.075, [0, 0.092, 0], [1, 1.22, 0.95]), { color: brown }));
+  out.push(part(ball(0.06, [0, 0.078, 0.034], [0.9, 1.05, 0.6]), { color: '#f1ddb9' }));
+  for (const s of [-1, 1]) {
+    out.push(part(ball(0.036, [s * 0.029, 0.148, 0.05], [1, 1, 0.5]), { color: '#f8ecd6' }));
+    out.push(part(ball(0.046, [s * 0.072, 0.088, -0.006], [0.36, 1, 0.82]), { color: dark }));
+    out.push(part(cone(0.016, 0.042, [s * 0.045, 0.2, -0.004], [0, 0, -s * 0.38], 4), { color: dark }));
+    out.push(part(ball(0.013, [s * 0.024, 0.01, 0.05], [1.2, 0.6, 1.2], 0), { color: '#f2a83b' }));
+    // eyelids: hidden (scaled to nothing) until a blink closes them over the eye
+    out.push(part(ball(0.021, [s * 0.029, 0.152, 0.073], [1, 1, 0.75]), { color: '#a27a59', anim: A.blink, pivot: [s * 0.029, 0.152, 0.073], speed: 1 / 3.8, phase: 0.3 }));
+  }
+  out.push(...eyes(0.029, 0.152, 0.068, 0.0185));
+  out.push(part(cone(0.012, 0.026, [0, 0.128, 0.083], [Math.PI * 0.78, 0, 0], 4), { color: '#f2a83b' }));
+  return out;
+}
+
+function hedgehog(): THREE.BufferGeometry[] {
+  const nap: Partial<PartOpts> = { anim: A.breathe, pivot: [0, 0, 0], amp: 0.045, speed: 0.26 };
+  const out: THREE.BufferGeometry[] = [];
+  out.push(part(ball(0.07, [0, 0.05, -0.008], [1.22, 0.82, 1.05]), { color: '#8b6a50', ...nap }));
+  // spines: little cones over the back
+  const spikes: THREE.BufferGeometry[] = [];
+  const up = new THREE.Vector3(0, 1, 0);
+  const q = new THREE.Quaternion();
+  for (let i = 0; i < 26; i += 1) {
+    const t = i / 26;
+    const az = t * Math.PI * 2 * 4.3;
+    const el = 0.25 + 0.95 * ((i * 0.618) % 1);
+    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el) * 1.2, Math.sin(el) * 0.85, Math.cos(az) * Math.cos(el) - 0.25).normalize();
+    if (dir.z > 0.55) continue; // keep the face clear
+    const c = new THREE.ConeGeometry(0.014, 0.04, 4);
+    c.translate(0, 0.02, 0);
+    q.setFromUnitVectors(up, dir);
+    c.applyQuaternion(q);
+    c.translate(dir.x * 0.07, 0.05 + dir.y * 0.055, -0.008 + dir.z * 0.065);
+    spikes.push(c.toNonIndexed());
+  }
+  out.push(part(mergeGeometries(spikes)!, { color: '#6d513d', ...nap }));
+  out.push(part(ball(0.036, [0, 0.036, 0.066], [0.95, 0.78, 1.15]), { color: '#f0d8b2', ...nap }));
+  out.push(part(ball(0.0105, [0, 0.036, 0.107], [1, 1, 1], 0), { color: INK, ...nap }));
+  for (const s of [-1, 1]) {
+    // closed, sleepy eyes and little ears
+    out.push(part(ball(0.009, [s * 0.021, 0.05, 0.093], [1.7, 0.42, 0.6], 0), { color: '#4a3426', ...nap }));
+    out.push(part(ball(0.012, [s * 0.036, 0.07, 0.056], [1, 1, 0.6], 0), { color: '#e6c49a', ...nap }));
+  }
+  return out;
+}
+
+function songbird(): THREE.BufferGeometry[] {
+  const blue = '#84c5ef';
+  const wing = '#5e9fd8';
+  const tilt: Partial<PartOpts> = { anim: A.sway, pivot: [0, 0.078, 0.012], axis: [0, 0, 1], amp: 0.32, speed: 0.21 };
+  const out: THREE.BufferGeometry[] = [];
+  out.push(part(ball(0.045, [0, 0.05, 0], [1, 0.95, 1.2]), { color: blue }));
+  out.push(part(ball(0.037, [0, 0.042, 0.02], [0.92, 0.82, 0.9]), { color: '#fff1d8' }));
+  for (const s of [-1, 1]) {
+    out.push(part(ball(0.03, [s * 0.041, 0.052, -0.006], [0.32, 0.72, 1.12]), { color: wing }));
+    out.push(part(rod(0.0035, 0.0035, 0.02, [s * 0.013, -0.004, 0.004]), { color: '#f2b43b' }));
+  }
+  const tail = new THREE.BoxGeometry(0.03, 0.007, 0.05);
+  tail.translate(0, 0, -0.025);
+  tail.rotateX(-0.55);
+  tail.translate(0, 0.05, -0.042);
+  out.push(part(tail, { color: wing, anim: A.sway, pivot: [0, 0.05, -0.042], axis: [1, 0, 0], amp: 0.22, speed: 0.55 }));
+  out.push(part(ball(0.032, [0, 0.096, 0.02]), { color: blue, ...tilt }));
+  out.push(part(cone(0.009, 0.022, [0, 0.092, 0.058], [Math.PI / 2, 0, 0], 4), { color: '#f4b63e', ...tilt }));
+  out.push(...eyes(0.02, 0.102, 0.04, 0.0078, tilt));
+  return out;
+}
+
+function bunny(): THREE.BufferGeometry[] {
+  const fur = '#f7f1e8';
+  const out: THREE.BufferGeometry[] = [];
+  out.push(part(ball(0.07, [0, 0.064, -0.01], [0.95, 0.95, 1.15]), { color: fur }));
+  out.push(part(ball(0.05, [0, 0.136, 0.04], [1.05, 0.95, 1]), { color: fur }));
+  out.push(part(ball(0.022, [0, 0.05, -0.086]), { color: '#ffffff' }));
+  for (const s of [-1, 1]) {
+    // each ear twitches on its own beat
+    const ear: Partial<PartOpts> = { anim: A.twitch, pivot: [s * 0.022, 0.172, 0.03], axis: [1, 0, s * 0.3], amp: 0.42, speed: 1 / 2.7, phase: s > 0 ? 0.47 : 0 };
+    const outer = ball(0.022, [0, 0, 0], [0.85, 3.1, 0.55]);
+    outer.rotateZ(-s * 0.16);
+    outer.translate(s * 0.03, 0.235, 0.024);
+    const inner = ball(0.0135, [0, 0, 0], [0.7, 2.8, 0.3]);
+    inner.rotateZ(-s * 0.16);
+    inner.translate(s * 0.03, 0.232, 0.034);
+    out.push(part(outer, { color: fur, ...ear }));
+    out.push(part(inner, { color: '#ffc2cc', ...ear }));
+    out.push(part(ball(0.015, [s * 0.022, 0.014, 0.06], [1, 0.7, 1.2]), { color: fur }));
+    out.push(part(ball(0.022, [s * 0.046, 0.012, 0.0], [0.7, 0.45, 1.5]), { color: fur }));
+    out.push(part(ball(0.01, [s * 0.032, 0.122, 0.078], [1, 0.7, 0.5], 0), { color: '#ffc9d2' }));
+  }
+  out.push(part(ball(0.0075, [0, 0.13, 0.09], [1.2, 0.9, 1], 0), { color: '#ff9fb0' }));
+  out.push(...eyes(0.027, 0.148, 0.08, 0.0095));
+  return out;
+}
+
+function ladybug(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  // a daisy to sit on
+  out.push(part(rod(0.007, 0.006, 0.12, [0, 0, 0]), { color: '#5aa043' }));
+  const leaf = ball(0.026, [0, 0, 0], [1, 0.22, 2]);
+  leaf.rotateY(0.8);
+  leaf.translate(0.022, 0.035, 0.0);
+  out.push(part(leaf, { color: '#6fbf54' }));
+  const tilt = 0.5; // the daisy's face looks up and toward the camera
+  const petals: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i += 1) {
+    const p = ball(0.028, [0, 0, 0], [0.42, 0.14, 1], 1);
+    p.translate(0, 0, 0.034);
+    p.rotateY((i / 9) * Math.PI * 2);
+    p.rotateX(tilt);
+    p.translate(0, 0.122, 0);
+    petals.push(p);
+  }
+  out.push(part(mergeGeometries(petals)!, { color: '#fff7ea' }));
+  const center = ball(0.02, [0, 0, 0], [1, 0.45, 1]);
+  center.rotateX(tilt);
+  center.translate(0, 0.126, 0);
+  out.push(part(center, { color: '#ffd23f' }));
+  // the ladybug, turning slowly on top of the flower
+  // pivot + axis are given in their final (daisy) frame: the bug's own origin and up after the tilt below
+  const turn: Partial<PartOpts> = { anim: A.sway, pivot: [0, 0.134, 0], axis: [0, Math.cos(tilt), Math.sin(tilt)], amp: 0.7, speed: 0.09 };
+  const bug: THREE.BufferGeometry[] = [];
+  const shell = ball(0.03, [0, 0.01, 0], [1, 0.62, 1.2]);
+  bug.push(part(shell, { color: '#e8493f', ...turn }));
+  bug.push(part(ball(0.015, [0, 0.008, 0.034], [1, 0.8, 0.9]), { color: INK, ...turn }));
+  for (const [x, z, r] of [
+    [0.013, 0.008, 0.0062],
+    [-0.013, 0.008, 0.0062],
+    [0.012, -0.016, 0.0058],
+    [-0.012, -0.016, 0.0058],
+    [0, -0.028, 0.005],
+  ] as V3[]) {
+    const y = 0.01 + 0.03 * 0.62 * Math.sqrt(Math.max(0, 1 - (x / 0.03) ** 2 - (z / 0.036) ** 2)) - 0.001;
+    bug.push(part(ball(r, [x, y, z], [1, 0.5, 1], 0), { color: INK, ...turn }));
+  }
+  for (const s of [-1, 1]) bug.push(part(ball(0.0032, [s * 0.006, 0.014, 0.046], [1, 1, 1], 0), { color: SHINE, ...turn }));
+  const m = new THREE.Matrix4().makeRotationX(tilt).premultiply(new THREE.Matrix4().makeTranslation(0, 0.134, 0));
+  for (const g of bug) {
+    g.applyMatrix4(m);
+    out.push(g);
+  }
+  return out;
+}
+
+function snail(): THREE.BufferGeometry[] {
+  const body = '#dcc9a2';
+  const out: THREE.BufferGeometry[] = [];
+  out.push(part(ball(0.03, [0, 0.017, 0.012], [0.82, 0.58, 2.6]), { color: body }));
+  out.push(part(ball(0.024, [0, 0.038, 0.072], [1, 1, 1.05]), { color: body }));
+  for (const s of [-1, 1]) {
+    const stalk: Partial<PartOpts> = { anim: A.sway, pivot: [s * 0.011, 0.052, 0.078], axis: [0, 0, 1], amp: 0.28, speed: 0.33, phase: s > 0 ? 0.5 : 0 };
+    out.push(part(rod(0.0042, 0.0034, 0.042, [s * 0.011, 0.052, 0.078], [0.35, 0, -s * 0.28]), { color: body, ...stalk }));
+    const tipY = 0.052 + 0.042 * Math.cos(0.35) * Math.cos(0.28);
+    const tipX = s * (0.011 + 0.042 * Math.sin(0.28));
+    const tipZ = 0.078 + 0.042 * Math.sin(0.35);
+    out.push(part(ball(0.0085, [tipX, tipY, tipZ]), { color: INK, ...stalk }));
+    out.push(part(ball(0.003, [tipX - 0.002, tipY + 0.004, tipZ + 0.006], [1, 1, 1], 0), { color: SHINE, ...stalk }));
+  }
+  // the shell: a round house with a spiral stripe
+  out.push(part(ball(0.048, [0, 0.066, -0.016], [0.86, 1, 1]), { color: '#f2c27a' }));
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i += 1) {
+    const t = i / 40;
+    const a = t * Math.PI * 4.2;
+    const r = 0.044 * (1 - t * 0.82);
+    pts.push(new THREE.Vector3(0.86 * Math.sqrt(Math.max(0, 0.048 ** 2 - r * r)) + 0.0015, 0.066 + Math.sin(a) * r, -0.016 + Math.cos(a) * r));
+  }
+  for (const s of [-1, 1]) {
+    const spiral = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(p.x * s, p.y, p.z))), 48, 0.0045, 4);
+    out.push(part(spiral, { color: '#c98a52' }));
+  }
+  return out;
+}
+
+const BUILDERS: Record<VisitorId, () => THREE.BufferGeometry[]> = { frog, owl, hedgehog, songbird, bunny, ladybug, snail };
+
+/** Where each visitor stays (world x/z, facing yaw, height above the ground or an absolute y, size). */
+interface Spot {
+  x: number;
+  z: number;
+  yaw: number;
+  /** absolute y (pond surface, bench seat, lantern roof); otherwise sits on the ground */
+  y?: number;
+  scale: number;
+}
+
+const BENCH = { x: -1.05, z: -2.15, rot: 0.5 };
+const LANTERN = { x: 0.78, z: 2.35 };
+
+export const VISITOR_SPOTS: Record<VisitorId, Spot> = {
+  // on its own lily pad in the pond's near-right corner, looking toward the companion
+  frog: { x: -1.13, z: 0.8, yaw: 0.75, y: -0.03, scale: 1.3 },
+  // on the bench's left end
+  owl: {
+    x: BENCH.x - 0.19 * Math.cos(BENCH.rot),
+    z: BENCH.z + 0.19 * Math.sin(BENCH.rot),
+    yaw: BENCH.rot,
+    y: groundHeight(BENCH.x, BENCH.z) + 0.22,
+    scale: 1.25,
+  },
+  // napping at the edge of the companion's clearing, on its right (fits a phone even for the small Sprout)
+  hedgehog: { x: 0.72, z: -0.62, yaw: -0.75, scale: 1.35 },
+  // on the lantern's little roof
+  songbird: { x: LANTERN.x - 0.18, z: LANTERN.z, yaw: -0.9, y: groundHeight(LANTERN.x, LANTERN.z) + 0.752, scale: 1.3 },
+  // on the left lawn between the toadstools and the pond, beside (not in front of) the companion
+  bunny: { x: -1.15, z: -0.33, yaw: 0.8, scale: 1.3 },
+  // on a daisy on the left front lawn, clear of the path
+  ladybug: { x: -0.74, z: 1.36, yaw: 0.35, scale: 1.45 },
+  // behind the toadstools, on the way to the bench
+  snail: { x: -1.05, z: -1.5, yaw: 1.35, scale: 1.35 },
+};
+
+const cache = new Map<VisitorId, THREE.BufferGeometry>();
+
+/** A visitor's geometry placed at its spot (world space), with pivots/axes moved along. */
+function placed(id: VisitorId): THREE.BufferGeometry {
+  let g = cache.get(id);
+  if (g) return g;
+  const spot = VISITOR_SPOTS[id];
+  const y = spot.y ?? groundHeight(spot.x, spot.z);
+  const m = new THREE.Matrix4().compose(
+    new THREE.Vector3(spot.x, y, spot.z),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), spot.yaw),
+    new THREE.Vector3(spot.scale, spot.scale, spot.scale),
+  );
+  const rot = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationY(spot.yaw));
+  g = mergeGeometries(BUILDERS[id]())!;
+  g.applyMatrix4(m);
+  const pivot = g.getAttribute('aPivot') as THREE.BufferAttribute;
+  const axis = g.getAttribute('aAxis') as THREE.BufferAttribute;
+  const anim = g.getAttribute('aAnim') as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pivot.count; i += 1) {
+    v.fromBufferAttribute(pivot, i).applyMatrix4(m);
+    pivot.setXYZ(i, v.x, v.y, v.z);
+    v.fromBufferAttribute(axis, i).applyMatrix3(rot).normalize();
+    axis.setXYZ(i, v.x, v.y, v.z);
+    // hop heights scale with the animal
+    if (anim.getX(i) === A.hop) anim.setZ(i, anim.getZ(i) * spot.scale);
+  }
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  cache.set(id, g);
+  return g;
+}
+
+const VERTEX_PARS = /* glsl */ `
+attribute vec4 aAnim;
+attribute vec3 aPivot;
+attribute vec3 aAxis;
+uniform float uTime;
+uniform float uMotion;
+vec3 tcRotate(vec3 v, vec3 k, float a) {
+  float c = cos(a), s = sin(a);
+  return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
+}
+vec3 tcVisitor(vec3 p) {
+  float kind = aAnim.x;
+  float t = uTime * aAnim.w + aAnim.y;
+  vec3 q = p - aPivot;
+  if (kind > 0.5 && kind < 1.5) {
+    // hop: a quick arc every cycle, squash before take-off and on landing
+    float c = fract(t);
+    float air = c < 0.2 ? sin(c / 0.2 * 3.14159) : 0.0;
+    float squash = c > 0.9 ? (c - 0.9) / 0.1 : (c > 0.2 && c < 0.32 ? 1.0 - (c - 0.2) / 0.12 : 0.0);
+    squash *= uMotion;
+    air *= uMotion;
+    q.y *= (1.0 - 0.16 * squash) * (1.0 + 0.1 * air);
+    q.xz *= 1.0 + 0.07 * squash;
+    return aPivot + q + vec3(0.0, air * aAnim.z, 0.0);
+  }
+  if (kind > 1.5 && kind < 2.5) {
+    // blink: eyelids exist only for a moment each cycle (open eyes otherwise)
+    float c = fract(t);
+    float s = (1.0 - smoothstep(0.0, 0.03, abs(c - 0.035))) * uMotion;
+    return aPivot + q * s;
+  }
+  if (kind > 2.5 && kind < 3.5) {
+    // twitch: a quick flick and back
+    float c = fract(t);
+    float a = (c < 0.09 ? sin(c / 0.09 * 3.14159) : 0.0) * aAnim.z * uMotion;
+    return aPivot + tcRotate(q, aAxis, a);
+  }
+  if (kind > 3.5 && kind < 4.5) {
+    // breathe
+    float b = sin(t * 6.28318) * aAnim.z * uMotion;
+    return aPivot + q * vec3(1.0 + b * 0.5, 1.0 + b, 1.0 + b * 0.5);
+  }
+  if (kind > 4.5) {
+    // sway: a slow back-and-forth turn
+    float a = sin(t * 6.28318) * aAnim.z * uMotion;
+    return aPivot + tcRotate(q, aAxis, a);
+  }
+  return p;
+}
+`;
+
+function animate(mat: THREE.Material, uniforms: { uTime: { value: number }; uMotion: { value: number } }, key: string) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uMotion = uniforms.uMotion;
+    shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = tcVisitor(transformed);');
+  };
+  mat.customProgramCacheKey = () => key;
+}
+
+export interface VisitorLayer {
+  mesh: THREE.Mesh;
+  /** Show exactly these visitors (≤ 3); rebuilds the merged mesh only when the set changes. */
+  set: (ids: readonly VisitorId[]) => void;
+  setReducedMotion: (reduced: boolean) => void;
+  /** Ids currently on the island. */
+  readonly shown: readonly VisitorId[];
+}
+
+export function buildVisitors(): VisitorLayer {
+  const uniforms = { uTime: WORLD_TIME, uMotion: { value: 1 } };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, flatShading: true, emissive: '#120c08' });
+  animate(mat, uniforms, 'garden-visitors');
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  animate(depth, uniforms, 'garden-visitors-depth');
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  mesh.name = 'garden-visitors';
+  mesh.customDepthMaterial = depth;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.userData.dynamic = true;
+  mesh.visible = false;
+  let shown: VisitorId[] = [];
+  let last: readonly VisitorId[] | null = null;
+  let reduced = false;
+  return {
+    mesh,
+    get shown() {
+      return shown;
+    },
+    set: (ids) => {
+      if (ids === last) return; // same list as last frame (the scene passes a memoized array)
+      last = ids;
+      const next = [...new Set(ids)].filter((id) => id in BUILDERS).slice(0, 3);
+      if (next.length === shown.length && next.every((id, i) => id === shown[i])) return;
+      shown = next;
+      mesh.geometry.dispose();
+      mesh.geometry = next.length ? mergeGeometries(next.map((id) => placed(id)))! : new THREE.BufferGeometry();
+      mesh.visible = next.length > 0;
+    },
+    setReducedMotion: (r) => {
+      if (r === reduced) return;
+      reduced = r;
+      uniforms.uMotion.value = r ? 0 : 1;
+    },
+  };
+}

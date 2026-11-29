@@ -21,6 +21,7 @@ import { useToday } from './useToday';
 import { ALL_DONE } from './petLines';
 import { StagePortrait } from './StagePortrait';
 import { ReminderNudge } from './ReminderNudge';
+import { WeekStrip } from './WeekStrip';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -42,11 +43,14 @@ export function TodayPanel() {
     <div className="flex flex-col gap-3.5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          {/* desktop shows the greeting in the HUD card already */}
-          <p className="truncate text-[0.82rem] font-extrabold text-ink-soft lg:hidden">
-            {greetingForHour(worldHour ?? today.hour)}
-            {name ? `, ${name}` : ''}
-          </p>
+          <div className="flex items-center gap-2">
+            {/* desktop shows the greeting in the HUD card already */}
+            <p className="min-w-0 truncate text-[0.82rem] font-extrabold text-ink-soft lg:hidden">
+              {greetingForHour(worldHour ?? today.hour)}
+              {name ? `, ${name}` : ''}
+            </p>
+            <WeekStrip today={today.day} className="lg:-ml-1.5" />
+          </div>
           {gentleUntil && gentleUntil >= today.day && (
             <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] px-2 py-0.5 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
               🍃 Gentle week · tiny versions first
@@ -157,7 +161,7 @@ export function TodayPanel() {
       )}
 
       {today.total > 0 && !today.isRestDay && (
-        <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} />
+        <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />
       )}
 
       {/* One-time, after-a-win offer of a calendar reminder (D-050); renders nothing otherwise. */}

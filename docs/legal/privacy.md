@@ -6,7 +6,7 @@
 Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“we”). Privacy questions: [PRIVACY CONTACT EMAIL].
 
 ## The short version
-- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, coach chats, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**.
+- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, Memory Jar notes, coach chats, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**. Calendar reminders are files you add to your own calendar; they hold no personal details, and your calendar keeps them.
 - There are **no accounts, no analytics, no advertising, and no third-party tracking** in this build.
 - We do **not** send your data to AI providers. The coach in this build is an offline, rule-based helper.
 - You can **export** or **delete** everything at any time in Settings → Your data.

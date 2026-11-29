@@ -19,6 +19,8 @@ import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
 import { CoachMarks } from './CoachMarks';
 import { WelcomeBack } from './WelcomeBack';
+import { ExpeditionCard } from './ExpeditionCard';
+import { WeekCard } from './WeekCard';
 import { useToday } from './useToday';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
@@ -172,6 +174,8 @@ export function HomeScreen() {
       </motion.section>
       {!hide && <CoachMarks />}
       {!hide && <WelcomeBack />}
+      {!hide && <ExpeditionCard />}
+      {!hide && <WeekCard />}
     </main>
   );
 }

@@ -73,12 +73,15 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   // Hatching was the first tiny step: +5 XP before any habit.
   expect(await readXp(page)).toBe(5);
   await habit.click();
-  // Hatching was step one of two, so this first real habit fills the Sunbeam: the first postcard arrives.
-  const postcard = page.getByRole('dialog').filter({ hasText: 'Keep it' });
-  await expect(postcard).toBeVisible({ timeout: 10_000 });
-  await shot(page, '05-first-postcard');
-  await postcard.getByRole('button', { name: 'Keep it' }).click();
-  await expect(postcard).toHaveCount(0);
+  // Hatching was step one of two, so this first real habit fills the Sunbeam: Mochi packs a little bag for a
+  // trip (its postcard comes home with the story next time).
+  const packing = page.getByRole('dialog', { name: 'Mochi packed a little bag!' });
+  await expect(packing).toBeVisible({ timeout: 10_000 });
+  await expect(packing).toContainText('Come back later to hear about the trip.');
+  await shot(page, '05-packing');
+  await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
+  await expect(packing).toHaveCount(0);
+  await expect(page.getByText('Mochi packed a little bag').first()).toBeVisible();
   expect(await readXp(page)).toBe(10);
   // A second tap on the completed habit unchecks it (undo) — no double award.
   await page.getByRole('button', { name: 'Uncheck Drink a glass of water' }).first().click();

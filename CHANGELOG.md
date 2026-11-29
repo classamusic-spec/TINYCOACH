@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased — Roadmap batch 2: trips, a living island, bond and memories (2026-11-29)
+- **Little expeditions:** when the Sunbeam fills, Mallow packs a little bag. The next time you open the app (4+ hours
+  later or on a new day) it's home with a 3-panel trip story, the day's postcard and, every third trip, a keepsake for
+  the shelf. Tucking in at night brings a dream story in the morning. Nothing expires; Mallow is always home when you
+  open the app.
+- **Week in bloom:** a flower bed by the cottage and a 7-flower strip in Today grow a flower for each day you showed
+  up this week, fresh every Monday; a Monday card recaps last week (counts only) and offers a seed for the week.
+- **Garden visitors:** a frog, owl, hedgehog, songbird, bunny, ladybug or snail visits based on your own week, with a
+  Visitor book in Garden → Keepsakes.
+- **Winter on the island** (from 1 Dec in the north, 1 Jun in the south): snowfall, frost, snow caps, a snowman, and
+  two winter hats that return every winter.
+- **Bond moments:** care builds a bond that only grows; milestones unlock new tricks (twirl, peekaboo, flower sniff,
+  thank-you bow), a favorite-care reaction and new lines.
+- **Memory Jar and monthly book:** an optional one-line note at tuck-in, a jar of notes, a month page you can share
+  (counts only unless you include notes), and a happy memory offered after a low mood.
+- Garden → Keepsakes now holds the bond card, the Memory Jar, postcards, trip keepsakes, visitors and achievements.
+
 ## Unreleased — Grow by showing up, Mallow, calendar reminders (2026-11-29)
 - **Grow by showing up:** forms now grow after 2 / 7 / 20 / 45 days you showed up (any tiny step counts), not XP.
   Undoing a day's only step un-counts that day; forms never go back. Saved progress rebuilds its days from past

@@ -112,12 +112,15 @@ describe('F13: random tapping no longer passes the gate', () => {
     for (let round = 0; round < 3; round += 1) {
       hold();
       holds += 1;
-      // two random digits
-      typeDigits(String(Math.floor(rand() * 10)) + String(Math.floor(rand() * 10)));
+      // Two random digits. A real 1-in-100 lucky guess would pass (that's the gate working), so the test
+      // steers any accidental match off the answer: with only ~20 possible products it otherwise flaked.
+      const answer = answerOf(screen.getByText(/What is/).textContent!);
+      let guess = Math.floor(rand() * 100);
+      if (guess === answer) guess = (guess + 1) % 100;
+      typeDigits(String(guess).padStart(2, '0'));
       if (screen.queryByText(/Too many tries/)) break;
     }
     expect(onPass).not.toHaveBeenCalled();
-    // either it guessed wrong three times (locked) or — astronomically unlikely — got one right
     expect(screen.getByText(/Too many tries/)).toBeTruthy();
     expect(holds).toBe(3);
     expect(screen.queryByRole('button', { name: /Press and hold/ })).toBeNull();

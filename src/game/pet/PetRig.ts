@@ -4,7 +4,7 @@
  * Hierarchy:  root → yaw → hop → squash(pivot at feet) → body(tilt) → {mesh, face, head attachments, arms}
  * Animation = base state (idle / sleep / focus) + one-shot action clip
  * (happy, celebrate, tap, water, sunlight, play, comfort, curious, excited,
- * wave, yawn, wake) + blink + look-at + spring-driven secondary motion on
+ * wave, yawn, wake; bond tricks adore, twirl, peekaboo, sniff, bow) + blink + look-at + spring-driven secondary motion on
  * every leaf/ear/flower/crystal. Evolution uses `setCharge`/`flash`.
  */
 import * as THREE from 'three';
@@ -107,7 +107,9 @@ function hop(hk: number, height: number): { y: number; sy: number; air: number }
   return { y: 0, sy: 1 - 0.16 * Math.sin(g * Math.PI), air: 0 };
 }
 
-const ACTIONS: Record<Exclude<PetAction, 'sleep' | 'focus' | 'evolve'>, ActionDef> = {
+type CoreClip = Exclude<PetAction, 'sleep' | 'focus' | 'evolve'>;
+
+const ACTIONS: Record<CoreClip, ActionDef> = {
   happy: {
     duration: 1.15,
     events: [[0.05, 'chime']],
@@ -320,9 +322,152 @@ const ACTIONS: Record<Exclude<PetAction, 'sleep' | 'focus' | 'evolve'>, ActionDe
       p.perk += 0.6 * st;
     },
   },
+
+  // ---- Bond tricks (src/game/rules/bond.ts): unlocked by care milestones, played by name through the
+  // stage queue. Same pose vocabulary as above, so every form performs them in its own shape.
+
+  /** Favorite-care reaction: a squeezy self-hug, a happy sway, hearts, a little hop. */
+  adore: {
+    duration: 2.2,
+    events: [
+      [0.1, 'hearts'],
+      [0.55, 'giggle'],
+    ],
+    apply: (k, s, p) => {
+      const hug = easeInOut(seg(k, 0, 0.16)) * (1 - easeInOut(seg(k, 0.76, 0.92)));
+      p.armFwd += 1.0 * hug;
+      p.armL -= 0.3 * hug;
+      p.armR -= 0.3 * hug;
+      p.tiltZ += 0.14 * Math.sin(s * 7) * hug;
+      p.sy *= 1 - 0.05 * hug;
+      p.perk += 0.45 * hug;
+      p.glow += 0.12 * hug;
+      p.eyes = 'happy';
+      p.mouth = k < 0.5 ? 'smile' : 'open';
+      p.mouthScale = 0.75;
+      p.blush = 1;
+      const h = hop(seg(k, 0.8, 1), 0.1);
+      p.hop += h.y;
+      p.sy *= h.sy;
+    },
+  },
+  /** Up on tiptoes, arms out, one slow dancer's turn, then a tiny curtsy. */
+  twirl: {
+    duration: 2.0,
+    events: [
+      [0.08, 'giggle'],
+      [0.74, 'chime'],
+    ],
+    apply: (k, _s, p) => {
+      const up = easeInOut(seg(k, 0, 0.14)) * (1 - easeInOut(seg(k, 0.78, 0.94)));
+      const spin = easeInOut(seg(k, 0.12, 0.74));
+      p.yaw += TAU * spin;
+      p.float += 0.06 * up;
+      p.sy *= 1 + 0.07 * up;
+      p.armL += 1.35 * up;
+      p.armR += 1.35 * up;
+      p.tiltZ += 0.1 * Math.sin(spin * Math.PI);
+      p.perk += 0.5 * up;
+      p.eyes = k < 0.74 ? 'closed' : 'happy';
+      p.mouth = 'smile';
+      p.blush = 1;
+      const curtsy = Math.sin(Math.PI * seg(k, 0.76, 1));
+      p.tiltX += 0.16 * curtsy;
+      p.sy *= 1 - 0.06 * curtsy;
+    },
+  },
+  /** Crouch and hide behind both arms, one sneaky peek, then pop up wide-eyed: peekaboo! */
+  peekaboo: {
+    duration: 2.4,
+    events: [
+      [0.52, 'giggle'],
+      [0.54, 'chime'],
+    ],
+    apply: (k, s, p) => {
+      const hide = easeInOut(seg(k, 0, 0.14)) * (1 - easeInOut(seg(k, 0.48, 0.56)));
+      p.armFwd += 1.35 * hide;
+      p.armL += 0.55 * hide;
+      p.armR += 0.55 * hide;
+      p.sy *= 1 - 0.12 * hide;
+      p.tiltX += 0.12 * hide;
+      p.tiltZ += 0.06 * Math.sin(s * 9) * hide;
+      p.perk -= 0.3 * hide;
+      if (k < 0.52) {
+        p.eyes = k > 0.28 && k < 0.36 ? 'half' : 'closed';
+        p.lookX += k > 0.28 && k < 0.36 ? 0.5 : 0;
+        p.mouth = 'small';
+      } else {
+        const pop = Math.sin(Math.PI * seg(k, 0.52, 0.8));
+        p.armL += 1.7 * pop;
+        p.armR += 1.7 * pop;
+        p.perk += 0.9 * pop;
+        p.eyes = k < 0.78 ? 'wide' : 'happy';
+        p.mouth = 'grin';
+        p.blush = 1;
+      }
+      const h = hop(seg(k, 0.52, 0.8), 0.13);
+      p.hop += h.y;
+      p.sy *= h.sy;
+    },
+  },
+  /** Leans over to a flower at its side, one long sniff, then a dreamy, happy sigh. */
+  sniff: {
+    duration: 2.8,
+    events: [[0.5, 'chime']],
+    apply: (k, s, p) => {
+      const lean = easeInOut(seg(k, 0, 0.2)) * (1 - easeInOut(seg(k, 0.78, 0.98)));
+      p.tiltZ -= 0.2 * lean;
+      p.tiltX += 0.16 * lean;
+      p.offsetX += 0.06 * lean;
+      p.lookX += 0.7 * lean;
+      p.lookY -= 0.6 * lean;
+      p.armFwd += 0.35 * lean;
+      const inhale = Math.sin(Math.PI * seg(k, 0.2, 0.48));
+      p.sy *= 1 + 0.06 * inhale;
+      if (k < 0.2) {
+        p.mouth = 'smile';
+      } else if (k < 0.5) {
+        p.eyes = 'closed';
+        p.mouth = 'o';
+        p.mouthScale = 0.5 + 0.2 * inhale;
+      } else {
+        p.eyes = 'happy';
+        p.mouth = 'smile';
+        p.blush = 1;
+        p.perk += 0.7 * lean;
+        p.glow += 0.1 * lean;
+        p.tiltZ += 0.05 * Math.sin(s * 5) * lean;
+      }
+    },
+  },
+  /** A deep, polite thank-you bow, then up again with both arms and a hop (hearts). */
+  bow: {
+    duration: 2.2,
+    events: [[0.56, 'hearts']],
+    apply: (k, _s, p) => {
+      const bow = easeInOut(seg(k, 0.06, 0.3)) * (1 - easeInOut(seg(k, 0.46, 0.66)));
+      p.tiltX += 0.42 * bow;
+      p.sy *= 1 - 0.06 * bow;
+      p.armFwd += 0.55 * bow;
+      p.armL -= 0.2 * bow;
+      p.armR -= 0.2 * bow;
+      p.perk += 0.35 * bow;
+      p.eyes = k < 0.5 ? 'closed' : 'happy';
+      p.mouth = k < 0.5 ? 'smile' : 'open';
+      p.mouthScale = 0.8;
+      p.blush = k < 0.5 ? 0.8 : 1;
+      const up = Math.sin(Math.PI * seg(k, 0.6, 1));
+      p.armL += 1.2 * up;
+      p.armR += 1.2 * up;
+      const h = hop(seg(k, 0.66, 0.92), 0.1);
+      p.hop += h.y;
+      p.sy *= h.sy;
+    },
+  },
 };
 
-export const ACTION_NAMES = Object.keys(ACTIONS) as (keyof typeof ACTIONS)[];
+/** Every one-shot clip, bond tricks included (the Studio previews them all). */
+export const ACTION_NAMES = Object.keys(ACTIONS) as CoreClip[];
 
 interface FaceSpec {
   /** Eye centre height (local, on the body surface). */

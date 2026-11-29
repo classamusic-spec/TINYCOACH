@@ -118,13 +118,54 @@ const REALM = {
   },
 };
 
+/** Winter (src/game/world/seasons.ts): crisp pale-blue sky, snowy haze, cool fill and snow bounce-light. */
+const WINTER = {
+  top: C('#86aee0'),
+  horizon: C('#eaf1fb'),
+  below: C('#e3ebf6'),
+  fog: C('#e5edf7'),
+  sun: C('#fff2e6'),
+  hemiSky: C('#e6efff'),
+  hemiGround: C('#cdd7e5'),
+  nightGround: C('#4d5c84'),
+  cloud: C('#fbfdff'),
+  cloudShade: C('#c8d3e4'),
+  petAmb: C('#dfe6f2'),
+};
+const tmpWinter = new THREE.Color();
+
+/**
+ * Frosty winter tint over any place and hour; `k` (0..1) fades it in. Realms keep most of their own colours
+ * (they get a lighter touch), and night stays night — only the snow's bounce-light lifts the ground a little.
+ */
+export function applyWinter(out: Palette, k: number, env: string): Palette {
+  if (k <= 0) return out;
+  const realm = env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
+  const s = Math.min(1, k) * (realm ? 0.45 : 1);
+  const day = s * (1 - out.night * 0.7);
+  out.skyTop.lerp(WINTER.top, day * 0.45);
+  out.skyHorizon.lerp(WINTER.horizon, day * 0.6);
+  out.skyBelow.lerp(WINTER.below, day * 0.5);
+  out.fog.lerp(WINTER.fog, day * 0.55);
+  out.sun.lerp(WINTER.sun, day * 0.5);
+  out.hemiSky.lerp(WINTER.hemiSky, day * 0.5);
+  out.hemiGround.lerp(tmpWinter.copy(WINTER.hemiGround).lerp(WINTER.nightGround, out.night), s * 0.55);
+  out.cloud.lerp(WINTER.cloud, day * 0.6);
+  out.cloudShade.lerp(WINTER.cloudShade, day * 0.5);
+  out.petAmbient.lerp(WINTER.petAmb, day * 0.25);
+  out.sunIntensity *= 1 - 0.08 * s;
+  out.hemiIntensity *= 1 + 0.06 * s;
+  return out;
+}
+
 /** Environments override the hour (moonlight) or tint the result (rainy, woodland). */
 export function effectiveHour(hour: number, env: string): number {
   if (env === 'env-moonlight') return 22.5;
   return hour;
 }
 
-export function paletteAt(hourIn: number, env: string, out: Palette = createPalette()): Palette {
+/** `winter` (0..1) layers the seasonal frost on top of the place's own look (see applyWinter). */
+export function paletteAt(hourIn: number, env: string, out: Palette = createPalette(), winter = 0): Palette {
   const hour = ((effectiveHour(hourIn, env) % 24) + 24) % 24;
   let i = 0;
   while (i < KEYS.length - 1 && KEYS[i + 1]![0] <= hour) i += 1;
@@ -217,5 +258,5 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
     out.hemiGround.lerp(new THREE.Color('#3f7a5a'), 0.4);
     out.grassTint.lerp(new THREE.Color('#bfe8d0'), 0.3);
   }
-  return out;
+  return applyWinter(out, winter, env);
 }

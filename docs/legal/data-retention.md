@@ -18,6 +18,10 @@ All data is stored in **your browser’s local storage on this device**. Nothing
 | Support requests | tc.support.v1 | Saved help requests | No one (inbox not connected) | You delete it | Delete all data |
 | Little Sprouts | tc.littleSprouts.v1 | Anonymous game progress, parent settings | No one | You delete it | Parent area → Reset, or delete all data |
 | Loop health ledger | tc.metrics.v1 | Whether the daily loop works: counts and yes/no per day, no content | No one | Day records 120 days; the rest until you delete it | Design studio → Loop health → Reset ledger, or delete all data |
+| Trips & keepsakes | tc.expeditions.v1 | The companion's trips and dreams, stories told, keepsakes found | No one | You delete it (the readable story list keeps the last 1,000) | Delete all data |
+| Bond | tc.bond.v1 | Care counts, bond points, milestones and tricks unlocked | No one | You delete it | Delete all data |
+| Memory Jar notes | tc.memories.v1 | Optional one-line notes you write at tuck-in (personal), plus which weekly cards were shown | No one (sharing the month page includes notes only if you turn that on) | You delete it | Delete a note in the Memory Jar, or delete all data |
+| Garden visitors | tc.visitors.v1 | The day each visitor first came | No one | You delete it | Delete all data |
 
 ## Loop health ledger (on-device)
 To learn whether the daily loop helps (do people come back, how often the Sunbeam fills, do they return after a

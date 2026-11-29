@@ -16,13 +16,17 @@ import { POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, buildTree, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
 import { buildBench, buildCottage, buildFence, buildGreenhouse, buildLantern, buildMailbox, buildPathStones, buildPond, buildPuddles, buildWateringCan, type Lantern } from '@/game/world/props';
-import { buildAtmosphere, CLOUD_UNIFORMS, type Atmosphere } from '@/game/world/atmosphere';
+import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
-import { TREE_A, TREE_B } from '@/game/world/layout';
+import { HOUSE, TREE_A, TREE_B } from '@/game/world/layout';
 import { VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
 import { buildRealms, type Realm } from '@/game/world/realms';
+import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
+import { buildVisitors, type VisitorLayer } from '@/game/world/visitors';
+import type { Season } from '@/game/world/seasons';
+import type { VisitorId } from '@/game/rules/visitors';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
 
@@ -41,7 +45,20 @@ export interface DirectorInput {
   band?: { top: number; bottom: number; left: number; right: number } | null;
   /** Onboarding-only framing hint (see stageStore.CameraHint). */
   cameraHint?: 'wide' | 'medium' | 'close' | null;
+  /** "Week in bloom": this week's days you showed up, Monday first (world/weeklyBed.ts). */
+  week?: readonly boolean[];
+  /** Garden visitors on the island today, ≤ 3 (rules/visitors.ts). */
+  visitors?: readonly VisitorId[];
+  /** Seasonal dressing (world/seasons.ts). */
+  season?: Season;
 }
+
+const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
+const NO_VISITORS: readonly VisitorId[] = [];
+/** Snowman stands beside the cottage door (left of the bed, clear of the door → companion path). */
+const SNOWMAN = { x: HOUSE.x - 0.67, z: HOUSE.z + 0.53, yaw: -0.45 };
+const FROST = new THREE.Color('#3a4859');
+const WINDOW_WARM = new THREE.Color('#ff9a3c');
 
 export type DirectorEvent =
   | { type: 'rig'; name: string }
@@ -98,6 +115,18 @@ export class WorldDirector {
   private glowShrooms: THREE.MeshStandardMaterial[] = [];
   batchStats = { before: 0, after: 0 };
   private cottage!: THREE.Group;
+  /** "Week in bloom" bed by the cottage. */
+  private bed: WeeklyBed;
+  private bedSeen = false;
+  /** Garden visitors (one merged mesh). */
+  readonly visitors: VisitorLayer;
+  /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
+  private winter: WinterDressing;
+  private winterK = -1;
+  private grassMat: THREE.MeshStandardMaterial;
+  private groundMat: THREE.MeshStandardMaterial | null = null;
+  private windowColor = new THREE.Color();
+  private windowWarm = new THREE.Color();
   private can = buildWateringCan();
   private canAnim = -1;
   private sunbeam: THREE.Mesh;
@@ -144,7 +173,21 @@ export class WorldDirector {
     const island = buildIsland();
     this.rocks = island.rocks;
     this.root.add(island.group);
-    this.root.add(buildGrass());
+    // (the island-top material is reused by its static batch; winter frosts it a touch)
+    this.groundMat = ((island.group.getObjectByName('islandTop') as THREE.Mesh | undefined)?.material as THREE.MeshStandardMaterial | undefined) ?? null;
+    const grass = buildGrass();
+    this.grassMat = grass.material as THREE.MeshStandardMaterial;
+    // keep the few lawn blades at the cottage pad's edge out of the week bed's soil
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < grass.count; i += 1) {
+      grass.getMatrixAt(i, m4);
+      if (inBedFootprint(m4.elements[12]!, m4.elements[14]!)) grass.setMatrixAt(i, m4.makeScale(0, 0, 0));
+    }
+    grass.instanceMatrix.needsUpdate = true;
+    this.root.add(grass);
+    // "Week in bloom": the soil + edging share the island top's look, so batching folds them into its draw.
+    this.bed = buildWeeklyBed();
+    this.root.add(this.bed.base, this.bed.flowers);
     this.flowers = buildFlowers();
     this.root.add(this.flowers.group);
     const treeA = buildTree('puff', 4, 1.15);
@@ -163,7 +206,8 @@ export class WorldDirector {
     bushes.forEach(([x, z, c, f], i) => {
       const b = buildBush(30 + i, c, f);
       b.position.set(x, groundHeight(x, z), z);
-      b.scale.setScalar(0.85 + (i % 2) * 0.25);
+      // (the right-hand bush is a little smaller so it frames the week bed instead of hiding its weekend)
+      b.scale.setScalar(i === 3 ? 0.86 : 0.85 + (i % 2) * 0.25);
       this.root.add(b);
     });
     const shrooms = buildMushrooms(5);
@@ -196,12 +240,13 @@ export class WorldDirector {
       p.position.set(x, groundHeight(x, z), z);
       woodland.add(p);
     }
-    for (const [x, z] of [
-      [1.6, 0.7],
-      [-0.9, 2.2],
-      [2.2, -0.9],
-    ] as [number, number][]) {
-      const m = buildMushrooms(70 + x * 10, true);
+    for (const [x, z, seed] of [
+      [1.6, 0.7, 1.6],
+      [-0.9, 2.2, -0.9],
+      // (stood on the week bed's front edge; moved onto the right lawn, same look)
+      [1.75, 0.15, 2.2],
+    ] as [number, number, number][]) {
+      const m = buildMushrooms(70 + seed * 10, true);
       m.position.set(x, groundHeight(x, z), z);
       m.scale.setScalar(1.6);
       m.traverse((o) => {
@@ -246,6 +291,26 @@ export class WorldDirector {
       this.root.add(g);
     }
 
+    // Winter dressing, cut from the real crowns / pine tiers / roof before batching merges them away.
+    this.root.updateMatrixWorld(true);
+    const crowns: THREE.Mesh[] = [];
+    this.meadowTrees.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && (m.material as THREE.MeshStandardMaterial).vertexColors) crowns.push(m);
+    });
+    const pineTiers: THREE.Mesh[] = [];
+    woodland.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.type === 'ConeGeometry') pineTiers.push(m);
+    });
+    let roof: THREE.Mesh | null = null;
+    this.cottage.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.type === 'ConeGeometry') roof = m;
+    });
+    this.winter = buildWinterDressing({ crowns, pineTiers, roof, snowman: SNOWMAN });
+    this.root.add(this.winter.mesh);
+
     // Static batching: one draw per material look for all non-moving scenery.
     const dynamicMats = new Set<THREE.Material>([...this.lanterns.map((l) => l.pane), this.cottageWindow, ...this.glowShrooms, ...realmGlow]);
     for (const g of Object.values(this.envGroups)) g.userData.dynamic = true;
@@ -256,6 +321,12 @@ export class WorldDirector {
 
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
+    this.windowColor.copy(this.cottageWindow.emissive);
+    this.windowWarm.copy(this.windowColor).lerp(WINDOW_WARM, 0.6);
+
+    // Garden visitors (today's ≤ 3, one merged mesh)
+    this.visitors = buildVisitors();
+    this.root.add(this.visitors.mesh);
 
     // Companion
     this.pet = new PetRig(stage);
@@ -440,7 +511,16 @@ export class WorldDirector {
       this.atmosphere.setSmoke(this.cottage.visible);
       this.atmosphere.setFireflyBoost(input.environment === 'env-moonlight' || input.environment === 'env-woodland' ? 0.4 : 0);
       WIND.value = input.environment === 'env-greenhouse' ? 1.6 : 1;
+      this.winter.setScene({ pines: input.environment === 'env-woodland', trees: this.meadowTrees.visible, roof: this.cottage.visible });
     }
+
+    // ---- season: winter's light and snowfall fade in; the snow caps and the snowman are simply there
+    const winterOn = input.season === 'winter';
+    if (this.winterK < 0) this.winterK = winterOn ? 1 : 0;
+    this.winterK = THREE.MathUtils.clamp(this.winterK + (winterOn ? dt : -dt) / 1.6, 0, 1);
+    this.winter.mesh.visible = winterOn;
+    // (the rainy greenhouse keeps its rain)
+    this.atmosphere.setSnow(input.environment === 'env-greenhouse' ? 0 : this.winterK, input.reduced);
 
     // ---- time of day
     if (this.hourSmoothed < 0) this.hourSmoothed = input.hour;
@@ -448,7 +528,7 @@ export class WorldDirector {
     if (dh > 12) dh -= 24;
     if (dh < -12) dh += 24;
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
-    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette);
+    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK);
     const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.revealed ? 0.4 : 1) : 0;
     this.applyPalette(pal, dim);
     this.activeRealm?.update(t, pal.night);
@@ -494,6 +574,18 @@ export class WorldDirector {
       this.vfx.burst('petal', pos.clone().add(new THREE.Vector3(0, 0.15, 0)), { count: 3, color: ['#ffb3c7', '#fff4e0'], speed: 0.8, size: 0.07, life: 1.2 });
     }
     this.flowers.update(dt);
+    // "Week in bloom": a day's flower grows in when the director first sees it (instant on first sight and
+    // with reduced motion); a new week quietly returns every spot to soil.
+    const sprouted = this.bed.set(input.week ?? NO_WEEK, !this.bedSeen || input.reduced);
+    this.bedSeen = true;
+    for (const s of sprouted) {
+      this.vfx.burst('sparkle', s.position.clone().add(new THREE.Vector3(0, 0.24, 0)), { count: 9, color: [s.color, '#fff6c8', '#ffffff'], speed: 1.1, size: 0.08, life: 1.0 });
+      this.vfx.burst('petal', s.position.clone().add(new THREE.Vector3(0, 0.2, 0)), { count: 3, color: [s.color, '#fff4e0'], speed: 0.7, size: 0.06, life: 1.2 });
+    }
+    this.bed.update(dt);
+    // Garden visitors: never while the seed is still waiting to hatch.
+    this.visitors.set(input.view !== 'onboarding' && this.pet.stage > 0 ? (input.visitors ?? NO_VISITORS) : NO_VISITORS);
+    this.visitors.setReducedMotion(input.reduced);
     this.atmosphere.update(t, dt);
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
@@ -557,7 +649,12 @@ export class WorldDirector {
       l.pane.emissiveIntensity = 0.25 + lit * 2.4;
       (l.glow.material as THREE.SpriteMaterial).opacity = lit * 0.7;
     }
-    this.cottageWindow.emissiveIntensity = 0.15 + lit * 2.2;
+    // Winter: the cottage window glows warm all day, and a light frost lifts the lawn (less at night).
+    this.cottageWindow.emissive.copy(this.windowColor).lerp(this.windowWarm, this.winterK);
+    this.cottageWindow.emissiveIntensity = 0.15 + Math.max(lit, this.winterK * 0.42) * 2.2;
+    const frost = this.winterK * (1 - p.night * 0.6);
+    this.grassMat.emissive.copy(FROST).multiplyScalar(frost);
+    this.groundMat?.emissive.copy(FROST).multiplyScalar(frost * 0.6);
     for (const m of this.glowShrooms) m.emissiveIntensity = 0.5 + lit * 1.6 + 0.2 * Math.sin(this.time * 2);
   }
 
@@ -838,6 +935,7 @@ export class WorldDirector {
 
   dispose() {
     this.pet.dispose();
+    this.visitors.mesh.customDepthMaterial?.dispose();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh || (o as THREE.Points).isPoints) {

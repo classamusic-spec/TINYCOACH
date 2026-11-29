@@ -3,6 +3,7 @@
  * origin sits on the companion's head anchor. Scaled per evolution stage.
  */
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createOutline, createToonGloss } from './materials';
 import { flowerGeometry, hullGeometry } from './geometry';
 
@@ -15,8 +16,65 @@ export const HAT_IDS = [
   'hat-party',
   'hat-mushroom',
   'hat-wizard',
+  // winter shelf (catalog `season: 'winter'`)
+  'hat-bobble',
+  'hat-earmuffs',
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
+
+/**
+ * Head size per form, measured from PetRig's builders: half-width at the widest line (`rx`), how far that
+ * line sits below the hat anchor (`drop`), and the anchor's forward offset (`z`). Earmuffs sit on the sides.
+ */
+const HEAD: Record<number, { rx: number; drop: number; z: number }> = {
+  1: { rx: 0.5, drop: 0.437, z: 0.02 },
+  2: { rx: 0.5, drop: 0.38, z: 0.06 },
+  3: { rx: 0.52, drop: 0.437, z: 0.1 },
+  4: { rx: 0.54, drop: 0.419, z: 0.2 },
+  5: { rx: 0.56, drop: 0.419, z: 0.22 },
+};
+
+/** Mirror of PetRig's HAT_JAUNTY (crowned forms wear hats tilted in front of the crown) — keep in sync. */
+const JAUNTY: Record<number, { x: number; y: number; z: number; rx: number; rz: number; s: number }> = {
+  3: { x: 0.27, y: -0.15, z: 0.17, rx: 0.2, rz: -0.55, s: 1.15 },
+  4: { x: 0.17, y: -0.08, z: 0.06, rx: 0.22, rz: -0.42, s: 1.3 },
+  5: { x: 0.18, y: -0.08, z: 0.04, rx: 0.22, rz: -0.42, s: 1.3 },
+};
+
+/**
+ * A child frame in plain head space (origin on the hat anchor, no stage scale, no jaunty tilt): undoes the
+ * transform PetRig gives every hat, for accessories that must sit level on the head (earmuffs).
+ */
+function headFrame(stage: number): THREE.Group {
+  const j = JAUNTY[stage];
+  const s = (STAGE_SCALE[stage] ?? 1) * (j?.s ?? 1);
+  const outer = new THREE.Matrix4().compose(
+    new THREE.Vector3(j?.x ?? 0, j?.y ?? 0, j?.z ?? 0),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(j?.rx ?? 0, 0, j?.rz ?? 0)),
+    new THREE.Vector3(s, s, s),
+  );
+  const frame = new THREE.Group();
+  frame.matrixAutoUpdate = false;
+  frame.matrix.copy(outer.invert());
+  return frame;
+}
+
+/** Fluffy lump: an icosphere with soft bumps (pom-poms, cloud muffs). */
+function fluff(radius: number, seed: number, bumps = 0.1): THREE.BufferGeometry {
+  const ico = new THREE.IcosahedronGeometry(radius, 3);
+  ico.deleteAttribute('normal');
+  ico.deleteAttribute('uv');
+  const g = mergeVertices(ico, 1e-5);
+  const p = g.getAttribute('position');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 1) {
+    v.fromBufferAttribute(p, i).normalize();
+    const k = 1 + bumps * (Math.sin(v.x * 9 + seed) * Math.sin(v.y * 8 + seed * 1.7) * Math.sin(v.z * 10 - seed));
+    p.setXYZ(i, v.x * radius * k, v.y * radius * k, v.z * radius * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 
 function inked(geo: THREE.BufferGeometry, top: string, bottom: string, ink: string, opts: { yMax?: number; vertexColors?: boolean; thickness?: number } = {}) {
   const mesh = new THREE.Mesh(
@@ -147,6 +205,97 @@ export function buildHat(id: string, stage: number): THREE.Group | null {
       const star = inked(new THREE.OctahedronGeometry(0.045), '#ffe27a', '#f5b829', '#8a5a12', { thickness: 0.008 });
       star.position.set(0.06, 0.24, 0.17);
       g.add(brim, c, star);
+      break;
+    }
+    case 'hat-bobble': {
+      // Winter: icy-blue knit with two cream stripes, a ribbed fold-up cuff and a big snowball pom-pom.
+      const H = 0.265 * 1.3;
+      const body = new THREE.SphereGeometry(0.262, 40, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+      body.deleteAttribute('uv');
+      const bp = body.getAttribute('position');
+      const colors = new Float32Array(bp.count * 3);
+      const knit = new THREE.Color('#a4cdf4');
+      const tip = new THREE.Color('#86b6ea');
+      const cream = new THREE.Color('#fff6e6');
+      const c = new THREE.Color();
+      for (let i = 0; i < bp.count; i += 1) {
+        const y = bp.getY(i) * 1.3;
+        const t = y / H;
+        // a soft slouch: the crown leans back a little
+        bp.setXYZ(i, bp.getX(i), y, bp.getZ(i) - t * t * t * 0.06);
+        const stripe = (t > 0.3 && t < 0.4) || (t > 0.52 && t < 0.6);
+        c.copy(stripe ? cream : knit).lerp(tip, stripe ? 0 : THREE.MathUtils.smoothstep(t, 0.6, 1) * 0.8);
+        colors.set([c.r, c.g, c.b], i * 3);
+      }
+      body.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      body.computeVertexNormals();
+      const dome = inked(body, '#ffffff', '#f2f6fc', '#355f94', { yMax: H, vertexColors: true });
+      // ribbed cuff
+      const cuffGeo = new THREE.TorusGeometry(0.262, 0.052, 12, 64);
+      cuffGeo.rotateX(Math.PI / 2);
+      cuffGeo.scale(1, 1.25, 1);
+      const cp = cuffGeo.getAttribute('position');
+      for (let i = 0; i < cp.count; i += 1) {
+        const x = cp.getX(i);
+        const z = cp.getZ(i);
+        const a = Math.atan2(z, x);
+        const r = Math.hypot(x, z);
+        const k = (r + 0.006 * Math.cos(a * 30)) / r;
+        cp.setX(i, x * k);
+        cp.setZ(i, z * k);
+      }
+      cuffGeo.computeVertexNormals();
+      const cuff = inked(cuffGeo, '#8fbdee', '#74a6e0', '#355f94', { yMax: 0.07 });
+      cuff.position.y = 0.035;
+      // tiny cream snowflake knitted on the front
+      const arms: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 3; i += 1) arms.push(new THREE.BoxGeometry(0.075, 0.013, 0.008).rotateZ((i * Math.PI) / 3));
+      const flake = new THREE.Mesh(mergeGeometries(arms)!, createToonGloss({ top: '#fffaf0', bottom: '#f4ecdc', rim: 0.1, spec: 0.1 }));
+      flake.position.set(0, 0.165, 0.247);
+      flake.rotation.x = -0.32;
+      const pom = inked(fluff(0.092, 3, 0.09), '#ffffff', '#e6edf8', '#5a7aa6', { yMax: 0.2 });
+      pom.position.set(0, H - 0.01, -0.07);
+      g.add(dome, cuff, flake, pom);
+      g.position.y = -0.045;
+      break;
+    }
+    case 'hat-earmuffs': {
+      // Winter: two cloud muffs on the sides of the head, the band wrapped behind it (never through a crown).
+      const head = HEAD[stage] ?? HEAD[2]!;
+      const frame = headFrame(stage);
+      const k = head.rx / 0.5;
+      const y = -head.drop + 0.06 * k;
+      const side = head.rx * 0.97 + 0.045 * k;
+      for (const sgn of [-1, 1]) {
+        const muff = new THREE.Group();
+        const cloud: THREE.BufferGeometry[] = [];
+        for (const [dx, dy, dz, r] of [
+          [0, 0, 0, 0.13],
+          [0.02, 0.085, 0.05, 0.075],
+          [0.02, 0.07, -0.07, 0.07],
+          [0.02, -0.08, 0.06, 0.07],
+          [0.02, -0.075, -0.06, 0.068],
+        ] as [number, number, number, number][]) {
+          const f = fluff(r * k, 7 + dy * 50 + dz * 30, 0.07);
+          f.scale(0.62, 1, 1);
+          f.translate(dx * k, dy * k, dz * k);
+          cloud.push(f);
+        }
+        const puff = inked(mergeGeometries(cloud)!, '#ffffff', '#e4ebf7', '#4a6290', { yMax: 0.2 * k });
+        // a soft lilac cup between the head and the cloud
+        const cup = inked(new THREE.CylinderGeometry(0.095 * k, 0.105 * k, 0.05 * k, 24).rotateZ(Math.PI / 2), '#c9b8f2', '#b3a0ea', '#4a4a8a', { yMax: 0.1 });
+        cup.position.x = -sgn * 0.03 * k;
+        muff.add(cup, puff);
+        muff.position.set(sgn * side, y, -head.z);
+        frame.add(muff);
+      }
+      // the band: a half ring around the back of the head, dipping a little so it hugs the nape
+      const band = new THREE.TorusGeometry(side - 0.02 * k, 0.024 * k, 10, 40, Math.PI);
+      band.rotateX(-Math.PI / 2 - 0.42);
+      const bandMesh = inked(band, '#c9b8f2', '#b3a0ea', '#4a4a8a', { yMax: 0.1, thickness: 0.01 });
+      bandMesh.position.set(0, y + 0.01, -head.z);
+      frame.add(bandMesh);
+      g.add(frame);
       break;
     }
     default:

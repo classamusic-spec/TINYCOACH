@@ -6,6 +6,9 @@ import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { DewdropIcon, LeafXpIcon, SunbeamIcon } from '@/design-system';
 import { SUNBEAM_GOAL } from '@/game/rules/economy';
+import { sunbeamTripStatus } from '@/game/services/expeditions';
+import { useExpeditions } from '@/stores/expeditionStore';
+import type { DateKey } from '@/utils/time';
 
 export function CheckCircle({ done, size = 48, color = '#5fb04a' }: { done: boolean; size?: number; color?: string }) {
   return (
@@ -50,8 +53,22 @@ export function PostcardIcon({ size = 26, open = false }: { size?: number; open?
 }
 
 /** Chunky progress trail for today's Sunbeam. Five segments, a shimmering fill, a postcard at the end. */
-export function SunbeamTrail({ count, claimed, petName, goal = SUNBEAM_GOAL }: { count: number; claimed?: boolean; petName: string; goal?: number }) {
+export function SunbeamTrail({
+  count,
+  claimed,
+  petName,
+  goal = SUNBEAM_GOAL,
+  day,
+}: {
+  count: number;
+  claimed?: boolean;
+  petName: string;
+  goal?: number;
+  /** Today's key: while this Sunbeam's trip is packed or away, its postcard comes home with the story. */
+  day?: DateKey;
+}) {
   const reduce = useReducedMotion();
+  const tripPacked = useExpeditions((s) => (day ? sunbeamTripStatus(s, day) === 'packed' : false));
   const g = Math.max(1, goal);
   const filled = Math.min(g, count);
   // A claimed Sunbeam stays full even if a step is undone later (it never promises a second postcard).
@@ -69,7 +86,9 @@ export function SunbeamTrail({ count, claimed, petName, goal = SUNBEAM_GOAL }: {
         <p className="text-[0.78rem] font-extrabold text-[#94701f] dark:text-[#e9cf86]">
           {full
             ? claimed
-              ? `${petName} sent you a postcard`
+              ? tripPacked
+                ? `${petName} packed a little bag`
+                : `${petName} sent you a postcard`
               : 'Postcard unlocked!'
             : `${left} more tiny step${left === 1 ? '' : 's'} for a postcard`}
         </p>
