@@ -7,7 +7,7 @@
  * hatch, sleep) and is short-lived; reduced motion scales counts down.
  */
 import * as THREE from 'three';
-import { POINT_SCALE } from '@/game/pet/sparkles';
+import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 
 export type VfxKind = 'sparkle' | 'heart' | 'petal' | 'drop' | 'z' | 'leaf' | 'orb' | 'note';
 const CELL: Record<VfxKind, number> = { sparkle: 0, heart: 1, petal: 2, drop: 3, z: 4, leaf: 5, orb: 6, note: 7 };
@@ -191,15 +191,18 @@ export class VfxSystem {
     const mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: { uAtlas: { value: drawAtlas() }, uPointScale: POINT_SCALE },
+      uniforms: { uAtlas: { value: drawAtlas() }, uPointScale: POINT_SCALE, uPointMax: POINT_MAX },
       vertexShader: /* glsl */ `
         attribute float aSize; attribute float aRot; attribute float aCell; attribute vec3 aColor; attribute float aAlpha;
-        uniform float uPointScale;
+        uniform float uPointScale; uniform float uPointMax;
         varying float vRot; varying float vCell; varying vec3 vColor; varying float vAlpha;
         void main(){
-          vRot = aRot; vCell = aCell; vColor = aColor; vAlpha = aAlpha;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = aSize * uPointScale / -mv.z;
+          vRot = aRot; vCell = aCell; vColor = aColor;
+          // a burst flying past the lens fades out and never grows past uPointMax (no near-lens blowouts
+          // during the close cinematic camera)
+          vAlpha = aAlpha * smoothstep(0.6, 1.6, -mv.z);
+          gl_PointSize = min(aSize * uPointScale / max(-mv.z, 0.05), uPointMax);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
@@ -311,7 +314,8 @@ export class VfxSystem {
       this.aPos[n * 3] = part.p.x;
       this.aPos[n * 3 + 1] = part.p.y;
       this.aPos[n * 3 + 2] = part.p.z;
-      this.aSize[n] = part.size * (0.4 + 0.6 * pop) * (part.cell === 0 ? 0.8 + 0.4 * Math.sin(part.life * 20) : 1);
+      // sparkles twinkle (still under reduced motion)
+      this.aSize[n] = part.size * (0.4 + 0.6 * pop) * (part.cell === 0 && !this.reduced ? 0.8 + 0.4 * Math.sin(part.life * 20) : 1);
       this.aRot[n] = part.rot;
       this.aCell[n] = part.cell;
       this.aColor[n * 3] = part.color.r;

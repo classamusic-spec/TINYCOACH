@@ -35,12 +35,34 @@ function reminderFiles(): Plugin {
   };
 }
 
+/**
+ * Preload the two Latin font files so the splash wordmark never swaps font mid-animation (audit: on Slow 4G
+ * Fredoka arrived 1.1 s after the splash).
+ */
+function fontPreload(): Plugin {
+  return {
+    name: 'tc-font-preload',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        if (!ctx.bundle) return html;
+        const fonts = Object.keys(ctx.bundle).filter((f) => /(fredoka|nunito)-latin-wght-normal-[^/]*\.woff2$/.test(f));
+        return {
+          html,
+          tags: fonts.map((f) => ({ tag: 'link', attrs: { rel: 'preload', href: `/${f}`, as: 'font', type: 'font/woff2', crossorigin: '' }, injectTo: 'head' as const })),
+        };
+      },
+    },
+  };
+}
+
 // Tiny Coach front end. The backend (Express + Supabase) is intentionally not
 // wired yet — see DECISIONS.md D-002. Everything runs local-first.
 export default defineConfig({
   plugins: [
     react(),
     reminderFiles(),
+    fontPreload(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -51,7 +73,8 @@ export default defineConfig({
         short_name: 'Tiny Coach',
         description: 'Small steps. Big growth. A cozy companion that grows with you.',
         theme_color: '#fff8ec',
-        background_color: '#fff8ec',
+        // The launch screen matches the splash's day sky (it hands straight over to it).
+        background_color: '#b9e2fb',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

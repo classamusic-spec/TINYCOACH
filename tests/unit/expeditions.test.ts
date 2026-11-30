@@ -45,6 +45,7 @@ import { completeHabit } from '@/game/services/habitService';
 import { useStage } from '@/game/scene/stageStore';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
+import { MemoryRouter } from 'react-router';
 import { ExpeditionCard } from '@/features/home/ExpeditionCard';
 import { KeepsakeShelf } from '@/features/garden/KeepsakeShelf';
 import {
@@ -613,7 +614,7 @@ describe('cards', () => {
   const visibleText = () => document.body.textContent ?? '';
 
   it('the full Sunbeam shows the packing card (not the postcard), and Escape closes it', () => {
-    render(createElement(CelebrationLayer));
+    render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
     expect(useExpeditions.getState().current?.postcardId).toBe('pc-acorn');
     act(() => vi.advanceTimersByTime(2400));
@@ -632,7 +633,7 @@ describe('cards', () => {
   });
 
   it('the packing card waits for an evolution cinematic to finish', () => {
-    render(createElement(CelebrationLayer));
+    render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => useStage.setState({ cinematic: { kind: 'evolve', from: 1, to: 2, startedAt: 0, phase: 'charging' } }));
     act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
     act(() => vi.advanceTimersByTime(3000));
@@ -649,7 +650,7 @@ describe('cards', () => {
   it('when a trip or dream is already away, the postcard shows right away (never held back)', () => {
     clock = new Date('2026-03-10T21:00:00Z');
     gameEvents.emit('care:done', { action: 'tuck', rewarded: true }); // a dream is away
-    render(createElement(CelebrationLayer));
+    render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
     act(() => vi.advanceTimersByTime(2400));
     const dialog = screen.getByRole('dialog', { name: 'Acorn hat' });

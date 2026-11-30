@@ -8,16 +8,29 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { seededRandom, fbm2, noise3 } from './noise';
 import { blocked, ISLAND_R, TREE_A, TREE_B } from './layout';
 import { groundHeight } from './island';
+import { glslColor, NIGHT, SEASON_UNIFORMS } from './palette';
 
 export const WORLD_TIME = { value: 0 };
 export const WIND = { value: 1 };
 
+/** Extra shader work layered on the wind sway (per material). */
+interface ShaderHooks {
+  uniforms?: Record<string, THREE.IUniform>;
+  /** Declarations prepended to the vertex shader. */
+  vertexPars?: string;
+  /** Runs after the sway, in local space (`transformed`). */
+  vertex?: string;
+  /** Edits the fragment shader. */
+  fragment?: (fs: string) => string;
+}
+
 /** Wind sway (shader-cookbook recipe c) for instanced foliage. */
-function windify(mat: THREE.Material, key: string, strength = 0.09) {
+function windify(mat: THREE.Material, key: string, strength = 0.09, hooks: ShaderHooks = {}) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = WORLD_TIME;
     shader.uniforms.uWind = WIND;
-    shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + shader.vertexShader.replace(
+    Object.assign(shader.uniforms, hooks.uniforms);
+    shader.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + (hooks.vertexPars ?? '') + shader.vertexShader.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
        #ifdef USE_INSTANCING
@@ -28,10 +41,35 @@ function windify(mat: THREE.Material, key: string, strength = 0.09) {
        float hgt = max(position.y, 0.0);
        float gust = 0.6 + 0.4 * sin(uTime * 0.6 + phase * 0.3);
        transformed.x += sin(uTime * 1.7 + phase) * ${strength.toFixed(3)} * hgt * 4.0 * gust * uWind;
-       transformed.z += cos(uTime * 1.3 + phase) * ${(strength * 0.6).toFixed(3)} * hgt * 4.0 * gust * uWind;`,
+       transformed.z += cos(uTime * 1.3 + phase) * ${(strength * 0.6).toFixed(3)} * hgt * 4.0 * gust * uWind;
+       ${hooks.vertex ?? ''}`,
     );
+    if (hooks.fragment) shader.fragmentShader = hooks.fragment(shader.fragmentShader);
   };
   mat.customProgramCacheKey = () => `wind-${key}`;
+}
+
+/** Average the normals of coincident vertices (seams, apexes, cap rims) so reshaped primitives shade smoothly. */
+export function smoothByPosition(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const groups = new Map<string, number[]>();
+  for (let i = 0; i < pos.count; i += 1) {
+    const k = `${Math.round(pos.getX(i) * 1e4)},${Math.round(pos.getY(i) * 1e4)},${Math.round(pos.getZ(i) * 1e4)}`;
+    const ids = groups.get(k);
+    if (ids) ids.push(i);
+    else groups.set(k, [i]);
+  }
+  const v = new THREE.Vector3();
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    v.set(0, 0, 0);
+    for (const i of ids) v.x += nor.getX(i), v.y += nor.getY(i), v.z += nor.getZ(i);
+    v.normalize();
+    for (const i of ids) nor.setXYZ(i, v.x, v.y, v.z);
+  }
+  nor.needsUpdate = true;
+  return g;
 }
 
 function scatter(count: number, seed: number, pad: number, filter?: (x: number, z: number) => boolean): THREE.Vector3[] {
@@ -59,7 +97,7 @@ function bladeGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
-  const root = new THREE.Color('#6db152');
+  const root = new THREE.Color('#79bd58');
   const tip = new THREE.Color('#cdee94');
   const c = new THREE.Color();
   for (let i = 0; i <= rows; i += 1) {
@@ -84,10 +122,31 @@ function bladeGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * three r187 flips the normal on back faces of DoubleSide materials (`normal *= faceDirection`), which lit
+ * every blade seen from behind from below — about half the lawn rendered dark. Blades keep their up-facing
+ * normals on both sides.
+ */
+const NORMAL_NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '');
+
+/** Winter hoar frost on the blades (most on the tips). */
+const FROST_TIP = '#dfeee6';
+
 export function buildGrass(count = 2400): THREE.InstancedMesh {
   const geo = bladeGeometry();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
-  windify(mat, 'grass', 0.1);
+  windify(mat, 'grass-up', 0.1, {
+    uniforms: { uFrost: SEASON_UNIFORMS.uFrost },
+    vertexPars: 'varying float vTcTip;\n',
+    vertex: 'vTcTip = clamp(position.y / 0.15, 0.0, 1.0);',
+    fragment: (fs) =>
+      'uniform float uFrost;\nvarying float vTcTip;\n' +
+      fs.replace('#include <normal_fragment_begin>', NORMAL_NO_FLIP).replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor(FROST_TIP)}, uFrost * (0.3 + 0.5 * vTcTip));`,
+      ),
+  });
   const mesh = new THREE.InstancedMesh(geo, mat, count);
   const pts = scatter(count, 21, 0.02, (x, z) => fbm2(x * 0.8, z * 0.8, 2, 6) > 0.32 || noise3(x * 5, 0, z * 5, 9) > 0.62);
   const m = new THREE.Matrix4();
@@ -127,6 +186,26 @@ export interface FlowerField {
 
 const BASE_MEADOW = 36;
 
+/** Winter: the share of meadow flowers that rest, and how many of the newest blooms always stay up. */
+export const WINTER_REST = 0.7;
+export const WINTER_KEEP = 6;
+
+/**
+ * How far flower `i` (of `shown`) has gone to rest at this winter amount (0..1); mirrors the vertex shader
+ * below. A golden-ratio sequence over the index decides who rests (exact on the GPU too, and evenly spread
+ * over the meadow), so the same flowers go and come back every year; the newest WINTER_KEEP blooms (your
+ * latest steps) never rest, so a fresh step still visibly blooms in winter.
+ */
+export function flowerRests(i: number, shown: number, winter: number): number {
+  if (i >= shown - WINTER_KEEP) return 0;
+  const h = restHash(i);
+  return THREE.MathUtils.clamp(((WINTER_REST + 0.02) * winter - h) / 0.05, 0, 1);
+}
+const restHash = (i: number) => {
+  const v = i * 0.618034 + 0.137;
+  return v - Math.floor(v);
+};
+
 /**
  * Meadow flowers. The first BASE_MEADOW are scattered island-wide; every
  * later bloom (one per completed step) appears closer to the companion's
@@ -153,9 +232,21 @@ export function buildFlowers(max = 220): FlowerField {
   const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#1a1010' });
   const centerMat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', roughness: 0.5, emissive: '#2a1a00' });
   const stemMat = new THREE.MeshStandardMaterial({ color: '#5aa043', roughness: 0.9 });
-  windify(petalMat, 'flower-petal', 0.12);
-  windify(centerMat, 'flower-center', 0.12);
-  windify(stemMat, 'flower-stem', 0.12);
+  // Winter: most of the meadow rests (shrinks into the lawn as the season fades in) — see flowerRests.
+  const shown = { value: 0 };
+  const rest: ShaderHooks = {
+    uniforms: { uWinter: SEASON_UNIFORMS.uWinter, uShown: shown },
+    vertexPars: 'uniform float uWinter;\nuniform float uShown;\n',
+    vertex: `#ifdef USE_INSTANCING
+        float tcId = float(gl_InstanceID);
+        float tcH = fract(tcId * 0.618034 + 0.137);
+        float tcRest = clamp((${(WINTER_REST + 0.02).toFixed(2)} * uWinter - tcH) / 0.05, 0.0, 1.0) * step(tcId, uShown - ${WINTER_KEEP}.5);
+        transformed *= 1.0 - tcRest;
+      #endif`,
+  };
+  windify(petalMat, 'flower-petal-w', 0.12, rest);
+  windify(centerMat, 'flower-center-w', 0.12, rest);
+  windify(stemMat, 'flower-stem-w', 0.12, rest);
   const mPetal = new THREE.InstancedMesh(head, petalMat, max);
   const mCenter = new THREE.InstancedMesh(center, centerMat, max);
   const mStem = new THREE.InstancedMesh(stem, stemMat, max);
@@ -212,6 +303,7 @@ export function buildFlowers(max = 220): FlowerField {
         mPetal.instanceMatrix.needsUpdate = mCenter.instanceMatrix.needsUpdate = mStem.instanceMatrix.needsUpdate = true;
       }
       mPetal.count = mCenter.count = mStem.count = k;
+      shown.value = k;
       return born;
     },
     update: (dt) => {
@@ -287,6 +379,68 @@ function trunkGeometry(height: number, r0: number, r1: number, lean: number): TH
   return g;
 }
 
+/** Pine tier profile, apex → rim: [radius factor, height from the tier's base (0..1)]. */
+const TIER: [number, number][] = [
+  [0, 1],
+  [0.17, 0.83],
+  [0.34, 0.66],
+  [0.5, 0.5],
+  [0.7, 0.33],
+  [0.9, 0.17],
+  [1.0, 0.07],
+  [0.9, 0],
+];
+
+/**
+ * One soft pine tier: straight shoulders up top (winter's snow cap sits there — atmosphere.ts `coneCap`
+ * builds it from this cone's radius and height), then a rounded skirt that flares, droops in lobes and tucks
+ * under. Still a ConeGeometry (the winter dressing finds pine tiers by type), reshaped, vertex-coloured
+ * (light shoulders → deep green underneath) and smooth-shaded.
+ */
+function pineTier(R: number, H: number, lobes: number, phase: number, light: THREE.Color, dark: THREE.Color): THREE.ConeGeometry {
+  const rows = TIER.length - 1;
+  const g = new THREE.ConeGeometry(R, H, 20, rows);
+  g.deleteAttribute('uv');
+  const pos = g.getAttribute('position');
+  const col = new Float32Array(pos.count * 3);
+  const under = dark.clone().multiplyScalar(0.72);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const row = THREE.MathUtils.clamp(Math.round(((H / 2 - pos.getY(i)) / H) * rows), 0, rows);
+    const nominal = (row / rows) * R;
+    // false for the apex and the base cap's centre
+    const onSide = nominal > 1e-6 && Math.hypot(x, z) > nominal * 0.5;
+    const a = Math.atan2(z, x);
+    const [kr, t] = TIER[row]!;
+    const lobe = 0.5 + 0.5 * Math.cos(a * lobes + phase);
+    const skirt = THREE.MathUtils.smoothstep(row / rows, 0.5, 1);
+    const r = onSide ? R * kr * (1 + 0.05 * lobe * skirt) : 0;
+    pos.setXYZ(i, Math.cos(a) * r, -H / 2 + t * H - (onSide ? 0.07 * H * lobe * skirt : 0), Math.sin(a) * r);
+    if (row === rows) c.copy(under);
+    else c.copy(dark).lerp(light, THREE.MathUtils.smoothstep(t, 0.04, 0.95));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  smoothByPosition(g);
+  return g;
+}
+
+/** The blossom crown's soft glow (it keeps the shaded side rosy, not muddy); it fades as night falls. */
+function blossomCrownMaterial(): THREE.MeshStandardMaterial {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: '#f39cb6', emissiveIntensity: 0.25 });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = NIGHT;
+    shader.fragmentShader =
+      'uniform float uNight;\n' +
+      shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 1.0 - 0.7 * uNight;');
+  };
+  mat.customProgramCacheKey = () => 'blossom-crown-glow';
+  return mat;
+}
+
 export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale = 1): THREE.Group {
   const g = new THREE.Group();
   const bark = new THREE.MeshStandardMaterial({ color: '#7d5333', roughness: 1 });
@@ -294,21 +448,26 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
     const trunk = new THREE.Mesh(trunkGeometry(0.5, 0.1, 0.07, 0), bark);
     trunk.castShadow = true;
     g.add(trunk);
-    const mat = new THREE.MeshStandardMaterial({ color: '#3f8f5a', roughness: 0.9, flatShading: true });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+    const rand = seededRandom(Math.floor(seed * 13));
     for (let i = 0; i < 3; i += 1) {
-      const c = new THREE.Mesh(new THREE.ConeGeometry(0.55 - i * 0.13, 0.65, 9), mat);
+      const light = new THREE.Color('#6cb872').offsetHSL((rand() - 0.5) * 0.02, 0, i * 0.025);
+      const dark = new THREE.Color('#2f7a4a').offsetHSL((rand() - 0.5) * 0.02, 0, i * 0.02);
+      const c = new THREE.Mesh(pineTier(0.56 - i * 0.13, 0.66, 6 + i, rand() * 6.28, light, dark), mat);
       c.position.y = 0.6 + i * 0.36;
       c.castShadow = true;
+      c.receiveShadow = true;
       g.add(c);
     }
   } else {
     const trunk = new THREE.Mesh(trunkGeometry(1.25, 0.15, 0.09, kind === 'blossom' ? -0.18 : 0.15), bark);
     trunk.castShadow = true;
     g.add(trunk);
-    const [light, dark] = kind === 'blossom' ? ['#ffd0dc', '#f28aa8'] : ['#9ad66c', '#4f9a45'];
+    // (the blossom's shaded side used to go muddy: a lighter rose underneath and a soft glow of its own)
+    const [light, dark] = kind === 'blossom' ? ['#ffd0dc', '#f39cb6'] : ['#9ad66c', '#4f9a45'];
     const crown = new THREE.Mesh(
       canopy(seed, kind === 'blossom' ? 0.78 : 0.95, light, dark, kind === 'blossom' ? 8 : 7),
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
+      kind === 'blossom' ? blossomCrownMaterial() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
     );
     crown.position.set(kind === 'blossom' ? -0.12 : 0.12, 1.45, 0);
     crown.castShadow = true;

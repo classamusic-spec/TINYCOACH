@@ -16,6 +16,9 @@ import { useSettings } from '@/stores/settingsStore';
 import { dateKey } from '@/utils/time';
 import { MemoryPaper } from './MemoryJar';
 import { bookMonths, bookShareText, fewNotes, monthBook, showedUpLine, type MonthKey } from './recap';
+import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
+import { postcardById, withoutRiding } from '@/game/rules/postcards';
+import { StampArt } from '@/design-system/stickers';
 
 type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
 
@@ -69,7 +72,10 @@ export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: M
   const petName = useProfile((s) => s.petName) || 'Mallow';
   const showedUpDays = useProgress((s) => s.showedUpDays);
   const evolutionHistory = useProgress((s) => s.evolutionHistory);
-  const postcards = useProgress((s) => s.postcards);
+  const allPostcards = useProgress((s) => s.postcards);
+  // The card riding in a packed trip stays a surprise here too (and out of the share text) until it's home.
+  const riding = useExpeditions(ridingPostcardId);
+  const postcards = useMemo(() => withoutRiding(allPostcards, riding), [allPostcards, riding]);
   const stage = useProgress((s) => s.stage);
   const hatched = useProgress((s) => s.hatched);
   const notes = useMemories((s) => s.notes);
@@ -157,14 +163,15 @@ export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: M
         {book.postcards.length > 0 && (
           <Section title={`${book.postcards.length} ${book.postcards.length === 1 ? 'postcard' : 'postcards'} collected`}>
             <ul className="grid grid-cols-2 gap-2">
-              {book.postcards.map((p) => (
-                <li key={`${p.id}-${p.day}`} className="flex min-w-0 items-center gap-2 rounded-2xl bg-white/65 px-3 py-2 dark:bg-white/5">
-                  <span className="text-2xl" aria-hidden>
-                    {p.emoji}
-                  </span>
-                  <span className="line-clamp-2 min-w-0 text-sm leading-tight font-bold">{p.title}</span>
-                </li>
-              ))}
+              {book.postcards.map((p) => {
+                const stamp = postcardById(p.id)?.stamp;
+                return (
+                  <li key={`${p.id}-${p.day}`} className="flex min-w-0 items-center gap-2 rounded-2xl bg-white/65 px-3 py-2 dark:bg-white/5">
+                    {stamp && <StampArt stamp={stamp} size={34} className="-my-1 shrink-0" />}
+                    <span className="line-clamp-2 min-w-0 text-sm leading-tight font-bold">{p.title}</span>
+                  </li>
+                );
+              })}
             </ul>
           </Section>
         )}

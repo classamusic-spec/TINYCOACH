@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { ChevronDown } from 'lucide-react';
 import { Button, Dialog } from '@/design-system';
+import { StampArt } from '@/design-system/stickers';
 import { LOOK_BG, lookStyle, placeOf } from '@/features/home/ExpeditionCard';
 import {
   EXPEDITION_COPY as COPY,
@@ -118,9 +119,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
                     )}
                     style={lookStyle(k.world ?? 'dream')}
                   >
-                    <span className="text-[2rem] leading-none" aria-hidden>
-                      {k.emoji}
-                    </span>
+                    <StampArt stamp={k.sticker} size={40} />
                     <span className="line-clamp-2 text-[0.7rem] leading-tight font-bold text-ink">{k.name}</span>
                     {n > 1 && (
                       <span className="absolute top-1.5 right-1.5 rounded-full bg-white/90 px-1.5 text-[0.65rem] font-extrabold text-[#5d5040] dark:bg-[#0e1913]/80 dark:text-cream" aria-hidden>
@@ -130,9 +129,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
                   </button>
                 ) : (
                   <div className="relative grid aspect-square place-items-center rounded-2xl border-2 border-dashed border-line bg-surface-2/70" title={COPY.shelfUnfoundHint}>
-                    <span className="text-[2rem] leading-none opacity-[0.13] brightness-0 grayscale dark:opacity-[0.16] dark:invert" aria-hidden>
-                      {k.emoji}
-                    </span>
+                    <StampArt stamp={k.sticker} size={40} className="opacity-[0.13] brightness-0 grayscale dark:opacity-[0.16] dark:invert" />
                     <span className="absolute font-display text-xl font-semibold text-ink-faint" aria-hidden>
                       ?
                     </span>
@@ -184,9 +181,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
               className={clsx('mt-1 grid h-36 place-items-center rounded-2xl ring-1 ring-black/5 dark:ring-white/5', LOOK_BG)}
               style={lookStyle(viewing.world ?? 'dream')}
             >
-              <span className="text-7xl drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" aria-hidden>
-                {viewing.emoji}
-              </span>
+              <StampArt stamp={viewing.sticker} size={96} className="drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" />
             </div>
             <p className="mt-3 font-semibold text-ink">{viewing.note}</p>
             {viewingFind && (
@@ -255,9 +250,7 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
           ))}
           {postcard && (
             <li className="flex items-center gap-2.5 rounded-xl bg-surface px-3 py-2 text-sm font-bold text-ink-soft">
-              <span className="text-xl leading-6" aria-hidden>
-                {postcard.emoji}
-              </span>
+              <StampArt stamp={postcard.stamp} size={26} />
               <span>
                 {COPY.postcardKicker}: {postcard.title}
               </span>
@@ -265,9 +258,7 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
           )}
           {keepsake && (
             <li className="flex items-center gap-2.5 rounded-xl bg-surface px-3 py-2 text-sm font-bold text-ink-soft">
-              <span className="text-xl leading-6" aria-hidden>
-                {keepsake.emoji}
-              </span>
+              <StampArt stamp={keepsake.sticker} size={26} />
               <span>
                 {COPY.keepsakeKicker}: {keepsake.name}
               </span>

@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased — Audit fixes; splash, onboarding and art polish (2026-11-29)
+- **Fixes from a fresh audit:**
+  - Several open tabs now share one garden. Another tab's steps are read back instead of overwritten; an erase or
+    restore elsewhere reloads every tab; a child session started in one tab reaches all of them.
+  - One dialog at a time: Escape closes only the top one, the app behind is inert, and postcards and evolutions
+    wait their turn. A welcome back is no longer lost under an evolution.
+  - Dreams come home the next morning, not the same evening.
+  - Seed taps before the hatch step don't count, and Back after onboarding never re-runs the hatch.
+  - The Undo toast undoes the right day after midnight.
+  - The Today date follows "My day starts at", and the riding postcard stays a surprise everywhere.
+  - No vibration before the first tap, and a calm card instead of a blank page if a screen ever fails.
+- **Splash:**
+  - Painted from the very first frame in a sky that matches the world's time of day.
+  - It lifts when the screen underneath is really there (about 1.6 s on a fast load, quicker for returning people).
+  - It never swallows taps, keeps the app behind it untabbable, and the fonts are preloaded.
+- **Onboarding:** smoother step changes, a camera that keeps the seed's face clear of the card and dollies in, a
+  sleeping seed that wakes, a hold-to-breathe hatch, a reveal that faces you with Mochi's first words, clearer copy,
+  higher-contrast buttons, focus and screen-reader announcements, and a reduced-motion version throughout.
+- **Companion art:**
+  - One gloss highlight, cleanly carved feet, and ink and proportions checked against the reference sheets.
+  - The Sprout's jelly crescent, moonlit at night.
+  - A softer evolution flash and rays that keep the hero visible, and clear Prism glass with a drawn diamond.
+  - The grey-frame glitch during the hatch is fixed.
+- **World art:** the lawn no longer renders half dark; a crisp path; a hand-built cottage, bench, mailbox and pines;
+  realms that keep the hero readable; inked visitors; a real frosty winter with an icy pond; dawn and dusk that look
+  different. Fewer draw calls than before (phone peak 146 → about 126).
+- **Sticker art:** wardrobe, places, achievements, 50 postcard stamps and 6 illustrated postcard scenes replace
+  platform emoji in Garden, postcards, the Memory Book and the keepsake shelf.
+
 ## Unreleased — Roadmap batch 2: trips, a living island, bond and memories (2026-11-29)
 - **Little expeditions:** when the Sunbeam fills, Mallow packs a little bag. The next time you open the app (4+ hours
   later or on a new day) it's home with a 3-panel trip story, the day's postcard and, every third trip, a keepsake for

@@ -151,3 +151,14 @@ export function prettyDate(date: Date, timeZone: string): string {
     return date.toDateString();
   }
 }
+
+/** "Monday, Nov 30" for a day key. The key is already the person's local (logical) day, so format it as-is. */
+export function prettyDayKey(key: DateKey): string {
+  const d = new Date(`${key}T12:00:00Z`);
+  if (!Number.isFinite(d.getTime())) return key;
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' }).format(d);
+  } catch {
+    return key;
+  }
+}

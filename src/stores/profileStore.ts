@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type GoalId = 'routines' | 'organized' | 'focus' | 'selfcare' | 'easier';
 
@@ -85,3 +86,6 @@ export const useProfile = create<ProfileState>()(
     { name: 'tc.profile.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useProfile);

@@ -173,9 +173,11 @@ export function HomeScreen() {
         />
       </motion.section>
       {!hide && <CoachMarks />}
-      {!hide && <WelcomeBack />}
-      {!hide && <ExpeditionCard />}
-      {!hide && <WeekCard />}
+      {/* One-time moments stay mounted through an evolution (each hides itself during a cinematic), so a
+          welcome back or a week card that was waiting is still there when the reveal ends. */}
+      <WelcomeBack />
+      <ExpeditionCard />
+      <WeekCard />
     </main>
   );
 }

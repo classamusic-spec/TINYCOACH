@@ -1,4 +1,5 @@
 import { completeHabit, undoHabit } from '@/game/services/habitService';
+import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { haptic, toast } from '@/design-system';
 import { useHabits, type Habit } from '@/stores/habitStore';
@@ -13,6 +14,8 @@ export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?
     }
     return;
   }
+  // The toast's Undo must undo this day's step even if it's pressed just after the day rolls over.
+  const day = todayKey();
   const res = completeHabit(habit.id, { lowEnergy: !!opts.lowEnergy });
   if (res.status !== 'completed') return;
   sound.play('habit_complete');
@@ -25,7 +28,7 @@ export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?
     icon: habit.emoji,
     actionLabel: 'Undo',
     onAction: () => {
-      if (undoHabit(habit.id)) sound.play('habit_undo');
+      if (undoHabit(habit.id, { day })) sound.play('habit_undo');
     },
   });
 }

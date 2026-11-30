@@ -11,6 +11,7 @@
  * Every panel is ≤ PANEL_MAX_CHARS characters, written in the companion's own voice; `{name}` is its name.
  * Copy rules (tests/unit/expeditions.test.ts): warm, never guilt, loss, streaks or urgency.
  */
+import type { PostcardStamp } from './postcards';
 
 export type WorldId =
   | 'env-meadow'
@@ -57,6 +58,9 @@ export interface Keepsake {
   id: string;
   /** The world it comes from first; `null` = it can turn up on any trip. */
   world: WorldId | null;
+  /** Drawn art: a stamp motif key (src/design-system/stickers: STAMP_STICKERS). */
+  sticker: PostcardStamp;
+  /** Platform emoji, kept for the shelf and as a fallback. */
   emoji: string;
   name: string;
   note: string;
@@ -374,24 +378,24 @@ export const DREAM_STORIES: readonly ExpeditionStory[] = build('dream', null, [
 /* -------------------------------------------------------------- keepsakes */
 
 export const KEEPSAKES: readonly Keepsake[] = [
-  { id: 'ks-clover-button', world: 'env-meadow', emoji: '🍀', name: 'Clover button', note: 'A button that grew in the grass. Somehow.' },
-  { id: 'ks-dandelion-wish', world: 'env-meadow', emoji: '🌼', name: 'Dandelion wish', note: 'One fluffy seed, saved for a rainy day.' },
-  { id: 'ks-firefly-lantern', world: 'env-moonlight', emoji: '🏮', name: 'Firefly lantern', note: 'It glows a little brighter when you smile.' },
-  { id: 'ks-glow-mushroom', world: 'env-moonlight', emoji: '🍄', name: 'Glow mushroom', note: 'A tiny night-light that hums.' },
-  { id: 'ks-raindrop-jar', world: 'env-greenhouse', emoji: '💧', name: 'Raindrop in a jar', note: 'It goes plink when you tilt it.' },
-  { id: 'ks-snail-stamp', world: 'env-greenhouse', emoji: '🐌', name: 'Snail stamp', note: 'From the slowest post office anywhere.' },
-  { id: 'ks-lucky-acorn', world: 'env-woodland', emoji: '🌰', name: 'Lucky acorn', note: 'The squirrel’s second-best acorn. An honor.' },
-  { id: 'ks-fox-map', world: 'env-woodland', emoji: '🦊', name: 'Fox map', note: 'It shows the long, pretty way to everywhere.' },
-  { id: 'ks-honey-bead', world: 'env-blossom', emoji: '🍯', name: 'Honey bead', note: 'One golden drop, sealed up to keep.' },
-  { id: 'ks-pressed-petal', world: 'env-blossom', emoji: '🌸', name: 'Pressed petal', note: 'Flattened in a book. Still smells sweet.' },
-  { id: 'ks-pocket-crystal', world: 'env-starbloom', emoji: '🔮', name: 'Pocket crystal', note: 'It hums one note. A happy one.' },
-  { id: 'ks-comet-sparkle', world: 'env-starbloom', emoji: '☄️', name: 'Comet sparkle', note: 'A pinch of shooting star in a thimble.' },
-  { id: 'ks-rainbow-ribbon', world: 'env-prism', emoji: '🎀', name: 'Rainbow ribbon', note: 'Tied in a bow. Every color stayed.' },
-  { id: 'ks-prism-pebble', world: 'env-prism', emoji: '💎', name: 'Prism pebble', note: 'It tosses little rainbows on the wall.' },
-  { id: 'ks-tiny-compass', world: null, emoji: '🧭', name: 'Tiny compass', note: 'It always points toward home.' },
-  { id: 'ks-bag-patch', world: null, emoji: '🎒', name: 'Bag patch', note: 'Sewn onto the little bag. Very official.' },
-  { id: 'ks-pocket-kite', world: null, emoji: '🪁', name: 'Pocket kite', note: 'It folds up small and flies on a whisper.' },
-  { id: 'ks-little-bell', world: null, emoji: '🔔', name: 'Little bell', note: 'It rings when something nice happens.' },
+  { id: 'ks-clover-button', world: 'env-meadow', sticker: 'clover', emoji: '🍀', name: 'Clover button', note: 'A button that grew in the grass. Somehow.' },
+  { id: 'ks-dandelion-wish', world: 'env-meadow', sticker: 'dandelion', emoji: '🌼', name: 'Dandelion wish', note: 'One fluffy seed, saved for a rainy day.' },
+  { id: 'ks-firefly-lantern', world: 'env-moonlight', sticker: 'firefly', emoji: '🏮', name: 'Firefly lantern', note: 'It glows a little brighter when you smile.' },
+  { id: 'ks-glow-mushroom', world: 'env-moonlight', sticker: 'mushroom', emoji: '🍄', name: 'Glow mushroom', note: 'A tiny night-light that hums.' },
+  { id: 'ks-raindrop-jar', world: 'env-greenhouse', sticker: 'dew', emoji: '💧', name: 'Raindrop in a jar', note: 'It goes plink when you tilt it.' },
+  { id: 'ks-snail-stamp', world: 'env-greenhouse', sticker: 'snail', emoji: '🐌', name: 'Snail stamp', note: 'From the slowest post office anywhere.' },
+  { id: 'ks-lucky-acorn', world: 'env-woodland', sticker: 'acorn', emoji: '🌰', name: 'Lucky acorn', note: 'The squirrel’s second-best acorn. An honor.' },
+  { id: 'ks-fox-map', world: 'env-woodland', sticker: 'map', emoji: '🦊', name: 'Fox map', note: 'It shows the long, pretty way to everywhere.' },
+  { id: 'ks-honey-bead', world: 'env-blossom', sticker: 'honey', emoji: '🍯', name: 'Honey bead', note: 'One golden drop, sealed up to keep.' },
+  { id: 'ks-pressed-petal', world: 'env-blossom', sticker: 'petal', emoji: '🌸', name: 'Pressed petal', note: 'Flattened in a book. Still smells sweet.' },
+  { id: 'ks-pocket-crystal', world: 'env-starbloom', sticker: 'gem-violet', emoji: '🔮', name: 'Pocket crystal', note: 'It hums one note. A happy one.' },
+  { id: 'ks-comet-sparkle', world: 'env-starbloom', sticker: 'shooting-star', emoji: '☄️', name: 'Comet sparkle', note: 'A pinch of shooting star in a thimble.' },
+  { id: 'ks-rainbow-ribbon', world: 'env-prism', sticker: 'rainbow', emoji: '🎀', name: 'Rainbow ribbon', note: 'Tied in a bow. Every color stayed.' },
+  { id: 'ks-prism-pebble', world: 'env-prism', sticker: 'gem-pale', emoji: '💎', name: 'Prism pebble', note: 'It tosses little rainbows on the wall.' },
+  { id: 'ks-tiny-compass', world: null, sticker: 'compass', emoji: '🧭', name: 'Tiny compass', note: 'It always points toward home.' },
+  { id: 'ks-bag-patch', world: null, sticker: 'star', emoji: '🎒', name: 'Bag patch', note: 'Sewn onto the little bag. Very official.' },
+  { id: 'ks-pocket-kite', world: null, sticker: 'kite', emoji: '🪁', name: 'Pocket kite', note: 'It folds up small and flies on a whisper.' },
+  { id: 'ks-little-bell', world: null, sticker: 'bell', emoji: '🔔', name: 'Little bell', note: 'It rings when something nice happens.' },
 ];
 
 /* ---------------------------------------------------------------- lookups */

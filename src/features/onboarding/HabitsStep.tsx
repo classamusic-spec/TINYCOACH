@@ -1,6 +1,7 @@
 /**
  * First habits: up to three picks from suggestions tailored to the goals,
- * plus an optional habit written in your own words.
+ * plus an optional habit written in your own words. Each pick says when it
+ * fits and roughly how long it takes ("Morning · 1 min").
  */
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -8,12 +9,10 @@ import clsx from 'clsx';
 import { Check, Plus } from 'lucide-react';
 import { Button, TextField } from '@/design-system';
 import { CATEGORY_META, HABIT_TEMPLATES } from '@/features/habits/catalog';
-import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
-import { HABIT_XP } from '@/game/rules/economy';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
-import { MAX_FIRST_HABITS } from './habitPicks';
-import { Card, Kicker, StepTitle } from './parts';
+import { MAX_FIRST_HABITS, habitPickMeta } from './habitPicks';
+import { Kicker, StepTitle } from './parts';
 
 export function HabitsStep({
   options,
@@ -53,11 +52,11 @@ export function HabitsStep({
   };
 
   return (
-    <Card>
+    <>
       <Kicker>Your first tiny habits</Kicker>
-      <StepTitle>Pick your first habits</StepTitle>
+      <StepTitle>Pick 1–3 tiny habits</StepTitle>
       <p className={clsx('mt-1 text-sm transition-colors', limitHint ? 'font-bold text-[#a0661a] dark:text-[#ffd27a]' : 'text-ink-soft')} aria-live="polite">
-        {limitHint ? 'Three is plenty for now — tiny is mighty.' : 'Up to three, matched to your goals.'}
+        {limitHint ? 'Three is plenty to start. Tiny is mighty.' : 'Start small. You can add more anytime.'}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {options.map((id) => {
@@ -84,9 +83,7 @@ export function HabitsStep({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 block text-[0.82rem] leading-tight font-bold text-ink">{t.title}</span>
-                <span className="mt-0.5 block text-[0.68rem] font-extrabold text-ink-faint" title={TIME_OF_DAY_LABEL[t.timeOfDay]}>
-                  +{HABIT_XP[t.size]} XP
-                </span>
+                <span className="mt-0.5 block text-[0.7rem] font-bold text-ink-faint">{habitPickMeta(t)}</span>
               </span>
               <AnimatePresence>
                 {on && (
@@ -114,6 +111,7 @@ export function HabitsStep({
           value={custom}
           maxLength={80}
           autoFocus
+          enterKeyHint="done"
           onChange={(e) => {
             const v = e.target.value;
             if (!custom.trim() && v.trim() && picked.length >= MAX_FIRST_HABITS) {
@@ -135,6 +133,6 @@ export function HabitsStep({
       <Button block size="lg" className="mt-3" disabled={count === 0} onClick={onPlant}>
         {count === 0 ? 'Pick at least one' : `Plant ${count} habit${count === 1 ? '' : 's'}`}
       </Button>
-    </Card>
+    </>
   );
 }

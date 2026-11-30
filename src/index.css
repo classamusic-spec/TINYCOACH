@@ -63,7 +63,7 @@
   --tc-surface-3: #efe5d1;
   --tc-ink: #26352d;
   --tc-ink-soft: #55665b;
-  --tc-ink-faint: #7f8e84;
+  --tc-ink-faint: #5f6e64; /* 5.3:1 on surface, 4.7:1 on surface-2 (was #7f8e84: 3.4 / 3.0) */
   --tc-line: rgba(38, 53, 45, 0.1);
   --tc-primary: #4c9a5e;
   --tc-primary-strong: #2f7a4a;

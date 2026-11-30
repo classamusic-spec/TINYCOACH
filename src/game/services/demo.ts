@@ -52,7 +52,11 @@ export function seedDemo(): void {
   useProgress.setState((s) => ({
     stage: 2,
     pendingEvolution: null,
-    evolutionHistory: [...s.evolutionHistory, { stage: 2, at: new Date(Date.now() - 4 * 86_400_000).toISOString(), xp: s.xpTotal }],
+    // The demo companion hatched six days ago (its first history entry), so it never says "our very first day".
+    evolutionHistory: [
+      ...s.evolutionHistory.map((e, i) => (i === 0 ? { ...e, at: new Date(Date.now() - 6 * 86_400_000).toISOString() } : e)),
+      { stage: 2, at: new Date(Date.now() - 4 * 86_400_000).toISOString(), xp: s.xpTotal },
+    ],
   }));
   useProfile.getState().set({ demo: true, petName: useProfile.getState().petName || 'Mallow' });
 }

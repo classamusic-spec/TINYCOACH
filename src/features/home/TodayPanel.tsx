@@ -10,10 +10,9 @@ import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
 import { Button } from '@/design-system';
 import { useProgress } from '@/stores/progressStore';
 import { useHabits, TIME_OF_DAY_LABEL } from '@/stores/habitStore';
-import { greetingForHour, prettyDate } from '@/utils/time';
+import { greetingForHour, prettyDayKey } from '@/utils/time';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
-import { useSettings } from '@/stores/settingsStore';
 import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { HabitRow, useCompleteHabit } from './HabitRow';
 import { BigCheck, RewardChips, SunbeamTrail } from './TodayBits';
@@ -29,7 +28,6 @@ export function TodayPanel() {
   const today = useToday();
   const sunbeam = useProgress((s) => s.sunbeam[today.day]);
   const stage = useProgress((s) => s.stage);
-  const timeZone = useSettings((s) => s.timeZone);
   const toggleRestDay = useHabits((s) => s.toggleRestDay);
   const complete = useCompleteHabit();
   const name = useProfile((s) => s.displayName);
@@ -58,7 +56,7 @@ export function TodayPanel() {
           )}
           <h2 className="mt-0.5 flex items-baseline gap-2 leading-none">
             <span className="text-[1.65rem] font-semibold text-ink">Today</span>
-            <span className="truncate text-sm font-bold text-ink-faint">{prettyDate(new Date(), timeZone)}</span>
+            <span className="truncate text-sm font-bold text-ink-faint">{prettyDayKey(today.day)}</span>
           </h2>
         </div>
         <Link

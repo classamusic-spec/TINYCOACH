@@ -4,6 +4,8 @@
  * store state and gameEvents — no business rules live here.
  */
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { Sparkles } from 'lucide-react';
 import { useStage } from '@/game/scene/stageStore';
@@ -19,7 +21,8 @@ import { useHabits } from '@/stores/habitStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { tripStatusForSunbeam } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
-import { Button, DewdropIcon, haptic, toast, useToasts } from '@/design-system';
+import { Button, DewdropIcon, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
+import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt, preloadStickers } from '@/design-system/stickers/lazy';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
 import { PackingCard, reactIfAwake, useReduceMotion } from './ExpeditionCard';
@@ -29,6 +32,9 @@ function EvolutionOverlay() {
   const endCinematic = useStage((s) => s.endCinematic);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const completeEvolution = useProgress((s) => s.completeEvolution);
+  // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
+  const petScreen = useStage((s) => s.petScreen);
+  const reduce = useReduceMotion();
   if (!cinematic || cinematic.kind !== 'evolve') return null;
   const from = stageDef(cinematic.from);
   const to = stageDef(cinematic.to);
@@ -53,10 +59,13 @@ function EvolutionOverlay() {
         {cinematic.phase === 'swap' && (
           <motion.div
             key="flash"
-            className="absolute inset-0 bg-white"
-            initial={{ opacity: 0.85 }}
+            className="absolute inset-0"
+            style={{
+              background: `radial-gradient(circle 38vmax at ${(petScreen.x * 100).toFixed(1)}% ${(petScreen.y * 100).toFixed(1)}%, rgba(255,253,240,1) 0%, rgba(255,248,225,0.55) 45%, rgba(255,248,225,0) 100%)`,
+            }}
+            initial={{ opacity: reduce ? 0.2 : 0.7 }}
             animate={{ opacity: 0 }}
-            transition={{ duration: 0.9 }}
+            transition={{ duration: 0.6, ease: 'easeOut' }}
           />
         )}
         {reveal && (
@@ -185,9 +194,29 @@ function LevelBanner() {
  */
 function PostcardModal() {
   const [arrival, setArrival] = useState<{ card: Postcard; day: string; mode: 'packing' | 'postcard'; world: string } | null>(null);
-  // A card that arrives mid-evolution waits for the cinematic to finish.
+  // One card at a time: an arrival waits for any open dialog (the week card, a story, welcome back…) to close.
+  const [turn, setTurn] = useState(false);
+  useEffect(() => {
+    if (!arrival) {
+      setTurn(false);
+      return;
+    }
+    if (turn) return;
+    const check = () => {
+      if (modalLayerOpen()) return false;
+      setTurn(true);
+      return true;
+    };
+    if (check()) return;
+    const id = window.setInterval(() => check() && window.clearInterval(id), 200);
+    return () => window.clearInterval(id);
+  }, [arrival, turn]);
+  // A card that arrives mid-evolution waits for the cinematic to finish, and never shows in child mode.
   const cinematic = useStage((s) => s.cinematic);
-  const card = cinematic ? null : (arrival?.card ?? null);
+  const { pathname } = useLocation();
+  const childMode = pathname.startsWith('/little-sprouts');
+  const card = cinematic || !turn || childMode ? null : (arrival?.card ?? null);
+  useLayer(!!card, { onEscape: () => setArrival(null) });
   const day = arrival?.day ?? '';
   const packing = arrival?.mode === 'packing';
   const rawName = useProfile((s) => s.petName);
@@ -225,11 +254,10 @@ function PostcardModal() {
     // Chime when the card is actually on screen (not while it waits behind an evolution).
     sound.play('sunbeam_full');
     haptic('celebrate');
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setArrival(null);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   }, [card]);
-  return (
+  if (typeof document === 'undefined') return null;
+  // Portaled: while it's open the app behind it is inert (layers.ts), so the card itself must live outside #root.
+  return createPortal(
     <AnimatePresence>
       {card && (
         // Above the step's toasts (z-80) so nothing covers its button; below the parental gate (z-90).
@@ -263,16 +291,20 @@ function PostcardModal() {
               className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
               style={{ background: '#fffaf0' }}
             >
-              <div className="relative grid h-48 place-items-center overflow-hidden rounded-[1rem] [@media(max-height:700px)]:h-36" style={{ background: `linear-gradient(160deg, ${card.tint}, #fff)` }}>
-                <span className="text-8xl drop-shadow-[0_10px_10px_rgba(0,0,0,0.15)] [@media(max-height:700px)]:text-7xl" aria-hidden>
-                  {card.emoji}
-                </span>
+              <PostcardFront
+                set={card.set}
+                stamp={card.stamp}
+                tint={card.tint}
+                stampSize={96}
+                className="h-48 rounded-[1rem] [@media(max-height:700px)]:h-36"
+                stampClassName="[@media(max-height:700px)]:scale-75"
+              >
                 <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
                   Sunbeam post
                 </span>
                 {set && progress && (
                   <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.75rem] font-extrabold text-[#5d5040] shadow-[0_2px_8px_-3px_rgba(60,40,10,0.35)]">
-                    <span aria-hidden>{set.emoji}</span>
+                    <StampArt stamp={set.stamp} size={20} className="-my-1 shrink-0" />
                     <span aria-hidden>
                       {set.label} · {progress.owned}/{progress.total}
                     </span>
@@ -281,7 +313,7 @@ function PostcardModal() {
                     </span>
                   </span>
                 )}
-              </div>
+              </PostcardFront>
               <div className="px-2 pt-3 pb-1 text-[#3b3226]">
                 <p className="text-xs font-extrabold tracking-widest text-[#b0946a] uppercase">Today’s Sunbeam is full!</p>
                 <h2 id="pc-title" className="mt-1 font-display text-2xl font-semibold">
@@ -308,11 +340,17 @@ function PostcardModal() {
           </div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
 
 export function CelebrationLayer() {
+  // Postcard art lives in its own chunk; fetch it quietly once the first screen has settled.
+  useEffect(() => {
+    const t = window.setTimeout(preloadStickers, 4000);
+    return () => window.clearTimeout(t);
+  }, []);
   const pending = useProgress((s) => s.pendingEvolution);
   const hatched = useProgress((s) => s.hatched);
   const stage = useProgress((s) => s.stage);
@@ -320,17 +358,21 @@ export function CelebrationLayer() {
   const cinematic = useStage((s) => s.cinematic);
   const startCinematic = useStage((s) => s.startCinematic);
 
-  // Evolutions play on Home, a moment after the XP orbs land.
+  // Evolutions play on Home, a moment after the XP orbs land, and never over an open dialog (welcome back,
+  // the week card, a sheet…): they wait for it to close.
   useEffect(() => {
     if (pending === null || !hatched || cinematic || view !== 'home') return;
-    const t = window.setTimeout(() => {
+    const startAt = Date.now() + 1700;
+    const id = window.setInterval(() => {
+      if (Date.now() < startAt || modalLayerOpen()) return;
+      window.clearInterval(id);
       sound.play('evolution_charge', { force: true });
       haptic('medium');
       // The step that triggered this is now part of the story: no Undo offers mid-evolution.
       useToasts.getState().clear();
       startCinematic('evolve', stage, pending);
-    }, 1700);
-    return () => window.clearTimeout(t);
+    }, 150);
+    return () => window.clearInterval(id);
   }, [pending, hatched, cinematic, view, stage, startCinematic]);
 
   return (

@@ -7,8 +7,13 @@
  */
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export const EXPEDITIONS_STORE_KEY = 'tc.expeditions.v1';
+
+/** The postcard riding in a packed (or away) trip, revealed when the trip is home; null otherwise. */
+export const ridingPostcardId = (d: { current: { kind: string; postcardId: string | null } | null }): string | null =>
+  d.current?.kind === 'trip' ? d.current.postcardId : null;
 
 /** Most told stories kept readable on the shelf (about three years of daily trips). */
 export const HISTORY_LIMIT = 1000;
@@ -37,6 +42,8 @@ export interface Expedition {
   returnedAt: number | null;
   /** When its story was told (seen or closed). */
   toldAt: number | null;
+  /** Dreams: the first day it may come home, in the morning (the day after an evening tuck-in). */
+  wakeDay?: string | null;
 }
 
 export interface KeepsakeFind {
@@ -121,6 +128,7 @@ function toExpedition(v: unknown): Expedition | null {
     departedDay: optStr(v.departedDay),
     returnedAt: optNum(v.returnedAt),
     toldAt: optNum(v.toldAt),
+    ...(v.kind === 'dream' ? { wakeDay: optStr(v.wakeDay) } : {}),
   };
 }
 
@@ -174,3 +182,6 @@ export const useExpeditions = create<ExpeditionState>()(
     },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useExpeditions);

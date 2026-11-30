@@ -11,21 +11,28 @@ import { usePet } from '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
 import { useHabits } from '@/stores/habitStore';
 import { STAGES } from '@/game/rules/evolution';
-import { POSTCARD_SETS, postcardById, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { POSTCARD_SETS, postcardById, postcardSet, setProgress, withoutRiding, type Postcard } from '@/game/rules/postcards';
 import { Button, Dialog, DewdropIcon, Segmented, haptic, toast } from '@/design-system';
+import { ACHIEVEMENT_STICKERS, ITEM_STICKERS, PostageStamp, PostcardFront, StampArt, type AchievementSticker } from '@/design-system/stickers';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { DewPill } from '@/features/home/HomeHud';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { CATALOG, onShelf, restingLabel, type CatalogItem } from './catalog';
 import { useSeason } from '@/game/world/seasons';
-import { useExpeditions } from '@/stores/expeditionStore';
+import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import { BondCard } from '@/features/memories/BondCard';
 import { MemoriesLink } from '@/features/memories/MemoriesLink';
 import { KeepsakeShelf } from './KeepsakeShelf';
 import { VisitorBook } from './VisitorBook';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
+
+/** A catalog item's drawn sticker (hats and places); decorative, the item's name carries the meaning. */
+function ItemArt({ item, size, className }: { item: CatalogItem; size: number; className?: string }) {
+  const Art = ITEM_STICKERS[item.sticker];
+  return <Art size={size} className={className} />;
+}
 
 function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogItem; owned: boolean; equipped: boolean; locked: boolean; onPress: () => void }) {
   // Seasonal items rest out of season (owned ones stay wearable): a gentle label, no price, no countdown.
@@ -34,7 +41,7 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
   return (
     <button
       type="button"
-      onClick={resting ? () => toast({ icon: '❄️', title: resting, body: 'Winter things are resting for now. They come back every year.' }) : onPress}
+      onClick={resting ? () => toast({ icon: <ItemArt item={item} size={34} />, title: resting, body: 'Winter things are resting for now. They come back every year.' }) : onPress}
       aria-pressed={equipped}
       className={clsx(
         'relative flex min-h-36 flex-col items-center justify-between gap-1 rounded-[1.4rem] p-3 text-center ring-2 transition active:scale-[0.97]',
@@ -42,9 +49,7 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
         (locked || resting) && 'opacity-60',
       )}
     >
-      <span className="mt-1 text-4xl" aria-hidden>
-        {item.emoji}
-      </span>
+      <ItemArt item={item} size={56} className="mt-0.5 shrink-0" />
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
       {resting ? (
         <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">
@@ -114,7 +119,7 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
             <div key={s.id} role="group" aria-labelledby={`album-${s.id}`}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 id={`album-${s.id}`} className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
-                  <span aria-hidden>{s.emoji}</span> {s.label}
+                  <StampArt stamp={s.stamp} size={26} className="-my-1 shrink-0" /> {s.label}
                 </h3>
                 {unlocked && (
                   <span className="text-sm font-bold text-ink-soft tabular-nums">
@@ -129,7 +134,7 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
               </div>
               {unlocked ? (
                 <ul className="grid grid-cols-4 gap-2">
-                  {s.cardIds.map((id) => {
+                  {s.cardIds.map((id, k) => {
                     const c = postcardById(id)!;
                     return (
                       <li key={id} className="list-none">
@@ -145,15 +150,15 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
                             className="flex aspect-[4/5] w-full flex-col items-center justify-center gap-1 rounded-2xl p-1.5 text-center shadow-[0_6px_14px_-10px_rgba(60,40,10,0.6)] ring-1 ring-black/5 transition active:scale-95"
                             style={{ background: c.tint }}
                           >
-                            <span className="text-[1.85rem] leading-none" aria-hidden>
-                              {c.emoji}
-                            </span>
+                            <PostageStamp size={44} tint={c.tint} rotate={k % 2 ? 3 : -3}>
+                              <StampArt stamp={c.stamp} size={32} />
+                            </PostageStamp>
                             <span className="line-clamp-2 text-[0.68rem] leading-tight font-bold text-[#3b3226]">{c.title}</span>
                           </button>
                         ) : (
                           <div className="relative grid aspect-[4/5] place-items-center rounded-2xl border-2 border-dashed border-line bg-surface-2/70">
-                            <span className="text-[1.85rem] leading-none opacity-[0.13] brightness-0 grayscale dark:opacity-[0.16] dark:invert" aria-hidden>
-                              {c.emoji}
+                            <span className="grid opacity-[0.13] brightness-0 grayscale dark:opacity-[0.16] dark:invert" aria-hidden>
+                              <StampArt stamp={c.stamp} size={36} />
                             </span>
                             <span className="absolute font-display text-xl font-semibold text-ink-faint" aria-hidden>
                               ?
@@ -192,19 +197,19 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
       >
         {viewing && (
           <>
-            <div className="relative mt-1 grid h-40 place-items-center overflow-hidden rounded-2xl" style={{ background: `linear-gradient(160deg, ${viewing.tint}, #fff)` }}>
-              <span className="text-7xl drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" aria-hidden>
-                {viewing.emoji}
-              </span>
+            <PostcardFront set={viewing.set} stamp={viewing.stamp} tint={viewing.tint} stampSize={80} className="mt-1 h-40 rounded-2xl">
               <span className="absolute top-2.5 right-2.5 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-1.5 py-0.5 text-[0.6rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
                 Sunbeam post
               </span>
-            </div>
+            </PostcardFront>
             <p className="mt-3 font-semibold text-ink">{viewing.text}</p>
             {viewingSet && (
-              <p className="mt-2 text-sm font-bold text-ink-soft">
-                <span aria-hidden>{viewingSet.emoji}</span> {viewingSet.label}
-                {arrived && ` · arrived ${arrived}`}
+              <p className="mt-2 flex items-center gap-1.5 text-sm font-bold text-ink-soft">
+                <StampArt stamp={viewingSet.stamp} size={24} className="-my-1 shrink-0" />
+                <span>
+                  {viewingSet.label}
+                  {arrived && ` · arrived ${arrived}`}
+                </span>
               </p>
             )}
           </>
@@ -227,13 +232,8 @@ export default function GardenScreen() {
   const spendDew = useProgress((s) => s.spendDew);
   const postcards = useProgress((s) => s.postcards);
   // A postcard riding in a packed trip is revealed by the return card, so the album waits for it (D-051).
-  // Only that newest copy is held back: a card already found in an earlier round stays in the album.
-  const tripCard = useExpeditions((s) => (s.current?.kind === 'trip' ? s.current.postcardId : null));
-  const albumCards = useMemo(() => {
-    if (!tripCard) return postcards;
-    const i = postcards.map((p) => p.id).lastIndexOf(tripCard);
-    return i < 0 ? postcards : postcards.filter((_, k) => k !== i);
-  }, [postcards, tripCard]);
+  const riding = useExpeditions(ridingPostcardId);
+  const albumCards = useMemo(() => withoutRiding(postcards, riding), [postcards, riding]);
   const evolutionHistory = useProgress((s) => s.evolutionHistory);
   const level = useProgress((s) => s.claimedLevel);
   const completions = useHabits((s) => Object.keys(s.completions).length);
@@ -252,7 +252,7 @@ export default function GardenScreen() {
     const owned = pet.owned.includes(item.id) || item.price === 0;
     if (item.minStage && stage < item.minStage) {
       sound.play('ui_error_gentle');
-      toast({ icon: '🌱', title: `Unlocks at ${STAGES[item.minStage]?.name}`, body: 'Keep growing together — no rush.' });
+      toast({ icon: <ItemArt item={item} size={34} />, title: `Unlocks at ${STAGES[item.minStage]?.name}`, body: 'Keep growing together — no rush.' });
       return;
     }
     if (!owned) {
@@ -279,7 +279,7 @@ export default function GardenScreen() {
     }
     if (!spendDew(item.price, `purchase:${item.id}`)) {
       sound.play('ui_error_gentle');
-      toast({ icon: '💧', title: 'Not enough Dewdrops yet', body: 'Tiny steps and Sunbeams earn more.' });
+      toast({ icon: <DewdropIcon size={24} />, title: 'Not enough Dewdrops yet', body: 'Tiny steps and Sunbeams earn more.' });
       setConfirm(null);
       return;
     }
@@ -289,23 +289,23 @@ export default function GardenScreen() {
     sound.play('garden_unlock');
     haptic('celebrate');
     trigger('celebrate');
-    toast({ icon: item.emoji, title: `${item.name} unlocked!` });
+    toast({ icon: <ItemArt item={item} size={34} />, title: `${item.name} unlocked!` });
     setConfirm(null);
   };
 
-  const achievements = useMemo(
+  const achievements = useMemo<{ id: string; sticker: AchievementSticker; title: string; body: string; done: boolean }[]>(
     () => [
-      { id: 'hatch', emoji: '🥚', title: 'Hello, world', body: 'Hatched your companion', done: evolutionHistory.length > 0 },
-      { id: 'first', emoji: '🌱', title: 'First tiny step', body: 'Completed a habit', done: completions >= 1 },
-      { id: 'ten', emoji: '🌿', title: 'Ten tiny steps', body: '10 completions', done: completions >= 10 },
-      { id: 'fifty', emoji: '🌳', title: 'Fifty tiny steps', body: '50 completions', done: completions >= 50 },
-      { id: 'budling', emoji: '🌱', title: 'Budding', body: 'Reached Budling', done: stage >= 2 },
-      { id: 'blossom', emoji: '🌼', title: 'In bloom', body: 'Reached Blossom', done: stage >= 3 },
-      { id: 'star', emoji: '✨', title: 'Stargazer', body: 'Reached Starbloom', done: stage >= 4 },
-      { id: 'prism', emoji: '💎', title: 'Guardian', body: 'Reached Prism Guardian', done: stage >= 5 },
-      { id: 'post', emoji: '💌', title: 'Pen pal', body: 'Received a Sunbeam postcard', done: postcards.length > 0 },
-      { id: 'care', emoji: '💚', title: 'Gentle caretaker', body: '10 care moments', done: pet.careCount >= 10 },
-      { id: 'lvl5', emoji: '⭐', title: 'Level 5', body: 'Grew to level 5', done: level >= 5 },
+      { id: 'hatch', sticker: 'egg-sprout', title: 'Hello, world', body: 'Hatched your companion', done: evolutionHistory.length > 0 },
+      { id: 'first', sticker: 'sprout-soil', title: 'First tiny step', body: 'Completed a habit', done: completions >= 1 },
+      { id: 'ten', sticker: 'leafy-sprig', title: 'Ten tiny steps', body: '10 completions', done: completions >= 10 },
+      { id: 'fifty', sticker: 'round-tree', title: 'Fifty tiny steps', body: '50 completions', done: completions >= 50 },
+      { id: 'budling', sticker: 'budling-bud', title: 'Budding', body: 'Reached Budling', done: stage >= 2 },
+      { id: 'blossom', sticker: 'blossom-daisy', title: 'In bloom', body: 'Reached Blossom', done: stage >= 3 },
+      { id: 'star', sticker: 'starbloom-crystals', title: 'Stargazer', body: 'Reached Starbloom', done: stage >= 4 },
+      { id: 'prism', sticker: 'prism-gem', title: 'Guardian', body: 'Reached Prism Guardian', done: stage >= 5 },
+      { id: 'post', sticker: 'envelope-heart', title: 'Pen pal', body: 'Received a Sunbeam postcard', done: postcards.length > 0 },
+      { id: 'care', sticker: 'watering-can', title: 'Gentle caretaker', body: '10 care moments', done: pet.careCount >= 10 },
+      { id: 'lvl5', sticker: 'rosette-5', title: 'Level 5', body: 'Grew to level 5', done: level >= 5 },
     ],
     [evolutionHistory.length, completions, stage, postcards.length, pet.careCount, level],
   );
@@ -430,18 +430,21 @@ export default function GardenScreen() {
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>
                 <ul className="grid grid-cols-2 gap-2">
-                  {achievements.map((a) => (
-                    <li key={a.id} className={clsx('flex items-center gap-2.5 rounded-2xl p-3 ring-1 ring-line', a.done ? 'bg-surface' : 'bg-surface-2 opacity-60')}>
-                      <span className={clsx('text-2xl', !a.done && 'grayscale')} aria-hidden>
-                        {a.emoji}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm leading-snug font-extrabold text-ink">{a.title}</span>
-                        <span className="line-clamp-2 block text-xs leading-snug text-ink-soft">{a.body}</span>
-                      </span>
-                      <span className="sr-only">{a.done ? 'unlocked' : 'locked'}</span>
-                    </li>
-                  ))}
+                  {achievements.map((a) => {
+                    const Art = ACHIEVEMENT_STICKERS[a.sticker];
+                    return (
+                      <li key={a.id} className={clsx('flex items-center gap-2.5 rounded-2xl p-3 ring-1 ring-line', a.done ? 'bg-surface' : 'bg-surface-2 opacity-60')}>
+                        <span className={clsx('grid shrink-0', !a.done && 'grayscale')}>
+                          <Art size={40} />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm leading-snug font-extrabold text-ink">{a.title}</span>
+                          <span className="line-clamp-2 block text-xs leading-snug text-ink-soft">{a.body}</span>
+                        </span>
+                        <span className="sr-only">{a.done ? 'unlocked' : 'locked'}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             </div>
@@ -452,7 +455,7 @@ export default function GardenScreen() {
       <Dialog
         open={!!confirm}
         onClose={() => setConfirm(null)}
-        title={confirm ? `${confirm.emoji} ${confirm.name}` : ''}
+        title={confirm?.name ?? ''}
         actions={
           confirm && (
             <>
@@ -466,6 +469,7 @@ export default function GardenScreen() {
           )
         }
       >
+        {confirm && <ItemArt item={confirm} size={88} className="mx-auto mb-2 block" />}
         <p>{confirm?.description}</p>
         <p className="mt-2 text-sm">You have {dew} Dewdrops. Earned from tiny steps — never bought with money.</p>
       </Dialog>

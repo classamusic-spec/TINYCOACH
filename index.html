@@ -10,16 +10,41 @@
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Tiny Coach</title>
+    <style>
+      /* Boot sky: the splash's first frame, painted before any script loads (SplashScreen.tsx takes over). */
+      #tc-boot { position: fixed; inset: 0; z-index: 100; pointer-events: none; background: var(--tc-boot-sky, linear-gradient(180deg, #b9e2fb 0%, #dff2fb 34%, #fff1da 68%, #e4f4cc 100%)); }
+      #tc-boot::after { content: ''; position: absolute; top: 18%; left: 50%; width: min(120vw, 720px); height: min(120vw, 720px); transform: translateX(-50%); border-radius: 50%; background: var(--tc-boot-glow, radial-gradient(circle, rgba(255, 236, 170, 0.85) 0%, rgba(255, 236, 170, 0) 60%)); }
+      html.tc-no-boot #tc-boot { display: none; }
+    </style>
     <script>
-      // Apply the saved theme before first paint (no flash of the wrong theme behind the splash).
+      // Before first paint: the saved theme (no flash of the wrong theme), and the splash's sky for this hour
+      // (same rule as SplashScreen.skyForHour), so the very first frame is the splash, not a plain page.
       try {
-        var tcs = (JSON.parse(localStorage.getItem('tc.settings.v1') || '{}').state || {}).theme || 'system';
+        var tcst = JSON.parse(localStorage.getItem('tc.settings.v1') || '{}').state || {};
+        var tcs = tcst.theme || 'system';
         var tcd = tcs === 'dark' || (tcs === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = tcd ? 'dark' : 'light';
+        if (sessionStorage.getItem('tc.splash.seen')) document.documentElement.classList.add('tc-no-boot');
+        var tch = new Date().getHours();
+        try {
+          if (tcst.timeZone) tch = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tcst.timeZone }).format(new Date())) % 24;
+        } catch (e) {}
+        var tcp = tch >= 5 && tch < 8 ? 'dawn' : tch >= 8 && tch < 17 ? 'day' : tch >= 17 && tch < 21 ? 'dusk' : 'night';
+        var tcsky = {
+          dawn: ['linear-gradient(180deg,#f3c6b6 0%,#fde1cd 36%,#fff1da 68%,#e8f3cb 100%)', 'radial-gradient(circle, rgba(255,214,170,0.8) 0%, rgba(255,214,170,0) 60%)'],
+          day: ['linear-gradient(180deg,#b9e2fb 0%,#dff2fb 34%,#fff1da 68%,#e4f4cc 100%)', 'radial-gradient(circle, rgba(255,236,170,0.85) 0%, rgba(255,236,170,0) 60%)'],
+          dusk: ['linear-gradient(180deg,#8f9fe3 0%,#e5a9b9 40%,#ffd3a3 72%,#f2e3b9 100%)', 'radial-gradient(circle, rgba(255,200,160,0.7) 0%, rgba(255,200,160,0) 60%)'],
+          night: ['linear-gradient(180deg,#121735 0%,#2a2458 48%,#4a3768 78%,#3a2f5c 100%)', 'radial-gradient(circle, rgba(196,180,255,0.35) 0%, rgba(196,180,255,0) 60%)'],
+        }[tcp];
+        var tcr = document.documentElement;
+        tcr.dataset.daypart = tcp;
+        tcr.style.setProperty('--tc-boot-sky', tcsky[0]);
+        tcr.style.setProperty('--tc-boot-glow', tcsky[1]);
       } catch (e) {}
     </script>
   </head>
   <body>
+    <div id="tc-boot" aria-hidden="true"></div>
     <div id="root"></div>
     <noscript>Tiny Coach needs JavaScript to grow your garden.</noscript>
     <script type="module" src="/src/main.tsx"></script>

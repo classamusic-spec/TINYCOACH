@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Moon } from 'lucide-react';
-import { haptic, toast } from '@/design-system';
+import { haptic, toast, useLayer } from '@/design-system';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { useMemories } from '@/stores/memoryStore';
@@ -25,12 +25,8 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
     if (open) useMemories.getState().markNoteOffered(todayKey());
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const fn = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [open, onClose]);
+  // A small card, not a modal: the app stays usable, but Escape reaches it only when it's the topmost layer.
+  useLayer(open, { onEscape: onClose, modal: false });
 
   const keep = (text: string) => {
     const note = useMemories.getState().addNote(todayKey(), text);

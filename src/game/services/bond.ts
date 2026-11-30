@@ -34,8 +34,8 @@ import { toast } from '@/design-system/feedback';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { pickLine } from '@/features/home/petLines';
 import { sound } from '@/sound/soundEngine';
-import { BOND_STORE_KEY, useBond } from '@/stores/bondStore';
-import { MEMORY_STORE_KEY, noteDate, pickHappyMemory, useMemories, weekStartOf, type MemoryNote } from '@/stores/memoryStore';
+import { useBond } from '@/stores/bondStore';
+import { noteDate, pickHappyMemory, useMemories, weekStartOf, type MemoryNote } from '@/stores/memoryStore';
 import type { MoodId } from '@/stores/moodStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
@@ -235,19 +235,22 @@ export function installBond(options: BondServiceOptions = {}): () => void {
     }),
   );
 
-  // Another tab wrote the bond or the jar: read it back so this tab never writes stale data over it (the bond
-  // merges by "larger wins", so it can't shrink). A cleared key is left alone (that tab is erasing and reloads).
-  const onStorage = (e: StorageEvent) => {
-    if (e.newValue === null) return;
-    if (e.key === BOND_STORE_KEY) void useBond.persist.rehydrate();
-    if (e.key === MEMORY_STORE_KEY) void useMemories.persist.rehydrate();
-  };
-  window.addEventListener('storage', onStorage);
-  offs.push(() => window.removeEventListener('storage', onStorage));
+  // Another tab's writes (and erases) are handled for every store in stores/crossTab.ts.
 
   if (options.idle !== false) {
-    const id = window.setInterval(idleTick, IDLE_CHECK_MS);
-    offs.push(() => window.clearInterval(id));
+    // The idle check only runs while Home is on screen, so no timer ticks in Little Sprouts or elsewhere.
+    let id: number | null = null;
+    const sync = () => {
+      const want = useStage.getState().view === 'home' && !childMode();
+      if (want && id === null) id = window.setInterval(idleTick, IDLE_CHECK_MS);
+      if (!want && id !== null) {
+        window.clearInterval(id);
+        id = null;
+      }
+    };
+    sync();
+    offs.push(useStage.subscribe((s, prev) => s.view !== prev.view && sync()));
+    offs.push(() => id !== null && window.clearInterval(id));
   }
 
   const rt: Runtime = {

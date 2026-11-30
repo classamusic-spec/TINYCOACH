@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { emptyBond, mergeBond, recordCare, type BondSnapshot, type BondStep } from '@/game/rules/bond';
 import type { CareAction } from '@/game/rules/care';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export const BOND_STORE_KEY = 'tc.bond.v1';
 
@@ -41,3 +42,6 @@ export const useBond = create<BondState>()(
     },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useBond);

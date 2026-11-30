@@ -1,8 +1,10 @@
 /**
  * Onboarding progress as a growing vine: the stem grows to the current
  * step, finished steps sprout a leaf, the current step is a glowing bud.
+ * When the seed hatches (`bloom`), the last bud opens into a flower.
  */
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
+import { useCalmMotion } from './motion';
 
 const W = 196;
 const H = 30;
@@ -23,8 +25,25 @@ function vinePath() {
 
 const D = vinePath();
 
-export function VineProgress({ current, total }: { current: number; total: number }) {
-  const reduce = useReducedMotion();
+function Flower({ x, y, calm }: { x: number; y: number; calm: boolean }) {
+  return (
+    <motion.g
+      initial={calm ? false : { scale: 0, rotate: -40 }}
+      animate={{ scale: 1, rotate: 0 }}
+      transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 16 }}
+      style={{ transformOrigin: `${x}px ${y}px`, transformBox: 'view-box' }}
+    >
+      {[0, 1, 2, 3, 4].map((i) => {
+        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        return <circle key={i} cx={x + Math.cos(a) * 4.4} cy={y + Math.sin(a) * 4.4} r={3.5} fill="#ffc2d4" stroke="#c8566e" strokeWidth={1.2} />;
+      })}
+      <circle cx={x} cy={y} r={2.7} fill="#ffd23f" stroke="#b07a1f" strokeWidth={1.2} />
+    </motion.g>
+  );
+}
+
+export function VineProgress({ current, total, bloom = false }: { current: number; total: number; bloom?: boolean }) {
+  const reduce = useCalmMotion();
   const xs = Array.from({ length: total }, (_, i) => PAD + ((W - PAD * 2) * i) / Math.max(1, total - 1));
   const grown = total > 1 ? (current - 1) / (total - 1) : 1;
   const spring = reduce ? { duration: 0 } : { type: 'spring' as const, stiffness: 120, damping: 20 };
@@ -35,7 +54,7 @@ export function VineProgress({ current, total }: { current: number; total: numbe
       aria-valuemin={1}
       aria-valuemax={total}
       aria-valuenow={current}
-      aria-label={`Step ${current} of ${total}`}
+      aria-label={bloom ? `Step ${current} of ${total}: hatched` : `Step ${current} of ${total}`}
     >
       <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden className="block">
         <path d={D} fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" className="text-ink-faint/30" />
@@ -71,6 +90,7 @@ export function VineProgress({ current, total }: { current: number; total: numbe
               </motion.g>
             );
           }
+          if (i === current - 1 && bloom) return <Flower key={i} x={x} y={y} calm={reduce} />;
           if (i === current - 1) {
             return (
               <g key={i}>

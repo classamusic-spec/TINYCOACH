@@ -33,7 +33,7 @@ export function WeekStrip({ today, className }: { today: DateKey; className?: st
       aria-label={label}
       title={label}
       onClick={() => toast({ icon: '🌼', title: 'Week in bloom', body: 'A flower for each day you show up. A fresh bed every Monday.' })}
-      className={clsx('-my-1 flex shrink-0 items-center gap-[3px] rounded-full px-1.5 py-1 hover:bg-surface-2', className)}
+      className={clsx('-my-[14px] flex shrink-0 items-center gap-[3px] rounded-full px-1.5 py-[14px] hover:bg-surface-2', className)}
       data-testid="week-strip"
     >
       {bloom.map((on, i) => (

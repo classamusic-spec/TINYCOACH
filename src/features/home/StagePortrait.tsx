@@ -6,9 +6,11 @@
  *   0 Seedling Pod (original hatch form) · 1 Sprout · 2 Budling · 3 Blossom ·
  *   4 Starbloom · 5 Prism Guardian. Budling, Starbloom (in white) and Prism
  *   wear the Sprout's face, at the owner's request.
+ * In dark mode each form wears a cream die-cut rim (#fff8ec, like the sticker kit) so its ink stays readable on
+ * dark tiles; Blossom's aura and loose sparkles stay outside it.
  * Asset names: pet__{stage}__happy__portrait__v2
  */
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 
 type Pt = [number, number];
 const K = 0.5523;
@@ -205,9 +207,29 @@ function SproutFace({ cx, cy, s, ink = '#0d150b', sparkle = true, blush = '#ffb2
 export function StagePortrait({ stage, size = 48, title }: { stage: number; size?: number; title?: string }) {
   const uid = useId().replace(/:/g, '');
   const g = (n: string) => `${n}-${uid}`;
+  // Dark mode only: a cream rim min(3, size/16) px wide around the silhouette (viewBox units = px × 100 / size).
+  const rimWidth = Number(((Math.min(3, size / 16) * 100) / size).toFixed(2));
+  const rim = { className: 'dark:[filter:var(--tc-rim)]', style: { '--tc-rim': `url(#${g('rim')})` } as CSSProperties };
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" role={title ? 'img' : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 100 100"
+      style={{ overflow: 'visible' }}
+      role={title ? 'img' : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+    >
       <defs>
+        <filter id={g('rim')} filterUnits="userSpaceOnUse" x={-12} y={-12} width={124} height={124} colorInterpolationFilters="sRGB">
+          <feMorphology in="SourceAlpha" operator="dilate" radius={rimWidth} result="spread" />
+          <feFlood floodColor="#fff8ec" />
+          <feComposite in2="spread" operator="in" result="rim" />
+          <feMerge>
+            <feMergeNode in="rim" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
         <radialGradient id={g('jelly')} cx="42%" cy="36%" r="72%">
           <stop offset="0" stopColor="#f0fbc4" />
           <stop offset="1" stopColor="#d4ec9a" />
@@ -242,7 +264,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
       </defs>
 
       {stage <= 0 && (
-        <g>
+        <g {...rim}>
           <path d="M50 20 C52 14 58 12 62 13 C60 18 55 21 50 22" fill="#b4e07c" stroke="#2f5e2a" strokeWidth={2.5} strokeLinejoin="round" />
           <path d="M50 26 C64 26 72 44 72 60 C72 76 62 86 50 86 C38 86 28 76 28 60 C28 44 36 26 50 26 Z" fill={`url(#${g('egg')})`} stroke="#2f5e2a" strokeWidth={3.2} />
           {[
@@ -263,7 +285,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
       )}
 
       {stage === 1 && (
-        <g>
+        <g {...rim}>
           {/* ref 1: two long almond leaves in a wide V, a lime jelly ball, one sparkle per eye */}
           <Leaf x={48} y={37} angle={-141} len={33} w={7} fill="#a0cc68" ink="#28552c" sw={2.8} shade="#77a656" />
           <Leaf x={52} y={37} angle={-39} len={33} w={7} fill="#a0cc68" ink="#28552c" sw={2.8} shade="#77a656" />
@@ -275,7 +297,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
       )}
 
       {stage === 2 && (
-        <g>
+        <g {...rim}>
           {/* owner's Budling: lime chibi, two dark leaves, one cream flower on a pale stalk, the Sprout's face */}
           <Leaf x={41} y={38.5} angle={-142} len={30} w={6.5} fill="#47a43c" ink="#1f4a2e" sw={2.4} shade="#2d8a2d" vein="#1d6a25" />
           <Leaf x={59} y={38.5} angle={-38} len={30} w={6.5} fill="#47a43c" ink="#1f4a2e" sw={2.4} shade="#2d8a2d" vein="#1d6a25" />
@@ -293,25 +315,27 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
         <g>
           {/* ref 2: golden chibi, long leaf ears, daisy + pink / lilac / sky blooms, brown face */}
           <circle cx={50} cy={50} r={48} fill={`url(#${g('aura')})`} />
-          <Leaf x={38} y={45} angle={-137.4} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={0.5} />
-          <Leaf x={62} y={45} angle={-42.6} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={-0.5} />
-          {[
-            [36, 19],
-            [63, 20],
-            [50, 15],
-          ].map(([x, y]) => (
-            <path key={`s${x}`} d={`M50 40 L${x} ${y}`} stroke="#d69a14" strokeWidth={1.4} />
-          ))}
-          <Bloom cx={36} cy={19} r={9.5} petal="#f38d9a" ink="#c65a6e" center="#f4dc7a" sw={1.2} rot={12} />
-          <Bloom cx={63.5} cy={20} r={10.1} petal="#82d9f4" ink="#2a9fd0" center="#f4dc7a" sw={1.2} rot={-10} />
-          <Bloom cx={50} cy={14} r={9.9} petal="#a47bca" ink="#5d3a9a" center="#f4dc7a" sw={1.2} />
-          <Arms cx={50} cy={61} s={22} fill="#fdcb2a" ink="#cf8f09" sw={2.4} />
-          <path d={chibiPath(50, 61, 22, 0.84)} fill="#fdcc2c" stroke="#cf8f09" strokeWidth={2.6} strokeLinejoin="round" />
-          <Bloom cx={50} cy={33.5} r={10.8} petal="#fff6dc" ink="#c98c21" center="#ffd63c" sw={1.3} />
-          {[-1, 1].map((sd) => (
-            <ellipse key={sd} cx={50 + sd * 7.6} cy={59.6} rx={3.1} ry={3.85} fill="#76490e" />
-          ))}
-          <path d="M46.3 62.9 Q50 66.4 53.7 62.9" stroke="#76490e" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          <g {...rim}>
+            <Leaf x={38} y={45} angle={-137.4} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={0.5} />
+            <Leaf x={62} y={45} angle={-42.6} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={-0.5} />
+            {[
+              [36, 19],
+              [63, 20],
+              [50, 15],
+            ].map(([x, y]) => (
+              <path key={`s${x}`} d={`M50 40 L${x} ${y}`} stroke="#d69a14" strokeWidth={1.4} />
+            ))}
+            <Bloom cx={36} cy={19} r={9.5} petal="#f38d9a" ink="#c65a6e" center="#f4dc7a" sw={1.2} rot={12} />
+            <Bloom cx={63.5} cy={20} r={10.1} petal="#82d9f4" ink="#2a9fd0" center="#f4dc7a" sw={1.2} rot={-10} />
+            <Bloom cx={50} cy={14} r={9.9} petal="#a47bca" ink="#5d3a9a" center="#f4dc7a" sw={1.2} />
+            <Arms cx={50} cy={61} s={22} fill="#fdcb2a" ink="#cf8f09" sw={2.4} />
+            <path d={chibiPath(50, 61, 22, 0.84)} fill="#fdcc2c" stroke="#cf8f09" strokeWidth={2.6} strokeLinejoin="round" />
+            <Bloom cx={50} cy={33.5} r={10.8} petal="#fff6dc" ink="#c98c21" center="#ffd63c" sw={1.3} />
+            {[-1, 1].map((sd) => (
+              <ellipse key={sd} cx={50 + sd * 7.6} cy={59.6} rx={3.1} ry={3.85} fill="#76490e" />
+            ))}
+            <path d="M46.3 62.9 Q50 66.4 53.7 62.9" stroke="#76490e" strokeWidth={1.6} strokeLinecap="round" fill="none" />
+          </g>
           <Star4 x={88} y={46} s={4.2} fill="#ffe27a" />
           <Star4 x={12} y={56} s={3.4} fill="#ffe27a" />
           <Star4 x={84} y={74} s={2.6} fill="#ffe27a" />
@@ -319,13 +343,14 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
       )}
 
       {stage === 4 && (
-        <g>
-          {/* ref 3: midnight starry chibi, double ink, crystal crown, green leaves; the Sprout's face in white */}
+        <g {...rim}>
+          {/* ref 3: midnight starry chibi, double ink, crystal crown, green leaves; the Sprout's face in white.
+              The side crystals are wide and tall enough (tips at y ≈ 14) to show beside the leaves, as on the sheet. */}
           <g transform="translate(40 44) rotate(-35)">
-            <Crystal h={33} r={6.4} main="#d152d3" light="#f6a6ee" dark="#9b3aa0" inner="#5a2378" gold="#c69713" />
+            <Crystal h={36.5} r={8.5} main="#d152d3" light="#f6a6ee" dark="#9b3aa0" inner="#5a2378" gold="#c69713" />
           </g>
           <g transform="translate(60 44) rotate(35)">
-            <Crystal h={33} r={6.4} main="#37d4e0" light="#b4f4f3" dark="#1e9bc0" inner="#1a5a8a" gold="#c69713" />
+            <Crystal h={36.5} r={8.5} main="#37d4e0" light="#b4f4f3" dark="#1e9bc0" inner="#1a5a8a" gold="#c69713" />
           </g>
           <g transform="translate(50 42)">
             <Crystal h={37} r={9} main="#3986de" light="#8ccaf8" dark="#1e4fb0" inner="#163a7c" gold="#c69713" />
@@ -355,7 +380,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
       )}
 
       {stage >= 5 && (
-        <g>
+        <g {...rim}>
           {/* ref 4 silhouette in clear crystal glass (owner request): three gems, pale diamond, icy leaves, the Sprout's face under a rainbow arch */}
           <path d="M50 3.5 L66.6 21.1 L50 38.8 L33.4 21.1 Z" fill="#fffbe8" stroke="#eadfa8" strokeWidth={1.3} strokeLinejoin="round" opacity={0.95} />
           <Star4 x={50} y={12} s={2.6} fill="#fff" />

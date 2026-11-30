@@ -14,6 +14,7 @@ import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
 import { useBond } from '@/stores/bondStore';
 import { useProfile } from '@/stores/profileStore';
+import { useCompanionAsleep } from '@/features/home/useCompanionAsleep';
 
 export function BondLine({ className }: { className?: string }) {
   const points = useBond((s) => s.points);
@@ -43,6 +44,9 @@ export function BondCard({ className }: { className?: string }) {
   const milestones = useBond((s) => s.milestones);
   const petName = useProfile((s) => s.petName) || 'Mallow';
   const worldVisible = useStage((s) => s.view !== 'hidden' && !s.cinematic);
+  // Tapping a trick on a tucked-in companion would only wake it (audit): show plain chips while it sleeps.
+  const asleep = useCompanionAsleep();
+  const canShow = worldVisible && !asleep;
   const level = bondLevel(points);
   const favoriteReady = milestones.length > 0 && !!favorite;
 
@@ -97,11 +101,11 @@ export function BondCard({ className }: { className?: string }) {
       )}
       {tricks.length > 0 && (
         <div className="mt-3">
-          <p className="mb-1.5 text-sm font-bold text-ink-soft">{worldVisible ? 'Tricks learned · tap one to see it' : 'Tricks learned'}</p>
+          <p className="mb-1.5 text-sm font-bold text-ink-soft">{canShow ? 'Tricks learned · tap one to see it' : asleep ? `Tricks learned · ${petName} is asleep` : 'Tricks learned'}</p>
           <ul className="flex flex-wrap gap-2">
             {tricks.map((t) => (
               <li key={t} className="list-none">
-                {worldVisible ? (
+                {canShow ? (
                   <button
                     type="button"
                     onClick={() => {

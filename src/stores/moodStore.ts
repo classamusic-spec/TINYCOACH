@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type MoodId = 'great' | 'happy' | 'calm' | 'neutral' | 'tired' | 'overwhelmed' | 'sad' | 'anxious';
 
@@ -37,3 +38,6 @@ export const useMood = create<MoodState>()(
     { name: 'tc.mood.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useMood);

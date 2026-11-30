@@ -12,7 +12,7 @@
  */
 import * as THREE from 'three';
 import { crystalGeometry, gemGeometry, puffyFlowerGeometry } from '@/game/pet/geometry';
-import { POINT_SCALE } from '@/game/pet/sparkles';
+import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { canopy, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { blocked, HOUSE, TREE_A, TREE_B } from './layout';
@@ -32,8 +32,18 @@ export interface Realm {
 
 type Mat = THREE.MeshStandardMaterial;
 
-const std = (color: string, o: THREE.MeshStandardMaterialParameters = {}): Mat =>
+const std = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}): Mat =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+
+/** Starlight grove crystals: HSV value scale (in sRGB, as an artist reads it) and glow scale. */
+export const CRYSTAL_VALUE = 0.85;
+export const CRYSTAL_GLOW = 0.6;
+
+/** A hex colour with its sRGB value scaled by `k` (hue and saturation kept). */
+export function scaleValue(hex: string, k: number): THREE.Color {
+  const s = new THREE.Color(hex).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  return new THREE.Color().setRGB(s.r * k, s.g * k, s.b * k, THREE.SRGBColorSpace);
+}
 
 function on<T extends THREE.Object3D>(o: T, x: number, z: number, lift = 0): T {
   o.position.set(x, groundHeight(x, z) + lift, z);
@@ -147,6 +157,7 @@ function buildMotes(o: MoteOptions): THREE.Points {
     uniforms: {
       uTime: WORLD_TIME,
       uPointScale: POINT_SCALE,
+      uPointMax: POINT_MAX,
       uSize: { value: o.size },
       uSpeed: { value: o.speed },
       uDir: { value: o.dir },
@@ -155,7 +166,7 @@ function buildMotes(o: MoteOptions): THREE.Points {
     },
     vertexShader: /* glsl */ `
       attribute float aSeed; attribute vec3 aColor;
-      uniform float uTime, uPointScale, uSize, uSpeed, uDir, uRainbow;
+      uniform float uTime, uPointScale, uPointMax, uSize, uSpeed, uDir, uRainbow;
       varying vec3 vColor; varying float vA; varying float vRot;
       void main(){
         vec3 p = position;
@@ -167,11 +178,12 @@ function buildMotes(o: MoteOptions): THREE.Points {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float edge = smoothstep(0.0, 0.5, h) * smoothstep(3.2, 2.5, h);
         float tw = 0.55 + 0.45 * sin(uTime * (1.6 + aSeed * 2.5) + aSeed * 60.0);
-        vA = edge * mix(1.0, tw, step(0.5, uRainbow + float(uDir > 0.0))) * smoothstep(1.4, 3.0, -mv.z);
+        vA = edge * mix(1.0, tw, step(0.5, uRainbow + float(uDir > 0.0))) * smoothstep(1.4, 3.0, -mv.z) * smoothstep(0.6, 1.6, -mv.z);
         vec3 rb = 0.62 + 0.38 * cos(6.2831 * (aSeed + uTime * 0.05 + vec3(0.0, 0.33, 0.67)));
         vColor = mix(aColor, rb, uRainbow);
         vRot = aSeed * 6.2831 + uTime * (0.4 + aSeed) * (uDir < 0.0 ? 1.0 : 0.15);
-        gl_PointSize = uSize * (0.7 + aSeed * 0.6) * uPointScale / -mv.z;
+        // never larger than POINT_MAX (a tenth of the screen) however close one drifts
+        gl_PointSize = min(uSize * (0.7 + aSeed * 0.6) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -205,6 +217,37 @@ function buildMotes(o: MoteOptions): THREE.Points {
 
 // ------------------------------------------------------------------ Blossom: honey bloom garden
 
+type Petal = 'cream' | 'pink' | 'lilac' | 'sky';
+/** [x, z, stalk height, head radius, petal, lean, yaw] */
+type BloomSpot = readonly [number, number, number, number, Petal, number, number];
+
+/** Tall heads stand at |x| ≥ this; anything nearer the middle keeps its head at or below LOW_HEAD_Y. */
+export const SIDE_X = 2.2;
+export const LOW_HEAD_Y = 0.9;
+/**
+ * …and stays out of the strip straight behind the companion: the desktop camera sits lower, so even a low
+ * head far back there lands behind the crown on screen (checked by projecting every head at stage 3).
+ */
+export const CROWN_CLEAR_X = 0.9;
+
+/**
+ * The Honey bloom garden's giant blooms. Tall ones frame the island from the sides; the ones behind the
+ * companion stay low, so on a phone none of them sits behind the Blossom's own crown blooms.
+ */
+export const GIANT_BLOOMS: readonly BloomSpot[] = [
+  [-2.4, -1.45, 1.9, 0.56, 'cream', -0.12, 0.35],
+  [-2.25, -2.2, 1.5, 0.46, 'lilac', -0.08, 0.2],
+  [-2.75, -0.4, 1.3, 0.42, 'pink', -0.2, 0.5],
+  [-2.8, 0.25, 0.95, 0.32, 'sky', -0.12, 0.7],
+  [2.55, -0.25, 1.7, 0.5, 'sky', 0.14, -0.45],
+  [2.95, -0.75, 1.1, 0.36, 'lilac', 0.15, -0.6],
+  [2.85, 0.95, 0.75, 0.28, 'cream', 0.1, -0.7],
+  [TREE_A.x, TREE_A.z, 0.5, 0.4, 'pink', -0.1, 0.25],
+  [TREE_B.x, TREE_B.z, 0.66, 0.42, 'lilac', 0.08, -0.1],
+  [-1.35, -2.6, 0.55, 0.34, 'cream', -0.05, 0.3],
+  [0.95, -2.95, 0.62, 0.32, 'pink', 0.06, -0.2],
+];
+
 function buildBlossomRealm(): Realm {
   const group = new THREE.Group();
   group.name = 'realm-blossom';
@@ -237,8 +280,9 @@ function buildBlossomRealm(): Realm {
     const head = new THREE.Group();
     head.position.copy(top);
     head.rotation.set(-0.32, yaw, (rand() - 0.5) * 0.5);
-    head.add(mesh(bloomShape(r), petals[petal]!));
-    const eye = mesh(new THREE.SphereGeometry(r * 0.34, 16, 10), centre);
+    // Heads cast no shadow: their batches (with the islets' heads) were ~35k of the phone's shadow triangles.
+    head.add(mesh(bloomShape(r), petals[petal]!, false));
+    const eye = mesh(new THREE.SphereGeometry(r * 0.34, 12, 8), centre, false);
     eye.scale.z = 0.55;
     eye.position.z = r * 0.17;
     head.add(eye);
@@ -254,16 +298,10 @@ function buildBlossomRealm(): Realm {
     group.add(g);
   };
 
-  // giant blooms where the meadow trees stand
-  bloom(TREE_A.x, TREE_A.z, 2.0, 0.58, 'cream', -0.12, 0.25);
-  bloom(TREE_A.x - 0.55, TREE_A.z + 0.45, 1.35, 0.42, 'pink', -0.2, 0.45);
-  bloom(TREE_A.x + 0.5, TREE_A.z - 0.5, 1.65, 0.46, 'lilac', 0.12, 0.15);
-  bloom(TREE_B.x, TREE_B.z, 1.8, 0.52, 'sky', 0.1, -0.1);
-  bloom(TREE_B.x + 0.6, TREE_B.z + 0.35, 1.2, 0.38, 'cream', 0.18, -0.3);
-  bloom(TREE_B.x - 0.6, TREE_B.z - 0.15, 1.05, 0.34, 'pink', -0.12, 0.1);
-  bloom(2.95, -0.75, 1.1, 0.36, 'lilac', 0.15, -0.6);
-  bloom(-2.8, 0.25, 0.95, 0.32, 'sky', -0.12, 0.7);
-  bloom(2.85, 0.95, 0.75, 0.28, 'cream', 0.1, -0.7);
+  // Giant blooms: the tall ones frame the island from the sides (|x| ≥ 2.2); behind the companion they stay
+  // low (heads below y 0.9) so the Blossom's own crown — the same cream / pink / lilac / sky — never sits in
+  // front of a look-alike (GIANT_BLOOMS, checked in tests).
+  for (const [x, z, h, r, petal, lean, yaw] of GIANT_BLOOMS) bloom(x, z, h, r, petal, lean, yaw);
   // a scatter of small blooms across the lawn
   const kinds = Object.keys(petals) as (keyof typeof petals)[];
   let placed = 0;
@@ -276,14 +314,15 @@ function buildBlossomRealm(): Realm {
     placed += 1;
     bloom(x, z, 0.14 + rand() * 0.22, 0.08 + rand() * 0.06, kinds[placed % kinds.length]!, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.8, false);
   }
-  // distant flower islets
+  // distant flower islets (far away and small on screen: a lighter head than the lawn's blooms)
+  const isletHead = puffyFlowerGeometry(0.42, 0.084, 5, 0.56, 6, 3);
   const rock = std('#c99a6a', { roughness: 1, flatShading: true });
   const turf = std('#b9df6a', { roughness: 0.95 });
   DISTANT.forEach(([x, y, z, s], i) => {
     const isl = skyIslet(rand, rock, turf);
     for (let k = 0; k < 3; k += 1) {
       const kind = kinds[(i + k) % kinds.length]!;
-      const head = mesh(bloomShape(0.42), petals[kind]!, false);
+      const head = mesh(isletHead, petals[kind]!, false);
       const st = mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), stalk, false);
       const px = (k - 1) * 0.55;
       st.position.set(px, 0.6, (k % 2) * 0.2);
@@ -309,8 +348,16 @@ function buildStarbloomRealm(): Realm {
   const group = new THREE.Group();
   group.name = 'realm-starbloom';
   const rand = seededRandom(404);
+  // The grove's crystals share the Starbloom's own palette, so they sit back: base value −15% and 60% of
+  // the old glow, letting the companion's crown read in front of them.
   const glow = (color: string, emissive: string) =>
-    std(color, { roughness: 0.22, metalness: 0.05, flatShading: true, emissive, emissiveIntensity: 0.8 });
+    std(scaleValue(color, CRYSTAL_VALUE), {
+      roughness: 0.22,
+      metalness: 0.05,
+      flatShading: true,
+      emissive,
+      emissiveIntensity: 0.8 * CRYSTAL_GLOW,
+    });
   const crystals = {
     magenta: glow('#d152d3', '#8a1f9a'),
     sapphire: glow('#3986de', '#1a43b0'),
@@ -348,9 +395,11 @@ function buildStarbloomRealm(): Realm {
     return g;
   };
 
-  // crystal spires where the meadow trees stand, a grand cluster where the cottage was
-  cluster(TREE_A.x, TREE_A.z, 1.8, crystals.sapphire, [crystals.magenta, crystals.aqua, crystals.sapphire, crystals.magenta]);
-  cluster(TREE_B.x, TREE_B.z, 1.45, crystals.magenta, [crystals.aqua, crystals.sapphire, crystals.aqua]);
+  // crystal spires where the meadow trees stand (smaller than they were, and the right-hand one moved out
+  // toward the grand cluster, so neither towers behind the companion's crown), a grand cluster where the
+  // cottage was
+  cluster(TREE_A.x, TREE_A.z, 1.3, crystals.sapphire, [crystals.magenta, crystals.aqua, crystals.sapphire, crystals.magenta]);
+  cluster(1.75, -2.62, 1.0, crystals.magenta, [crystals.aqua, crystals.sapphire, crystals.aqua]);
   cluster(HOUSE.x, HOUSE.z, 2.05, crystals.aqua, [crystals.sapphire, crystals.magenta, crystals.sapphire, crystals.magenta, crystals.aqua]);
   let placed = 0;
   for (let i = 0; i < 140 && placed < 10; i += 1) {
@@ -388,8 +437,8 @@ function buildStarbloomRealm(): Realm {
   const stars: { m: THREE.Mesh; base: THREE.Vector3; phase: number }[] = [];
   const spots: [number, number, number][] = [
     [HOUSE.x, groundHeight(HOUSE.x, HOUSE.z) + 2.4, HOUSE.z],
-    [TREE_A.x, groundHeight(TREE_A.x, TREE_A.z) + 2.15, TREE_A.z],
-    [TREE_B.x + 0.2, groundHeight(TREE_B.x, TREE_B.z) + 1.85, TREE_B.z],
+    [TREE_A.x, groundHeight(TREE_A.x, TREE_A.z) + 1.75, TREE_A.z],
+    [1.85, groundHeight(1.75, -2.62) + 1.4, -2.62],
   ];
   spots.forEach(([x, y, z], i) => {
     const m = mesh(starGeo, goldMat, false);
@@ -409,7 +458,7 @@ function buildStarbloomRealm(): Realm {
     glowMats: mats,
     update: (t, night) => {
       mats.forEach((m, i) => {
-        m.emissiveIntensity = 0.55 + night * 0.7 + 0.18 * Math.sin(t * 1.3 + i * 2.1);
+        m.emissiveIntensity = (0.55 + night * 0.7 + 0.18 * Math.sin(t * 1.3 + i * 2.1)) * CRYSTAL_GLOW;
       });
       for (const s of stars) {
         s.m.position.y = s.base.y + Math.sin(t * 0.9 + s.phase) * 0.08;

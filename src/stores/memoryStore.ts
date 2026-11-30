@@ -10,6 +10,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { uid } from '@/utils/id';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export const MEMORY_STORE_KEY = 'tc.memories.v1';
 /** "One tiny line" — long enough for a sentence, short enough to stay a line. */
@@ -113,3 +114,6 @@ export function pickHappyMemory(notes: readonly MemoryNote[], today: DateKey, ra
   if (!pool.length) return null;
   return pool[Math.min(pool.length - 1, Math.floor(rand() * pool.length))]!;
 }
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useMemories);

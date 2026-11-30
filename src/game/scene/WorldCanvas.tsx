@@ -317,6 +317,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       hatchProgress: stage.hatchProgress,
       band: stage.band,
       cameraHint: stage.cameraHint,
+      onboardingProgress: stage.onboardingProgress,
+      hatchBreath: stage.hatchBreath,
       week: testState.week ?? weekFor(progress.showedUpDays, today.current),
       visitors: testState.visitors ?? visitorsFor(today.current),
       season: useSeasonOverride.getState().season ?? calendarSeason.current,
@@ -364,7 +366,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     if (st.view === 'hidden' || st.cinematic) return;
     const progress = useProgress.getState();
     if (!progress.hatched || st.override?.stage === 0) {
-      if (st.view === 'onboarding') st.tapHatch();
+      // On the hatch step a tap is a breath toward hatching; on any other step the seed just wiggles back.
+      if (st.view === 'onboarding' && st.hatchArmed) st.tapHatch();
       else director.play('tap');
       haptic('medium');
       return;

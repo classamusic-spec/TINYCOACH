@@ -4,6 +4,7 @@ import type { HabitSize } from '@/game/rules/economy';
 import type { DateKey } from '@/utils/time';
 import { addDays, weekdayOfKey } from '@/utils/time';
 import { uid } from '@/utils/id';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
 
@@ -192,3 +193,6 @@ export const TIME_OF_DAY_LABEL: Record<TimeOfDay, string> = {
   evening: 'Evening',
   anytime: 'Anytime',
 };
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useHabits);

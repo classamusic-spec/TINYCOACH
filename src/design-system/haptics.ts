@@ -16,6 +16,10 @@ const PATTERNS: Record<HapticKind, number | number[]> = {
 export function haptic(kind: HapticKind = 'light'): void {
   if (!useSettings.getState().haptics) return;
   if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return;
+  // Browsers block (and log) vibration before the person has tapped anything; moments that arrive on their
+  // own (a trip story on open) stay quiet until then.
+  const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  if (activation && !activation.hasBeenActive) return;
   try {
     navigator.vibrate(PATTERNS[kind]);
   } catch {

@@ -25,7 +25,8 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
-import { Button, DewdropIcon, haptic, toast } from '@/design-system';
+import { Button, DewdropIcon, haptic, toast, useLayer } from '@/design-system';
+import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import { itemById } from '@/features/garden/catalog';
 import { companionAsleep } from '@/game/rules/care';
 import {
@@ -263,12 +264,16 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
     if (n === 0) nextRef.current?.focus({ preventScroll: true }); // Back leaves on the first page: keep focus on Next
   };
 
+  // Escape (topmost layer only) closes it; while it's open the app behind is inert, so Tab stays in the card.
+  useLayer(true, { onEscape: () => finish() });
   // A happy hello when the card opens; a little fanfare for each reveal. Focus starts on Next without scrolling,
-  // so a card taller than a short screen opens at its title.
+  // so a card taller than a short screen opens at its title; on close it goes back where it was.
   useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
     sound.play('pet_happy_chime');
     haptic('success');
     nextRef.current?.focus({ preventScroll: true });
+    return () => before?.focus?.({ preventScroll: true });
   }, []);
   useEffect(() => {
     if (step.kind === 'panel') return;
@@ -277,10 +282,7 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
   }, [step.kind]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        finish();
-      } else if (e.key === 'ArrowRight') go(1);
+      if (e.key === 'ArrowRight') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
     };
     window.addEventListener('keydown', onKey);
@@ -383,17 +385,18 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
                   <>
                     <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{COPY.postcardKicker}</p>
                     <div className="mx-1 mt-2 -rotate-[1.5deg] rounded-[1.2rem] bg-[#fffaf0] p-2.5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.5)] ring-1 ring-black/5">
-                      <div
-                        className="relative grid h-36 place-items-center overflow-hidden rounded-[0.9rem] [@media(max-height:720px)]:h-28"
-                        style={{ background: `linear-gradient(160deg, ${postcard.tint}, #fff)` }}
+                      <PostcardFront
+                        set={postcard.set}
+                        stamp={postcard.stamp}
+                        tint={postcard.tint}
+                        stampSize={72}
+                        className="h-36 rounded-[0.9rem] [@media(max-height:720px)]:h-28"
+                        stampClassName="[@media(max-height:720px)]:scale-[0.78]"
                       >
-                        <span className="text-7xl drop-shadow-[0_10px_10px_rgba(0,0,0,0.15)] [@media(max-height:720px)]:text-6xl" aria-hidden>
-                          {postcard.emoji}
-                        </span>
                         <span className="absolute top-2.5 right-2.5 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-1.5 py-0.5 text-[0.6rem] font-extrabold tracking-widest text-[#a87a0a] uppercase">
                           {COPY.postcardStamp}
                         </span>
-                      </div>
+                      </PostcardFront>
                       <div className="px-1.5 pt-2.5 pb-1 text-[#3b3226]">
                         <h3 className="font-display text-xl font-semibold">{postcard.title}</h3>
                         <p className="mt-0.5 font-semibold text-[#5d5040]">{postcard.text}</p>
@@ -414,10 +417,10 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
                       style={look}
                     >
                       <span
-                        className="grid size-32 place-items-center rounded-full bg-white/85 text-[4.25rem] shadow-[0_14px_30px_-14px_rgba(0,0,0,0.45)] ring-4 ring-white/70 dark:bg-white/10 dark:ring-white/10 [@media(max-height:720px)]:size-24 [@media(max-height:720px)]:text-5xl"
+                        className="grid size-32 place-items-center rounded-full bg-white/85 shadow-[0_14px_30px_-14px_rgba(0,0,0,0.45)] ring-4 ring-white/70 dark:bg-white/10 dark:ring-white/10 [@media(max-height:720px)]:size-24"
                         aria-hidden
                       >
-                        {keepsake.emoji}
+                        <StampArt stamp={keepsake.sticker} size={96} className="[@media(max-height:720px)]:size-[72px]" />
                       </span>
                       <h3 className="mt-3 font-display text-xl font-semibold text-ink">{keepsake.name}</h3>
                       <p className="mt-0.5 font-semibold text-ink-soft">{keepsake.note}</p>

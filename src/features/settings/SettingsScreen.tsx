@@ -359,7 +359,7 @@ export default function SettingsScreen() {
               onClick={() => {
                 seedDemo();
                 setConfirm(null);
-                toast({ title: 'Demo loaded', body: 'Sample habits are ready — two check-ins from an evolution!', icon: '✨' });
+                toast({ title: 'Demo loaded', body: 'Sample habits are ready. Your next check-in brings an evolution!', icon: '✨' });
                 navigate('/');
               }}
             >

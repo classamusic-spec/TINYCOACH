@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { applyCare, decayedJoy, JOY_FLOOR, type CareAction } from '@/game/rules/care';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export interface PetState {
   joy: number;
@@ -69,3 +70,6 @@ export const usePet = create<PetState>()(
     { name: 'tc.pet.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(usePet);

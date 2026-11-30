@@ -6,6 +6,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { HabitSize } from '@/game/rules/economy';
 import type { HabitCategory, TimeOfDay } from '@/stores/habitStore';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export interface HabitSuggestion {
   title: string;
@@ -55,3 +56,6 @@ export const useCoach = create<CoachState>()(
     { name: 'tc.coach.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useCoach);

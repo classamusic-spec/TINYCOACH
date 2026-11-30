@@ -53,14 +53,21 @@ type Key = [
 const KEYS: Key[] = [
   [0, { top: '#0c1638', horizon: '#2b3d78', below: '#1c2a58', sun: '#a9bcff', sunI: 0.55, elev: 42, az: -40, hemiSky: '#5a6cb8', hemiGround: '#1f2744', hemiI: 0.55, petAmb: '#7f8fd8', petLight: '#c9d4ff', fog: '#26346a', stars: 1, night: 1, cloud: '#6b77b8', cloudShade: '#3a4580', grass: '#5d7fa0' }],
   [5, { top: '#1a2456', horizon: '#5a5f9c', below: '#38406f', sun: '#c9b8ff', sunI: 0.5, elev: 30, az: -60, hemiSky: '#6e70b0', hemiGround: '#2c2c48', hemiI: 0.55, petAmb: '#8a86c8', petLight: '#d8ccff', fog: '#4a4f86', stars: 0.6, night: 0.75, cloud: '#9d92c8', cloudShade: '#5f5890', grass: '#7c8aa6' }],
-  [6.5, { top: '#5d78c4', horizon: '#ffc3a4', below: '#f2b4b6', sun: '#ffb38a', sunI: 1.0, elev: 8, az: 70, hemiSky: '#e8c6d6', hemiGround: '#7a6476', hemiI: 0.75, petAmb: '#e3b9c6', petLight: '#ffd6bc', fog: '#f4c4b8', stars: 0.1, night: 0.15, cloud: '#ffd8cc', cloudShade: '#c9a0b8', grass: '#d8d0a8' }],
+  // Dawn is cool and misty (pale peach horizon over a lavender haze); dusk is a warm ember glow — they must never read alike.
+  [6.5, { top: '#8494d6', horizon: '#ffd6c0', below: '#dccbee', sun: '#ffcca8', sunI: 1.0, elev: 8, az: 70, hemiSky: '#e6d6f0', hemiGround: '#7c7092', hemiI: 0.75, petAmb: '#e2c8de', petLight: '#ffdcc6', fog: '#e2d4f2', stars: 0.1, night: 0.15, cloud: '#fde4dc', cloudShade: '#bcaee0', grass: '#dcdad0' }],
   [8.5, { top: '#5aaef0', horizon: '#ffeccc', below: '#d6ecf6', sun: '#ffeccc', sunI: 1.25, elev: 28, az: 50, hemiSky: '#d7ecff', hemiGround: '#8fb57a', hemiI: 0.85, petAmb: '#d4def0', petLight: '#fff4e2', fog: '#e2f0f6', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c8d6ee', grass: '#ffffff' }],
   [12.5, { top: '#3f9bea', horizon: '#bfe4ff', below: '#cfe8f7', sun: '#fff7e6', sunI: 1.35, elev: 58, az: 30, hemiSky: '#dbeeff', hemiGround: '#94bd7c', hemiI: 0.9, petAmb: '#d2dff0', petLight: '#fffaf0', fog: '#d6ecfa', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c4d4ee', grass: '#ffffff' }],
   [16.5, { top: '#4f95dc', horizon: '#ffd9a8', below: '#f5d8c0', sun: '#ffd08a', sunI: 1.25, elev: 24, az: -45, hemiSky: '#ffe6c4', hemiGround: '#a88d60', hemiI: 0.85, petAmb: '#e8d2c0', petLight: '#ffe2b8', fog: '#f7dfc4', stars: 0, night: 0, cloud: '#fff3e2', cloudShade: '#e0bfa8', grass: '#fff0d0' }],
-  [18.5, { top: '#3f5aa8', horizon: '#ff9f86', below: '#e89aa8', sun: '#ff9c72', sunI: 1.05, elev: 7, az: -70, hemiSky: '#d6a8c8', hemiGround: '#6d4e66', hemiI: 0.72, petAmb: '#d8a8c0', petLight: '#ffc4a0', fog: '#e8a2a8', stars: 0.15, night: 0.2, cloud: '#ffc4b8', cloudShade: '#b07a9c', grass: '#e8c8b8' }],
+  [18.5, { top: '#34488f', horizon: '#ff8a5c', below: '#f0946e', sun: '#ff8a52', sunI: 1.05, elev: 7, az: -70, hemiSky: '#f2b498', hemiGround: '#6e4a58', hemiI: 0.72, petAmb: '#e2aea6', petLight: '#ffbe94', fog: '#f09c7e', stars: 0.15, night: 0.2, cloud: '#ffb48c', cloudShade: '#a26c8c', grass: '#f0caa8' }],
   [20, { top: '#1d2a66', horizon: '#6a5c9e', below: '#3d3f78', sun: '#b8a8ff', sunI: 0.6, elev: 25, az: -50, hemiSky: '#6a6cb6', hemiGround: '#262a4a', hemiI: 0.58, petAmb: '#8c88cc', petLight: '#d0c8ff', fog: '#3c4280', stars: 0.75, night: 0.8, cloud: '#8d88c0', cloudShade: '#4a4a86', grass: '#7a86b0' }],
   [24, { top: '#0c1638', horizon: '#2b3d78', below: '#1c2a58', sun: '#a9bcff', sunI: 0.55, elev: 42, az: -40, hemiSky: '#5a6cb8', hemiGround: '#1f2744', hemiI: 0.55, petAmb: '#7f8fd8', petLight: '#c9d4ff', fog: '#26346a', stars: 1, night: 1, cloud: '#6b77b8', cloudShade: '#3a4580', grass: '#5d7fa0' }],
 ];
+
+/** A palette hex as a GLSL vec3 literal in the renderer's linear working space (for world shader hooks). */
+export function glslColor(hex: string): string {
+  const c = new THREE.Color(hex);
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`;
+}
 
 const tmpA = new THREE.Color();
 const tmpB = new THREE.Color();
@@ -134,13 +141,26 @@ const WINTER = {
 };
 const tmpWinter = new THREE.Color();
 
+const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
+
+/**
+ * Season uniforms read by the world's shaders. `paletteAt` writes them, so they follow the same fade as the
+ * sky and the light (the director resolves the palette once a frame):
+ *  - `uWinter` 0..1 — the season itself: the pond freezes over, most meadow flowers rest (foliage.ts, props.ts).
+ *  - `uFrost`  0..1 — frost on the lawn and the grass tips; realms keep most of their own colours (lighter touch).
+ */
+export const SEASON_UNIFORMS = { uWinter: { value: 0 }, uFrost: { value: 0 } };
+
+/** 0..1 how deep into night the world is (set by the director each frame through the atmosphere). */
+export const NIGHT = { value: 0 };
+
 /**
  * Frosty winter tint over any place and hour; `k` (0..1) fades it in. Realms keep most of their own colours
  * (they get a lighter touch), and night stays night — only the snow's bounce-light lifts the ground a little.
  */
 export function applyWinter(out: Palette, k: number, env: string): Palette {
   if (k <= 0) return out;
-  const realm = env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
+  const realm = isRealm(env);
   const s = Math.min(1, k) * (realm ? 0.45 : 1);
   const day = s * (1 - out.night * 0.7);
   out.skyTop.lerp(WINTER.top, day * 0.45);
@@ -258,5 +278,8 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
     out.hemiGround.lerp(new THREE.Color('#3f7a5a'), 0.4);
     out.grassTint.lerp(new THREE.Color('#bfe8d0'), 0.3);
   }
+  const w = THREE.MathUtils.clamp(winter, 0, 1);
+  SEASON_UNIFORMS.uWinter.value = w;
+  SEASON_UNIFORMS.uFrost.value = w * (isRealm(env) ? 0.45 : 1);
   return applyWinter(out, winter, env);
 }

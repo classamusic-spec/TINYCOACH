@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { uid } from '@/utils/id';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type TicketCategory =
   | 'account'
@@ -109,3 +110,6 @@ export const useSupport = create<SupportState>()(
     { name: 'tc.support.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useSupport);

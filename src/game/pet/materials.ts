@@ -10,7 +10,10 @@
  *   5 = clear crystal glass (Prism Guardian, owner request): clear centre, cool dense edges,
  *       prismatic fringe, window streaks, a refracted rainbow arch; alpha rises at the rim.
  * Every body also gets a soft underside occlusion (weight, volume) and a face-clear zone that keeps
- * star / glitter patterns off the eyes and mouth.
+ * star / glitter patterns off the eyes and mouth. Bodies show ONE highlight (the gloss oval; the small
+ * half-vector glint is kept for gems, crystals and leaves), the Sprout's jelly band is a crisp view-space
+ * crescent with a pale rim inside the ink, night adds a cool moonlight rim, the seed draws one crack per
+ * hatch breath, and `uDissolve` crossfades two forms pixel by pixel (reduced-motion hatch / evolution).
  *
  * `Outline` — inverted-hull ink line (BackSide, normal-extruded) giving the
  * thick sticker outlines from the references.
@@ -26,6 +29,9 @@ export const PET_GLOBALS = {
   uLightColor: { value: new THREE.Color(1, 0.98, 0.94) },
   uAmbient: { value: new THREE.Color(0.86, 0.9, 0.96) },
   uNight: { value: 0 },
+  /** The sky the glass form reflects (zenith / horizon), from the world palette. */
+  uSkyTop: { value: new THREE.Color('#5aaef0') },
+  uSkyHorizon: { value: new THREE.Color('#d6ecf6') },
 };
 
 const NOISE_GLSL = /* glsl */ `
@@ -46,6 +52,55 @@ float tcSparkles(vec2 uv, float scale, float t, float density){
   float tw = 0.55 + 0.45 * sin(t * (1.5 + r.x * 2.0) + r.y * 6.283);
   return present * (core + (rx + ry) * 0.9) * tw;
 }
+// A bold four-point star (concave diamond, like the ones drawn on Starbloom's sheet), anti-aliased.
+float tcStar4(vec2 d, float r){
+  vec2 a = abs(d) / r;
+  float v = pow(a.x, 0.6) + pow(a.y, 0.6);
+  float aa = fwidth(v) + 1e-3;
+  return 1.0 - smoothstep(1.0 - aa, 1.0 + aa, v);
+}
+// Sparse bold stars: at most one per cell, sizes varied, a slow gentle twinkle.
+float tcBoldStars(vec2 uv, float scale, float t, float density){
+  vec2 g = uv * scale; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+  vec2 r = tcHash22(id + 0.7);
+  vec2 d = f - (r - 0.5) * 0.42;
+  float present = step(1.0 - density, tcHash12(id + 5.3));
+  float size = mix(0.13, 0.3, tcHash12(id + 2.9));
+  float tw = 0.8 + 0.2 * sin(t * (0.9 + r.x * 1.4) + r.y * 6.283);
+  return present * tcStar4(d, size) * tw;
+}
+// One zigzag hatch crack on a body around Y: centre angle c (rad, 0 = front), from y0 to y1, width w (object units).
+float tcTri(float t){ return abs(fract(t) - 0.5) * 2.0 - 0.5; }
+// Returns (glowing core, dark edge) coverage so a crack reads on the pale shell: a thin dark split with light inside.
+vec2 tcCrack(vec3 p, float c, float y0, float y1, float seed, float w){
+  // (no early return: derivatives must stay in uniform control flow)
+  float t = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
+  float x = c + 0.15 * tcTri(t * 3.0 + seed);
+  float da = abs(atan(p.x, p.z) - x);
+  float d = da * length(p.xz);
+  float aa = fwidth(d) + 1e-4;
+  // (da < 1: never near the atan seam at the back, where the derivative jumps)
+  float ww = w * smoothstep(0.0, 0.2, t) * smoothstep(1.0, 0.8, t) * step(y0, p.y) * step(p.y, y1) * step(da, 1.0);
+  return vec2(1.0 - smoothstep(ww * 0.55 - aa, ww * 0.55 + aa, d), 1.0 - smoothstep(ww - aa, ww + aa, d)) * step(1e-5, ww);
+}
+// Screen-space dissolve for crossfades between two forms (x = shown fraction, y = 1 for the outgoing form).
+bool tcDissolved(vec2 dissolve){
+  if (dissolve.x > 0.999) return false;
+  float hd = tcHash12(floor(gl_FragCoord.xy) + 0.5);
+  return dissolve.y > 0.5 ? hd < 1.0 - dissolve.x : hd >= dissolve.x;
+}
+// (degenerate normals must never become NaN: one NaN pixel spreads through the bloom and blanks the frame)
+vec3 tcSafeNormalize(vec3 v, vec3 fallback){ float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : fallback; }
+// Small round dots between the stars.
+float tcDots(vec2 uv, float scale, float density){
+  vec2 g = uv * scale; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+  vec2 d = f - (tcHash22(id + 9.1) - 0.5) * 0.6;
+  float present = step(1.0 - density, tcHash12(id + 1.9));
+  float rad = mix(0.06, 0.1, tcHash12(id + 4.4));
+  float l = length(d);
+  float aa = fwidth(l) + 1e-3;
+  return present * (1.0 - smoothstep(rad - aa, rad + aa, l));
+}
 `;
 
 const VERT = /* glsl */ `
@@ -61,12 +116,15 @@ varying vec2 vLeaf;
 attribute vec3 color;
 varying vec3 vColor;
 #endif
+// (degenerate normals — a pillow leaf's collapsed tip, a lathe pole — must never become NaN: a single NaN pixel
+// spreads through the bloom mip chain and blanks the whole frame)
+vec3 tcSafeNormalize(vec3 v, vec3 fallback){ float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : fallback; }
 void main() {
   vObjPos = position;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vViewPos = mv.xyz;
-  vNormalV = normalize(normalMatrix * normal);
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
+  vNormalV = tcSafeNormalize(normalMatrix * normal, vec3(0.0, 0.0, 1.0));
+  vWorldNormal = tcSafeNormalize(mat3(modelMatrix) * normal, vec3(0.0, 1.0, 0.0));
   #ifdef USE_LEAF
   vLeaf = aLeaf;
   #endif
@@ -92,6 +150,11 @@ uniform vec2 uGlossSize;
 uniform float uGlossAngle;
 uniform vec3 uBandColor;
 uniform float uBand;
+uniform vec2 uBandShape;
+uniform vec3 uInnerRim;
+uniform float uInnerRimAmt;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyHorizon;
 uniform vec3 uVeinColor;
 uniform vec4 uLeafA;
 uniform vec4 uLeafB;
@@ -101,6 +164,9 @@ uniform float uFlash;
 uniform float uPattern;
 uniform float uPatternStrength;
 uniform float uCrack;
+uniform float uCrackSteps;
+uniform float uCrackGlow;
+uniform vec2 uDissolve;
 uniform float uFlat;
 uniform float uOpacity;
 uniform float uTime;
@@ -123,8 +189,9 @@ varying vec3 vColor;
 ${NOISE_GLSL}
 
 void main() {
-  vec3 N = normalize(vNormalV);
-  if (uFlat > 0.5) N = normalize(cross(dFdx(vViewPos), dFdy(vViewPos)));
+  if (tcDissolved(uDissolve)) discard;
+  vec3 N = tcSafeNormalize(vNormalV, vec3(0.0, 0.0, 1.0));
+  if (uFlat > 0.5) N = tcSafeNormalize(cross(dFdx(vViewPos), dFdy(vViewPos)), N);
   if (!gl_FrontFacing) N = -N;
   vec3 V = normalize(-vViewPos);
   vec3 L = normalize(uLightDirV);
@@ -214,8 +281,13 @@ void main() {
       }
     }
     float cut = tcHash12(cell + 1.7);
-    col *= 0.9 + 0.18 * cut;
-    col = mix(col, col * vec3(0.94, 0.97, 1.06), step(0.5, tcHash12(cell + 4.2)) * 0.6);
+    // (gentle: strong facet contrast and a cool tint step read as a crumpled clear plastic bag)
+    col *= 0.95 + 0.08 * cut;
+    col = mix(col, col * vec3(0.94, 0.97, 1.06), step(0.5, tcHash12(cell + 4.2)) * 0.25);
+    // the sky reflected in the glass (horizon low, zenith high), so it belongs to the hour and reads as solid
+    vec3 Rv = reflect(-V, N);
+    vec3 skyRefl = mix(uSkyHorizon, uSkyTop, smoothstep(-0.15, 0.85, Rv.y));
+    col = mix(col, skyRefl, 0.3);
     // reflected window streaks (view space, so they glide over the form as it turns)
     float sd = dot(N.xy, vec2(-0.62, 0.78));
     float streak = smoothstep(0.06, 0.0, abs(sd - 0.4)) * 0.7 + smoothstep(0.03, 0.0, abs(sd - 0.55)) * 0.5;
@@ -225,17 +297,36 @@ void main() {
     alpha = mix(uOpacity, 1.0, smoothstep(0.3, 0.9, edge));
   }
 
-  // Jelly bottom band (world-space down-facing)
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-  float band = smoothstep(-0.25, -0.8, vWorldNormal.y) * (1.0 - fres * 0.4) * uBand;
+  // Jelly bottom band
+  float facing = max(dot(N, V), 0.0);
+  float fres = pow(1.0 - facing, 2.2);
+  float band;
+  if (uBandShape.x > 0.5) {
+    // Sprout (ref 1): a crisp crescent hugging the lower silhouette, from the view-space normal. Inside a disc
+    // of radius 1 and outside the same disc raised by d: d² - 2d·N.y - facing² > 0 (d = thickness / radius).
+    float d = uBandShape.y;
+    float q = d * d - 2.0 * d * N.y - facing * facing;
+    float aa = fwidth(q) * 0.8 + 1e-4;
+    band = smoothstep(-aa, aa, q) * uBand;
+  } else {
+    band = smoothstep(-0.25, -0.8, vWorldNormal.y) * (1.0 - fres * 0.4) * uBand;
+  }
   col = mix(col, uBandColor * mix(vec3(1.0), uAmbient, 0.5), band);
+  // pale inner rim just inside the ink (ref 1's jelly edge)
+  if (uInnerRimAmt > 0.001) {
+    float aa = fwidth(facing) * 0.8 + 1e-4;
+    col = mix(col, uInnerRim * mix(vec3(1.0), uLightColor, 0.5), (1.0 - smoothstep(0.3 - aa, 0.3 + aa, facing)) * uInnerRimAmt);
+  }
 
-  // Fresnel rim (back-lit glow)
+  // Fresnel rim (back-lit glow), plus a cool moonlight rim at night so the form stays readable on dark grass
   col += uRimColor * fres * uRim * mix(1.0, 1.4, uNight);
+  col += vec3(0.62, 0.72, 1.0) * fres * 0.35 * uNight;
 
-  // Crisp specular glint: small and sharp (a wide, soft one read as a smudge beside the gloss oval)
+  // Crisp specular glint: small and sharp, on gems, crystals and leaves only. Bodies carry the oval gloss,
+  // and the half-vector glint landed beside it as a second disc.
   vec3 Hh = normalize(L + V);
   float spec = smoothstep(0.9915, 0.9955, max(dot(N, Hh), 0.0)) * uSpec * 2.2;
+  spec *= 1.0 - step(0.001, uGloss);
   col += uLightColor * spec;
 
   // Stylized oval gloss (screen-space, like the white oval in the refs)
@@ -249,8 +340,10 @@ void main() {
   if ((uPattern > 0.5 && uPattern < 2.5) || uPattern > 4.5) {
     // Starbloom: a dense star field (as drawn). Prism / glass: a few sparse glints, not glitter noise.
     vec2 suv = vec2(atan(vObjPos.x, vObjPos.z) * 0.75, vObjPos.y * 1.15);
+    // Starbloom: stars laid out on the front plane (object xy), so they keep their drawn ✦ shape facing the camera
+    // instead of stretching around the sides
     float st = uPattern < 1.5
-      ? tcSparkles(suv, 7.0, uTime, 0.5) + tcSparkles(suv + 2.3, 13.0, uTime * 1.2, 0.3) * 0.5
+      ? (uFlat > 0.5 ? 0.0 : tcBoldStars(vObjPos.xy, 4.3, uTime, 0.5)) + tcDots(vObjPos.xy + 3.7, 6.0, 0.34) * 0.85
       : tcSparkles(suv, 6.0, uTime * 0.8, 0.16) * 0.9;
     vec3 starCol = uPattern > 1.5 ? vec3(1.0, 0.99, 0.95) : vec3(0.86, 0.95, 1.0);
     col += starCol * st * uPatternStrength * (1.0 - faceMask);
@@ -272,17 +365,32 @@ void main() {
   if (uLeafA.w > 0.001) col += vec3(1.0, 0.99, 0.94) * tcSparkles(vLeaf * vec2(1.1, 2.6), 3.2, uTime, 0.55) * uLeafA.w;
   #endif
 
-  // Hatch cracks (seed)
-  if (uCrack > 0.001) {
-    vec2 cuv = vec2(atan(vObjPos.x, vObjPos.z) * 2.0, vObjPos.y * 5.0);
-    float n = abs(tcNoise(cuv * 2.2) - 0.5);
-    float crack = smoothstep(0.035 * uCrack + 0.005, 0.0, n) * smoothstep(0.1, 0.55, h) * step(0.0, vObjPos.z + 0.15);
-    col += vec3(1.0, 0.85, 0.45) * crack * (1.5 + uCrack * 2.0);
+  // Hatch cracks (seed): one golden zigzag per hatch breath (clear of the face), then a spreading web of light
+  // while it hatches; an inhale (uCrackGlow) makes them glow brighter and wider.
+  if (uCrackSteps > 0.5 || uCrack > 0.001) {
+    float w = 0.011 + 0.005 * uCrackGlow;
+    vec2 cr = vec2(0.0);
+    if (uCrackSteps > 0.5) cr = max(cr, tcCrack(vObjPos, -0.8, 0.43, 0.74, 0.15, w));
+    if (uCrackSteps > 1.5) cr = max(cr, tcCrack(vObjPos, 0.84, 0.4, 0.7, 0.65, w));
+    if (uCrackSteps > 2.5) cr = max(cr, tcCrack(vObjPos, 0.1, 0.58, 0.8, 0.35, w * 0.9));
+    col = mix(col, uBandColor * 0.45, cr.y * 0.85);
+    float lines = cr.x;
+    float web = 0.0;
+    if (uCrack > 0.001) {
+      vec2 cuv = vec2(atan(vObjPos.x, vObjPos.z) * 2.0, vObjPos.y * 5.0);
+      float n = abs(tcNoise(cuv * 2.2) - 0.5);
+      web = smoothstep(0.035 * uCrack + 0.005, 0.0, n) * smoothstep(0.1, 0.55, h) * step(0.0, vObjPos.z + 0.15);
+    }
+    float strength = max(uCrack, 0.3 + uCrackSteps * 0.15);
+    col += vec3(1.0, 0.85, 0.45) * max(lines, web) * (1.5 + strength * 2.0) * (1.0 + 0.8 * uCrackGlow);
   }
 
   col += uEmissive;
   col = mix(col, vec3(1.0, 0.97, 0.9) * 1.12, uFlash);
-  gl_FragColor = vec4(col, alpha);
+  // never hand the bloom a NaN / Inf / runaway value (it would spread to every pixel of the frame)
+  if (any(isnan(col)) || any(isinf(col))) col = vec3(0.0);
+  col = clamp(col, 0.0, 32.0);
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }
@@ -303,6 +411,10 @@ export interface ToonGlossOptions {
   glossAngle?: number;
   band?: number;
   bandColor?: THREE.ColorRepresentation;
+  /** Jelly band shape: 'soft' (world-space underside, default) or a crisp view-space crescent of this thickness. */
+  bandCrescent?: number;
+  /** Pale rim just inside the ink (colour, amount). */
+  innerRim?: [THREE.ColorRepresentation, number];
   veinColor?: THREE.ColorRepresentation;
   /** Inset two-tone strength (0 = single colour). */
   leafInner?: number;
@@ -336,6 +448,9 @@ export type ToonGlossMaterial = THREE.ShaderMaterial & {
     uFlash: THREE.IUniform<number>;
     uEmissive: THREE.IUniform<THREE.Color>;
     uCrack: THREE.IUniform<number>;
+    uCrackSteps: THREE.IUniform<number>;
+    uCrackGlow: THREE.IUniform<number>;
+    uDissolve: THREE.IUniform<THREE.Vector2>;
     uOpacity: THREE.IUniform<number>;
   };
 };
@@ -363,6 +478,9 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
       uGlossAngle: { value: o.glossAngle ?? 0.6 },
       uBandColor: { value: col(o.bandColor ?? o.bottom ?? o.top) },
       uBand: { value: o.band ?? 0 },
+      uBandShape: { value: new THREE.Vector2(o.bandCrescent ? 1 : 0, o.bandCrescent ?? 0) },
+      uInnerRim: { value: col(o.innerRim?.[0] ?? '#ffffff') },
+      uInnerRimAmt: { value: o.innerRim?.[1] ?? 0 },
       uVeinColor: { value: col(o.veinColor ?? '#2f5e2a') },
       uLeafA: { value: new THREE.Vector4(o.leafInner ?? 0, o.leafShift ?? -0.12, o.vein ?? 0.9, o.leafSparkle ?? 0) },
       uLeafB: { value: new THREE.Vector4(...(o.veinRange ?? [0.04, 0.88]), o.veinOffset ?? 0, o.veinBow ?? 0.06) },
@@ -372,6 +490,9 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
       uPattern: { value: o.pattern ?? 0 },
       uPatternStrength: { value: o.patternStrength ?? 1 },
       uCrack: { value: 0 },
+      uCrackSteps: { value: 0 },
+      uCrackGlow: { value: 0 },
+      uDissolve: { value: new THREE.Vector2(1, 0) },
       uFlat: { value: o.flat ? 1 : 0 },
       uOpacity: { value: o.opacity ?? 1 },
       uOcc: { value: o.occ ?? (o.flat || o.pattern === 5 ? 0 : o.leaf ? 0.15 : 0.4) },
@@ -381,6 +502,8 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
       uLightColor: PET_GLOBALS.uLightColor,
       uAmbient: PET_GLOBALS.uAmbient,
       uNight: PET_GLOBALS.uNight,
+      uSkyTop: PET_GLOBALS.uSkyTop,
+      uSkyHorizon: PET_GLOBALS.uSkyHorizon,
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -393,9 +516,17 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
 
 const OUTLINE_VERT = /* glsl */ `
 uniform float uThickness;
+uniform float uDepthPush;
 void main() {
   vec3 p = position + normal * uThickness;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  // optional: sink the line behind nearby surfaces (same place on screen, only its depth moves back), so an outer
+  // sticker line shows on the silhouette but never as a ring where the part overlaps the body
+  if (uDepthPush > 0.0) {
+    vec4 back = projectionMatrix * vec4(mv.xy, mv.z - uDepthPush, 1.0);
+    gl_Position.z = back.z / back.w * gl_Position.w;
+  }
 }
 `;
 const OUTLINE_FRAG = /* glsl */ `
@@ -403,7 +534,10 @@ uniform vec3 uColor;
 uniform float uOpacity;
 uniform vec3 uAmbient;
 uniform float uFlash;
+uniform vec2 uDissolve;
+${NOISE_GLSL}
 void main() {
+  if (tcDissolved(uDissolve)) discard;
   vec3 c = uColor * mix(vec3(1.0), uAmbient, 0.35);
   c = mix(c, vec3(1.0, 0.95, 0.85), uFlash * 0.35);
   gl_FragColor = vec4(c, uOpacity);
@@ -413,17 +547,26 @@ void main() {
 `;
 
 export type OutlineMaterial = THREE.ShaderMaterial & {
-  uniforms: { uThickness: THREE.IUniform<number>; uColor: THREE.IUniform<THREE.Color>; uOpacity: THREE.IUniform<number>; uFlash: THREE.IUniform<number> };
+  uniforms: {
+    uThickness: THREE.IUniform<number>;
+    uDepthPush: THREE.IUniform<number>;
+    uColor: THREE.IUniform<THREE.Color>;
+    uOpacity: THREE.IUniform<number>;
+    uFlash: THREE.IUniform<number>;
+    uDissolve: THREE.IUniform<THREE.Vector2>;
+  };
 };
 
 export function createOutline(color: THREE.ColorRepresentation, thickness: number, opacity = 1): OutlineMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uThickness: { value: thickness },
+      uDepthPush: { value: 0 },
       uColor: { value: col(color) },
       uOpacity: { value: opacity },
       uAmbient: PET_GLOBALS.uAmbient,
       uFlash: { value: 0 },
+      uDissolve: { value: new THREE.Vector2(1, 0) },
     },
     vertexShader: OUTLINE_VERT,
     fragmentShader: OUTLINE_FRAG,

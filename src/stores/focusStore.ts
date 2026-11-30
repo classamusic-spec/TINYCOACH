@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type FocusKind = 'focus' | 'break';
 
@@ -60,3 +61,6 @@ export const useFocus = create<FocusState>()(
     { name: 'tc.focus.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useFocus);

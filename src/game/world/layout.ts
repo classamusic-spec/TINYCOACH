@@ -9,13 +9,19 @@ export const HOUSE = { x: 2.05, z: -1.95, r: 0.95 };
 export const TREE_A = { x: -1.75, z: -1.55 };
 export const TREE_B = { x: 1.05, z: -2.45 };
 
-/** Winding path from the front edge to the companion's spot. */
+/**
+ * Winding path from the front edge to the companion's spot: centre line x = amp · sin(z · freq + phase) from
+ * z = start to the front edge, `halfWidth` either side. The island-top shader paints it from these same
+ * numbers (island.ts), so the sand, the grass scatter and the stepping stones always agree.
+ */
+export const PATH = { amp: 0.22, freq: 1.35, phase: 0.4, start: PET_SPOT.z + 0.4, halfWidth: 0.3 } as const;
+
 export function pathX(z: number): number {
-  return 0.22 * Math.sin(z * 1.35 + 0.4);
+  return PATH.amp * Math.sin(z * PATH.freq + PATH.phase);
 }
 
 export function pathDistance(x: number, z: number): number {
-  if (z < PET_SPOT.z + 0.4) return 99;
+  if (z < PATH.start) return 99;
   return Math.abs(x - pathX(z));
 }
 

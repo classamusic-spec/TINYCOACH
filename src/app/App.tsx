@@ -1,15 +1,17 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router';
+import { motion, useReducedMotion } from 'motion/react';
 import { AppShell } from './AppShell';
 import { SettingsSync } from './SettingsSync';
 import { SplashScreen } from './SplashScreen';
-import { ToastViewport } from '@/design-system';
+import { LogoMark, ToastViewport } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 import { HomeScreen } from '@/features/home/HomeScreen';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
 import { SafetyLayer } from '@/features/safety/SafetyLayer';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
+import { ErrorBoundary } from './ErrorBoundary';
 
 const WorldCanvas = lazy(() => import('@/game/scene/WorldCanvas'));
 const OnboardingFlow = lazy(() => import('@/features/onboarding/OnboardingFlow'));
@@ -48,10 +50,24 @@ function ChildSessionGuard({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/**
+ * While a screen's code loads (e.g. a reload mid-onboarding): a gently breathing logo mark in the middle of the
+ * screen instead of a spinner. It fades in after a beat so quick loads never flash it, and holds still with reduced
+ * motion. aria-busy keeps the splash waiting for the real screen.
+ */
 function ScreenFallback() {
+  const calm = useReducedMotion() || (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced');
   return (
-    <div className="grid min-h-[60dvh] place-items-center" aria-busy="true" aria-label="Loading">
-      <div className="size-10 animate-spin rounded-full border-4 border-leaf/30 border-t-leaf" />
+    <div className="pointer-events-none fixed inset-0 z-10 grid place-items-center" aria-busy="true" aria-label="Loading">
+      <motion.span aria-hidden className="block" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.12, duration: 0.3 }}>
+        <motion.span
+          className="block"
+          animate={calm ? undefined : { scale: [1, 1.05, 1], opacity: [0.78, 1, 0.78] }}
+          transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+        >
+          <LogoMark size={76} />
+        </motion.span>
+      </motion.span>
     </div>
   );
 }
@@ -65,6 +81,7 @@ export function App() {
     <BrowserRouter>
       <SettingsSync />
       <WorldLayer />
+      <ErrorBoundary>
       <Suspense fallback={<ScreenFallback />}>
         <ChildSessionGuard>
         <Routes>
@@ -117,6 +134,7 @@ export function App() {
         </Routes>
         </ChildSessionGuard>
       </Suspense>
+      </ErrorBoundary>
       <CelebrationLayer />
       <SafetyLayer />
       <ToastViewport />

@@ -9,6 +9,10 @@ import { ACTIVITY_IDS, type ActivityId, type StickerId, type WorldId } from '../
 import { applyReward, rewardForCompletion, type CompletionReward } from '../rewards/rewards';
 import { extendedLimit } from '../engine/session';
 import { LITTLE_SPROUTS_STORE_KEY, clearLittleSproutsStorage, littleSproutsStorage } from './storage';
+import { syncAcrossTabs } from '@/stores/crossTab';
+
+/** Worlds this version knows (engine/activities.ts WorldId). */
+const KNOWN_WORLDS: readonly WorldId[] = ['sunny-garden', 'rainbow-meadow', 'animal-forest', 'music-pond', 'moon-garden'];
 
 export interface ParentSettings {
   enabledActivities: ActivityId[];
@@ -163,6 +167,18 @@ export const useLittleSprouts = create<LittleSproutsState>()(
       version: 1,
       storage: createJSONStorage(() => littleSproutsStorage),
       partialize: (s) => ({ parent: s.parent, progress: s.progress, session: s.session }),
+      // A saved world this version doesn't know (an old or hand-edited save) used to crash the world map.
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<LittleSproutsState>;
+        const merged = { ...current, ...p } as LittleSproutsState;
+        if (merged.progress && !KNOWN_WORLDS.includes(merged.progress.lastWorld)) {
+          merged.progress = { ...merged.progress, lastWorld: 'sunny-garden' };
+        }
+        return merged;
+      },
     },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useLittleSprouts);

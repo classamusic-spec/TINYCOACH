@@ -1,10 +1,10 @@
 /**
- * Core loop through real input: intro → onboarding → 3-tap hatch → first-run
- * tour → complete a habit (XP exactly once, undo reverts) → demo on its 7th day
- * showed up → evolution cinematic → Blossom.
+ * Core loop through real input: intro → onboarding → three slow breaths to hatch
+ * (hold to breathe, "Tap instead") → first-run tour → complete a habit (XP exactly
+ * once, undo reverts) → demo on its 7th day showed up → evolution cinematic → Blossom.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { finishTour, skipIntro, skipSplash, skipTour } from './helpers';
+import { breathe, finishTour, onboardingStatus, skipIntro, skipSplash, skipTour } from './helpers';
 
 const shot = (page: Page, name: string) =>
   page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-${name}.png` });
@@ -31,32 +31,53 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /forms to discover/ })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Get started' }).click();
-  await expect(page.getByRole('heading', { name: 'Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
 
   await expect(page.getByRole('progressbar', { name: 'Step 1 of 6' })).toBeVisible();
   await page.getByLabel('Your name').fill('Sam');
   await page.getByRole('button', { name: 'Nice to meet you, Sam!' }).click();
-  await page.getByRole('button', { name: /Practice self-care/ }).click();
+  await page.getByRole('button', { name: /Practice self.care/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  // Suggestions are tailored to the goal: self-care pre-picks water.
-  await expect(page.getByRole('button', { name: /Drink a glass of water/ })).toHaveAttribute('aria-pressed', 'true');
+  // Suggestions are tailored to the goal: self-care pre-picks water, labelled by when and how long.
+  const water = page.getByRole('button', { name: /Drink a glass of water/ });
+  await expect(water).toHaveAttribute('aria-pressed', 'true');
+  await expect(water).toContainText('Morning · 1 min');
   await page.getByRole('button', { name: 'Plant 1 habit' }).click();
+  // Enter names the companion.
   await page.getByLabel('Companion name').fill('Mochi');
-  await page.getByRole('button', { name: 'Hello, Mochi!' }).click();
+  await page.getByLabel('Companion name').press('Enter');
 
-  const tap = page.getByRole('button', { name: 'Tap the seed' });
-  await tap.click();
-  await page.waitForTimeout(450);
-  await tap.click();
-  await page.waitForTimeout(450);
-  await shot(page, '01-hatch-cracking');
-  await tap.click();
-  await page.waitForTimeout(1400);
+  // Three slow breaths. Letting go early costs nothing…
+  const ring = page.getByRole('button', { name: 'Hold to breathe in' });
+  await expect(ring).toBeVisible();
+  const box = (await ring.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1_200);
+  await page.mouse.up();
+  await expect(page.getByText('Take your time', { exact: true })).toBeVisible();
+  await expect(onboardingStatus(page)).toHaveText('Take your time.');
+  // …a full hold-and-release is one breath…
+  await breathe(page);
+  await expect(onboardingStatus(page)).toHaveText('1 of 3 breaths');
+  await shot(page, '01-hatch-breath');
+  // …and "Tap instead" counts one breath per tap.
+  await page.waitForTimeout(1_600);
+  await page.getByRole('button', { name: 'Tap instead' }).click();
+  await expect(onboardingStatus(page)).toHaveText('2 of 3 breaths');
+  await page.getByRole('button', { name: 'Tap instead' }).click();
+  await expect(page.getByRole('heading', { name: 'Here it comes…' })).toBeVisible();
+  // Back during the cinematic stays with the hatching seed (never the Name step behind a Sprout).
+  await page.goBack();
+  await expect(page).toHaveURL(/step=hatch/);
+  await page.waitForTimeout(1_000);
   await shot(page, '02-hatch-burst');
   await expect(page.getByRole('heading', { name: 'Meet Mochi!' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('Hi Sam! I’m Mochi.')).toBeVisible();
+  await expect(onboardingStatus(page)).toHaveText('It hatched! Meet Mochi.');
   await page.waitForTimeout(900);
   await shot(page, '03-hatch-reveal');
   await page.getByRole('button', { name: 'Let’s grow together' }).click();

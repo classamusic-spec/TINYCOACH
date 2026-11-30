@@ -5,9 +5,67 @@
  */
 import * as THREE from 'three';
 import { fbm2, noise3, seededRandom } from './noise';
-import { HOUSE, ISLAND_R, PET_SPOT, POND, pathDistance } from './layout';
+import { HOUSE, ISLAND_R, PATH, PET_SPOT, POND } from './layout';
+import { glslColor, SEASON_UNIFORMS } from './palette';
 
 const C = (h: string) => new THREE.Color(h);
+
+const f = (v: number) => v.toFixed(4);
+
+/**
+ * The sandy path, painted per pixel from the analytic centre line (layout.ts PATH) instead of vertex colours
+ * on the 0.1-unit terrain grid (which smeared it): a crisp, slightly wobbly edge, a 0.03-wide darker rim,
+ * packed-sand variation inside, and a rounded end tucked under the companion's feet. Winter frosts the lawn.
+ * The island top's material is shared by its static batch (turf lip, week-bed soil), so the path only paints
+ * up-facing ground and everything is driven by world position.
+ */
+const GROUND_PARS = /* glsl */ `
+uniform float uFrost;
+varying vec3 vTcWorld;
+varying float vTcUp;
+float tcHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float tcNoise(vec2 p) {
+  vec2 i = floor(p); vec2 q = fract(p); vec2 u = q * q * (3.0 - 2.0 * q);
+  return mix(mix(tcHash(i), tcHash(i + vec2(1.0, 0.0)), u.x), mix(tcHash(i + vec2(0.0, 1.0)), tcHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float tcPathX(float z) { return ${f(PATH.amp)} * sin(z * ${f(PATH.freq)} + ${f(PATH.phase)}); }
+float tcPathDist(vec2 p) {
+  if (p.y >= ${f(PATH.start)}) return abs(p.x - tcPathX(p.y));
+  return length(vec2(p.x - tcPathX(${f(PATH.start)}), p.y - ${f(PATH.start)}));
+}
+`;
+
+const GROUND_FRAG = /* glsl */ `
+{
+  vec2 p = vTcWorld.xz;
+  float up = smoothstep(0.45, 0.75, vTcUp);
+  float d = tcPathDist(p) + 0.015 * (tcNoise(p * vec2(6.0, 3.5)) * 2.0 - 1.0);
+  float hw = ${f(PATH.halfWidth)};
+  float edge = smoothstep(hw + 0.01, hw - 0.01, d) * up;
+  float sandIn = smoothstep(hw - 0.02, hw - 0.04, d) * up;
+  float grain = tcNoise(p * 9.0) * 0.65 + tcNoise(p * 27.0) * 0.35;
+  vec3 sand = mix(${glslColor('#dcc08c')}, ${glslColor('#f0dcb0')}, grain);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#cdb07a')}, edge);
+  diffuseColor.rgb = mix(diffuseColor.rgb, sand, sandIn);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#dfeee6')}, uFrost * 0.42 * (1.0 - 0.55 * edge));
+}
+`;
+
+function groundShader(mat: THREE.MeshStandardMaterial) {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uFrost = SEASON_UNIFORMS.uFrost;
+    shader.vertexShader =
+      'varying vec3 vTcWorld;\nvarying float vTcUp;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vTcWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        vTcUp = normalize(mat3(modelMatrix) * objectNormal).y;`,
+      );
+    shader.fragmentShader = GROUND_PARS + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_FRAG}`);
+  };
+  mat.customProgramCacheKey = () => 'island-ground-path';
+}
 
 export function groundHeight(x: number, z: number): number {
   const r = Math.hypot(x, z);
@@ -40,7 +98,6 @@ function islandTop(): THREE.Mesh {
   const grassB = C('#a5d96c');
   const grassDark = C('#5fa64a');
   const sand = C('#e9d1a0');
-  const sandEdge = C('#cdb07a');
   const moss = C('#4f9446');
   const tmp = new THREE.Color();
   pos.push(0, groundHeight(0, 0), 0);
@@ -56,9 +113,7 @@ function islandTop(): THREE.Mesh {
       const n = fbm2(x * 0.9, z * 0.9, 3, 9);
       tmp.copy(grassA).lerp(grassB, n);
       tmp.lerp(grassDark, Math.max(0, fbm2(x * 0.45 + 3, z * 0.45, 3, 4) - 0.55) * 1.6);
-      const pdist = pathDistance(x, z);
-      if (pdist < 0.42) tmp.lerp(sandEdge, THREE.MathUtils.smoothstep(0.42 - pdist, 0, 0.1));
-      if (pdist < 0.32) tmp.lerp(sand, THREE.MathUtils.smoothstep(0.32 - pdist, 0, 0.08));
+      // (the path is painted per pixel by groundShader)
       const pet = Math.hypot(x, z);
       if (pet < 0.9) tmp.lerp(C('#9bd36c'), (0.9 - pet) * 0.5);
       const dx = (x - POND.x) / POND.rx;
@@ -89,6 +144,7 @@ function islandTop(): THREE.Mesh {
   geo.setIndex(idx);
   geo.computeVertexNormals();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  groundShader(mat);
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.name = 'islandTop';

@@ -355,7 +355,10 @@ describe('bond service', () => {
 describe('memory jar', () => {
   beforeEach(() => {
     resetAll();
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    // A fixed afternoon: the companion is awake (the tests failed every evening once bedtime came round).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+    vi.setSystemTime(new Date('2026-11-12T15:00:00Z'));
+    useSettings.setState({ timeZone: 'UTC', bedtimeHour: 22, wakeHour: 7 });
   });
   afterEach(() => {
     cleanup();

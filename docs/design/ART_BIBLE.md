@@ -67,9 +67,11 @@ distant islets (and, for Starbloom and Prism, the cottage) for its own pieces, r
 | Honey bloom garden (`env-blossom`, stage 3) | golden horizon #ffe2a0, warm fog, creamy clouds | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
 | Starlight grove (`env-starbloom`, stage 4) | navy #0a1238 → indigo #3b3f9c, stars always on, aurora (sky `uAurora`), night held at 0.62 by day (below the nap threshold) | glowing crystal spires (#d152d3 / #3986de / #37d4e0) on slate with green #52a442 leaves, a grand cluster where the cottage was, floating gold stars, crystal islets, rising star motes |
 | Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
-Budget (measured, Home): mobile ≤145 calls, desktop ≤168 calls in the heaviest state (woodland + Blossom + winter + 3
-visitors + a full week bed; limits 150 / 300); world blooms use a lighter `puffyFlowerGeometry` (fewer segments) than
-the companion's.
+Budget (measured, Home, 2026-11-29 polish): phone ≤126 calls / ≤270k tris, desktop ≤153 calls in the heaviest states
+(woodland or Honey bloom + Blossom + winter + 3 visitors + a full week bed; limits 150 / 300k and 300 / 750k). The
+cottage is one vertex-coloured material (≈14 draws → 3), which pays for the visitors' ink hull and Prism's diamond hull.
+World blooms use a lighter `puffyFlowerGeometry` (fewer segments) than the companion's; realm bloom heads cast no
+shadows.
 
 ## Living island (2026-11-29)
 - **Week in bloom bed** (`weeklyBed.ts`): two staggered rows of soil mounds with wooden edging by the cottage, one
@@ -77,12 +79,37 @@ the companion's.
   #9fe6c8 · #8fd3f4 · #b9a3ee · #fff4e2). Soil and edging join the island's static batch; the flowers are 1 call.
   Phones can't see the bed on Home (the care column covers the cottage), so the Today sheet shows the same seven
   colours as a small strip.
-- **Garden visitors** (`world/visitors.ts`): frog, owl, hedgehog, songbird, bunny, ladybug and snail in the island's
-  flat-shaded vertex-colour style, one merged mesh with idle motion in the shader (1 call + 1 shadow); fixed spots
-  clear of the face, the path, the care buttons and the sheet; still under reduced motion.
+- **Garden visitors** (`world/visitors.ts`): frog, owl, hedgehog, songbird, bunny, ladybug and snail, smooth-shaded
+  with one merged ink hull like the companion (2 calls + 1 shadow), ×1.25; fixed spots checked in screen space against
+  the face, the path, the care buttons and the sheet for every form on phone and desktop; still under reduced motion.
 - **Winter** (`seasons.ts`, `atmosphere.ts`, `palette.ts`): GPU snowfall (1 call, 18% speed under reduced motion,
-  dimmed at night), a frosty palette tint, snow caps on canopies and the cottage roof, lawn drifts and a small
-  snowman (1 call + 1 shadow), warm window light.
+  dimmed at night), grass and lawn frosted toward #dfeee6, the pond frozen to #d8ecf5 ice, 70% of the meadow resting
+  (the 6 newest blooms always stay), snow on canopies, pine skirts and the cottage roof, lawn drifts, a small snowman,
+  warm window light.
+
+## Companion fidelity (2026-11-29 polish)
+- One oval gloss per body (the half-vector glint stays only on gems, crystals and leaves); sparkle motes never cross
+  the face.
+- Feet are carved into the welded lathe (flat-topped arch, one ink hull): no outline band across the feet, no claws.
+  Arm ink is 0.6× the body's.
+- Proportions were measured against the sheets with fitted head ellipses (body height in head widths ≈ Budling 1.13,
+  Blossom 1.11, Starbloom 1.09, Prism 1.10, Sprout 0.91), within ~1% of the sheets.
+- Ink as % of head width ≈ the sheets: Sprout 3.8, Budling 3.0, Blossom 3.4, Prism 3.1 (Starbloom 2.0 dark + 3.1 gold,
+  still lighter than its sheet). Sprout eyes and mouth #2a3d2c; a crisp jelly crescent with a #f0ffcc inner rim.
+- Night: the hero dims with the world and gets a moonlight fresnel rim, so its ink still reads.
+- Cinematics: a radial flash on the companion (no full-screen white-out), 9 feathered rays, a ≥9° camera pitch (the
+  island's underside never fills the frame), reveal cards only once the hero faces the camera. Reduced motion: a
+  400 ms crossfade, flash ≤ 0.2, no rays, spin or jump.
+- Prism glass: alpha 0.9, softer facets, a sky reflection; the diamond is clearly drawn (0.85 + a thin hull).
+- Point sprites are clamped (`POINT_MAX`) and fade near the lens; companion shaders clamp NaNs (they had flashed
+  whole frames grey through the bloom).
+
+## 2D sticker set (2026-11-29)
+`src/design-system/stickers/`: wardrobe hats, places, achievements, 50 postcard stamp motifs, 6 postcard scenes and a
+perforated stamp frame, all inline SVG in the portraits' look (#244b3a ink, two-tone fills, white gloss, a cream
+#fff8ec die-cut rim that keeps them crisp on dark tiles). They replace platform emoji in Garden, postcards, the
+Memory Book and the keepsake shelf; emoji stay only as share-text fallbacks and on a few remaining surfaces
+(evolution reveal line, packing card, story panels).
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

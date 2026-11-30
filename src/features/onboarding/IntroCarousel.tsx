@@ -1,18 +1,23 @@
 /**
  * First-run intro: three swipeable slides over the live island.
- * Swipe, arrow keys, dots or the button all move between slides.
+ * Swipe, arrow keys, dots or the button all move between slides. One slide leaves (120 ms) before the next
+ * arrives, so text never overlaps, and the card's height springs between them (CardShell).
  */
 import { useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { Button } from '@/design-system';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { STAGES } from '@/game/rules/evolution';
 import { sound } from '@/sound/soundEngine';
+import { swapVariants, useCalmMotion, type SwapCustom } from './motion';
+import { IconTile, type OnboardingIconName } from './icons';
+import { Kicker, StepTitle } from './parts';
 
 /** Every form after the seed, straight from the evolution rules (never hard-coded here). */
 const FORMS = STAGES.filter((s) => s.index >= 1);
 const COUNT_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
+const count = (n: number) => COUNT_WORDS[n] ?? String(n);
 
 const SLIDES = [
   {
@@ -22,8 +27,9 @@ const SLIDES = [
   },
   {
     kicker: 'Grow together',
-    title: `${COUNT_WORDS[FORMS.length] ?? FORMS.length} forms to discover`,
-    body: 'A sip of water, a stretch, one tidy shelf — every tiny step helps your companion evolve.',
+    title: `${count(FORMS.length)} forms to discover`,
+    // D-048: forms grow by days showed up, not by grinding one long day.
+    body: 'Show up for one tiny step on any day and your companion grows.',
   },
   {
     kicker: 'Kind by design',
@@ -32,48 +38,58 @@ const SLIDES = [
   },
 ] as const;
 
-const KIND = [
-  { icon: '🌙', text: 'Rest days count. Nothing breaks if you take a break.' },
-  { icon: '💛', text: 'Your companion never gets sad, sick or lost.' },
-  { icon: '🪴', text: 'Care is optional. Joy rests at “content”, never below.' },
-  { icon: '🔒', text: 'Everything stays on this device for now.' },
+const KIND: { icon: OnboardingIconName; text: string }[] = [
+  { icon: 'rest', text: 'Rest days count. Nothing breaks if you take a break.' },
+  { icon: 'heart', text: 'Your companion never gets sad, sick or lost.' },
+  { icon: 'care', text: 'Care is just for fun. Your companion is always okay.' },
+  { icon: 'device', text: 'Your garden stays on this device.' },
 ];
 
-function EvolutionStrip() {
-  const reduce = useReducedMotion();
-  const roomy = FORMS.length <= 4;
+/** The Sprout in colour, then the later forms as "?" silhouettes: something to look forward to. */
+function FormsStrip() {
+  const calm = useCalmMotion();
+  const later = FORMS.length - 1;
   return (
-    <ol className="mt-4 flex items-start justify-between gap-0.5" aria-label={`Evolution: ${FORMS.map((f) => f.name).join(', ')}`}>
-      {FORMS.map((f, i) => (
-        <motion.li
-          key={f.id}
-          className="relative flex min-w-0 flex-1 list-none flex-col items-center gap-1"
-          initial={reduce ? false : { opacity: 0, y: 14, scale: 0.85 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 300, damping: 18, delay: 0.12 + i * 0.1 }}
-        >
-          <span
-            className={clsx(
-              'grid place-items-center rounded-full bg-[radial-gradient(circle_at_50%_40%,#fff,rgba(255,255,255,0.35))] ring-1 ring-white/70 dark:bg-[radial-gradient(circle_at_50%_40%,rgba(255,255,255,0.22),rgba(255,255,255,0.04))] dark:ring-white/10',
-              roomy ? 'size-[3.9rem] [@media(max-height:700px)]:size-[3.3rem]' : 'size-[3.3rem] [@media(max-width:360px)]:size-[2.8rem]',
-            )}
+    <div
+      className="mt-4 flex items-start justify-between gap-1"
+      role="img"
+      aria-label={`The Sprout comes first, then ${count(later).toLowerCase()} more forms to discover.`}
+    >
+      {FORMS.map((f, i) => {
+        const known = i === 0;
+        return (
+          <motion.div
+            key={f.id}
+            className="relative flex min-w-0 flex-1 flex-col items-center gap-1"
+            initial={calm ? false : { opacity: 0, y: 12, scale: 0.88 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={calm ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 20, delay: 0.1 + i * 0.07 }}
           >
-            <StagePortrait stage={f.index} size={roomy ? 52 : 44} />
-          </span>
-          <span className="w-full text-center text-[0.66rem] leading-tight font-extrabold break-words text-ink-soft">{f.name}</span>
-          {i < FORMS.length - 1 && (
-            <span aria-hidden className={clsx('absolute -right-1 text-[0.8rem] font-black text-ink-faint/70', roomy ? 'top-[1.65rem]' : 'top-[1.35rem]')}>
-              ›
+            <span
+              className={clsx(
+                'relative grid size-[3.6rem] place-items-center rounded-full bg-surface-2 dark:bg-surface-3/60 [@media(max-width:360px)]:size-[3.1rem]',
+                known && 'ring-2 ring-[#bfe69a] dark:ring-lime/50',
+              )}
+            >
+              <span className={known ? undefined : 'opacity-35 [filter:brightness(0)] dark:[filter:brightness(0)_invert(1)]'}>
+                <StagePortrait stage={f.index} size={46} />
+              </span>
+              {!known && (
+                <span className="absolute inset-0 grid place-items-center font-display text-[1.35rem] font-bold text-ink [text-shadow:0_0_6px_var(--tc-surface-2),0_0_2px_var(--tc-surface-2)]">
+                  ?
+                </span>
+              )}
             </span>
-          )}
-        </motion.li>
-      ))}
-    </ol>
+            <span className="h-4 w-full text-center text-[0.68rem] leading-tight font-extrabold text-ink-soft">{known ? f.name : ''}</span>
+          </motion.div>
+        );
+      })}
+    </div>
   );
 }
 
 export function IntroCarousel({ onDone }: { onDone: () => void }) {
-  const reduce = useReducedMotion();
+  const calm = useCalmMotion();
   const [[i, dir], setI] = useState<[number, number]>([0, 1]);
   const go = (n: number) => {
     if (n < 0 || n > SLIDES.length - 1 || n === i) return;
@@ -82,61 +98,56 @@ export function IntroCarousel({ onDone }: { onDone: () => void }) {
   };
   const slide = SLIDES[i]!;
   const last = i === SLIDES.length - 1;
+  const custom: SwapCustom = { dir, calm, exit: 0.12 };
 
   return (
     <div
       role="region"
       aria-roledescription="carousel"
       aria-label="Welcome to Tiny Coach"
-      tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') go(i + 1);
         if (e.key === 'ArrowLeft') go(i - 1);
       }}
     >
-      <div className="relative min-h-[11.5rem] overflow-hidden">
-        <AnimatePresence mode="popLayout" initial={false} custom={dir}>
+      <div className="relative overflow-hidden" aria-live="polite">
+        <AnimatePresence mode="wait" initial={false} custom={custom}>
           <motion.div
             key={i}
-            custom={dir}
+            custom={custom}
             role="group"
             aria-roledescription="slide"
             aria-label={`${i + 1} of ${SLIDES.length}`}
-            drag={reduce ? false : 'x'}
+            drag={calm ? false : 'x'}
             dragConstraints={{ left: 0, right: 0 }}
             dragElastic={0.3}
             onDragEnd={(_, info) => {
               if (info.offset.x < -50 || info.velocity.x < -450) go(i + 1);
               else if (info.offset.x > 50 || info.velocity.x > 450) go(i - 1);
             }}
-            variants={{
-              enter: (d: number) => (reduce ? { opacity: 0 } : { x: d * 60, opacity: 0 }),
-              center: { x: 0, opacity: 1 },
-              exit: (d: number) => (reduce ? { opacity: 0 } : { x: d * -60, opacity: 0 }),
-            }}
+            variants={swapVariants}
             initial="enter"
             animate="center"
             exit="exit"
-            transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 300, damping: 30 }}
             className="cursor-grab touch-pan-y active:cursor-grabbing"
           >
-            <p className="text-[0.72rem] font-extrabold tracking-[0.12em] text-[#4b7a3a] uppercase dark:text-lime">{slide.kicker}</p>
-            <h1 className="mt-1 text-[1.75rem] leading-tight font-semibold text-ink">{slide.title}</h1>
+            <Kicker>{slide.kicker}</Kicker>
+            <StepTitle level={1} className="text-[1.75rem]">
+              {slide.title}
+            </StepTitle>
             {slide.body && <p className="mt-2 text-[0.98rem] text-ink-soft">{slide.body}</p>}
-            {i === 1 && <EvolutionStrip />}
+            {i === 1 && <FormsStrip />}
             {i === 2 && (
               <ul className="mt-3 flex flex-col gap-2">
                 {KIND.map((k, n) => (
                   <motion.li
                     key={k.text}
-                    className="flex list-none items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2 dark:bg-surface-3/60"
-                    initial={reduce ? false : { opacity: 0, x: 16 }}
+                    className="flex list-none items-center gap-3 rounded-2xl bg-surface-2 py-1.5 pr-3 pl-1.5 dark:bg-surface-3/60"
+                    initial={calm ? false : { opacity: 0, x: 14 }}
                     animate={{ opacity: 1, x: 0 }}
-                    transition={reduce ? { duration: 0 } : { delay: 0.08 + n * 0.08 }}
+                    transition={calm ? { duration: 0 } : { delay: 0.08 + n * 0.07 }}
                   >
-                    <span className="text-xl" aria-hidden>
-                      {k.icon}
-                    </span>
+                    <IconTile name={k.icon} />
                     <span className="text-[0.9rem] leading-snug font-semibold text-ink">{k.text}</span>
                   </motion.li>
                 ))}

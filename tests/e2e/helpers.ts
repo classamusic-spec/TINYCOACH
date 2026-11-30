@@ -8,13 +8,29 @@ export async function skipSplash(page: Page) {
 /** Leave the intro carousel for the welcome card. */
 export async function skipIntro(page: Page) {
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
 }
 
-/** The first-run Home tour appears once; dismiss it. */
+/** The onboarding status line screen readers hear (breaths, the hatch). */
+export const onboardingStatus = (page: Page) => page.locator('main [role="status"]');
+
+/**
+ * One full breath on the hatch step: press and hold the ring through the 4 s inhale, then let go (the exhale
+ * counts the breath).
+ */
+export async function breathe(page: Page) {
+  const ring = page.getByRole('button', { name: 'Hold to breathe in' });
+  const box = (await ring.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await expect(page.getByText('…and let go')).toBeVisible({ timeout: 6_000 });
+  await page.mouse.up();
+}
+
+/** The first-run Home tour appears once (after the companion's hello); dismiss it. */
 export async function skipTour(page: Page) {
   const tour = page.getByRole('dialog');
-  await expect(tour).toBeVisible({ timeout: 10_000 });
+  await expect(tour).toBeVisible({ timeout: 15_000 });
   await tour.getByRole('button', { name: 'Skip tour' }).click();
   await expect(tour).toHaveCount(0);
 }
@@ -22,7 +38,7 @@ export async function skipTour(page: Page) {
 /** Walk the whole first-run tour. */
 export async function finishTour(page: Page) {
   const tour = page.getByRole('dialog');
-  await expect(tour).toBeVisible({ timeout: 10_000 });
+  await expect(tour).toBeVisible({ timeout: 15_000 });
   await expect(tour).toContainText('One tiny step at a time');
   await tour.getByRole('button', { name: 'Next' }).click();
   await expect(tour).toContainText('Care, whenever you like');

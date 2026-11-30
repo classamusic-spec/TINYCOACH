@@ -8,8 +8,8 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { noise3, seededRandom } from './noise';
 import { groundHeight, islet } from './island';
 import { WORLD_TIME } from './foliage';
-import { NIGHT } from './props';
-import { POINT_SCALE } from '@/game/pet/sparkles';
+import { NIGHT } from './palette';
+import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 
 export const CLOUD_UNIFORMS = {
   uCloud: { value: new THREE.Color('#ffffff') },
@@ -135,9 +135,9 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uBoost: { value: 0 } },
+    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 } },
     vertexShader: /* glsl */ `
-      attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uBoost;
+      attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uPointMax; uniform float uBoost;
       varying float vA; varying float vNightish;
       void main(){
         vec3 p = position;
@@ -149,9 +149,10 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         float blink = pow(0.5 + 0.5 * sin(uTime * (1.5 + aSeed * 2.0) + aSeed * 50.0), 3.0);
         vA = mix(0.35, blink, uNight) * (aSeed < (0.45 + uNight * 0.55 + uBoost) ? 1.0 : 0.0);
         // fade motes that drift close to the camera (they'd read as blurry smudges over the companion)
-        vA *= smoothstep(1.4, 3.0, -mv.z);
+        vA *= smoothstep(1.4, 3.0, -mv.z) * smoothstep(0.6, 1.6, -mv.z);
         vNightish = uNight;
-        gl_PointSize = mix(0.05, 0.09, uNight) * uPointScale / -mv.z;
+        // never larger than POINT_MAX (a tenth of the screen) however close one drifts
+        gl_PointSize = min(mix(0.05, 0.09, uNight) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -320,6 +321,7 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
     uTime: WORLD_TIME,
     uNight: NIGHT,
     uPointScale: POINT_SCALE,
+    uPointMax: POINT_MAX,
     uOpacity: { value: 0 },
     uFall: { value: 0 },
   };
@@ -328,7 +330,7 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
     depthWrite: false,
     uniforms,
     vertexShader: /* glsl */ `
-      attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uOpacity; uniform float uNight;
+      attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
       varying float vA;
       void main(){
         vec3 p = position;
@@ -340,8 +342,8 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
         p.z += cos(t * 0.8 + aSeed * 23.0) * 0.2;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
-        vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(-1.2, -0.4, p.y);
-        gl_PointSize = (0.04 + aSeed * 0.032) * (1.0 - uNight * 0.25) * uPointScale / -mv.z;
+        vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(0.6, 1.6, -mv.z) * smoothstep(-1.2, -0.4, p.y);
+        gl_PointSize = min((0.04 + aSeed * 0.032) * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -421,8 +423,11 @@ function snowPaint(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation |
 
 const snowTone = (_p: THREE.Vector3, n: THREE.Vector3) => new THREE.Color().copy(SNOW_SHADE).lerp(SNOW, THREE.MathUtils.smoothstep(n.y, 0.2, 0.9));
 
-/** A snow shell over the up-facing part of a canopy (world space), with a soft patchy edge. */
-function crownCap(mesh: THREE.Mesh): THREE.BufferGeometry {
+/**
+ * A snow shell over the up-facing part of a canopy or a pine tier (world space), lifted `lift` off the
+ * surface, with a soft patchy edge around `minUp` (the up-component a face needs to hold snow).
+ */
+function crownCap(mesh: THREE.Mesh, lift = 0.028, minUp = 0.36): THREE.BufferGeometry {
   mesh.updateWorldMatrix(true, false);
   const g = mesh.geometry.clone();
   for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
@@ -444,10 +449,10 @@ function crownCap(mesh: THREE.Mesh): THREE.BufferGeometry {
     const cx = (pos.getX(a) + pos.getX(b) + pos.getX(c)) / 3;
     const cy = (pos.getY(a) + pos.getY(b) + pos.getY(c)) / 3;
     const cz = (pos.getZ(a) + pos.getZ(b) + pos.getZ(c)) / 3;
-    if (ny < 0.36 + (noise3(cx * 5, cy * 5, cz * 5, 21) - 0.5) * 0.5) continue;
+    if (ny < minUp + (noise3(cx * 5, cy * 5, cz * 5, 21) - 0.5) * 0.5) continue;
     for (const k of [a, b, c]) {
       n.fromBufferAttribute(nor, k);
-      v.fromBufferAttribute(pos, k).addScaledVector(n, 0.028);
+      v.fromBufferAttribute(pos, k).addScaledVector(n, lift);
       out.push(v.x, v.y, v.z);
       nrm.push(n.x, n.y, n.z);
     }
@@ -555,8 +560,10 @@ function drifts(): THREE.BufferGeometry {
  * [pines | crowns | snowman + drifts | roof] so any place can draw just its own contiguous slice.
  */
 export function buildWinterDressing(src: WinterSources): WinterDressing {
-  const pines = src.pineTiers.length ? mergeGeometries(src.pineTiers.map((m) => coneCap(m, 0.5, 0.035, 4.5)))! : null;
-  const crowns = src.crowns.length ? mergeGeometries(src.crowns.map(crownCap))! : null;
+  // Pine tiers overlap (each skirt hides the shoulders of the tier below), so their snow lies on the tiers'
+  // own up-facing surfaces — the lobed skirts you can see — instead of a cone over each tip.
+  const pines = src.pineTiers.length ? mergeGeometries(src.pineTiers.map((m) => crownCap(m, 0.014, 0.6)))! : null;
+  const crowns = src.crowns.length ? mergeGeometries(src.crowns.map((m) => crownCap(m)))! : null;
   const man = snowman();
   man.applyMatrix4(
     new THREE.Matrix4().compose(

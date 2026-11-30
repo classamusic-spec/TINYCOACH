@@ -4,6 +4,7 @@
  */
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useLayer } from './layers';
 import { AnimatePresence, motion, useReducedMotion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { create } from 'zustand';
@@ -96,16 +97,13 @@ export function ProgressBar({
   );
 }
 
+/** Escape closes only the topmost layer, and the app behind a sheet or dialog is inert (layers.ts). */
 function useEscape(open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return;
-    const fn = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', fn);
-    return () => window.removeEventListener('keydown', fn);
-  }, [open, onClose]);
+  useLayer(open, { onEscape: onClose, modal: true });
 }
 
-function useFocusFirst(open: boolean) {
+/** Focus the first sensible control when `open`; give focus back to where it was on close. */
+export function useFocusFirst(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;

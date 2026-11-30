@@ -5,6 +5,7 @@ import { BatteryLow, ChevronDown } from 'lucide-react';
 import type { Habit } from '@/stores/habitStore';
 import { useHabits } from '@/stores/habitStore';
 import { completeHabit, undoHabit } from '@/game/services/habitService';
+import { todayKey } from '@/game/services/progression';
 import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
 import { CATEGORY_META } from '@/features/habits/catalog';
 import { sound } from '@/sound/soundEngine';
@@ -19,6 +20,8 @@ export { CheckCircle } from './TodayBits';
 export function useCompleteHabit() {
   const say = usePetLine();
   return (habit: Habit, el: HTMLElement | null, lowEnergy = false) => {
+    // The toast's Undo must undo this day's step even if it's pressed just after the day rolls over (audit).
+    const day = todayKey();
     const res = completeHabit(habit.id, { lowEnergy });
     if (res.status !== 'completed') return;
     const r = el?.getBoundingClientRect();
@@ -35,8 +38,7 @@ export function useCompleteHabit() {
       body: res.routineBonus ? 'Routine complete — bonus bloom!' : lowEnergy ? 'Low-energy version counts. Nice.' : habit.title,
       actionLabel: 'Undo',
       onAction: () => {
-        undoHabit(habit.id);
-        sound.play('habit_undo');
+        if (undoHabit(habit.id, { day })) sound.play('habit_undo');
       },
     });
   };

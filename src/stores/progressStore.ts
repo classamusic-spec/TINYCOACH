@@ -15,6 +15,7 @@ import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { nextPostcardId } from '@/game/rules/postcards';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type XpReason = 'habit' | 'routine' | 'focus' | 'mood' | 'sunbeam' | 'bonus' | 'demo';
 
@@ -322,3 +323,6 @@ export const useProgress = create<ProgressState>()(
     },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useProgress);

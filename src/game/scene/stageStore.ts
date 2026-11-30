@@ -35,6 +35,9 @@ export interface StageState {
   override: PetOverride | null;
   cinematic: Cinematic | null;
   hatchProgress: number;
+  /** Taps on the seed count toward hatching only on the hatch step (audit: early taps pre-cracked it). */
+  hatchArmed: boolean;
+  armHatch: (on: boolean) => void;
   /** Normalized screen position of the companion's head (for UI bubbles). */
   petScreen: { x: number; y: number; visible: boolean };
   queued: PetAction[];
@@ -48,6 +51,18 @@ export interface StageState {
   setBand: (b: StageState['band']) => void;
   cameraHint: CameraHint | null;
   setCameraHint: (h: CameraHint | null) => void;
+  /**
+   * Onboarding → 3D contract (2026-11-29 polish). How far through onboarding the person is, 0 (intro) … 1 (hatch);
+   * the director dollies steadily toward the seed as it grows. null outside onboarding.
+   */
+  onboardingProgress: number | null;
+  setOnboardingProgress: (p: number | null) => void;
+  /** True while the brand splash covers the app (screens can stage their entrance for when it lifts). */
+  splashUp: boolean;
+  setSplashUp: (v: boolean) => void;
+  /** Hold-to-breathe on the hatch step: 0 at rest → 1 at the top of an inhale (the seed swells with it). */
+  hatchBreath: number;
+  setHatchBreath: (v: number) => void;
   setView: (v: StageView) => void;
   setOverride: (o: PetOverride | null) => void;
   startCinematic: (kind: 'evolve' | 'hatch', from: number, to: number) => void;
@@ -64,6 +79,7 @@ export const useStage = create<StageState>((set, get) => ({
   override: null,
   cinematic: null,
   hatchProgress: 0,
+  hatchArmed: false,
   petScreen: { x: 0.5, y: 0.3, visible: false },
   queued: [],
   ready: false,
@@ -71,6 +87,19 @@ export const useStage = create<StageState>((set, get) => ({
   renderedHour: null,
   band: null,
   cameraHint: null,
+  onboardingProgress: null,
+  setOnboardingProgress: (onboardingProgress) => {
+    if (get().onboardingProgress !== onboardingProgress) set({ onboardingProgress });
+  },
+  splashUp: false,
+  setSplashUp: (splashUp) => {
+    if (get().splashUp !== splashUp) set({ splashUp });
+  },
+  hatchBreath: 0,
+  setHatchBreath: (v) => {
+    const hatchBreath = Math.max(0, Math.min(1, v));
+    if (Math.abs(get().hatchBreath - hatchBreath) > 0.001) set({ hatchBreath });
+  },
   setCameraHint: (cameraHint) => {
     if (get().cameraHint !== cameraHint) set({ cameraHint });
   },
@@ -88,7 +117,10 @@ export const useStage = create<StageState>((set, get) => ({
     if (c && c.phase !== phase) set({ cinematic: { ...c, phase } });
   },
   endCinematic: () => set({ cinematic: null }),
-  tapHatch: () => set({ hatchProgress: Math.min(3, get().hatchProgress + 1) }),
+  tapHatch: () => {
+    if (get().hatchArmed) set({ hatchProgress: Math.min(3, get().hatchProgress + 1) });
+  },
+  armHatch: (on) => set(on ? { hatchArmed: true } : { hatchArmed: false }),
   resetHatch: () => set({ hatchProgress: 0 }),
   trigger: (a) => set({ queued: [...get().queued, a] }),
   drain: () => {

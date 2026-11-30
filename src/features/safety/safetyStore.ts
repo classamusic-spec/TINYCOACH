@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { SAFETY_STORAGE_KEY } from '@/features/settings/dataTools';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export interface SafetyRecord {
   /** navigator.storage.persist() was asked once, after onboarding. */
@@ -58,3 +59,6 @@ export const useSafetyUi = create<SafetyUiState>((set) => ({
   openInstall: () => set({ installOpen: true }),
   closeInstall: () => set({ installOpen: false }),
 }));
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useSafety);

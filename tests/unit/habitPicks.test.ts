@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestFirstHabits, MAX_FIRST_HABITS } from '@/features/onboarding/habitPicks';
+import { suggestFirstHabits, MAX_FIRST_HABITS, habitPickMeta } from '@/features/onboarding/habitPicks';
 import { HABIT_TEMPLATES } from '@/features/habits/catalog';
 
 describe('first-habit suggestions', () => {
@@ -22,5 +22,23 @@ describe('first-habit suggestions', () => {
   it('falls back to gentle defaults with no goals', () => {
     expect(suggestFirstHabits([])).toEqual(['t-water', 't-stretch', 't-breathe', 't-bed', 't-outside', 't-tidy']);
     expect(MAX_FIRST_HABITS).toBe(3);
+  });
+});
+
+describe('first-habit labels (when · how long, never XP)', () => {
+  const t = (id: string) => HABIT_TEMPLATES.find((x) => x.id === id)!;
+
+  it('says when it fits and roughly how long it takes', () => {
+    expect(habitPickMeta(t('t-water'))).toBe('Morning · 1 min');
+    expect(habitPickMeta(t('t-breathe'))).toBe('Anytime · 1 min');
+    expect(habitPickMeta(t('t-stretch'))).toBe('Morning · 2 min');
+    expect(habitPickMeta(t('t-outside'))).toBe('Afternoon · 5 min');
+    expect(habitPickMeta(t('t-tidy'))).toBe('Evening · 5 min');
+  });
+
+  it('covers every template, and falls back on the size for anything new', () => {
+    for (const tpl of HABIT_TEMPLATES) expect(habitPickMeta(tpl)).toMatch(/^(Morning|Afternoon|Evening|Anytime) · \d+ min$/);
+    expect(habitPickMeta({ id: 't-new', size: 'tiny', timeOfDay: 'evening' })).toBe('Evening · 1 min');
+    expect(habitPickMeta({ id: 't-new', size: 'big', timeOfDay: 'anytime' })).toBe('Anytime · 10 min');
   });
 });

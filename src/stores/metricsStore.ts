@@ -9,6 +9,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export const METRICS_STORE_KEY = 'tc.metrics.v1';
 
@@ -176,3 +177,6 @@ export const useMetrics = create<MetricsState>()(
     },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useMetrics);

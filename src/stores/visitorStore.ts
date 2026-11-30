@@ -7,6 +7,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { VisitorId } from '@/game/rules/visitors';
 import type { DateKey } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export interface VisitorState {
   /** First day each visitor came by (never overwritten). */
@@ -31,3 +32,6 @@ export const useVisitors = create<VisitorState>()(
     { name: 'tc.visitors.v1', version: 1, storage: createJSONStorage(() => localStorage) },
   ),
 );
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useVisitors);

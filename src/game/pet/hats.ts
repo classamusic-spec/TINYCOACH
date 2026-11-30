@@ -1,6 +1,8 @@
 /**
  * Procedural cosmetic accessories (Garden shop). Each returns a Group whose
  * origin sits on the companion's head anchor. Scaled per evolution stage.
+ * Ink comes from an `Inker`: the companion rig passes its own (the same hull path as every body part, weighted to
+ * match the form's ink); without one, hats ink themselves at a fixed weight (tests, previews).
  */
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -30,7 +32,7 @@ const HEAD: Record<number, { rx: number; drop: number; z: number }> = {
   1: { rx: 0.5, drop: 0.437, z: 0.02 },
   2: { rx: 0.5, drop: 0.38, z: 0.06 },
   3: { rx: 0.52, drop: 0.437, z: 0.1 },
-  4: { rx: 0.54, drop: 0.419, z: 0.2 },
+  4: { rx: 0.54, drop: 0.405, z: 0.2 },
   5: { rx: 0.56, drop: 0.419, z: 0.22 },
 };
 
@@ -76,19 +78,38 @@ function fluff(radius: number, seed: number, bumps = 0.1): THREE.BufferGeometry 
   return g;
 }
 
+/** Adds the ink hull to a hat piece. `weight` is relative (1 = a hat's standard line; gems and trims are lighter). */
+export type Inker = (mesh: THREE.Mesh, color: string, weight: number) => void;
+
+/** Standalone ink (no rig): a fixed hull thickness in hat units. */
+const BASE_INK = 0.014;
+const defaultInker: Inker = (mesh, color, weight) => {
+  mesh.add(new THREE.Mesh(hullGeometry(mesh.geometry), createOutline(color, BASE_INK * weight)));
+};
+let inker: Inker = defaultInker;
+
 function inked(geo: THREE.BufferGeometry, top: string, bottom: string, ink: string, opts: { yMax?: number; vertexColors?: boolean; thickness?: number } = {}) {
   const mesh = new THREE.Mesh(
     geo,
     createToonGloss({ top, bottom, yMax: opts.yMax ?? 0.3, shade: '#b9a9b8', rim: 0.25, spec: 0.35, vertexColors: opts.vertexColors ?? false }),
   );
-  const hull = new THREE.Mesh(hullGeometry(geo), createOutline(ink, opts.thickness ?? 0.014));
-  mesh.add(hull);
+  inker(mesh, ink, (opts.thickness ?? BASE_INK) / BASE_INK);
   return mesh;
 }
 
-const STAGE_SCALE = [0.7, 0.85, 0.88, 0.95, 0.82, 0.82];
+/** Hat scale per form (the Sprout's hats were too small on its big round head: ×1.3). */
+export const STAGE_SCALE = [0.7, 1.1, 0.88, 0.95, 0.82, 0.82];
 
-export function buildHat(id: string, stage: number): THREE.Group | null {
+export function buildHat(id: string, stage: number, ink?: Inker): THREE.Group | null {
+  inker = ink ?? defaultInker;
+  try {
+    return buildHatInner(id, stage);
+  } finally {
+    inker = defaultInker;
+  }
+}
+
+function buildHatInner(id: string, stage: number): THREE.Group | null {
   const g = new THREE.Group();
   g.name = id;
   switch (id as HatId) {
@@ -143,8 +164,9 @@ export function buildHat(id: string, stage: number): THREE.Group | null {
       r.rotation.z = -0.35;
       const knot = inked(new THREE.SphereGeometry(0.06, 16, 12), '#ff9fbb', '#f06a92', '#a03a5c');
       g.add(l, r, knot);
-      g.position.set(-0.22, -0.08, 0.12);
-      g.rotation.set(0.2, 0.3, 0.35);
+      // on the front-left of the head, where it reads (it used to sink into the crown)
+      g.position.set(-0.2, -0.1, 0.2);
+      g.rotation.set(0.25, 0.35, 0.35);
       break;
     }
     case 'hat-crown': {

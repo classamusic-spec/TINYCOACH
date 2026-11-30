@@ -13,12 +13,15 @@ export interface SparkleField {
 }
 
 export const POINT_SCALE = { value: 600 };
+/** Largest point sprite in drawing-buffer pixels (set with POINT_SCALE): no sprite ever floods the lens. */
+export const POINT_MAX = { value: 256 };
 
 const VERT = /* glsl */ `
 attribute float aSeed;
 attribute float aSize;
 uniform float uTime;
 uniform float uPointScale;
+uniform float uPointMax;
 uniform float uIntensity;
 varying float vSeed;
 varying float vTw;
@@ -29,10 +32,10 @@ void main() {
   vec3 p = vec3(c * position.x - s * position.z, position.y + 0.06 * sin(uTime * (0.8 + aSeed) + aSeed * 12.0), s * position.x + c * position.z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   vTw = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * (1.6 + aSeed * 2.4) + aSeed * 40.0), 2.0);
-  // keep the face clean: fade sparkles crossing in front of it, and any right at the lens
-  float front = smoothstep(0.05, 0.3, p.z) * (1.0 - smoothstep(0.25, 0.6, abs(p.x)));
-  vTw *= (1.0 - 0.9 * front) * smoothstep(1.2, 2.4, -mv.z);
-  gl_PointSize = aSize * uPointScale / -mv.z * (0.5 + 0.5 * vTw) * uIntensity;
+  // keep the face clean: no motes drifting in front of it (the whole front of the head), none right at the lens
+  float front = smoothstep(0.0, 0.2, p.z) * (1.0 - smoothstep(0.55, 0.85, abs(p.x)));
+  vTw *= (1.0 - front) * smoothstep(1.2, 2.4, -mv.z);
+  gl_PointSize = min(aSize * uPointScale / -mv.z * (0.5 + 0.5 * vTw) * uIntensity, uPointMax);
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -85,6 +88,7 @@ export function createSparkleField(o: {
     uniforms: {
       uTime: PET_GLOBALS.uTime,
       uPointScale: POINT_SCALE,
+      uPointMax: POINT_MAX,
       uIntensity: { value: 1 },
       uColor: { value: new THREE.Color(o.color) },
       uRainbow: { value: o.rainbow ? 1 : 0 },

@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { SoundCategory } from '@/sound/soundEvents';
 import { DEFAULT_CATEGORY_VOLUME } from '@/sound/soundEngine';
 import { detectTimeZone } from '@/utils/time';
+import { syncAcrossTabs } from '@/stores/crossTab';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type MotionPref = 'system' | 'reduced' | 'full';
@@ -108,3 +109,6 @@ export function prefersReducedMotion(pref: MotionPref): boolean {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+// Another tab's writes reach this one (stores/crossTab.ts).
+syncAcrossTabs(useSettings);

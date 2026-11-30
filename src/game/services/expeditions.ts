@@ -35,7 +35,6 @@ import { useStage } from '@/game/scene/stageStore';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
 import {
-  EXPEDITIONS_STORE_KEY,
   HISTORY_LIMIT,
   useExpeditions,
   type Expedition,
@@ -43,7 +42,7 @@ import {
 } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
 import { useSettings } from '@/stores/settingsStore';
-import { localHour, type DateKey } from '@/utils/time';
+import { addDays, localHour, type DateKey } from '@/utils/time';
 
 /* ------------------------------------------------------------------ constants */
 
@@ -169,6 +168,8 @@ export function startDream(d: ExpeditionData, world: string, clock: Clock): Expe
     departedDay: clock.today,
     returnedAt: null,
     toldAt: null,
+    // An evening tuck-in dreams until tomorrow morning; one in the small hours wakes this morning.
+    wakeDay: clock.hour < MORNING_FROM_HOUR ? clock.today : addDays(clock.today, 1),
   };
   return { ...d, current, dreamsDreamt: n };
 }
@@ -196,7 +197,10 @@ export function isDueHome(e: Expedition, clock: Clock): boolean {
   const elapsed = clock.now - e.departedAt;
   const later = elapsed >= RETURN_AFTER_MS || elapsed <= -RETURN_AFTER_MS || clock.today !== (e.departedDay ?? e.dateKey);
   if (!later) return false;
-  return e.kind === 'dream' ? isMorningOrLater(clock.hour, clock.sleep) : true;
+  if (e.kind !== 'dream') return true;
+  // A dream waits for the morning after its night (audit: a late bedtime brought it home the same evening).
+  const wake = e.wakeDay ?? addDays(e.departedDay ?? e.dateKey, 1);
+  return clock.today >= wake && isMorningOrLater(clock.hour, clock.sleep);
 }
 
 /** The app opened (or came back into view, or Home was reached): a trip that's due is home with its story. */
@@ -356,12 +360,7 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
   window.addEventListener('pagehide', leave);
   offs.push(() => window.removeEventListener('pagehide', leave));
 
-  // Another tab wrote (or erased) the record: reload it so this tab never writes stale data back.
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === null || e.key === EXPEDITIONS_STORE_KEY) void useExpeditions.persist.rehydrate();
-  };
-  window.addEventListener('storage', onStorage);
-  offs.push(() => window.removeEventListener('storage', onStorage));
+  // Another tab's writes (and erases) are handled for every store in stores/crossTab.ts.
 
   // This page load is an open: a bag left packed by an earlier session has set off; anything due is home.
   write((d, c) => (opts.visible() ? comeHome(departLeftover(d), c) : departLeftover(d)));

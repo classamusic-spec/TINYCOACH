@@ -98,7 +98,7 @@ export interface ChibiSpec {
   /** Widest torso radius (at the hips) and its height, in head radii. */
   hipR: number;
   hipY: number;
-  /** Height of the torso underside (top of the notch between the feet), in head radii. */
+  /** Height of the flat underside, in head radii (0: the body stands on the floor and `carveFeet` cuts the feet). */
   baseY: number;
   /** How much of the neck crease is rounded off (arc length each side, head radii). */
   creaseRound?: number;
@@ -107,17 +107,16 @@ export interface ChibiSpec {
 /**
  * Owner refs 2–4 silhouette: a big, wide, slightly squashed head that meets a
  * small torso at a visible neck crease (where the nub arms sprout), and a flat
- * underside so two stub feet read as separate. Returns a dense lathe profile.
+ * underside (the two stub feet are carved into it by `carveFeet`). Returns a dense lathe profile.
  */
 export function chibiProfile(c: ChibiSpec): [number, number][] {
   const { rx } = c;
   const headY = c.neckY + c.ryBot * Math.sqrt(1 - Math.min(0.999, c.neckR * c.neckR)); // widest line
   const out: [number, number][] = [];
-  // underside: flat-ish dome from the centre to the hip
+  // underside: flat, from the centre to the hip
   const baseR = c.hipR * 0.82;
   for (let i = 0; i <= 8; i += 1) {
-    const t = i / 8;
-    out.push([baseR * t, c.baseY - 0.05 * (1 - t * t)]);
+    out.push([baseR * (i / 8), c.baseY]);
   }
   // round the bottom corner up to the hip
   for (let i = 1; i <= 10; i += 1) {
@@ -187,6 +186,51 @@ export function chibiHeadY(c: ChibiSpec): number {
 /** Top of the chibi head (world units). */
 export function chibiTopY(c: ChibiSpec): number {
   return chibiHeadY(c) + c.ryTop * c.rx;
+}
+
+/**
+ * The arch between the stub feet, in head radii: `amp` = height of the arch at the centre, `height` = how far up the
+ * body the carve reaches (2·amp ≤ height keeps the surface from folding), `width` = half-width at the floor, `sharp`
+ * = how square the arch is (2 = a pointed bell, 4 = the sheets' flat-topped arch with near-vertical foot walls).
+ */
+export interface FeetCarve {
+  amp: number;
+  height: number;
+  width: number;
+  sharp?: number;
+}
+
+/** Measured on sheets 2–5: the arch is ≈0.16–0.2 rx tall and ≈0.55–0.7 rx wide at the floor. */
+export const FEET_CARVE: FeetCarve = { amp: 0.18, height: 0.36, width: 0.3, sharp: 4 };
+
+/** Lift of a body point at (x, y) that carves the notch between the feet (world units; 0 above `height`). */
+export function feetLift(x: number, y: number, rx: number, c: FeetCarve = FEET_CARVE): number {
+  const h = c.height * rx;
+  if (y >= h) return 0;
+  const f = 1 - y / h;
+  return c.amp * rx * f * f * Math.exp(-Math.pow(Math.abs(x) / (c.width * rx), c.sharp ?? 2));
+}
+
+/**
+ * Carve the two stub feet into a chibi lathe body standing on the floor: points below `height` near the centre
+ * plane (x = 0) are lifted, opening a rounded arch from front to back. The result is ONE welded surface with
+ * smooth normals (the lathe seam sits at the front, so it must be welded before the normals are rebuilt), so a
+ * single ink hull traces torso and feet together — no torso line across the feet, no slivers at their bases.
+ */
+export function carveFeet(source: THREE.BufferGeometry, rx: number, c: FeetCarve = FEET_CARVE): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', source.getAttribute('position').clone());
+  if (source.index) g.setIndex(source.index.clone());
+  const welded = mergeVertices(g, 1e-5);
+  g.dispose();
+  const pos = welded.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i += 1) {
+    const lift = feetLift(pos.getX(i), pos.getY(i), rx, c);
+    if (lift > 0) pos.setY(i, pos.getY(i) + lift);
+  }
+  welded.computeVertexNormals();
+  welded.computeBoundingSphere();
+  return welded;
 }
 
 const _n = new THREE.Vector3();

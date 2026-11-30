@@ -3,6 +3,8 @@
  * Pure and deterministic so it can be unit tested.
  */
 import type { GoalId } from '@/stores/profileStore';
+import type { HabitTemplate } from '@/features/habits/catalog';
+import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
 
 const BY_GOAL: Record<GoalId, string[]> = {
   routines: ['t-water', 't-bed', 't-teeth', 't-plan'],
@@ -32,4 +34,30 @@ export function suggestFirstHabits(goals: readonly GoalId[], count = 6): string[
     if (!out.includes(id)) out.push(id);
   }
   return out;
+}
+
+/**
+ * About how long each suggestion takes, so a first pick reads as "Morning · 1 min" rather than an XP number
+ * (forms grow by days showed up since D-048). Unknown habits fall back on their size.
+ */
+const MINUTES: Record<string, number> = {
+  't-water': 1,
+  't-breathe': 1,
+  't-bed': 2,
+  't-teeth': 2,
+  't-stretch': 2,
+  't-plan': 3,
+  't-outside': 5,
+  't-tidy': 5,
+  't-read': 5,
+  't-inbox': 5,
+  't-walk': 10,
+  't-room': 15,
+};
+const BY_SIZE: Record<HabitTemplate['size'], number> = { tiny: 1, small: 5, big: 10 };
+
+/** "Morning · 1 min" — when it fits in the day and roughly how long it takes. */
+export function habitPickMeta(t: Pick<HabitTemplate, 'id' | 'size' | 'timeOfDay'>): string {
+  const min = MINUTES[t.id] ?? BY_SIZE[t.size];
+  return `${TIME_OF_DAY_LABEL[t.timeOfDay]} · ${min} min`;
 }

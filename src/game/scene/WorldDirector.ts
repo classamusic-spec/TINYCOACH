@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PetRig } from '@/game/pet/PetRig';
 import { PET_GLOBALS } from '@/game/pet/materials';
-import { POINT_SCALE } from '@/game/pet/sparkles';
+import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, buildTree, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
 import { buildBench, buildCottage, buildFence, buildGreenhouse, buildLantern, buildMailbox, buildPathStones, buildPond, buildPuddles, buildWateringCan, type Lantern } from '@/game/world/props';
@@ -29,6 +29,7 @@ import type { Season } from '@/game/world/seasons';
 import type { VisitorId } from '@/game/rules/visitors';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
+import { bandFocus, clampPitch, fitDistance, minDistanceInBand, onboardingZoom, tiltDown } from './cameraFit';
 
 export interface DirectorInput {
   view: StageView;
@@ -43,8 +44,12 @@ export interface DirectorInput {
   cinematic: null | { kind: 'evolve' | 'hatch'; from: number; to: number; startedAt: number };
   hatchProgress: number;
   band?: { top: number; bottom: number; left: number; right: number } | null;
-  /** Onboarding-only framing hint (see stageStore.CameraHint). */
+  /** Onboarding-only framing hint (see stageStore.CameraHint); superseded by `onboardingProgress` when set. */
   cameraHint?: 'wide' | 'medium' | 'close' | null;
+  /** How far through onboarding (0 intro … 1 hatch), null outside it: the camera dollies in and the seed glows. */
+  onboardingProgress?: number | null;
+  /** Held breath on the hatch step (0..1): the seed swells and its cracks glow. */
+  hatchBreath?: number;
   /** "Week in bloom": this week's days you showed up, Monday first (world/weeklyBed.ts). */
   week?: readonly boolean[];
   /** Garden visitors on the island today, ≤ 3 (rules/visitors.ts). */
@@ -66,6 +71,19 @@ export type DirectorEvent =
   | { type: 'woke' };
 
 const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
+/** The camera never looks down less than this (degrees): the island's underside must not fill the frame. */
+const MIN_PITCH = 9;
+/** Onboarding on phones looks ~6° further down so the meadow, not the island's edge, fills the free band. */
+const PHONE_ONBOARDING_TILT = 6;
+/** Room for the reveal hop above a form's resting height (the leaves stay inside the frame at its peak). */
+const JUMP_ROOM = 1.35;
+/** The seed's glow grows with each onboarding step (≈15% of this per step of 8; full on the hatch step). */
+const SEED_GLOW_MAX = 0.24;
+/** Reduced motion: the hatch/evolution is a 400 ms crossfade, flash ≤ 0.2, six still sparkles. */
+const CROSSFADE = 0.4;
+const REDUCED_FLASH = 0.2;
+/** Blossom's golden aura is softened in its own (already golden) realm: 0.42 → 0.2. */
+const BLOSSOM_REALM_AURA = 0.2 / 0.42;
 /** The companion is lit like the owner's sticker art (key light from the upper left, in view space). */
 const PET_STUDIO_LIGHT = new THREE.Vector3(-0.5, 0.72, 0.48).normalize();
 const PET_WHITE = new THREE.Color(1, 1, 1);
@@ -89,6 +107,50 @@ const VIEW_SHOTS: Record<StageView, { target: [number, number, number]; offset: 
   focus: { target: [0, 0.85, 0], offset: [0, 1.2, 5.2], fov: 30 },
   studio: { target: [0, 0.66, 0], offset: [0, 1.3, 5.4], fov: 30 },
 };
+
+/** Nine wedge rays (uv.x across 0..1, uv.y along 0 = centre … 1 = tip), uneven widths, lengths and spacing. */
+function sunburstGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const widths = [0.34, 0.18, 0.27, 0.14, 0.3, 0.2, 0.24, 0.15, 0.29];
+  const lengths = [2.6, 2.2, 2.5, 2.0, 2.7, 2.3, 2.45, 2.1, 2.55];
+  for (let i = 0; i < 9; i += 1) {
+    const w = widths[i]!;
+    const len = lengths[i]!;
+    const g = new THREE.BufferGeometry();
+    // a narrow root near the centre widening to the tip
+    const pos = [-w * 0.08, 0, 0, w * 0.08, 0, 0, w / 2, len, 0, -w / 2, len, 0];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.rotateZ((i / 9) * Math.PI * 2 + Math.sin(i * 2.3) * 0.12);
+    parts.push(g);
+  }
+  const merged = mergeGeometries(parts)!;
+  for (const g of parts) g.dispose();
+  return merged;
+}
+
+/** Alpha falloff for the rays: soft across the width, fading in from the centre and out toward the tip. */
+function rayFalloffTexture(): THREE.Texture {
+  const W = 32;
+  const H = 128;
+  const data = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y += 1) {
+    const v = y / (H - 1);
+    const along = THREE.MathUtils.smoothstep(v, 0.02, 0.22) * Math.pow(1 - v, 1.7);
+    for (let x = 0; x < W; x += 1) {
+      const u = x / (W - 1);
+      const across = Math.pow(Math.sin(Math.PI * u), 1.6);
+      const a = Math.round(255 * along * across);
+      data.set([a, a, a, 255], (y * W + x) * 4);
+    }
+  }
+  const tex = new THREE.DataTexture(data, W, H);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 export class WorldDirector {
   readonly root = new THREE.Group();
@@ -145,7 +207,27 @@ export class WorldDirector {
   private camPos = new THREE.Vector3(0, 1.6, 5.4);
   private camTarget = new THREE.Vector3(0, 0.7, 0);
   private focus = new THREE.Vector2(0.5, 0.36);
-  private cine = { active: false, kind: 'evolve' as 'evolve' | 'hatch', t: 0, swapped: false, revealed: false, from: 0, to: 0, startedAt: 0 };
+  private cine = {
+    active: false,
+    kind: 'evolve' as 'evolve' | 'hatch',
+    t: 0,
+    swapped: false,
+    /** The new form's greeting started (celebrate spin / hatch hop). */
+    greeted: false,
+    /** The reveal card may show: the form has landed facing the camera. */
+    revealed: false,
+    /** Cinematic time of the reveal (the camera reframes for the card once it has slid in). */
+    revealT: 0,
+    /** Reduced-motion cinematic (crossfade, no spin, jump or sunburst). */
+    calm: false,
+    web: 0,
+    from: 0,
+    to: 0,
+    startedAt: 0,
+  };
+  /** Outgoing form during a reduced-motion crossfade. */
+  private ghost: PetRig | null = null;
+  private fadeT = -1;
   private lastHatch = 0;
   private orbit = false;
   /** Studio orbit controls (set by WorldCanvas) so framing can re-aim them per evolution. */
@@ -367,17 +449,19 @@ export class WorldDirector {
     this.sunbeam.position.set(0, 3.2, -0.38);
     this.sunbeam.visible = false;
     this.root.add(this.sunbeam);
-    // Sunburst light rays behind the companion during hatch/evolution charges (one merged draw)
-    const rayParts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 12; i += 1) {
-      const pl = new THREE.PlaneGeometry(0.16, 2.6);
-      pl.translate(0, 1.3, 0);
-      pl.rotateZ((i / 12) * Math.PI * 2);
-      rayParts.push(pl);
-    }
+    // Sunburst light rays behind the companion during hatch/evolution charges (one merged draw): nine soft wedges of
+    // varied width and length, feathered across and along by an alpha falloff so no hard wedge edge shows.
     this.rays = new THREE.Mesh(
-      mergeGeometries(rayParts)!,
-      new THREE.MeshBasicMaterial({ color: '#fff0c4', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      sunburstGeometry(),
+      new THREE.MeshBasicMaterial({
+        color: '#fff0c4',
+        alphaMap: rayFalloffTexture(),
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
     );
     this.rays.visible = false;
     this.rays.renderOrder = -2;
@@ -529,13 +613,14 @@ export class WorldDirector {
     if (dh < -12) dh += 24;
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
     const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK);
-    const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.revealed ? 0.4 : 1) : 0;
+    const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.greeted || this.cine.revealed ? 0.4 : 1) : 0;
     this.applyPalette(pal, dim);
     this.activeRealm?.update(t, pal.night);
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
-    // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree.
-    const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && this.pet.stage > 0;
+    // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree. The seed
+    // dozes on onboarding's intro and wakes on the "You" step (the onboarding override sets `asleep`).
+    const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && (this.pet.stage > 0 || input.view === 'onboarding');
     const base = this.pet.getBase();
     if (input.view === 'focus') {
       if (base !== 'focus') this.pet.setBase('focus');
@@ -546,9 +631,15 @@ export class WorldDirector {
       this.pet.setBase('idle');
     }
 
-    // ---- hatch progress (onboarding taps crack the seed)
+    // ---- hatch progress (onboarding taps crack the seed: one golden crack per breath), the held breath, and a
+    // glow that grows with each onboarding step
+    const onboardingSeed = this.pet.stage === 0 && input.view === 'onboarding';
+    this.pet.setGlowBoost(onboardingSeed && input.onboardingProgress != null ? SEED_GLOW_MAX * Math.min(1, Math.max(0, input.onboardingProgress)) : 0);
+    this.pet.setBreath(onboardingSeed && !this.cine.active ? (input.hatchBreath ?? 0) : 0);
+    // Blossom's aura is softened in its own golden realm
+    this.pet.setAuraScale(input.environment === 'env-blossom' ? BLOSSOM_REALM_AURA : 1);
     if (this.pet.stage === 0 && !this.cine.active) {
-      this.pet.setCrack(Math.min(1, input.hatchProgress / 3) * 0.85);
+      this.pet.setCrack(0, Math.min(3, Math.max(0, input.hatchProgress)));
       if (input.hatchProgress > this.lastHatch) {
         this.pet.play('tap');
         this.pet.kickAppendages(4);
@@ -561,8 +652,9 @@ export class WorldDirector {
     // ---- cinematics
     this.updateCinematic(dt, input);
 
-    // ---- companion
+    // ---- companion (and the outgoing form while a reduced-motion crossfade runs)
     this.pet.update(dt);
+    this.updateCrossfade(dt);
     this.vfx.update(dt);
     this.hitTarget.scale.setScalar(this.stageScale() * (0.75 + this.pet.height * 0.3));
     this.hitTarget.position.y = this.pet.height * this.stageScale() * 0.42;
@@ -639,10 +731,18 @@ export class WorldDirector {
     this.atmosphere.setNight(p.night);
     // Pet toon lighting follows the same key light, in view space.
     PET_GLOBALS.uLightDirV.value.copy(dir).transformDirection(this.camera.matrixWorldInverse).lerp(PET_STUDIO_LIGHT, 0.75).normalize();
-    // Character light: the companion keeps its sticker colours (owner refs) and only takes a tint of the hour.
-    PET_GLOBALS.uLightColor.value.copy(p.petLight).lerp(PET_WHITE, 0.45).multiplyScalar(1 - dim * 0.15);
-    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45);
-    PET_GLOBALS.uNight.value = p.night;
+    // Character light: the companion keeps its sticker colours (owner refs) and only takes a tint of the hour. At
+    // night it takes more of the moonlit hour and dims a little (it was lit like day and its ink vanished).
+    const n = p.night;
+    PET_GLOBALS.uLightColor.value
+      .copy(p.petLight)
+      .lerp(PET_WHITE, 0.45 * (1 - 0.6 * n))
+      .multiplyScalar((1 - 0.24 * n) * (1 - dim * 0.15));
+    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45 * (1 - 0.7 * n));
+    PET_GLOBALS.uNight.value = n;
+    // the glass form reflects this sky
+    PET_GLOBALS.uSkyTop.value.copy(u.uTop.value);
+    PET_GLOBALS.uSkyHorizon.value.copy(u.uHorizon.value);
     // Practical lights
     const lit = THREE.MathUtils.smoothstep(p.night, 0.15, 0.7);
     for (const l of this.lanterns) {
@@ -679,16 +779,18 @@ export class WorldDirector {
         g.visible = false;
       }
     }
-    // Light rays follow the charge (billboarded behind the companion)
-    const rayStrength = this.cine.active ? (this.cine.swapped ? Math.max(0, 1 - (this.cine.t - 3.2) / 1.2) : Math.min(1, this.cine.t / 1.6)) : 0;
+    // Light rays follow the charge (billboarded behind the companion, turning ~6°/s); none under reduced motion
+    const c = this.cine;
+    const swapAt = c.kind === 'evolve' ? 3.25 : 1.5;
+    const rayStrength = c.active && !c.calm ? (c.swapped ? Math.max(0, 1 - (c.t - swapAt) / 1.4) : Math.min(1, c.t / 1.6)) : 0;
     this.rays.visible = rayStrength > 0.01;
     if (this.rays.visible) {
       const hh = this.pet.height * this.stageScale();
       this.rays.position.set(0, hh * 0.5, -0.35);
       this.rays.quaternion.copy(this.camera.quaternion);
-      this.rays.rotateZ(this.time * 0.35);
+      this.rays.rotateZ(this.time * THREE.MathUtils.degToRad(6));
       this.rays.scale.setScalar(0.7 + rayStrength * 0.8);
-      (this.rays.material as THREE.MeshBasicMaterial).opacity = rayStrength * 0.28;
+      (this.rays.material as THREE.MeshBasicMaterial).opacity = rayStrength * 0.18;
     }
     if (this.ringAnim >= 0) {
       this.ringAnim += dt;
@@ -738,13 +840,29 @@ export class WorldDirector {
   private updateCinematic(dt: number, input: DirectorInput) {
     const c = this.cine;
     if (input.cinematic && !c.active) {
-      Object.assign(c, { active: true, kind: input.cinematic.kind, t: 0, swapped: false, revealed: false, from: input.cinematic.from, to: input.cinematic.to, startedAt: input.cinematic.startedAt });
+      Object.assign(c, {
+        active: true,
+        kind: input.cinematic.kind,
+        t: 0,
+        swapped: false,
+        greeted: false,
+        revealed: false,
+        revealT: 0,
+        calm: input.reduced,
+        web: 0,
+        from: input.cinematic.from,
+        to: input.cinematic.to,
+        startedAt: input.cinematic.startedAt,
+      });
       this.pet.setBase('idle');
+      this.pet.setFlashCap(c.calm ? REDUCED_FLASH : 1);
     }
     if (!input.cinematic && c.active) {
       c.active = false;
       this.pet.setCharge(0);
       this.pet.flash(0);
+      this.pet.setFlashCap(1);
+      this.endCrossfade();
       if (this.pet.stage !== input.stage) {
         this.pet.build(input.stage);
         this.currentStage = input.stage;
@@ -758,10 +876,13 @@ export class WorldDirector {
     if (!c.swapped) {
       const k = Math.min(1, c.t / T.charge);
       this.pet.setCharge(c.kind === 'evolve' ? k * k : k * 0.6);
-      if (c.kind === 'hatch') this.pet.setCrack(0.85 + k * 0.6);
+      if (c.kind === 'hatch') {
+        c.web = 0.85 + k * 0.6;
+        this.pet.setCrack(c.web, 3);
+      }
       this.pet.flash(Math.max(0, (c.t - (T.charge - 0.6)) / 0.6) * 0.95);
-      // Converging stardust
-      if (Math.random() < dt * (c.kind === 'evolve' ? 40 : 20)) {
+      // Converging stardust (none under reduced motion)
+      if (!c.calm && Math.random() < dt * (c.kind === 'evolve' ? 40 : 20)) {
         const a = Math.random() * Math.PI * 2;
         const r = 1.4 + Math.random() * 0.8;
         const h = this.pet.height * this.stageScale() * 0.5 + this.pet.root.position.y;
@@ -771,39 +892,109 @@ export class WorldDirector {
       }
       if (c.t >= T.swap) {
         c.swapped = true;
+        if (c.calm) this.beginCrossfade(c.from, c.web);
         this.pet.build(c.to);
         this.currentStage = c.to;
         this.currentHat = undefined;
-        this.pet.setCharge(0.2);
+        if (c.calm) this.pet.setDissolve(0);
+        this.pet.setCharge(c.calm ? 0 : 0.2);
         this.pet.flash(1);
-        const head = new THREE.Vector3(0, this.pet.height * 0.5, 0);
         const themes: Record<number, string[]> = {
           1: ['#d8f5a8', '#ffffff', '#9fd47a'],
-          2: ['#ffe27a', '#ffb3c7', '#fff6dc', '#a983e0'],
-          3: ['#c9f0ff', '#88bcff', '#f0a0f6', '#ffffff'],
-          4: ['#ffe27a', '#ffb3cc', '#c4e2f8', '#ffffff', '#cfa8f4'],
+          2: ['#d8f5a8', '#fbf6d4', '#f4d977', '#ffffff'],
+          3: ['#ffe27a', '#ffb3c7', '#fff6dc', '#a983e0'],
+          4: ['#c9f0ff', '#88bcff', '#f0a0f6', '#ffffff'],
+          5: ['#ffe27a', '#ffb3cc', '#c4e2f8', '#ffffff', '#cfa8f4'],
         };
         const colors = themes[c.to] ?? ['#ffffff'];
-        this.vfx.burst('sparkle', head, { count: 46, color: colors, speed: 4.2, size: 0.2, life: 1.6, up: 0.3 });
-        this.vfx.burst(c.to === 2 ? 'petal' : c.to === 1 ? 'leaf' : 'sparkle', head, { count: 22, color: colors, speed: 3, size: 0.14, life: 2.4 });
-        if (c.kind === 'hatch') {
-          // Shell shards fly out (cream + mint speckled shell)
-          this.vfx.burst('petal', head, { count: 18, color: ['#f6fce6', '#e4f3cc', '#9ccf72'], speed: 3.6, up: 0.6, size: 0.13, life: 1.6, gravity: -4, drag: 0.8 });
+        const scale = this.stageScale();
+        if (c.calm) {
+          // six still sparkles around the new form (no burst, no shockwave)
+          for (let i = 0; i < 6; i += 1) {
+            const a = (i / 6) * Math.PI * 2 + 0.3;
+            const y = this.pet.height * scale * (0.35 + 0.45 * ((i * 0.37) % 1));
+            const p = new THREE.Vector3(Math.cos(a) * 0.62, y, Math.sin(a) * 0.3 + 0.25);
+            this.vfx.emit('sparkle', p, new THREE.Vector3(), { color: colors, size: 0.12, life: 1.8 });
+          }
+        } else {
+          const head = new THREE.Vector3(0, this.pet.height * scale * 0.5, 0);
+          this.vfx.burst('sparkle', head, { count: 46, color: colors, speed: 4.2, size: 0.2, life: 1.6, up: 0.3 });
+          this.vfx.burst(c.to === 3 ? 'petal' : c.to <= 2 ? 'leaf' : 'sparkle', head, { count: 22, color: colors, speed: 3, size: 0.14, life: 2.4 });
+          if (c.kind === 'hatch') {
+            // Shell shards fly out (cream + mint speckled shell)
+            this.vfx.burst('petal', head, { count: 18, color: ['#f6fce6', '#e4f3cc', '#9ccf72'], speed: 3.6, up: 0.6, size: 0.13, life: 1.6, gravity: -4, drag: 0.8 });
+          }
+          this.ringAnim = 0;
+          (this.ring.material as THREE.MeshBasicMaterial).color.set(colors[0] ?? '#fff1c0');
         }
-        this.ringAnim = 0;
-        (this.ring.material as THREE.MeshBasicMaterial).color.set(colors[0] ?? '#fff1c0');
         this.onEvent?.({ type: 'cinematic-phase', phase: 'swap' });
       }
     } else {
       const s = c.t - T.swap;
       this.pet.flash(Math.max(0, 1 - s / 0.7));
-      this.pet.setCharge(Math.max(0, 0.2 - s * 0.4));
-      if (!c.revealed && s > 0.9) {
-        c.revealed = true;
-        this.pet.play('celebrate');
-        this.onEvent?.({ type: 'cinematic-phase', phase: 'reveal' });
+      this.pet.setCharge(c.calm ? 0 : Math.max(0, 0.2 - s * 0.4));
+      if (c.calm) {
+        // reduced motion: no jump or twirl; the card follows the crossfade
+        if (!c.revealed && s > CROSSFADE + 0.35) this.reveal();
+      } else if (c.kind === 'hatch') {
+        // the first reveal: a front-facing double hop, then a wave as the card arrives — never a twirl
+        if (!c.greeted && s > 0.6) {
+          c.greeted = true;
+          this.pet.play('happy');
+        }
+        if (c.greeted && !c.revealed && s > 0.6 + 1.15) {
+          this.pet.play('wave');
+          this.reveal();
+        }
+      } else {
+        if (!c.greeted && s > 0.9) {
+          c.greeted = true;
+          this.pet.play('celebrate');
+        }
+        // the card waits until the celebrate spin has ended and the new form faces the camera again
+        if (c.greeted && !c.revealed && s > 0.9 + 1.35) this.reveal();
       }
     }
+  }
+
+  private reveal() {
+    this.cine.revealed = true;
+    this.cine.revealT = this.cine.t;
+    this.onEvent?.({ type: 'cinematic-phase', phase: 'reveal' });
+  }
+
+  /** Reduced motion: keep the outgoing form as a ghost and dissolve it into the new one over CROSSFADE seconds. */
+  private beginCrossfade(from: number, web: number) {
+    this.endCrossfade();
+    const ghost = new PetRig(from);
+    ghost.setReducedMotion(true);
+    if (from === 0) ghost.setCrack(web, 3);
+    ghost.root.position.copy(this.pet.root.position);
+    ghost.root.scale.setScalar(STAGE_SCALE[from] ?? 0.85);
+    ghost.setDissolve(0, true);
+    this.root.add(ghost.root);
+    this.ghost = ghost;
+    this.fadeT = 0;
+  }
+
+  private updateCrossfade(dt: number) {
+    if (!this.ghost || this.fadeT < 0) return;
+    this.fadeT += dt;
+    const k = Math.min(1, this.fadeT / CROSSFADE);
+    this.ghost.setDissolve(k, true);
+    this.pet.setDissolve(k);
+    this.ghost.update(dt);
+    if (k >= 1) this.endCrossfade();
+  }
+
+  private endCrossfade() {
+    if (this.ghost) {
+      this.root.remove(this.ghost.root);
+      this.ghost.dispose();
+      this.ghost = null;
+    }
+    if (this.fadeT >= 0) this.pet.setDissolve(1);
+    this.fadeT = -1;
   }
 
   private lastView: StageView = 'hidden';
@@ -870,15 +1061,34 @@ export class WorldDirector {
       fy = portrait ? 0.37 : 0.52;
       if (portrait) offset.multiplyScalar(1.1);
     } else if (input.view === 'onboarding') {
-      // Per-step hint from the onboarding flow. Desktop docks the card on the right, so the seed sits left of centre.
+      // One steady dolly toward the seed as onboarding goes on (the old per-step hints pumped medium → wide →
+      // close); phones look a little further down so the meadow, not the island's edge, fills the free band.
+      // Desktop docks the card on the right, so the seed sits left of centre.
       const hint = input.cameraHint ?? 'medium';
+      const progress = input.onboardingProgress;
       fx = portrait ? 0.5 : 0.36;
       fy = portrait ? (hint === 'wide' ? 0.2 : hint === 'close' ? 0.26 : 0.31) : hint === 'wide' ? 0.42 : 0.45;
-      if (hint === 'wide') {
+      if (progress != null) {
+        offset.multiplyScalar(onboardingZoom(progress));
+        fy = portrait ? 0.26 : 0.44;
+      } else if (hint === 'wide') {
         offset.multiplyScalar(portrait ? 2.1 : 1.8);
         target.y += 0.15;
       } else if (hint === 'close') {
         offset.multiplyScalar(0.84);
+      }
+      if (portrait) tiltDown(offset, PHONE_ONBOARDING_TILT);
+      if (input.band) {
+        // The seed's face sits at ~55% of the free band above the card, and the whole seed always fits inside it.
+        const scale = this.stageScale();
+        const faceY = this.pet.faceY * scale;
+        const topY = this.pet.height * scale;
+        const f = bandFocus(input.band, 0.55);
+        fx = f.x;
+        fy = f.y;
+        target.set(0, faceY, 0);
+        const minDist = minDistanceInBand({ band: input.band, focusY: fy, aimY: faceY, topY, bottomY: 0, fovDeg: shot.fov, margin: 0.03 });
+        if (offset.length() < minDist) offset.setLength(minDist);
       }
     } else if (input.view === 'focus') {
       fy = portrait ? 0.33 : 0.42;
@@ -889,32 +1099,52 @@ export class WorldDirector {
       fy = portrait ? 0.3 : 0.36;
     }
     if (this.cine.active) {
-      const k = Math.min(1, this.cine.t / 1.2);
+      const c = this.cine;
+      const k = input.reduced ? 1 : Math.min(1, c.t / 1.2);
       const ease = k * k * (3 - 2 * k);
       const h = this.pet.height * this.stageScale();
-      target.lerp(new THREE.Vector3(0, h * 0.55, 0), ease);
-      const orbitA = this.cine.t * 0.12;
-      const close = new THREE.Vector3(Math.sin(orbitA) * 0.8, 0.45, 2.9 + h * 1.05).multiplyScalar(fit);
-      const revealLift = this.cine.revealed ? 1 : 0;
-      if (portrait) {
-        // Phones: keep the whole form (crown included) in frame — ~50% of the view height while charging,
-        // ~36% above the reveal card once it slides up. Tall forms (Blossom's ears, Starbloom's spire,
-        // Prism's diamond, the hatch burst's leaves) used to lose their tops.
-        const frac = revealLift ? 0.36 : 0.5;
-        const fitDist = Math.max(0.8, h) / (2 * frac * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)));
-        close.setLength(Math.max(close.length(), fitDist));
+      // The camera reframes for the reveal card only once it has slid in (the far framing above the card shows the
+      // island's underside where the card will be), and by then the hop is over.
+      const revealLift = c.revealed && c.t - c.revealT > 0.4 ? 1 : 0;
+      // frame the hop's highest point, not just the resting form (the leaves stay inside the frame); after the reveal
+      // only a little room for an idle hop is kept
+      const H = Math.max(0.8, h * (revealLift ? 1.2 : JUMP_ROOM));
+      target.lerp(new THREE.Vector3(0, H * 0.5, 0), ease);
+      const orbitA = input.reduced ? 0 : c.t * 0.12;
+      // (y 0.85: a low camera filled the frame with the island's underside)
+      const close = new THREE.Vector3(Math.sin(orbitA) * 0.8, 0.85, 2.9 + h * 1.05).multiplyScalar(fit);
+      let cfx = !portrait && revealLift ? 0.36 : 0.5;
+      let cfy = portrait ? 0.36 - revealLift * 0.1 : 0.47;
+      if (input.view === 'onboarding' && input.band) {
+        // the hatch: fit the hop inside the free band above the onboarding card
+        const b = input.band;
+        const f = bandFocus(b, 0.5);
+        cfx = f.x;
+        cfy = f.y;
+        close.setLength(Math.max(close.length(), fitDistance(H, Math.min(0.5, (b.bottom - b.top) * 0.82), shot.fov)));
+      } else if (portrait) {
+        // Phones: keep the whole form (crown and hop included) in frame — ~50% of the view height while
+        // charging, ~36% above the reveal card once it slides up.
+        close.setLength(Math.max(close.length(), fitDistance(H, revealLift ? 0.36 : 0.5, shot.fov)));
+      } else {
+        // Wide screens: the hop's peak stays inside the frame too (Prism's diamond was cut at the top)
+        close.setLength(Math.max(close.length(), fitDistance(H, 0.8, shot.fov)));
       }
       offset.lerp(close, ease);
       // Phones: reveal cards sit at the bottom. Wide screens: both the hatch card (onboarding docks its cards
       // right) and the evolution card dock right, so the new form is framed left of centre.
-      fy = THREE.MathUtils.lerp(fy, portrait ? 0.36 - revealLift * 0.1 : 0.47, ease);
-      fx = THREE.MathUtils.lerp(fx, !portrait && revealLift ? 0.36 : 0.5, ease);
+      fy = THREE.MathUtils.lerp(fy, cfy, ease);
+      fx = THREE.MathUtils.lerp(fx, cfx, ease);
     }
-    // gentle breathing sway
-    offset.x += Math.sin(this.time * 0.13) * 0.12;
-    offset.y += Math.sin(this.time * 0.21) * 0.05;
+    // gentle breathing sway (none under reduced motion)
+    if (!input.reduced) {
+      offset.x += Math.sin(this.time * 0.13) * 0.12;
+      offset.y += Math.sin(this.time * 0.21) * 0.05;
+    }
+    clampPitch(offset, MIN_PITCH);
     const desiredPos = target.clone().add(offset);
-    const k = 1 - Math.exp(-dt * 2.2);
+    // reduced motion: framings snap instead of gliding
+    const k = input.reduced ? 1 : 1 - Math.exp(-dt * 2.2);
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
     this.focus.lerp(new THREE.Vector2(fx, fy), k);
@@ -931,6 +1161,8 @@ export class WorldDirector {
   /** Point-sprite scale for sparkles/VFX: drawing-buffer height / (2·tan(fov/2)). */
   setViewport(bufferHeight: number) {
     POINT_SCALE.value = bufferHeight / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    // no sprite may grow past a tenth of the screen height (sparkles flying past the close cinematic camera)
+    POINT_MAX.value = Math.max(24, bufferHeight * 0.1);
   }
 
   dispose() {

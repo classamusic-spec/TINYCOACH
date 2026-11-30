@@ -67,7 +67,7 @@ function DotLeaf({ className }: { className?: string }) {
 
 export function Wordmark({ size = 40, className, tone = 'brand' }: { size?: number; className?: string; tone?: 'brand' | 'light' }) {
   const tiny = tone === 'light' ? '#f3ffe6' : '#2f6b3f';
-  const coach = tone === 'light' ? '#c9f09a' : '#5aae3e';
+  const coach = tone === 'light' ? '#c9f09a' : '#4a9a33'; // 3.3–3.5:1 on cream (was #5aae3e, 2.7:1)
   return (
     <span
       className={clsx('inline-flex items-baseline font-display leading-none font-bold tracking-normal select-none', className)}

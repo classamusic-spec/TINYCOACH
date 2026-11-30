@@ -8,7 +8,6 @@
  * every leaf/ear/flower/crystal. Evolution uses `setCharge`/`flash`.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PetAction } from '@/game/core/events';
 import {
   createOutline,
@@ -20,10 +19,12 @@ import {
 } from './materials';
 import {
   arcGeometry,
+  carveFeet,
   chibiHeadY,
   chibiProfile,
   chibiTopY,
   crystalGeometry,
+  FEET_CARVE,
   gemGeometry,
   hullGeometry,
   latheBody,
@@ -37,10 +38,11 @@ import {
   sphereBody,
   type BodyShape,
   type ChibiSpec,
+  type FeetCarve,
   type LeafOptions,
 } from './geometry';
 import { createSparkleField, type SparkleField } from './sparkles';
-import { buildHat } from './hats';
+import { buildHat, STAGE_SCALE as HAT_SCALE } from './hats';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
 export type EyeState = 'open' | 'happy' | 'closed' | 'wide' | 'half';
@@ -66,6 +68,8 @@ interface Pose {
   lookY: number;
   glow: number;
   float: number;
+  /** Uniform scale (breathing seed, held breath). */
+  swell: number;
 }
 
 interface Appendage {
@@ -523,9 +527,18 @@ type Look = Omit<ToonGlossOptions, 'yMin' | 'yMax'>;
 interface LimbOptions {
   armR?: number;
   armLen?: number;
-  legX?: number;
-  legR?: [number, number, number];
+  /** The arch carved between the feet (head radii); defaults to FEET_CARVE. */
+  feet?: FeetCarve;
 }
+
+/** Arm ink relative to the body's (a full-weight ring around a nub seen end-on read as a C-curl). */
+const ARM_INK = 0.6;
+/** The Sprout's ink, measured on sheet 1 (≈3.9% of the ball's width). */
+const SPROUT_INK = 0.04;
+/** Brightest the companion's own flash may get (a stronger one turned the reveal into a flat white silhouette). */
+export const FLASH_CAP = 0.3;
+/** Hats are inked a little lighter than the body they sit on. */
+const HAT_INK = 0.7;
 
 
 /** Hat placement for crowned forms: offset from the head-top anchor, tilt (x forward, z sideways), scale. */
@@ -554,6 +567,8 @@ export class PetRig {
   height = 1;
   /** Ground footprint width (drives the contact shadow; crowns don't widen it). */
   footprint = 1;
+  /** Main ink thickness of the current form (hats are inked to match it). */
+  inkWeight = 0.03;
   headTop = new THREE.Vector3(0, 1, 0);
   onEvent: RigEventHandler | null = null;
 
@@ -591,7 +606,17 @@ export class PetRig {
   private prev = { hop: 0, vHop: 0, tilt: 0, vTilt: 0, yaw: 0, vYaw: 0 };
   private charge = 0;
   private flashV = 0;
+  private flashCap = FLASH_CAP;
   private reducedMotion = false;
+  /** Extra glow (the seed brightens as onboarding goes on) and the held breath on the hatch step (0..1). */
+  private glowBoost = 0;
+  private breath = 0;
+  private breathSmooth = 0;
+  private bodyMat: ToonGlossMaterial | null = null;
+  private aura: { mat: THREE.SpriteMaterial; base: number } | null = null;
+  private auraScale = 1;
+  /** Fraction of the form shown by a crossfade dissolve (1 = whole). */
+  private shown = 1;
 
   constructor(stage: number) {
     this.stage = stage;
@@ -640,6 +665,10 @@ export class PetRig {
   }
 
   private clear() {
+    // the hat's own geometry (its materials are in the lists below)
+    this.hat?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).geometry.dispose();
+    });
     for (const g of this.geos) g.dispose();
     for (const m of [...this.toonMats, ...this.outlineMats, ...this.stickerMats]) m.dispose();
     this.sparkles?.dispose();
@@ -648,6 +677,7 @@ export class PetRig {
     this.extras = [];
     this.armRest = 0.55;
     this.footprint = 1;
+    this.inkWeight = 0.03;
     this.geos = [];
     this.toonMats = [];
     this.outlineMats = [];
@@ -660,6 +690,10 @@ export class PetRig {
     this.blushMeshes = [];
     this.halo = null;
     this.hat = null;
+    this.bodyMat = null;
+    this.aura = null;
+    this.shown = 1;
+    this.faceGroup.visible = true;
     this.bodyGroup.clear();
     this.faceGroup.clear();
     this.headGroup.clear();
@@ -703,6 +737,7 @@ export class PetRig {
     const mesh = new THREE.Mesh(this.geo(geometry), material);
     mesh.name = name;
     parent.add(mesh);
+    if (name === 'body') this.bodyMat = material as ToonGlossMaterial;
     // Glass parts draw in the transparent pass; their ink hulls must come after them so the hull's far
     // side (hidden by depth) never shows through the glass as a dark core.
     const glass = material.transparent && material.depthWrite;
@@ -798,6 +833,14 @@ export class PetRig {
     sprite.renderOrder = -2;
     this.bodyGroup.add(sprite);
     this.extras.push(tex, mat);
+    this.aura = { mat, base: opacity };
+    mat.opacity = opacity * this.auraScale;
+  }
+
+  /** Scale the form's aura (the Honey bloom garden is already golden: Blossom's glow is softened there). */
+  setAuraScale(k: number): void {
+    this.auraScale = k;
+    if (this.aura) this.aura.mat.opacity = this.aura.base * k * this.shown;
   }
 
   private addFace(f: FaceSpec): void {
@@ -942,13 +985,13 @@ export class PetRig {
       eyeX: 0.186 * k,
       eyeW: 0.056 * k,
       eyeH: 0.061 * k,
-      eyeColor: '#0d150b',
+      eyeColor: '#2a3d2c',
       highlights: 1,
       mouthY: headY - 0.032 * k,
       mouthW: 0.07 * k,
       smileDepth: 0.034 * k,
       mouthTube: 0.0095 * k,
-      mouthColor: '#0d150b',
+      mouthColor: '#2a3d2c',
       blushX: 0.28 * k,
       blushY: headY - 0.053 * k,
       blushW: 0.049 * k,
@@ -967,40 +1010,42 @@ export class PetRig {
   private chibi(spec: ChibiSpec, look: Look, ink: [string, number][], limbs: Look, o: LimbOptions = {}): void {
     const rx = spec.rx;
     const lathe = profileBody(chibiProfile(spec));
-    // feet: two stubs under the torso with a clear notch between them — static, so they are
-    // merged into the body mesh (one material, one ink hull, two fewer draw calls each)
-    const legX = (o.legX ?? 0.4) * rx;
-    const [lx, ly, lz] = (o.legR ?? [0.21, 0.19, 0.24]).map((v) => v * rx) as [number, number, number];
-    const feet = [-1, 1].map((side) => {
-      const g = new THREE.SphereGeometry(1, 24, 16);
-      g.scale(lx, ly, lz);
-      g.translate(side * legX, ly * 0.92, 0.07 * rx);
-      return g;
-    });
-    const merged = mergeGeometries([lathe.geometry, ...feet])!;
+    // feet: carved into the welded lathe (a rounded arch between two stubs), so torso and feet share one
+    // surface and ONE ink hull — separate foot spheres drew the torso's bottom line across them
+    const carved = carveFeet(lathe.geometry, rx, o.feet ?? FEET_CARVE);
     lathe.geometry.dispose();
-    for (const f of feet) f.dispose();
-    this.body = { ...lathe, geometry: merged };
-    this.part(this.bodyGroup, merged, this.toon({ ...look, yMin: 0, yMax: lathe.height }), ink, 'body');
-    // arms: chunky nubs right under the crease, pointing down and out (~35°)
+    this.body = { ...lathe, geometry: carved };
+    // (soft underside occlusion: 0.4 drew a dark belt under the head)
+    this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }), ink, 'body');
+    // arms: chunky nubs right under the crease, pointing down and out (~35°). Their ink is lighter than the
+    // body's: a full-weight ring around a nub seen end-on (three-quarter view, spins) read as a C-curl.
     const armR = (o.armR ?? 0.13) * rx;
     const armLen = (o.armLen ?? 0.24) * rx;
     const y = (spec.neckY - 0.12) * rx;
     const geo = new THREE.CapsuleGeometry(armR, armLen, 6, 16);
     geo.translate(0, -armLen / 2, 0);
-    const armMat = this.toon({ ...limbs, yMin: -armLen - armR, yMax: armR });
+    const armMat = this.toon({ occ: 0.12, ...limbs, yMin: -armLen - armR, yMax: armR });
+    const armInk = ink.map(([c, t]) => [c, t * ARM_INK] as [string, number]);
     for (const side of [-1, 1] as const) {
       const r = this.body.radiusAt(y) * 0.86;
       const ang = 1.3;
       const pivot = new THREE.Group();
       pivot.position.set(side * Math.sin(ang) * r, y, Math.cos(ang) * r);
       this.bodyGroup.add(pivot);
-      this.part(pivot, side === -1 ? geo : geo.clone(), armMat, ink, side === -1 ? 'armL' : 'armR');
+      const arm = this.part(pivot, side === -1 ? geo : geo.clone(), armMat, armInk, side === -1 ? 'armL' : 'armR');
+      // a double ink's outer line (Starbloom's gold) belongs to the silhouette only: sink it behind the body so it
+      // never draws a gold ring where the arm crosses in front of the torso (it read as a C-curl in three-quarter)
+      if (armInk.length > 1) {
+        const outer = arm.children[arm.children.length - 1] as THREE.Mesh | undefined;
+        const m = outer?.material as OutlineMaterial | undefined;
+        if (m?.uniforms.uDepthPush) m.uniforms.uDepthPush.value = 0.14;
+      }
       if (side === -1) this.armL = pivot;
       else this.armR = pivot;
     }
     this.armRest = 0.72;
     this.footprint = 2 * rx;
+    this.inkWeight = ink[0]?.[1] ?? 0.03;
   }
 
   // ---------------------------------------------------------------- stages
@@ -1080,18 +1125,24 @@ export class PetRig {
       top: '#e8f8b0',
       bottom: '#dcf0a2',
       yMax: H,
-      shade: '#cddcb4',
+      // flat sticker shading like sheet 1 (the jelly crescent, not the light falloff, darkens the bottom)
+      shade: '#e4ecd0',
       rim: 0.16,
       rimColor: '#f4ffd8',
+      // ref 1: a crisp jelly crescent along the bottom and a pale rim just inside the ink
       bandColor: '#a6cd7a',
-      band: 0.9,
+      band: 1,
+      bandCrescent: 0.15,
+      innerRim: ['#f0ffcc', 0.5],
+      occ: 0.12,
       spec: 0.15,
       gloss: 1,
       glossPos: [-0.5, 0.58],
       glossSize: [0.2, 0.1],
       glossAngle: -0.55,
     });
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', 0.027]], 'body');
+    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', SPROUT_INK]], 'body');
+    this.inkWeight = SPROUT_INK;
     const crown = new THREE.Group();
     crown.position.set(0, H - 0.03, -0.015);
     this.headGroup.add(crown);
@@ -1114,7 +1165,7 @@ export class PetRig {
           veinOffset: 0.74,
           veinBow: 0.04,
         },
-        [['#28552c', 0.02]],
+        [['#28552c', SPROUT_INK * 0.85]],
       );
     }
     this.addFace(this.sproutFace(R, R * SQ));
@@ -1127,15 +1178,15 @@ export class PetRig {
 
   /** Owner ref (added 2026-11-28, measured): lime chibi, deep-green ink, two broad leaves, one cream flower, the Sprout's face. */
   private buildBudling() {
-    const spec: ChibiSpec = { rx: 0.5, ryTop: 0.8, ryBot: 0.77, neckY: 0.94, neckR: 0.7, hipR: 0.66, hipY: 0.45, baseY: 0.16 };
+    const spec: ChibiSpec = { rx: 0.5, ryTop: 0.8, ryBot: 0.77, neckY: 0.92, neckR: 0.7, hipR: 0.66, hipY: 0.45, baseY: 0 };
     const rx = spec.rx;
-    const ink: [string, number][] = [['#1f4a2e', 0.024]];
+    const ink: [string, number][] = [['#1f4a2e', 0.032]];
     this.chibi(
       spec,
       { top: '#b6e46c', bottom: '#b0e166', shade: '#e4edd2', rim: 0.12, rimColor: '#efffd0', spec: 0.03, gloss: 0.85, glossPos: [-0.6, 0.48], glossSize: [0.15, 0.09], glossAngle: -0.6 },
       ink,
       { top: '#b0e166', bottom: '#acdf63', shade: '#e4edd2', rim: 0.1, rimColor: '#efffd0', spec: 0.02 },
-      { legX: 0.45, legR: [0.2, 0.17, 0.23], armR: 0.13, armLen: 0.24 },
+      { armR: 0.13, armLen: 0.24 },
     );
     const topY = chibiTopY(spec);
     const leafA = 0.91;
@@ -1173,14 +1224,14 @@ export class PetRig {
       stalk,
       stemGeo,
       this.toon({ top: '#dcf3c6', bottom: '#c6e9aa', yMax: 0.7 * rx, shade: '#d4e2ba', rim: 0.1, spec: 0.05 }),
-      [['#1f4a2e', 0.012]],
+      [['#1f4a2e', 0.016]],
       'stem',
     );
     const bloom = new THREE.Group();
     bloom.position.set(0, 0.71 * rx + 0.04, 0.02);
     bloom.rotation.x = -0.12;
     stalk.add(bloom);
-    this.bloom(bloom, 0.49 * rx, '#fbf6d4', '#1f4a2e', '#f4d977', 0.016);
+    this.bloom(bloom, 0.49 * rx, '#fbf6d4', '#1f4a2e', '#f4d977', 0.022);
     this.addFace(this.sproutFace(rx, chibiHeadY(spec)));
     this.sparkles = createSparkleField({ count: 8, color: '#f4ffd0', radius: 0.75, height: [0.5, 1.6], size: 0.05 });
     this.bodyGroup.add(this.sparkles.points);
@@ -1190,15 +1241,15 @@ export class PetRig {
 
   /** Owner ref 2 (measured): golden chibi, long leaf ears, daisy + pink/lilac/sky blooms, brown face. */
   private buildBlossom() {
-    const spec: ChibiSpec = { rx: 0.52, ryTop: 0.84, ryBot: 0.76, neckY: 0.82, neckR: 0.68, hipR: 0.6, hipY: 0.42, baseY: 0.23 };
+    const spec: ChibiSpec = { rx: 0.52, ryTop: 0.84, ryBot: 0.76, neckY: 0.82, neckR: 0.68, hipR: 0.6, hipY: 0.42, baseY: 0 };
     const rx = spec.rx;
-    const ink: [string, number][] = [['#cf8f09', 0.024]];
+    const ink: [string, number][] = [['#cf8f09', 0.04]];
     this.chibi(
       spec,
       { top: '#ffd43a', bottom: '#fdcc2c', shade: '#fbe9c4', rim: 0.28, rimColor: '#fff3b0', spec: 0.03, gloss: 0, emissive: '#261a00' },
       ink,
       { top: '#fdcc2c', bottom: '#fcc828', shade: '#fbe9c4', rim: 0.22, rimColor: '#fff3b0', spec: 0.02, emissive: '#261a00' },
-      { legX: 0.37, legR: [0.2, 0.18, 0.22], armR: 0.13, armLen: 0.24 },
+      { armR: 0.13, armLen: 0.24 },
     );
     const headY = chibiHeadY(spec);
     const topY = chibiTopY(spec);
@@ -1252,13 +1303,13 @@ export class PetRig {
       b.position.copy(tip);
       b.rotation.x = -0.1;
       pivot.add(b);
-      this.bloom(b, r * rx, petal, inkC, '#f4dc7a', 0.016, rot);
+      this.bloom(b, r * rx, petal, inkC, '#f4dc7a', 0.024, rot);
     }
     const daisy = this.addAppendage(crown, [0, -0.02, 0.1], [-0.18, 0, 0], { stiffness: 190, floppiness: 0.6, perkScale: 0.12 });
     const dg = new THREE.Group();
     dg.position.set(0, 0.4 * rx, 0);
     daisy.add(dg);
-    this.bloom(dg, 0.49 * rx, '#fff6dc', '#c98c21', '#ffd63c', 0.018);
+    this.bloom(dg, 0.49 * rx, '#fff6dc', '#c98c21', '#ffd63c', 0.027);
     this.addFace({
       y: headY + 0.065 * rx,
       eyeX: 0.345 * rx,
@@ -1288,12 +1339,13 @@ export class PetRig {
 
   /** Owner ref 3 (measured): midnight-blue starry chibi, double ink, crystal crown, green leaves; the Sprout's face in white. */
   private buildStarbloom() {
-    const spec: ChibiSpec = { rx: 0.54, ryTop: 0.85, ryBot: 0.7, neckY: 0.9, neckR: 0.68, hipR: 0.62, hipY: 0.45, baseY: 0.2 };
+    const spec: ChibiSpec = { rx: 0.54, ryTop: 0.824, ryBot: 0.7, neckY: 0.85, neckR: 0.68, hipR: 0.62, hipY: 0.45, baseY: 0 };
     const rx = spec.rx;
     const gold = '#c69713';
+    // sheet 3: a dark green line (~4% of the head) inside an equally bold gold one
     const ink: [string, number][] = [
-      ['#134939', 0.02],
-      [gold, 0.056],
+      ['#134939', 0.03],
+      [gold, 0.07],
     ];
     this.chibi(
       spec,
@@ -1314,7 +1366,7 @@ export class PetRig {
       },
       ink,
       { top: '#2068a2', bottom: '#1f78a9', shade: '#c4cbee', rim: 0.25, rimColor: '#8fd0ff', spec: 0.03, pattern: 1, patternStrength: 0.9, emissive: '#030a1c' },
-      { armR: 0.14, armLen: 0.24, legX: 0.4, legR: [0.22, 0.19, 0.24] },
+      { armR: 0.14, armLen: 0.24 },
     );
     const topY = chibiTopY(spec);
     // crystal crown: magenta + aqua leaning out, the sapphire spire in the middle
@@ -1331,7 +1383,8 @@ export class PetRig {
       });
       const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#9a9ad8', rim: 0.45, rimColor: '#e8fbff', spec: 0.8, flat: true, emissive: bottom, pattern: 1, patternStrength: 0.35 });
       mat.uniforms.uEmissive.value.multiplyScalar(0.12);
-      this.part(p, crystalGeometry(h * rx, r * rx), mat, [[inner, 0.016], [gold, 0.05]], 'crystal');
+      // (the gold band around the crown matches the body's: one sticker outline around the whole silhouette)
+      this.part(p, crystalGeometry(h * rx, r * rx), mat, [[inner, 0.022], [gold, 0.062]], 'crystal');
     }
     // broad green leaves, nearly level, in front of the side crystals
     for (const side of [-1, 1]) {
@@ -1354,8 +1407,8 @@ export class PetRig {
           rim: '#e0ffd0',
         },
         [
-          ['#134939', 0.016],
-          [gold, 0.05],
+          ['#134939', 0.022],
+          [gold, 0.062],
         ],
       );
     }
@@ -1382,12 +1435,12 @@ export class PetRig {
    * cool periwinkle edges, a prismatic fringe and a rainbow refracted inside, arching over the eyes.
    */
   private buildPrism() {
-    const spec: ChibiSpec = { rx: 0.56, ryTop: 0.82, ryBot: 0.745, neckY: 0.92, neckR: 0.66, hipR: 0.63, hipY: 0.47, baseY: 0.27 };
+    const spec: ChibiSpec = { rx: 0.56, ryTop: 0.82, ryBot: 0.745, neckY: 0.825, neckR: 0.66, hipR: 0.63, hipY: 0.47, baseY: 0 };
     const rx = spec.rx;
     const headY = chibiHeadY(spec);
     const topY = chibiTopY(spec);
     const brown = '#4f5f9e'; // cool periwinkle ink for the crystal form
-    const ink: [string, number][] = [[brown, 0.022]];
+    const ink: [string, number][] = [[brown, 0.04]];
     const glass = {
       top: '#ffffff',
       bottom: '#d9e4fb',
@@ -1397,7 +1450,8 @@ export class PetRig {
       rimColor: '#ffffff',
       spec: 0.6,
       pattern: 5 as const,
-      opacity: 0.76,
+      // a clear centre at 0.9 (0.76 read as a clear plastic bag)
+      opacity: 0.9,
       transparent: true,
       emissive: '#080a14',
     };
@@ -1413,7 +1467,7 @@ export class PetRig {
       },
       ink,
       { ...glass, rainbow: [0, -9, 0.01, 0.001] },
-      { armR: 0.15, armLen: 0.26, legX: 0.45, legR: [0.2, 0.2, 0.24] },
+      { armR: 0.15, armLen: 0.26 },
     );
     // big pale diamond floating behind the gems
     const haloGeo = new THREE.OctahedronGeometry(1, 0);
@@ -1428,16 +1482,16 @@ export class PetRig {
       rimColor: '#ffffff',
       spec: 0.9,
       flat: true,
-      opacity: 0.62,
+      opacity: 0.85,
       transparent: true,
       depthWrite: false,
       emissive: '#3a3c48',
     });
-    const halo = new THREE.Mesh(this.geo(haloGeo), haloMat);
+    // a thin pale-gold rim like the sheet's diamond (one extra draw)
+    const halo = this.part(this.headGroup, haloGeo, haloMat, [['#e8dca8', 0.014]], 'diamond');
     this.haloY = topY + 0.87 * rx;
     halo.position.set(0, this.haloY, -0.3);
     halo.renderOrder = -1;
-    this.headGroup.add(halo);
     this.halo = halo;
     // broad teal leaves fanning out behind the gems, glittering
     for (const side of [-1, 1]) {
@@ -1466,7 +1520,7 @@ export class PetRig {
           rimAmount: 0.35,
           emissive: '#04100e',
         },
-        [['#3f7f8a', 0.02]],
+        [['#3f7f8a', 0.03]],
       );
     }
     // three faceted gems sitting in the crown: amber, rose-lilac (centre), periwinkle
@@ -1483,7 +1537,7 @@ export class PetRig {
       });
       const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#d8b8b0', rim: 0.5, rimColor: '#fffdf0', spec: 1, flat: true, emissive: top });
       mat.uniforms.uEmissive.value.multiplyScalar(0.1);
-      this.part(p, gemGeometry(h * rx, r * rx, 0.27, 0.2), mat, [[brown, 0.018]], 'gem');
+      this.part(p, gemGeometry(h * rx, r * rx, 0.27, 0.2), mat, [[brown, 0.028]], 'gem');
     }
     this.addFace(this.sproutFace(rx, headY));
     this.sparkles = createSparkleField({ count: 30, color: '#fff6d8', radius: 1.05, height: [0.3, 2.3], size: 0.08, rainbow: true });
@@ -1497,27 +1551,51 @@ export class PetRig {
     this.hatId = id;
     if (this.hat) {
       this.headGroup.remove(this.hat);
+      const gone = new Set<THREE.Material>();
       this.hat.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
           m.geometry.dispose();
-          (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose());
+          (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => {
+            gone.add(x);
+            x.dispose();
+          });
         }
       });
+      this.toonMats = this.toonMats.filter((m) => !gone.has(m));
+      this.outlineMats = this.outlineMats.filter((m) => !gone.has(m));
       this.hat = null;
     }
     if (!id || this.stage === 0) return;
-    const hat = buildHat(id, this.stage);
-    if (!hat) return;
-    hat.position.copy(this.headTop);
     // Crowned forms (blooms, crystals, gems on top): wear the hat bigger and at a jaunty tilt on the front
     // of the head, in front of the crown, instead of buried in it.
     const jaunty = HAT_JAUNTY[this.stage];
+    // Ink like every body part (same hull path), a little lighter than the form's own line, in hat units.
+    const hatScale = (HAT_SCALE[this.stage] ?? 1) * (jaunty?.s ?? 1);
+    const hat = buildHat(id, this.stage, (mesh, color, weight) => {
+      const hull = new THREE.Mesh(hullGeometry(mesh.geometry), this.ink(color, (weight * HAT_INK * this.inkWeight) / hatScale));
+      hull.name = 'hat-ink';
+      mesh.add(hull);
+    });
+    if (!hat) return;
     if (jaunty) {
-      hat.position.add(new THREE.Vector3(jaunty.x, jaunty.y, jaunty.z));
+      hat.position.copy(this.headTop).add(new THREE.Vector3(jaunty.x, jaunty.y, jaunty.z));
       hat.rotation.set(jaunty.rx, 0, jaunty.rz);
       hat.scale.multiplyScalar(jaunty.s);
+    } else {
+      // keep the hat's own seat (a beanie sits a touch lower, the bow on the front-left of the head)
+      hat.position.add(this.headTop);
     }
+    // the hat flashes, glows and crossfades with the form
+    hat.traverse((o) => {
+      const mat = (o as THREE.Mesh).material as ToonGlossMaterial | undefined;
+      if (mat?.uniforms?.uDissolve && mat.uniforms.uCrack) {
+        this.toonMats.push(mat);
+        mat.uniforms.uDissolve.value.set(this.shown, 0);
+      } else if (mat?.uniforms?.uDissolve) {
+        mat.uniforms.uDissolve.value.set(this.shown, 0);
+      }
+    });
     this.headGroup.add(hat);
     this.hat = hat;
   }
@@ -1533,6 +1611,11 @@ export class PetRig {
 
   setReducedMotion(v: boolean): void {
     this.reducedMotion = v;
+  }
+
+  /** Height of the eyes on the body (local units, before the stage scale): the camera aims here. */
+  get faceY(): number {
+    return this.facePivotY;
   }
 
   play(name: PetAction): boolean {
@@ -1567,11 +1650,46 @@ export class PetRig {
 
   flash(v: number): void {
     // Capped so the reveal never becomes a flat white silhouette.
-    this.flashV = Math.min(0.5, v);
+    this.flashV = Math.min(this.flashCap, v);
   }
 
-  setCrack(v: number): void {
-    for (const m of this.toonMats) m.uniforms.uCrack.value = v;
+  /** Lower the flash ceiling (reduced motion keeps the hatch at ≤ 0.2). */
+  setFlashCap(v: number): void {
+    this.flashCap = Math.min(FLASH_CAP, v);
+    this.flashV = Math.min(this.flashV, this.flashCap);
+  }
+
+  /** Seed shell cracks: `web` spreads light over the shell while hatching; `steps` (0..3) draws one crack per breath. */
+  setCrack(web: number, steps?: number): void {
+    const m = this.bodyMat;
+    if (!m) return;
+    m.uniforms.uCrack.value = web;
+    if (steps !== undefined) m.uniforms.uCrackSteps.value = steps;
+  }
+
+  /** Extra glow on top of the pose (onboarding brightens the seed step by step). */
+  setGlowBoost(v: number): void {
+    this.glowBoost = Math.max(0, v);
+  }
+
+  /** The held breath on the hatch step (0..1): the seed swells up to +6% and its cracks glow. */
+  setBreath(v: number): void {
+    this.breath = Math.min(1, Math.max(0, v));
+  }
+
+  /**
+   * Screen-space dissolve for crossfading two forms without transparency sorting. `progress` runs 0 → 1 over the
+   * crossfade; the incoming form shows on a `progress` fraction of pixels and the outgoing one (`outgoing`) on
+   * exactly the complementary pixels. Face stickers and motes switch over at the midpoint.
+   */
+  setDissolve(progress: number, outgoing = false): void {
+    const a = Math.min(1, Math.max(0, progress));
+    this.shown = outgoing ? 1 - a : a;
+    for (const m of this.toonMats) m.uniforms.uDissolve.value.set(this.shown, outgoing ? 1 : 0);
+    for (const m of this.outlineMats) m.uniforms.uDissolve.value.set(this.shown, outgoing ? 1 : 0);
+    this.faceGroup.visible = this.shown > 0.5;
+    if (this.sparkles) this.sparkles.points.visible = this.shown > 0.5;
+    if (this.aura) this.aura.mat.opacity = this.aura.base * this.auraScale * this.shown;
   }
 
   // ---------------------------------------------------------------- update
@@ -1599,11 +1717,22 @@ export class PetRig {
       lookY: 0,
       glow: 0,
       float: 0,
+      swell: 1,
     };
     const calm = this.reducedMotion ? 0.35 : 1;
 
     // Base state
-    if (this.base === 'sleep') {
+    if (this.base === 'sleep' && this.stage === 0) {
+      // the seed dozes upright: a slow, even breath (1 → 1.03 at 0.25 Hz), eyes closed, a "z" now and then
+      p.swell *= 1 + 0.015 * (1 - Math.cos(t * TAU * 0.25)) * (this.reducedMotion ? 0.5 : 1);
+      p.eyes = 'closed';
+      p.mouth = 'small';
+      p.blush = Math.max(p.blush, 0.6);
+      if (t > this.nextZ) {
+        this.nextZ = t + 2.6;
+        this.onEvent?.('zzz', this);
+      }
+    } else if (this.base === 'sleep') {
       p.sy *= 1 + 0.035 * Math.sin(t * 1.25) * calm;
       p.tiltZ += 0.1;
       p.tiltX += 0.05;
@@ -1653,16 +1782,24 @@ export class PetRig {
       else this.play('happy');
     }
 
-    // Evolution charge (spin up + float + glow)
+    // Evolution charge (spin up + float + glow; reduced motion keeps only the glow)
     if (this.charge > 0) {
-      p.float += 0.35 * this.charge;
-      p.yaw += t * 14 * this.charge * this.charge;
+      if (!this.reducedMotion) {
+        p.float += 0.35 * this.charge;
+        p.yaw += t * 14 * this.charge * this.charge;
+      }
       // Modest body glow: the light should come from cracks/stardust, not a white blob.
       p.glow += (this.stage === 0 ? 0.25 : 0.55) * this.charge;
       p.eyes = 'closed';
       p.mouth = 'small';
       p.perk += 0.8 * this.charge;
     }
+
+    // Onboarding glow and the held breath (the seed swells up to +6% as you breathe in)
+    p.glow += this.glowBoost;
+    this.breathSmooth += (this.breath - this.breathSmooth) * Math.min(1, step * 8);
+    p.swell *= 1 + 0.06 * this.breathSmooth;
+    if (this.bodyMat) this.bodyMat.uniforms.uCrackGlow.value = this.breathSmooth;
 
     // Blink
     if (p.eyes === 'open' || p.eyes === 'wide' || p.eyes === 'half') {
@@ -1691,7 +1828,7 @@ export class PetRig {
     // Apply transforms
     const sx = 1 / Math.sqrt(p.sy);
     this.hopGroup.position.set(p.offsetX, p.hop + p.float, 0);
-    this.squashGroup.scale.set(sx * p.sx, p.sy, sx * p.sx);
+    this.squashGroup.scale.set(sx * p.sx * p.swell, p.sy * p.swell, sx * p.sx * p.swell);
     this.bodyGroup.rotation.set(p.tiltX - this.look.y * 0.08, 0, p.tiltZ);
     this.yawGroup.rotation.y = p.yaw + this.look.x * 0.28;
     // The face follows the gaze by turning around the head's axis (decals stay on the curved skin);
@@ -1779,7 +1916,7 @@ export class PetRig {
       const pulse = 1 + 0.03 * Math.sin(t * 2.1);
       this.halo.scale.setScalar(pulse);
     }
-    this.sparkles?.update(t, 0.6 + p.glow * 0.8);
+    this.sparkles?.update(t, (0.6 + p.glow * 0.8) * this.shown);
 
     // Contact shadow follows the hop
     const lift = p.hop + p.float;
@@ -1787,7 +1924,7 @@ export class PetRig {
     const base = 0.25 + this.footprint;
     this.shadow.scale.set(base * ss, base * 0.82 * ss, 1);
     this.shadow.position.x = p.offsetX;
-    (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.25, 1 - lift * 1.2);
+    (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.25, 1 - lift * 1.2) * this.shown;
   }
 
   kickAppendages(strength: number): void {

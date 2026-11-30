@@ -18,8 +18,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<ButtonVariant, string> = {
+  // Deeper greens so the white label reads: about 3.8:1 mid-button (was 2.8:1 with #6fc06a → #3f9a55).
   primary:
-    'btn-candy text-white bg-[linear-gradient(180deg,#6fc06a_0%,#3f9a55_100%)] [--btn-lip:#2b6e3d] hc:bg-primary-strong',
+    'btn-candy text-white bg-[linear-gradient(180deg,#5aab62_0%,#2f7a45_100%)] [--btn-lip:#215a33] hc:bg-primary-strong',
   sun: 'btn-candy text-[#4a3205] bg-[linear-gradient(180deg,#ffe07a_0%,#f5b829_100%)] [--btn-lip:#c48a12]',
   cosmic: 'btn-candy text-white bg-[linear-gradient(180deg,#5a7be6_0%,#2a3f94_100%)] [--btn-lip:#1b2a66]',
   secondary:
@@ -39,8 +40,11 @@ const SIZES: Record<ButtonSize, string> = {
 
 /** Button look for elements that must stay links (e.g. a real file a calendar app opens). */
 export function buttonClassName(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', block?: boolean): string {
+  // Big primary buttons get a bold label: white on green needs the extra weight to read as large text.
+  const bold = variant === 'primary' && (size === 'lg' || size === 'xl');
   return clsx(
-    'inline-flex select-none items-center justify-center font-display font-semibold tracking-normal',
+    'inline-flex select-none items-center justify-center font-display tracking-normal',
+    bold ? 'font-bold' : 'font-semibold',
     VARIANTS[variant],
     SIZES[size],
     block && 'w-full',
