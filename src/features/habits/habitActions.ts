@@ -2,6 +2,7 @@ import { completeHabit, undoHabit } from '@/game/services/habitService';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { haptic, toast } from '@/design-system';
+import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { useHabits, type Habit } from '@/stores/habitStore';
 import type { DateKey } from '@/utils/time';
 
@@ -25,7 +26,7 @@ export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?
   toast({
     title: opts.lowEnergy ? 'The tiny version counts!' : pickPraise(habit.title),
     body: extras.join(' · '),
-    icon: habit.emoji,
+    icon: habitToastIcon(habit.emoji),
     actionLabel: 'Undo',
     onAction: () => {
       if (undoHabit(habit.id, { day })) sound.play('habit_undo');

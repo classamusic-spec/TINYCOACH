@@ -2,6 +2,7 @@
  * Memory Book + "Week in bloom" math. Counts only: what happened, never what didn't. A zero is simply left
  * out, and a month with nothing in it isn't a page at all. Pure functions (tests/unit/bond-memories.test.ts).
  */
+import type { StorySticker } from '@/design-system/stickers/story';
 import { stageDef } from '@/game/rules/evolution';
 import { postcardById } from '@/game/rules/postcards';
 import type { Completion } from '@/stores/habitStore';
@@ -204,12 +205,12 @@ export function weekCardDecision(i: WeekCardInput): WeekCardDecision {
   return 'show';
 }
 
-/** "Pick a little theme": a friendly label for the week, kept on this device. */
-export const WEEK_THEMES: readonly { label: string; emoji: string }[] = [
-  { label: 'Cozy', emoji: '🧣' },
-  { label: 'Curious', emoji: '🔍' },
-  { label: 'Kind to me', emoji: '💛' },
-  { label: 'Fresh air', emoji: '🍃' },
-  { label: 'Slow & steady', emoji: '🐢' },
-  { label: 'Little joys', emoji: '✨' },
+/** "Pick a little theme": a friendly label for the week, kept on this device. Drawn art: `sticker` (story.tsx). */
+export const WEEK_THEMES: readonly { label: string; emoji: string; sticker: StorySticker }[] = [
+  { label: 'Cozy', emoji: '🧣', sticker: 'cozy-beanie' },
+  { label: 'Curious', emoji: '🔍', sticker: 'peek' },
+  { label: 'Kind to me', emoji: '💛', sticker: 'heart-gold' },
+  { label: 'Fresh air', emoji: '🍃', sticker: 'leaves' },
+  { label: 'Slow & steady', emoji: '🐢', sticker: 'turtle' },
+  { label: 'Little joys', emoji: '✨', sticker: 'sparkles' },
 ];

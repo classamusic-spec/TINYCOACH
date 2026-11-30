@@ -21,7 +21,7 @@ import { useProfile, type GoalId } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
 import { useHabits } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
-import { HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
+import { CATEGORY_META, HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
 import { seedDemo } from '@/game/services/demo';
 import { grant, todayKey } from '@/game/services/progression';
 import { HATCH_DEW, HATCH_XP } from '@/game/rules/economy';
@@ -359,7 +359,7 @@ export default function OnboardingFlow() {
       if (custom.trim()) {
         addHabit({
           title: custom.trim().slice(0, 80),
-          emoji: '🌱',
+          emoji: CATEGORY_META.other.emoji,
           category: 'other',
           size: 'small',
           timeOfDay: 'anytime',

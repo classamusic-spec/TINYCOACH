@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { buttonClassName, haptic, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useSettings } from '@/stores/settingsStore';
 import { sound } from '@/sound/soundEngine';
 import { googleCalendarUrl, nearestSlot, nextStartDate, reminderFilePath, reminderSlots } from './reminderIcs';
@@ -47,7 +48,7 @@ export function CalendarReminder() {
     setNotifications({ calendarReminderAt: slot });
     // iOS shows its own "Add to Calendar" sheet; elsewhere the file downloads, so say what to do next.
     if (where === 'file' && !ios) {
-      toast({ icon: '📅', title: 'Reminder ready', body: 'Open the downloaded file to add it to your calendar.' });
+      toast({ icon: <UiArt name="calendar" />, title: 'Reminder ready', body: 'Open the downloaded file to add it to your calendar.' });
     }
   };
 

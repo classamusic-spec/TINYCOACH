@@ -142,20 +142,21 @@ export function LinkRow({
 }
 
 export function EmptyState({
-  emoji,
+  icon,
   title,
   body,
   action,
 }: {
-  emoji: string;
+  /** Drawn art (e.g. <HabitIcon size={48} />), decorative. */
+  icon: ReactNode;
   title: string;
   body?: string;
   action?: ReactNode;
 }) {
   return (
     <div className="card-soft flex flex-col items-center px-6 py-10 text-center">
-      <div className="mb-3 grid size-20 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#f4fbe6,#d7efb8)] text-4xl shadow-[0_10px_24px_-14px_rgba(36,75,58,0.6)] dark:bg-[radial-gradient(circle_at_35%_30%,#34503c,#22382a)]">
-        <span aria-hidden>{emoji}</span>
+      <div className="mb-3 grid size-20 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#f4fbe6,#d7efb8)] shadow-[0_10px_24px_-14px_rgba(36,75,58,0.6)] dark:bg-[radial-gradient(circle_at_35%_30%,#34503c,#22382a)]">
+        <span aria-hidden className="grid place-items-center">{icon}</span>
       </div>
       <h3 className="text-xl font-semibold text-ink">{title}</h3>
       {body && <p className="mt-1.5 max-w-xs text-ink-soft">{body}</p>}

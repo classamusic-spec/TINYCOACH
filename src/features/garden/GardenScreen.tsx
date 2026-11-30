@@ -14,6 +14,7 @@ import { STAGES } from '@/game/rules/evolution';
 import { POSTCARD_SETS, postcardById, postcardSet, setProgress, withoutRiding, type Postcard } from '@/game/rules/postcards';
 import { Button, Dialog, DewdropIcon, Segmented, haptic, toast } from '@/design-system';
 import { ACHIEVEMENT_STICKERS, ITEM_STICKERS, PostageStamp, PostcardFront, StampArt, type AchievementSticker } from '@/design-system/stickers';
+import { StoryArt } from '@/design-system/stickers/story';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { DewPill } from '@/features/home/HomeHud';
@@ -52,8 +53,8 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
       <ItemArt item={item} size={56} className="mt-0.5 shrink-0" />
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
       {resting ? (
-        <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">
-          <span aria-hidden>❄</span> {resting}
+        <span className="flex items-center gap-1 rounded-full bg-surface-2 py-1 pr-2.5 pl-1 text-xs font-extrabold text-ink-soft">
+          <StoryArt sticker="snowflake" size={16} className="-my-1 shrink-0" /> {resting}
         </span>
       ) : equipped ? (
         <span className="flex items-center gap-1 rounded-full bg-primary-strong px-2.5 py-1 text-xs font-extrabold text-on-primary">

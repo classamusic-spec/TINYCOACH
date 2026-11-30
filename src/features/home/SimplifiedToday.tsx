@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
 import { Button } from '@/design-system';
+import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { useToday } from './useToday';
 import { useCompleteHabit } from './HabitRow';
@@ -46,9 +47,7 @@ export function SimplifiedToday() {
             aria-label="Current tiny step"
           >
             <div className="flex items-center justify-center gap-3">
-              <span className="text-5xl" aria-hidden>
-                {current.emoji}
-              </span>
+              <HabitIcon emoji={current.emoji} size={60} />
               <span className="text-left">
                 <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
                 <RewardChips className="mt-1.5" xp={HABIT_XP[current.size]} dew={HABIT_DEW[current.size]} />
@@ -78,9 +77,7 @@ export function SimplifiedToday() {
           </motion.section>
         ) : (
           <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">
-            <p className="text-5xl" aria-hidden>
-              🌸
-            </p>
+            <HabitIcon emoji="🌸" size={64} className="mx-auto block" />
             <p className="mt-2 font-display text-xl font-semibold text-ink">
               {today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'}
             </p>

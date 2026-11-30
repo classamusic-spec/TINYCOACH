@@ -18,10 +18,13 @@ export function addSuggestedHabit(s: HabitSuggestion): Habit {
   });
 }
 
+/** The icon a task breakdown saved as a habit carries (a ladder: one rung at a time). */
+export const BREAKDOWN_EMOJI = '🪜';
+
 export function addBreakdownAsHabit(task: string, steps: string[]): Habit {
   return useHabits.getState().addHabit({
     title: task,
-    emoji: '🪜',
+    emoji: BREAKDOWN_EMOJI,
     category: 'other',
     size: steps.length >= 4 ? 'big' : 'small',
     timeOfDay: 'anytime',

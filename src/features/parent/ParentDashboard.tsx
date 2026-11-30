@@ -4,9 +4,10 @@
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowLeft, Clock, KeyRound, Play, ShieldCheck, Sparkles, Trash2, Volume2 } from 'lucide-react';
+import { ArrowLeft, Clock, KeyRound, LockOpen, Play, ShieldCheck, Sparkles, Trash2, Volume2 } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button, Dialog, Segmented, Slider, Toggle, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { sound } from '@/sound/soundEngine';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { ACTIVITIES, activityDef } from '@/game/toddler/engine/activities';
@@ -249,7 +250,7 @@ export function ParentDashboard() {
                 size="sm"
                 onClick={() => {
                   clearPin();
-                  toast({ title: 'PIN removed', icon: '🔓' });
+                  toast({ title: 'PIN removed', icon: <LockOpen size={22} className="block" /> });
                 }}
               >
                 Remove PIN
@@ -293,10 +294,10 @@ export function ParentDashboard() {
               onClick={() => {
                 if (confirm === 'delete') {
                   deleteAll();
-                  toast({ title: 'Little Sprouts data deleted', icon: '🧹' });
+                  toast({ title: 'Little Sprouts data deleted', icon: <UiArt name="broom" /> });
                 } else {
                   resetProgress();
-                  toast({ title: 'Progress reset', icon: '🌱' });
+                  toast({ title: 'Progress reset', icon: <UiArt name="sprout" /> });
                 }
                 setConfirm(null);
               }}

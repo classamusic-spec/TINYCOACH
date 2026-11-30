@@ -1,10 +1,12 @@
 /**
  * Visitor book — every little garden visitor, how to invite them (their visit condition, in plain words),
- * and the day each one first came. Visitors you haven't met yet show as a silhouette. Self-contained: it
- * reads the user's own data read-only and the first-visit store (`tc.visitors.v1`); drop it in anywhere.
+ * and the day each one first came. Each visitor is drawn art (its rule's `sticker`); visitors you haven't met yet
+ * show as a silhouette. Self-contained: it reads the user's own data read-only and the first-visit store
+ * (`tc.visitors.v1`); drop it in anywhere.
  */
 import { useEffect, useMemo } from 'react';
 import clsx from 'clsx';
+import { StoryArt } from '@/design-system/stickers/story';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
 import { useMood } from '@/stores/moodStore';
@@ -72,7 +74,7 @@ export function VisitorBook({ className }: { className?: string }) {
           return (
             <li key={v.id} className="flex list-none items-start gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line">
               <span className="relative grid size-12 shrink-0 place-items-center rounded-xl bg-surface-2" aria-hidden>
-                <span className={clsx('text-[1.9rem] leading-none', !first && 'opacity-[0.16] brightness-0 grayscale dark:opacity-[0.2] dark:invert')}>{v.emoji}</span>
+                <StoryArt sticker={v.sticker} size={42} className={clsx(!first && 'opacity-[0.16] brightness-0 grayscale dark:opacity-[0.2] dark:invert')} />
                 {!first && <span className="absolute font-display text-lg font-semibold text-ink-faint">?</span>}
               </span>
               <span className="min-w-0 flex-1">

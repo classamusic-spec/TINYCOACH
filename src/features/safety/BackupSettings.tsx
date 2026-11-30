@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { Download, FileUp, Shield, ShieldCheck, Smartphone, Upload } from 'lucide-react';
 import { Button, Dialog, Sheet, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 import { LinkRow } from '@/features/settings/chrome';
@@ -47,7 +48,7 @@ export function BackupRows() {
     void saveBackupFile().then((payload) => {
       if (!payload) return;
       useSafety.getState().patch({ lastBackupAt: payload.exportedAt });
-      toast({ title: 'Backup saved', body: 'Keep the file somewhere safe.', icon: '📦' });
+      toast({ title: 'Backup saved', body: 'Keep the file somewhere safe.', icon: <UiArt name="box" /> });
     });
   };
 
@@ -119,7 +120,7 @@ function RestoreFlow({ open, onClose }: { open: boolean; onClose: () => void }) 
     } catch (err) {
       setPending(null);
       sound.play('ui_error_gentle');
-      toast({ title: 'Couldn’t restore', body: backupErrorMessage(err), icon: '🌧️' });
+      toast({ title: 'Couldn’t restore', body: backupErrorMessage(err), icon: <UiArt name="rain-cloud" /> });
     }
   };
 

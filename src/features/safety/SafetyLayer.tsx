@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { toast, useToasts } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from '@/game/scene/stageStore';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
@@ -150,7 +151,7 @@ function useWelcomeHomeToast(childMode: boolean) {
         /* ignore */
       }
       toast({
-        icon: '🌱',
+        icon: <UiArt name="sprout" />,
         title: note?.petName ? `Welcome home, ${note.petName}!` : 'Welcome home!',
         body: note ? `Restored from your backup of ${formatBackupDate(note.at, false)}.` : 'Your garden is restored.',
         durationMs: 5200,

@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { ChevronDown, HeartHandshake, Inbox, MessageSquarePlus, Search, ShieldAlert } from 'lucide-react';
+import { ChevronDown, HeartHandshake, Inbox, MessageSquarePlus, Search, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button, Sheet, TextField, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { TICKET_CATEGORIES, useSupport, type SupportTicket, type TicketCategory } from '@/stores/supportStore';
 import { sound } from '@/sound/soundEngine';
 import { Badge, SectionCard, Portal } from '@/features/settings/chrome';
@@ -152,8 +153,8 @@ export default function SupportScreen() {
       <Portal><Sheet open={!!created} onClose={() => setCreated(null)} title="Request saved">
         {created && (
           <div className="pb-2 text-center">
-            <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff,#dff3b0)] text-3xl">
-              📮
+            <div className="mx-auto mb-3 grid size-16 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#fff,#dff3b0)]">
+              <UiArt name="mailbox" size={44} />
             </div>
             <p className="text-ink-soft">Your reference number</p>
             <p className="mt-1 font-mono text-2xl font-bold text-ink">{created.id}</p>
@@ -193,7 +194,7 @@ function ContactSheet({
     const saved = useSupport.getState().tickets.find((t) => t.id === ticket.id);
     if (!saved) {
       sound.play('ui_error_gentle');
-      toast({ title: 'Couldn’t save that', body: 'Please try again.', icon: '⚠️' });
+      toast({ title: 'Couldn’t save that', body: 'Please try again.', icon: <TriangleAlert size={22} className="block" /> });
       return;
     }
     sound.play('success_soft_chime');

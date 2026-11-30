@@ -9,6 +9,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
 import { useExpeditions } from '@/stores/expeditionStore';
+import { useMemories, weekStartOf } from '@/stores/memoryStore';
 import { addDays } from '@/utils/time';
 import { todayKey } from './progression';
 
@@ -59,4 +60,8 @@ export function seedDemo(): void {
     ],
   }));
   useProfile.getState().set({ demo: true, petName: useProfile.getState().petName || 'Mallow' });
+  // The demo opens on its own moment (the first tiny step brings Blossom), not on "Week in bloom" for made-up
+  // history. The six backdated days fall in last week on every weekday but Sunday, so this week's card counts as
+  // seen; a demo kept going sees next week's.
+  useMemories.getState().markWeekCard(weekStartOf(today));
 }

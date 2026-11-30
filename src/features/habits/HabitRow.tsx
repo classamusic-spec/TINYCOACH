@@ -10,20 +10,21 @@ import { HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
 import { useHabits } from '@/stores/habitStore';
 import type { DateKey } from '@/utils/time';
 import { Badge } from '@/features/settings/chrome';
+import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 
-export function EmojiTile({ emoji, color, size = 48 }: { emoji: string; color: string; size?: number }) {
+/** A habit's drawn icon on its category-tinted tile (decorative: the title beside it carries the meaning). */
+export function HabitTile({ emoji, color, size = 48 }: { emoji: string; color: string; size?: number }) {
   return (
     <span
       className="grid shrink-0 place-items-center rounded-2xl shadow-[0_1px_0_rgba(255,255,255,0.7)_inset,0_6px_14px_-10px_rgba(36,75,58,0.6)]"
       style={{
         width: size,
         height: size,
-        fontSize: size * 0.5,
         background: `radial-gradient(circle at 32% 28%, #ffffffcc 0%, ${color}66 38%, ${color} 100%)`,
       }}
       aria-hidden
     >
-      {emoji}
+      <HabitIcon emoji={emoji} size={Math.round(size * 0.8)} />
     </span>
   );
 }
@@ -63,7 +64,7 @@ export function HabitRow({
           className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left"
           aria-label={`${habit.title} — details`}
         >
-          <EmojiTile emoji={habit.emoji} color={meta.color} />
+          <HabitTile emoji={habit.emoji} color={meta.color} />
           <span className="min-w-0 flex-1">
             <span
               className={clsx(

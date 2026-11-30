@@ -10,6 +10,7 @@ import clsx from 'clsx';
 import { ChevronDown } from 'lucide-react';
 import { Button, Dialog } from '@/design-system';
 import { StampArt } from '@/design-system/stickers';
+import { StoryArt } from '@/design-system/stickers/story';
 import { LOOK_BG, lookStyle, placeOf } from '@/features/home/ExpeditionCard';
 import {
   EXPEDITION_COPY as COPY,
@@ -95,7 +96,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
         <p className="mb-3 text-sm font-semibold text-ink-soft">{COPY.shelfIntro(name)}</p>
         {note && (
           <p className="mb-3 flex items-start gap-2 rounded-2xl bg-surface-2 p-3 text-sm font-semibold text-ink-soft" role="status">
-            <span aria-hidden>{current?.kind === 'dream' ? '🌙' : '🎒'}</span>
+            <StoryArt sticker={current?.kind === 'dream' ? 'moon' : 'backpack'} size={26} className="-my-1 shrink-0" />
             <span>{note}</span>
           </p>
         )}
@@ -220,11 +221,11 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
         className="flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left"
       >
         <span
-          className={clsx('grid size-11 shrink-0 place-items-center rounded-xl text-2xl ring-1 ring-black/5 dark:ring-white/5', LOOK_BG)}
+          className={clsx('grid size-11 shrink-0 place-items-center rounded-xl ring-1 ring-black/5 dark:ring-white/5', LOOK_BG)}
           style={lookStyle(dream ? 'dream' : normalizeWorld(e.world))}
           aria-hidden
         >
-          {dream ? '🌙' : place.emoji}
+          <StoryArt sticker={dream ? 'moon' : place.sticker} size={36} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display font-semibold text-ink">{story.title}</span>
@@ -242,9 +243,7 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
         <ol id={panelId} className="flex flex-col gap-1.5 px-3 pb-3">
           {story.panels.map((p, i) => (
             <li key={i} className="flex items-start gap-2.5 rounded-xl bg-surface px-3 py-2">
-              <span className="text-xl leading-6" aria-hidden>
-                {p.emoji}
-              </span>
+              <StoryArt sticker={p.sticker} size={30} className="-my-1 shrink-0" />
               <span className="text-sm font-semibold text-ink">{fillName(p.text, name)}</span>
             </li>
           ))}

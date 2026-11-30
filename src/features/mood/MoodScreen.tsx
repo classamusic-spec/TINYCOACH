@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { ChevronLeft, ChevronRight, Download, Lock, Trash2, HeartHandshake } from 'lucide-react';
 import { Button, Dialog, DewdropIcon, IconButton, LeafXpIcon, Segmented, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { MOOD_IDS, useMood, type MoodEntry, type MoodId } from '@/stores/moodStore';
 import { useSettings } from '@/stores/settingsStore';
 import { deleteMoodEntry, exportMoodJson, LOW_MOODS, logMood, type LogMoodResult } from '@/game/services/moodService';
@@ -200,7 +201,7 @@ function Response({
         break;
       default:
         sound.play('success_soft_chime');
-        toast({ title: 'Lovely idea', body: 'Take your time with it.', icon: '💛' });
+        toast({ title: 'Lovely idea', body: 'Take your time with it.', icon: <UiArt name="heart-gold" /> });
     }
   };
 
@@ -234,8 +235,8 @@ function Response({
       </section>
 
       <section className="card-soft flex items-center gap-4 p-5">
-        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[radial-gradient(circle_at_35%_30%,#fff,#e9f6d6)] text-2xl dark:bg-[radial-gradient(circle_at_35%_30%,#35513d,#22382a)]" aria-hidden>
-          🌱
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[radial-gradient(circle_at_35%_30%,#fff,#e9f6d6)] dark:bg-[radial-gradient(circle_at_35%_30%,#35513d,#22382a)]" aria-hidden>
+          <UiArt name="sprout" size={36} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-semibold text-ink">{meta.suggestion.title}</p>
@@ -415,7 +416,7 @@ function History() {
             disabled={entries.length === 0}
             onClick={() => {
               downloadJson(`tiny-coach-moods-${today}.json`, exportMoodJson());
-              toast({ title: 'Exported', body: 'Your mood history was downloaded.', icon: '📦' });
+              toast({ title: 'Exported', body: 'Your mood history was downloaded.', icon: <UiArt name="box" /> });
             }}
           >
             Export
@@ -439,7 +440,7 @@ function History() {
                 if (confirm === 'all') clear();
                 else if (confirm) deleteMoodEntry(confirm.id);
                 setConfirm(null);
-                toast({ title: 'Deleted', icon: '🍂' });
+                toast({ title: 'Deleted', icon: <UiArt name="leaf-autumn" /> });
               }}
             >
               Delete

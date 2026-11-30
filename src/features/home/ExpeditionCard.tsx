@@ -27,6 +27,8 @@ import clsx from 'clsx';
 import { X } from 'lucide-react';
 import { Button, DewdropIcon, haptic, toast, useLayer } from '@/design-system';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
+import type { StorySticker } from '@/design-system/stickers/story';
+import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { itemById } from '@/features/garden/catalog';
 import { companionAsleep } from '@/game/rules/care';
 import {
@@ -71,10 +73,10 @@ export function lookStyle(key: WorldId | 'dream'): CSSProperties {
   return { '--xp-tint': look.tint, '--xp-night': look.night } as CSSProperties;
 }
 
-/** A world's display name and emoji, from the garden catalog (the one source of place names). */
-export function placeOf(world: string): { name: string; emoji: string } {
+/** A world's display name and drawn place badge (a PLACE_STICKERS key), from the garden catalog (the one source of place names). */
+export function placeOf(world: string): { name: string; sticker: StorySticker } {
   const item = itemById(normalizeWorld(world));
-  return { name: item?.name ?? 'Sunny meadow', emoji: item?.emoji ?? '🌤️' };
+  return { name: item?.name ?? 'Sunny meadow', sticker: item?.sticker ?? 'sunny-meadow' };
 }
 
 /** Reduced motion from Settings (Reduce / Full) or, on "System", the OS preference. */
@@ -125,23 +127,19 @@ export function PackingCard({
         className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36', LOOK_BG)}
         style={lookStyle(normalizeWorld(world))}
       >
-        <span className="absolute top-5 left-7 text-2xl opacity-80" aria-hidden>
-          ✨
-        </span>
-        <span className="absolute right-9 bottom-12 text-xl opacity-70" aria-hidden>
-          ✨
-        </span>
+        <StoryArt sticker="sparkles" size={30} className="absolute top-4 left-6 opacity-90" />
+        <StoryArt sticker="sparkles" size={22} className="absolute right-9 bottom-12 opacity-80" />
         <span
-          className="text-[6.25rem] leading-none drop-shadow-[0_12px_12px_rgba(0,0,0,0.18)] motion-safe:animate-[tc-float_3.2s_ease-in-out_infinite] reduced:animate-none [@media(max-height:700px)]:text-[4.75rem]"
+          className="block drop-shadow-[0_12px_12px_rgba(0,0,0,0.18)] motion-safe:animate-[tc-float_3.2s_ease-in-out_infinite] reduced:animate-none"
           aria-hidden
         >
-          🎒
+          <StoryArt sticker="backpack" size={116} className="block [@media(max-height:700px)]:size-[88px]" />
         </span>
         <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/85 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#a87a0a] uppercase">
           {COPY.postcardStamp}
         </span>
-        <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream">
-          <span aria-hidden>{place.emoji}</span>
+        <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream">
+          <StoryArt sticker={place.sticker} size={24} className="-my-1 shrink-0" />
           <span className="truncate">{COPY.packDestination(place.name)}</span>
         </span>
       </div>
@@ -154,7 +152,7 @@ export function PackingCard({
           {COPY.packBody}
         </p>
         <p className="mt-2 flex items-start gap-1.5 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">
-          <span aria-hidden>💌</span>
+          <StoryArt sticker="envelope-heart" size={24} className="-mt-0.5 shrink-0" />
           <span>{COPY.packPostcardHint}</span>
         </p>
         <div className="mt-3 flex items-center justify-between gap-3">
@@ -190,6 +188,15 @@ export function ExpeditionCard() {
 
   const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null;
   const waitingId = waiting?.id ?? null;
+  // The story art rides in its own chunk: warm it once Home has settled, or right away when a story is waiting.
+  useEffect(() => {
+    if (waitingId !== null) {
+      preloadStoryStickers();
+      return;
+    }
+    const t = window.setTimeout(preloadStoryStickers, 4000);
+    return () => window.clearTimeout(t);
+  }, [waitingId]);
   useEffect(() => {
     if (!ready || waitingId === null || shownId === waitingId) return;
     // Wait for a calm moment: nothing modal on screen (welcome back, install sheet, a postcard…), app in view.
@@ -326,8 +333,8 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
         >
           <header className="flex items-start gap-2 px-5 pt-5">
             <div className="min-w-0 flex-1">
-              <p className="flex items-start gap-1.5 text-[0.72rem] leading-[1.35] font-extrabold tracking-widest text-ink-soft uppercase">
-                <span aria-hidden>{isDream ? '☀️' : place.emoji}</span>
+              <p className="flex items-center gap-1.5 text-[0.72rem] leading-[1.35] font-extrabold tracking-widest text-ink-soft uppercase">
+                <StoryArt sticker={isDream ? 'sun' : place.sticker} size={22} className="-my-1 shrink-0" />
                 <span>{isDream ? COPY.dreamKicker : COPY.tripKicker(place.name)}</span>
               </p>
               <h2 id="xp-title" className="mt-0.5 font-display text-[1.6rem] leading-tight font-semibold text-ink [@media(max-height:720px)]:text-[1.35rem]">
@@ -366,12 +373,11 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
                       )}
                       style={look}
                     >
-                      <span
-                        className="text-[5.5rem] leading-none drop-shadow-[0_10px_10px_rgba(0,0,0,0.16)] [@media(max-height:720px)]:text-[4.25rem]"
-                        aria-hidden
-                      >
-                        {story.panels[step.panel].emoji}
-                      </span>
+                      <StoryArt
+                        sticker={story.panels[step.panel].sticker}
+                        size={132}
+                        className="drop-shadow-[0_10px_10px_rgba(0,0,0,0.14)] [@media(max-height:720px)]:size-[92px]"
+                      />
                       <span className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.72rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/75 dark:text-cream">
                         <span className="truncate">{story.title}</span>
                       </span>
@@ -517,7 +523,7 @@ function useDreamToast() {
     if (Date.now() - dream.packedAt > 10_000) return;
     timer.current = window.setTimeout(() => {
       timer.current = null;
-      toast({ icon: '🌙', title: COPY.dreamToastTitle(name), body: COPY.dreamToastBody });
+      toast({ icon: storyIcon('moon'), title: COPY.dreamToastTitle(name), body: COPY.dreamToastBody });
     }, 1800);
   }, [dream, name]);
   useEffect(

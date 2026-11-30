@@ -150,6 +150,9 @@ const DEFAULT_SUGGESTIONS: HabitSuggestion[] = [
   s('Step outside for a minute', '🌤️', 'movement', 'afternoon', 'Open a window'),
 ];
 
+/** Every habit the demo coach can suggest (its preview card draws each one's icon). */
+export const COACH_SUGGESTIONS: readonly HabitSuggestion[] = [...SUGGESTION_RULES.map((r) => r.suggestion), ...DEFAULT_SUGGESTIONS];
+
 export function suggestHabit(message: string, seed = 0): HabitSuggestion {
   const rule = SUGGESTION_RULES.find((r) => r.match.test(message));
   return rule?.suggestion ?? DEFAULT_SUGGESTIONS[Math.abs(seed) % DEFAULT_SUGGESTIONS.length]!;

@@ -3,8 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { Portal } from '@/features/settings/chrome';
-import { Coffee, Music2, Pause, Play, Sparkles, VolumeX, X } from 'lucide-react';
+import { Coffee, Hourglass, Music2, Pause, Play, Sparkles, VolumeX, X } from 'lucide-react';
 import { Button, Dialog, DewdropIcon, IconButton, LeafXpIcon, SproutMark, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useStage, useStageView } from '@/game/scene/stageStore';
 import { useFocus, type ActiveFocus, type FocusSession } from '@/stores/focusStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -92,13 +93,13 @@ export default function FocusScreen() {
       if (s) setResult(s);
     } else {
       finishBreak();
-      toast({ title: 'Break’s over', body: 'Welcome back. Gently does it.', icon: '🌿' });
+      toast({ title: 'Break’s over', body: 'Welcome back. Gently does it.', icon: <UiArt name="sprig" /> });
     }
   }, [active, now]);
 
   const close = () => {
     if (active?.kind === 'focus') {
-      toast({ title: 'Your timer keeps running', body: 'Come back to Focus any time to see it.', icon: '⏳' });
+      toast({ title: 'Your timer keeps running', body: 'Come back to Focus any time to see it.', icon: <Hourglass size={22} className="block" /> });
     }
     sound.play('ui_back_soft');
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
@@ -162,7 +163,7 @@ export default function FocusScreen() {
                   onDone={() => {
                     const s = completeFocus({ now: Date.now(), early: true });
                     if (s) setResult(s);
-                    else toast({ title: 'No worries', body: 'Starting counts. Try again whenever you like.', icon: '🌱' });
+                    else toast({ title: 'No worries', body: 'Starting counts. Try again whenever you like.', icon: <UiArt name="sprout" /> });
                   }}
                   onCancel={() => {
                     if (elapsedMs(active, Date.now()) >= FOCUS_MIN_MINUTES_FOR_REWARD * 60_000) setConfirmCancel(true);
@@ -495,13 +496,13 @@ function Done({ result, onAgain, onHome }: { result: FocusSession; onAgain: () =
   return (
     <div className="text-center">
       <motion.div
-        className="mx-auto grid size-20 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#fffbe8,#ffe27e_55%,#f5b829)] text-4xl shadow-[0_14px_30px_-14px_rgba(197,138,18,0.9)] [@media(max-height:700px)]:size-14 [@media(max-height:700px)]:text-3xl"
+        className="mx-auto grid size-20 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#fffbe8,#ffe27e_55%,#f5b829)] shadow-[0_14px_30px_-14px_rgba(197,138,18,0.9)] [@media(max-height:700px)]:size-14"
         initial={reduce ? false : { scale: 0.4, rotate: -20 }}
         animate={{ scale: 1, rotate: 0 }}
         transition={{ type: 'spring', stiffness: 260, damping: 14 }}
         aria-hidden
       >
-        🌱
+        <UiArt name="sprout" size={54} className="block [@media(max-height:700px)]:size-10" />
       </motion.div>
       <h1 className="mt-3 text-[1.6rem] font-semibold text-ink [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:text-[1.35rem]">
         {result.status === 'completed' ? 'Lovely focus!' : 'That counts!'}

@@ -8,6 +8,7 @@ import { sunbeamGoalToday } from '@/game/services/progression';
 import { motion, useReducedMotion } from 'motion/react';
 import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
 import { Button } from '@/design-system';
+import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { useProgress } from '@/stores/progressStore';
 import { useHabits, TIME_OF_DAY_LABEL } from '@/stores/habitStore';
 import { greetingForHour, prettyDayKey } from '@/utils/time';
@@ -50,8 +51,8 @@ export function TodayPanel() {
             <WeekStrip today={today.day} className="lg:-ml-1.5" />
           </div>
           {gentleUntil && gentleUntil >= today.day && (
-            <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] px-2 py-0.5 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
-              🍃 Gentle week · tiny versions first
+            <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
+              <HabitIcon emoji="🍃" size={18} /> Gentle week · tiny versions first
             </p>
           )}
           <h2 className="mt-0.5 flex items-baseline gap-2 leading-none">
@@ -124,10 +125,10 @@ export function TodayPanel() {
             </div>
             <div className="relative mt-2.5 flex items-center gap-3">
               <span
-                className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] bg-white/75 text-3xl shadow-[0_6px_14px_-10px_rgba(47,94,42,0.8)] dark:bg-white/10"
+                className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] bg-white/75 shadow-[0_6px_14px_-10px_rgba(47,94,42,0.8)] dark:bg-white/10"
                 aria-hidden
               >
-                {rec.emoji}
+                <HabitIcon emoji={rec.emoji} size={44} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-display text-[1.16rem] leading-snug font-semibold text-ink">{rec.title}</p>
@@ -171,7 +172,7 @@ export function TodayPanel() {
           <section key={g.part} aria-label={`${TIME_OF_DAY_LABEL[g.part]} routine`} className="mt-1">
             <div className="mb-2 flex items-center justify-between px-1">
               <h3 className="flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink">
-                <span aria-hidden>{PART_ICON[g.part]}</span> {TIME_OF_DAY_LABEL[g.part]}
+                <HabitIcon emoji={PART_ICON[g.part]} size={26} /> {TIME_OF_DAY_LABEL[g.part]}
               </h3>
               <span
                 className={
@@ -197,8 +198,8 @@ export function TodayPanel() {
           to="/mood"
           className="group relative flex min-h-[6.5rem] flex-col justify-between overflow-hidden rounded-[1.45rem] bg-[linear-gradient(160deg,#fdebf0,#f8d5e1)] p-3.5 text-[#7a3550] shadow-[0_12px_28px_-20px_rgba(160,60,90,0.7),0_1px_0_rgba(255,255,255,0.8)_inset] ring-1 ring-[#f3c8d6] transition active:scale-[0.97] dark:bg-[linear-gradient(160deg,#3a2430,#2e1f28)] dark:text-[#ffc8da] dark:shadow-none dark:ring-[#4a2e3c]"
         >
-          <span className="grid size-10 place-items-center rounded-full bg-white/80 text-[1.35rem] shadow-sm dark:bg-white/10" aria-hidden>
-            🌷
+          <span className="grid size-10 place-items-center rounded-full bg-white/80 shadow-sm dark:bg-white/10" aria-hidden>
+            <HabitIcon emoji="🌷" size={32} />
           </span>
           <span>
             <span className="block font-display text-[1.05rem] leading-tight font-semibold">Check in</span>
@@ -209,8 +210,8 @@ export function TodayPanel() {
           to="/focus"
           className="group relative flex min-h-[6.5rem] flex-col justify-between overflow-hidden rounded-[1.45rem] bg-[linear-gradient(160deg,#e6eeff,#d3defb)] p-3.5 text-[#2c3f8a] shadow-[0_12px_28px_-20px_rgba(60,80,160,0.7),0_1px_0_rgba(255,255,255,0.8)_inset] ring-1 ring-[#c8d5f5] transition active:scale-[0.97] dark:bg-[linear-gradient(160deg,#232a48,#1d2240)] dark:text-[#c8d5ff] dark:shadow-none dark:ring-[#30395e]"
         >
-          <span className="grid size-10 place-items-center rounded-full bg-white/80 text-[1.35rem] shadow-sm dark:bg-white/10" aria-hidden>
-            🌙
+          <span className="grid size-10 place-items-center rounded-full bg-white/80 shadow-sm dark:bg-white/10" aria-hidden>
+            <HabitIcon emoji="🌙" size={32} />
           </span>
           <span>
             <span className="block font-display text-[1.05rem] leading-tight font-semibold">Focus</span>

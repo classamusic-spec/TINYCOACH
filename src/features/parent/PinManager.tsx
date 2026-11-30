@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Lock } from 'lucide-react';
 import { Button, Dialog, TextField, toast } from '@/design-system';
 import { hashPin, isValidPin, makeSalt } from '@/game/toddler/engine/gate';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
@@ -32,7 +33,7 @@ export function PinDialog({ open, onClose }: { open: boolean; onClose: () => voi
     const hash = await hashPin(first, salt);
     setPin(hash, salt);
     setSaving(false);
-    toast({ title: 'Parent PIN saved', body: 'You’ll use it to leave Little Sprouts.', icon: '🔒' });
+    toast({ title: 'Parent PIN saved', body: 'You’ll use it to leave Little Sprouts.', icon: <Lock size={22} className="block" /> });
     close();
   };
 

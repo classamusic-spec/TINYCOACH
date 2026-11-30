@@ -52,7 +52,7 @@ export default function LegalScreen() {
               </div>
               <div className="divide-y divide-line">
                 {LEGAL_DOCS.map((d) => (
-                  <LinkRow key={d.slug} to={`/legal/${d.slug}`} icon={d.emoji} label={d.title} description={d.summary} />
+                  <LinkRow key={d.slug} to={`/legal/${d.slug}`} icon={<d.icon size={20} />} label={d.title} description={d.summary} />
                 ))}
               </div>
             </section>

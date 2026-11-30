@@ -4,7 +4,7 @@
  * Share uses the Web Share API (text only) and falls back to the clipboard; notes stay out unless switched on.
  */
 import { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Share2 } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, ClipboardCheck, Share2 } from 'lucide-react';
 import { Button, IconButton, Toggle, toast } from '@/design-system';
 import { stageDef } from '@/game/rules/evolution';
 import { todayKey } from '@/game/services/progression';
@@ -109,8 +109,10 @@ export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: M
 
   const share = async () => {
     const outcome = await shareOrCopy(bookShareText(book, petName, withNotes), `My ${book.name} with ${petName}`);
-    if (outcome === 'copied') toast({ icon: '📋', title: 'Copied', body: 'Your page is ready to paste anywhere you like.' });
-    if (outcome === 'failed') toast({ icon: '📖', title: 'Sharing isn’t available here', body: 'Your page is still right here whenever you want it.' });
+    if (outcome === 'copied') toast({ icon: <ClipboardCheck size={22} aria-hidden />, title: 'Copied', body: 'Your page is ready to paste anywhere you like.' });
+    if (outcome === 'failed') {
+      toast({ icon: <BookOpen size={22} aria-hidden />, title: 'Sharing isn’t available here', body: 'Your page is still right here whenever you want it.' });
+    }
   };
 
   return (

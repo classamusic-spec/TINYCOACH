@@ -8,8 +8,9 @@ import { HABIT_XP } from '@/game/rules/economy';
 import { sound } from '@/sound/soundEngine';
 import { CATEGORY_META } from './catalog';
 import { completionsForHabit, gentleConsistencyLine, heatmap, showedUpDays, type HeatCell } from './habitInsights';
-import { EmojiTile } from './HabitRow';
+import { HabitTile } from './HabitRow';
 import { Badge, Portal } from '@/features/settings/chrome';
+import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import type { DateKey } from '@/utils/time';
 
 const CELL: Record<HeatCell, string> = {
@@ -50,12 +51,12 @@ export function HabitDetailSheet({ habitId, today, onClose }: { habitId: string 
   return (
     <Portal><Sheet open={!!habitId && !!current} onClose={onClose} title="Habit details" tall>
       <div className="flex items-center gap-4">
-        <EmojiTile emoji={habit.emoji} color={meta.color} size={64} />
+        <HabitTile emoji={habit.emoji} color={meta.color} size={64} />
         <div className="min-w-0">
           <h3 className="text-2xl leading-tight font-semibold text-ink">{habit.title}</h3>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             <Badge tone="leaf">
-              {meta.emoji} {meta.label}
+              <HabitIcon emoji={meta.emoji} size={18} /> {meta.label}
             </Badge>
             <Badge tone="sky">{TIME_OF_DAY_LABEL[habit.timeOfDay]}</Badge>
             <Badge tone="honey">+{HABIT_XP[habit.size]} XP</Badge>
@@ -147,7 +148,7 @@ export function HabitDetailSheet({ habitId, today, onClose }: { habitId: string 
           icon={<Archive size={18} />}
           onClick={() => {
             archive(habit.id);
-            toast({ title: 'Archived', body: 'Find it any time under Archived.', icon: '🗃️' });
+            toast({ title: 'Archived', body: 'Find it any time under Archived.', icon: habitToastIcon('🗃️') });
             onClose();
           }}
         >

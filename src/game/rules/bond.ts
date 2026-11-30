@@ -9,6 +9,7 @@
  *
  * Pure rules (tests/unit/bond-memories.test.ts). State: stores/bondStore.ts. Wiring: services/bond.ts.
  */
+import type { StorySticker } from '@/design-system/stickers/story';
 import type { PetAction } from '@/game/core/events';
 import { CARE, careAvailable, type CareAction } from './care';
 
@@ -21,12 +22,13 @@ export type BondTrick = (typeof BOND_TRICKS)[number];
 /** Tricks the companion shows off now and then on Home, once unlocked. */
 export const IDLE_TRICKS: readonly BondTrick[] = ['twirl', 'peekaboo', 'sniff', 'bow'];
 
-export const TRICKS: Record<BondTrick, { name: string; emoji: string; lines: readonly string[] }> = {
-  adore: { name: 'Heart hug', emoji: '💞', lines: ['Hehe. Happy hearts!', 'That one made my heart do a little hop.'] },
-  twirl: { name: 'Twirl', emoji: '💫', lines: ['Watch this! Wheee!', 'A twirl, just for you.'] },
-  peekaboo: { name: 'Peekaboo', emoji: '👀', lines: ['Peekaboo! I see you!', 'Where did I go? Here I am!'] },
-  sniff: { name: 'Flower sniff', emoji: '🌸', lines: ['Mmm. This flower smells like sunshine.', 'Stopping to smell the flowers. Join me?'] },
-  bow: { name: 'Thank-you bow', emoji: '🎀', lines: ['A little bow, just for you.', 'Thank you kindly!'] },
+/** Each trick's name, lines and drawn art (`sticker`, src/design-system/stickers/story.tsx; `emoji` is a fallback). */
+export const TRICKS: Record<BondTrick, { name: string; emoji: string; sticker: StorySticker; lines: readonly string[] }> = {
+  adore: { name: 'Heart hug', emoji: '💞', sticker: 'hearts', lines: ['Hehe. Happy hearts!', 'That one made my heart do a little hop.'] },
+  twirl: { name: 'Twirl', emoji: '💫', sticker: 'twirl', lines: ['Watch this! Wheee!', 'A twirl, just for you.'] },
+  peekaboo: { name: 'Peekaboo', emoji: '👀', sticker: 'peek', lines: ['Peekaboo! I see you!', 'Where did I go? Here I am!'] },
+  sniff: { name: 'Flower sniff', emoji: '🌸', sticker: 'flower-pink', lines: ['Mmm. This flower smells like sunshine.', 'Stopping to smell the flowers. Join me?'] },
+  bow: { name: 'Thank-you bow', emoji: '🎀', sticker: 'ribbon-bow', lines: ['A little bow, just for you.', 'Thank you kindly!'] },
 };
 
 /** Tricks travel through the companion's action queue (`useStage.trigger`, drained into `PetRig.play`). */

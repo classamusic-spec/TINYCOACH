@@ -8,6 +8,7 @@ import clsx from 'clsx';
 import { motion, useReducedMotion } from 'motion/react';
 import { X } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
+import { storyIcon } from '@/design-system/stickers/storyLazy';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { noteDate, useMemories, type MemoryNote } from '@/stores/memoryStore';
@@ -76,7 +77,7 @@ export function MemoryJar() {
               if (!useMemories.getState().addNote(today, text)) return;
               sound.play('success_soft_chime');
               haptic('success');
-              toast({ icon: '✨', title: 'Kept in your Memory Jar' });
+              toast({ icon: storyIcon('jar'), title: 'Kept in your Memory Jar' });
             }}
           />
         </div>

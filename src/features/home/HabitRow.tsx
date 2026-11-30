@@ -10,6 +10,7 @@ import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
 import { CATEGORY_META } from '@/features/habits/catalog';
 import { sound } from '@/sound/soundEngine';
 import { haptic, toast } from '@/design-system';
+import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { burstAt, flyOrbs } from './flyOrb';
 import { usePetLine } from './ThoughtBubble';
 import { afterStepLine } from './petLines';
@@ -33,7 +34,7 @@ export function useCompleteHabit() {
     window.setTimeout(() => flyOrbs({ from, targetId: 'tc-dew-target', count: 1, color: '#6cc6f5' }), 160);
     say(afterStepLine(habit.category));
     toast({
-      icon: '🌱',
+      icon: habitToastIcon('🌱'),
       title: `+${res.xp} XP · +${res.dew} Dewdrop${res.dew === 1 ? '' : 's'}`,
       body: res.routineBonus ? 'Routine complete — bonus bloom!' : lowEnergy ? 'Low-energy version counts. Nice.' : habit.title,
       actionLabel: 'Undo',
@@ -68,13 +69,13 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
       <div className="flex items-center gap-3 py-2 pr-1.5 pl-2.5">
         <div
           className={clsx(
-            'relative grid size-12 shrink-0 place-items-center rounded-[1.1rem] text-[1.6rem] shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] transition-opacity',
+            'relative grid size-12 shrink-0 place-items-center rounded-[1.1rem] shadow-[0_1px_0_rgba(255,255,255,0.7)_inset] transition-opacity',
             done && 'opacity-75',
           )}
           style={{ background: `${meta.color}55` }}
           aria-hidden
         >
-          {habit.emoji}
+          <HabitIcon emoji={habit.emoji} size={38} />
         </div>
         <button
           type="button"

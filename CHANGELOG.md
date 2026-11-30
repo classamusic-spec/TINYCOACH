@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Drawn art replaces the last emoji (2026-11-30)
+- **Habit icons:** every icon a habit can carry is now a drawn sticker in the house style. That covers the picker's
+  60, the templates, the categories, the coach's suggestions, the breakdown ladder and the part-of-day marks. People
+  habits are acted out by a little sprout buddy. Saved habits keep their emoji, so no data changes, and an emoji the set
+  doesn't know still shows as text.
+- **Trips, world and memories:** 43 new stickers draw all 156 story panels, the packing card, the return story, the
+  keepsake shelf, the evolution reveal, the visitors (now with a hedgehog and a bunny), tricks, the week card and its
+  themes, the Memory Jar and the winter label.
+- **Everywhere else:** toasts, Welcome back, the week strip, Settings, Mood, Focus, Support, backup and install, the
+  parent area, the error card, the legal pages, the Habits empty states and onboarding's habit picks use drawn UI
+  stickers or plain line icons.
+- Toast art is one size (26 px) across the app. The new art loads in its own chunks right after the app starts, so the
+  first load stays the same size.
+- **Fix:** the demo no longer opens on a "Week in bloom" recap of its made-up history. It did on every weekday but
+  Sunday, before people had seen anything.
+
 ## Unreleased — Audit fixes; splash, onboarding and art polish (2026-11-29)
 - **Fixes from a fresh audit:**
   - Several open tabs now share one garden. Another tab's steps are read back instead of overwritten; an erase or
@@ -16,7 +32,7 @@
   - It lifts when the screen underneath is really there (about 1.6 s on a fast load, quicker for returning people).
   - It never swallows taps, keeps the app behind it untabbable, and the fonts are preloaded.
 - **Onboarding:** smoother step changes, a camera that keeps the seed's face clear of the card and dollies in, a
-  sleeping seed that wakes, a hold-to-breathe hatch, a reveal that faces you with Mochi's first words, clearer copy,
+  sleeping seed that wakes, a hold-to-breathe hatch, a reveal that faces you with your companion's first words, clearer copy,
   higher-contrast buttons, focus and screen-reader announcements, and a reduced-motion version throughout.
 - **Companion art:**
   - One gloss highlight, cleanly carved feet, and ink and proportions checked against the reference sheets.

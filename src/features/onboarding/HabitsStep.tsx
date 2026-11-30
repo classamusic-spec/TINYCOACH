@@ -8,6 +8,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { Check, Plus } from 'lucide-react';
 import { Button, TextField } from '@/design-system';
+import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { CATEGORY_META, HABIT_TEMPLATES } from '@/features/habits/catalog';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
@@ -75,11 +76,11 @@ export function HabitsStep({
               )}
             >
               <span
-                className="grid size-9 shrink-0 place-items-center rounded-xl text-[1.2rem]"
+                className="grid size-9 shrink-0 place-items-center rounded-xl"
                 style={{ background: `${CATEGORY_META[t.category].color}55` }}
                 aria-hidden
               >
-                {t.emoji}
+                <HabitIcon emoji={t.emoji} size={28} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 block text-[0.82rem] leading-tight font-bold text-ink">{t.title}</span>

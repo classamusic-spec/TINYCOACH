@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import clsx from 'clsx';
 import { toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { WEEK_COLORS, weekBloom, weekIndexOf } from '@/game/rules/week';
 import { useProgress } from '@/stores/progressStore';
 import type { DateKey } from '@/utils/time';
@@ -32,7 +33,7 @@ export function WeekStrip({ today, className }: { today: DateKey; className?: st
       type="button"
       aria-label={label}
       title={label}
-      onClick={() => toast({ icon: '🌼', title: 'Week in bloom', body: 'A flower for each day you show up. A fresh bed every Monday.' })}
+      onClick={() => toast({ icon: <UiArt name="blossom" />, title: 'Week in bloom', body: 'A flower for each day you show up. A fresh bed every Monday.' })}
       className={clsx('-my-[14px] flex shrink-0 items-center gap-[3px] rounded-full px-1.5 py-[14px] hover:bg-surface-2', className)}
       data-testid="week-strip"
     >

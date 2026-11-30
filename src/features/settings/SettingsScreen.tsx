@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button, Dialog, Segmented, Slider, Toggle, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useSettings, type Experience, type GraphicsQuality, type MotionPref, type ThemePref } from '@/stores/settingsStore';
 import { useProfile } from '@/stores/profileStore';
 import { seedDemo } from '@/game/services/demo';
@@ -197,7 +198,7 @@ export default function SettingsScreen() {
               toast({
                 title: experience === 'simplified' ? 'Simplified mode on' : 'Standard mode on',
                 body: experience === 'simplified' ? 'One task at a time, fewer things on screen.' : 'Everything’s back.',
-                icon: experience === 'simplified' ? '🎯' : '🌿',
+                icon: <UiArt name={experience === 'simplified' ? 'target' : 'sprig'} />,
               });
             }}
             options={[
@@ -291,7 +292,7 @@ export default function SettingsScreen() {
         <SectionCard title="Little Sprouts" icon={<Baby size={18} />}>
           <LinkRow
             to="/parent"
-            icon="🧸"
+            icon={<UiArt name="teddy" size={30} />}
             label="Parent area"
             description="Supervised play for ages 2–5. Time limits, activities, and privacy."
           />
@@ -359,7 +360,7 @@ export default function SettingsScreen() {
               onClick={() => {
                 seedDemo();
                 setConfirm(null);
-                toast({ title: 'Demo loaded', body: 'Sample habits are ready. Your next check-in brings an evolution!', icon: '✨' });
+                toast({ title: 'Demo loaded', body: 'Sample habits are ready. Your next check-in brings an evolution!', icon: <UiArt name="sparkles" /> });
                 navigate('/');
               }}
             >

@@ -14,6 +14,8 @@ import { useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { CalendarHeart, Leaf, Palette, Plus, Sprout } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
+import type { StorySticker } from '@/design-system/stickers/story';
+import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { useStage } from '@/game/scene/stageStore';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
@@ -61,14 +63,12 @@ function planWeek(): Plan | null {
 }
 
 /** One count from last week: a big number and a short label (read as one phrase by screen readers). */
-function Stat({ emoji, n, one, many }: { emoji: string; n: number; one: string; many: string }) {
+function Stat({ sticker, n, one, many }: { sticker: StorySticker; n: number; one: string; many: string }) {
   const label = n === 1 ? one : many;
   return (
-    <li className="flex min-w-0 flex-col items-center rounded-2xl bg-surface-2 px-1.5 pt-2 pb-2.5 text-center">
+    <li className="flex min-w-0 flex-col items-center rounded-2xl bg-surface-2 px-1.5 pt-1.5 pb-2.5 text-center">
       <span className="sr-only">{`${n} ${label}`}</span>
-      <span className="text-base leading-none" aria-hidden>
-        {emoji}
-      </span>
+      <StoryArt sticker={sticker} size={28} />
       <span className="mt-1 font-display text-[1.6rem] leading-none font-semibold text-ink tabular-nums" aria-hidden>
         {n}
       </span>
@@ -98,6 +98,7 @@ export function WeekCard() {
       return;
     }
     if (plan.decision !== 'show') return;
+    preloadStoryStickers(); // the card's drawn art, ready by the time a calm moment comes
     let tries = 0;
     const id = window.setInterval(() => {
       // A trip story waiting to be told goes first (one card at a time); waiting for it uses no tries.
@@ -146,9 +147,9 @@ export function WeekCard() {
       </div>
       {any && (
         <ul className={clsx('mt-3 grid gap-2', tiles === 3 ? 'grid-cols-3' : tiles === 2 ? 'grid-cols-2' : 'grid-cols-1')} aria-label="Last week">
-          {recap.days > 0 && <Stat emoji="🌱" n={recap.days} one="day you showed up" many="days you showed up" />}
-          {recap.postcards > 0 && <Stat emoji="💌" n={recap.postcards} one="postcard" many="postcards" />}
-          {recap.steps > 0 && <Stat emoji="✨" n={recap.steps} one="tiny step" many="tiny steps" />}
+          {recap.days > 0 && <Stat sticker="sprout-soil" n={recap.days} one="day you showed up" many="days you showed up" />}
+          {recap.postcards > 0 && <Stat sticker="envelope-heart" n={recap.postcards} one="postcard" many="postcards" />}
+          {recap.steps > 0 && <Stat sticker="sparkles" n={recap.steps} one="tiny step" many="tiny steps" />}
         </ul>
       )}
 
@@ -162,18 +163,16 @@ export function WeekCard() {
               <li key={t.label} className="list-none">
                 <button
                   type="button"
-                  className="flex min-h-12 w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 text-left text-sm font-bold text-ink ring-1 ring-line transition active:scale-[0.97]"
+                  className="flex min-h-12 w-full items-center gap-2 rounded-2xl bg-surface-2 pr-3 pl-2 text-left text-sm font-bold text-ink ring-1 ring-line transition active:scale-[0.97]"
                   onClick={() => {
                     useMemories.getState().setTheme(plan.week, t.label);
                     sound.play('success_soft_chime');
                     haptic('light');
-                    toast({ icon: t.emoji, title: `This week: ${t.label}`, body: `${petName} likes that one.` });
+                    toast({ icon: storyIcon(t.sticker), title: `This week: ${t.label}`, body: `${petName} likes that one.` });
                     close(`A ${t.label.toLowerCase()} week. I like it!`);
                   }}
                 >
-                  <span className="text-lg" aria-hidden>
-                    {t.emoji}
-                  </span>
+                  <StoryArt sticker={t.sticker} size={30} className="-my-1 shrink-0" />
                   {t.label}
                 </button>
               </li>
@@ -194,7 +193,7 @@ export function WeekCard() {
             icon={<Leaf size={18} />}
             onClick={() => {
               useProfile.getState().set({ gentleUntil: addDays(plan.today, 6) });
-              toast({ icon: '🍃', title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
+              toast({ icon: storyIcon('leaves'), title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
               close('A gentle week. I’ll go slow with you.');
             }}
           >

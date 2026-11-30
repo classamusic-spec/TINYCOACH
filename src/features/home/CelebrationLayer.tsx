@@ -23,6 +23,8 @@ import { tripStatusForSunbeam } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { Button, DewdropIcon, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt, preloadStickers } from '@/design-system/stickers/lazy';
+import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
+import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
 import { PackingCard, reactIfAwake, useReduceMotion } from './ExpeditionCard';
@@ -35,6 +37,11 @@ function EvolutionOverlay() {
   // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
   const petScreen = useStage((s) => s.petScreen);
   const reduce = useReduceMotion();
+  // The place badge on the reveal is drawn art in its own chunk: fetch it while the companion is still growing.
+  const evolving = cinematic?.kind === 'evolve';
+  useEffect(() => {
+    if (evolving) preloadStoryStickers();
+  }, [evolving]);
   if (!cinematic || cinematic.kind !== 'evolve') return null;
   const from = stageDef(cinematic.from);
   const to = stageDef(cinematic.to);
@@ -109,7 +116,7 @@ function EvolutionOverlay() {
             </p>
             {world && (
               <p className="relative mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold text-ink-soft">
-                <span aria-hidden>{world.emoji}</span> A new place opens: {world.name}
+                <StoryArt sticker={world.sticker} size={26} className="-my-1 shrink-0" /> A new place opens: {world.name}
               </p>
             )}
             <Button
@@ -127,9 +134,9 @@ function EvolutionOverlay() {
                   // the companion moves into the place made for its new form (switch back any time in Garden → Places)
                   usePet.getState().grant(world.id);
                   usePet.getState().setEnvironment(world.id);
-                  toast({ icon: world.emoji, title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
+                  toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
                 } else {
-                  toast({ icon: '✨', title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
+                  toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
                 }
               }}
             >
@@ -158,7 +165,7 @@ function LevelBanner() {
       haptic('success');
       if (window.innerWidth < 1024) {
         // Phones: a toast near the nav, never on top of the companion.
-        toast({ icon: '⭐', title: `Level ${l}!`, body: '+10 Dewdrops for growing together' });
+        toast({ icon: habitToastIcon('⭐'), title: `Level ${l}!`, body: '+10 Dewdrops for growing together' });
         return;
       }
       setLevel(l);

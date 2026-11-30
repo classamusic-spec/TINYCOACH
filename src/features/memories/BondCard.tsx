@@ -1,14 +1,16 @@
 /**
  * Bond, shown softly. Components for the lead to place:
- * - `BondLine`: one unobtrusive line ("💞 Bond with Mallow · Cozy buddies"), linking to Memories.
+ * - `BondLine`: one unobtrusive line (two little hearts, "Bond with Mallow · Cozy buddies"), linking to Memories.
  * - `BondCard`: the bond's name, a soft bar toward the next little surprise (no numbers to chase), the favorite
- *   kind of care and the tricks learned so far. Where the 3D companion is on screen (the Garden), tapping a
- *   trick asks it to show you.
+ *   kind of care and the tricks learned so far, each with its drawn art. Where the 3D companion is on screen (the
+ *   Garden), tapping a trick asks it to show you.
+ * The art comes through LazyStoryArt, so either piece can sit on a screen that loads with the app.
  */
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { ChevronRight, Heart } from 'lucide-react';
 import { ProgressBar, haptic } from '@/design-system';
+import { LazyStoryArt as StoryArt } from '@/design-system/stickers/storyLazy';
 import { BOND_MILESTONES, TRICKS, bondLevel, careLabel, trickAction } from '@/game/rules/bond';
 import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
@@ -28,7 +30,7 @@ export function BondLine({ className }: { className?: string }) {
         className,
       )}
     >
-      <span aria-hidden>💞</span>
+      <StoryArt sticker="hearts" size={24} className="-my-1 shrink-0" />
       <span className="min-w-0 flex-1 truncate">
         Bond with {petName} · <span className="text-ink">{level.name}</span>
       </span>
@@ -113,15 +115,15 @@ export function BondCard({ className }: { className?: string }) {
                       haptic('light');
                       useStage.getState().trigger(trickAction(t));
                     }}
-                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-sm font-bold text-ink ring-1 ring-line transition active:scale-95"
+                    className="flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 pr-3.5 pl-2 text-sm font-bold text-ink ring-1 ring-line transition active:scale-95"
                     aria-label={`Show me: ${TRICKS[t].name}`}
                   >
-                    <span aria-hidden>{TRICKS[t].emoji}</span>
+                    <StoryArt sticker={TRICKS[t].sticker} size={28} className="-my-1 shrink-0" />
                     {TRICKS[t].name}
                   </button>
                 ) : (
-                  <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-sm font-bold text-ink ring-1 ring-line">
-                    <span aria-hidden>{TRICKS[t].emoji}</span>
+                  <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-surface-2 pr-3 pl-1.5 text-sm font-bold text-ink ring-1 ring-line">
+                    <StoryArt sticker={TRICKS[t].sticker} size={26} className="-my-1 shrink-0" />
                     {TRICKS[t].name}
                   </span>
                 )}

@@ -21,9 +21,11 @@ import { addDays } from '@/utils/time';
 import { todayKey } from '@/game/services/progression';
 import { CATEGORY_META, HABIT_TEMPLATES, type HabitTemplate } from './catalog';
 import { EmojiPicker } from './EmojiPicker';
-import { EmojiTile } from './HabitRow';
+import { HabitTile } from './HabitRow';
 import { PART_EMOJI } from './habitInsights';
 import { useGoBack, Portal } from '@/features/settings/chrome';
+import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
+import { habitIconLabel } from '@/design-system/stickers/habits';
 
 type ScheduleKind = Schedule['kind'];
 
@@ -140,7 +142,7 @@ export default function HabitEditorScreen() {
     };
     if (editing && habit) {
       updateHabit(habit.id, payload);
-      toast({ title: 'Saved', body: 'Your habit is updated.', icon: form.emoji });
+      toast({ title: 'Saved', body: 'Your habit is updated.', icon: habitToastIcon(form.emoji) });
     } else {
       const created = addHabit(payload);
       // Only promise "today's list" when it's actually on today's list.
@@ -153,8 +155,8 @@ export default function HabitEditorScreen() {
           : `on ${new Date(`${next}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' })}`;
       toast(
         isScheduledOn(created, today)
-          ? { title: 'Habit planted!', body: 'Find it in today’s list.', icon: '🌱' }
-          : { title: 'Habit planted!', body: `It rests today and shows up ${when}.`, icon: '🌱' },
+          ? { title: 'Habit planted!', body: 'Find it in today’s list.', icon: habitToastIcon('🌱') }
+          : { title: 'Habit planted!', body: `It rests today and shows up ${when}.`, icon: habitToastIcon('🌱') },
       );
     }
     sound.play('success_soft_chime');
@@ -228,7 +230,7 @@ export default function HabitEditorScreen() {
                     form.title === t.title ? 'bg-forest text-cream dark:bg-lime dark:text-forest' : 'bg-surface text-ink ring-1 ring-line',
                   )}
                 >
-                  <span aria-hidden>{t.emoji}</span>
+                  <HabitIcon emoji={t.emoji} size={28} />
                   {t.title}
                 </button>
               ))}
@@ -241,10 +243,10 @@ export default function HabitEditorScreen() {
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
-              aria-label={`Change icon (currently ${form.emoji})`}
+              aria-label={`Change icon (currently ${habitIconLabel(form.emoji).toLowerCase()})`}
               className="rounded-2xl transition active:scale-95"
             >
-              <EmojiTile emoji={form.emoji} color={CATEGORY_META[form.category].color} size={60} />
+              <HabitTile emoji={form.emoji} color={CATEGORY_META[form.category].color} size={60} />
             </button>
             <TextField
               label="What’s the tiny habit?"
@@ -296,7 +298,7 @@ export default function HabitEditorScreen() {
           <h2 className="mb-3 text-lg font-semibold text-ink">When?</h2>
           <div className="flex flex-wrap gap-2">
             {TIME_OF_DAY_ORDER.map((t) => (
-              <Chip key={t} selected={form.timeOfDay === t} onToggle={() => set({ timeOfDay: t })} icon={<span>{PART_EMOJI[t]}</span>}>
+              <Chip key={t} selected={form.timeOfDay === t} onToggle={() => set({ timeOfDay: t })} icon={<HabitIcon emoji={PART_EMOJI[t]} size={24} />}>
                 {TIME_OF_DAY_LABEL[t]}
               </Chip>
             ))}
@@ -368,7 +370,7 @@ export default function HabitEditorScreen() {
           <h2 className="mb-3 text-lg font-semibold text-ink">Category</h2>
           <div className="flex flex-wrap gap-2">
             {(Object.keys(CATEGORY_META) as HabitCategory[]).map((c) => (
-              <Chip key={c} selected={form.category === c} onToggle={() => set({ category: c })} icon={<span>{CATEGORY_META[c].emoji}</span>}>
+              <Chip key={c} selected={form.category === c} onToggle={() => set({ category: c })} icon={<HabitIcon emoji={CATEGORY_META[c].emoji} size={24} />}>
                 {CATEGORY_META[c].label}
               </Chip>
             ))}
@@ -494,7 +496,7 @@ export default function HabitEditorScreen() {
                 icon={<RotateCcw size={18} />}
                 onClick={() => {
                   restoreHabit(habit.id);
-                  toast({ title: 'Restored', icon: habit.emoji });
+                  toast({ title: 'Restored', icon: habitToastIcon(habit.emoji) });
                 }}
               >
                 Restore habit
@@ -506,7 +508,7 @@ export default function HabitEditorScreen() {
                 icon={<Archive size={18} />}
                 onClick={() => {
                   archiveHabit(habit.id);
-                  toast({ title: 'Archived', body: 'Restore it any time from Archived.', icon: '🗃️' });
+                  toast({ title: 'Archived', body: 'Restore it any time from Archived.', icon: habitToastIcon('🗃️') });
                   navigate('/habits', { replace: true });
                 }}
               >
@@ -534,7 +536,7 @@ export default function HabitEditorScreen() {
               onClick={() => {
                 if (habit) deleteHabit(habit.id);
                 setConfirmDelete(false);
-                toast({ title: 'Deleted', body: 'XP you already earned stays with you.', icon: '🍂' });
+                toast({ title: 'Deleted', body: 'XP you already earned stays with you.', icon: habitToastIcon('🍂') });
                 navigate('/habits', { replace: true });
               }}
             >

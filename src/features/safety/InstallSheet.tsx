@@ -7,6 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Check, Copy, HousePlus, Share } from 'lucide-react';
 import { Button, LogoMark, Sheet, haptic, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 import { createTransferCode } from './backup';
@@ -159,7 +160,7 @@ function PromptBody({ petName, onDone }: { petName: string; onDone: () => void }
   const install = () => {
     onDone(); // our sheet steps aside for the browser's own install dialog (prompt() still runs inside this tap)
     void promptInstall().then((accepted) => {
-      if (accepted) toast({ icon: '🏡', title: 'Tiny Coach is settling in', body: `${petName} comes along automatically.` });
+      if (accepted) toast({ icon: <UiArt name="house" />, title: 'Tiny Coach is settling in', body: `${petName} comes along automatically.` });
     });
   };
   return (
@@ -182,7 +183,7 @@ function BackupBody({ petName, onDone }: { petName: string; onDone: () => void }
       if (!payload) return;
       useSafety.getState().patch({ lastBackupAt: payload.exportedAt });
       onDone();
-      toast({ title: 'Backup saved', body: 'Keep the file somewhere safe.', icon: '📦' });
+      toast({ title: 'Backup saved', body: 'Keep the file somewhere safe.', icon: <UiArt name="box" /> });
     });
   };
   return (

@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Moon } from 'lucide-react';
 import { haptic, toast, useLayer } from '@/design-system';
+import { preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { useMemories } from '@/stores/memoryStore';
@@ -20,9 +21,11 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
   const petName = useProfile((s) => s.petName) || 'Mallow';
   const reduce = useReducedMotion();
 
-  // Showing it is the day's one offer, whatever happens next.
+  // Showing it is the day's one offer, whatever happens next. (Its thank-you toast draws the jar: warm that art now.)
   useEffect(() => {
-    if (open) useMemories.getState().markNoteOffered(todayKey());
+    if (!open) return;
+    useMemories.getState().markNoteOffered(todayKey());
+    preloadStoryStickers();
   }, [open]);
 
   // A small card, not a modal: the app stays usable, but Escape reaches it only when it's the topmost layer.
@@ -35,7 +38,7 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
     sound.play('success_soft_chime');
     haptic('success');
     toast({
-      icon: '✨',
+      icon: storyIcon('jar'),
       title: 'Kept in your Memory Jar',
       body: `Sweet dreams to you and ${petName}.`,
       actionLabel: 'See jar',

@@ -23,6 +23,18 @@ export const CATEGORY_META: Record<HabitCategory, { label: string; emoji: string
   other: { label: 'Other', emoji: '🌱', color: '#BFE3A1' },
 };
 
+/**
+ * The editor's icon picker, in order. Habits store the emoji string; every one of these has a drawn sticker
+ * (src/design-system/stickers/habits.tsx), shown through <HabitIcon>.
+ */
+export const HABIT_ICON_GROUPS: readonly { label: string; emojis: readonly string[] }[] = [
+  { label: 'Daily care', emojis: ['💧', '🪥', '🛁', '🧴', '💊', '🛏️', '😴', '🧘', '🫧', '🌞', '🍎', '🥗'] },
+  { label: 'Home', emojis: ['🧺', '🧹', '🧽', '🍽️', '🪴', '🗑️', '👕', '🧦', '🛒', '🔑', '📦', '🪟'] },
+  { label: 'Move', emojis: ['🤸', '🚶', '🏃', '🚴', '🏊', '🧗', '⚽', '🎾', '💃', '🏋️', '🧎', '🌳'] },
+  { label: 'Mind & learn', emojis: ['📖', '✍️', '🗒️', '🎯', '🧠', '🎨', '🎹', '🎸', '🌍', '💻', '📬', '🗂️'] },
+  { label: 'Joy', emojis: ['🌱', '🌸', '🌈', '⭐', '✨', '🍵', '☕', '🐾', '📞', '💌', '🎧', '🕯️'] },
+];
+
 export const HABIT_TEMPLATES: HabitTemplate[] = [
   { id: 't-water', title: 'Drink a glass of water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'morning', lowEnergy: 'Take one sip' },
   { id: 't-bed', title: 'Make the bed', emoji: '🛏️', category: 'household', size: 'small', timeOfDay: 'morning', lowEnergy: 'Straighten the pillow' },

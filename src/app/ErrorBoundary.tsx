@@ -4,6 +4,7 @@
  * (in Little Sprouts the same card just offers "Start again").
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { UiArt } from '@/design-system/stickers/ui';
 
 interface State {
   failed: boolean;
@@ -26,9 +27,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, State> {
     return (
       <div role="alert" className="grid min-h-dvh place-items-center bg-[var(--tc-surface,#fff8ec)] p-6 text-center">
         <div className="card-soft max-w-sm p-6">
-          <p className="text-4xl" aria-hidden>
-            🌱
-          </p>
+          <UiArt name="sprout" size={56} className="mx-auto block" />
           <h1 className="mt-2 font-display text-2xl font-semibold text-ink">{child ? 'Let’s start again' : 'Something got tangled'}</h1>
           {!child && <p className="mt-2 text-ink-soft">Your garden is safe on this device. A fresh start of the page usually fixes it.</p>}
           <button

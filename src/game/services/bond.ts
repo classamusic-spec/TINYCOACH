@@ -31,6 +31,7 @@ import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { LOW_MOODS } from '@/game/services/moodService';
 import { todayKey } from '@/game/services/progression';
 import { toast } from '@/design-system/feedback';
+import { storyIcon } from '@/design-system/stickers/storyLazy';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { pickLine } from '@/features/home/petLines';
 import { sound } from '@/sound/soundEngine';
@@ -130,7 +131,8 @@ export function installBond(options: BondServiceOptions = {}): () => void {
     const trick: BondTrick = m.unlock.kind === 'trick' ? m.unlock.trick : 'adore';
     sound.play('achievement_unlock');
     toast({
-      icon: m.unlock.kind === 'trick' ? TRICKS[trick].emoji : '💞',
+      // the trick it teaches, or the heart hug for a favorite kind of care
+      icon: storyIcon(TRICKS[trick].sticker),
       title: m.title,
       body: fillBondCopy(m.body, petName(), useBond.getState().favorite),
       durationMs: 5600,
@@ -179,7 +181,7 @@ export function installBond(options: BondServiceOptions = {}): () => void {
 
   const readMemory = (note: MemoryNote) => {
     sound.play('ambient_soft_chime');
-    toast({ icon: '✨', title: noteDate(note.day), body: `“${note.text}”`, durationMs: 12_000 });
+    toast({ icon: storyIcon('sparkles'), title: noteDate(note.day), body: `“${note.text}”`, durationMs: 12_000 });
   };
 
   // A heavy check-in leaves the offer waiting until you're back on Home with the companion: the mood screen's
@@ -200,7 +202,7 @@ export function installBond(options: BondServiceOptions = {}): () => void {
       mem.markHappyOffered(day);
       say(HAPPY_MEMORY_LINE);
       toast({
-        icon: '🫙',
+        icon: storyIcon('jar'),
         title: 'Want to read a happy memory?',
         body: 'A little paper from your Memory Jar.',
         actionLabel: 'Read',

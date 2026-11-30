@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useCompanionAsleep } from './useCompanionAsleep';
-import { Droplets, Moon, Sun, Volleyball } from 'lucide-react';
+import { Droplets, Heart, Moon, Sun, Volleyball } from 'lucide-react';
 import type { CareAction } from '@/game/rules/care';
 import { careAvailable } from '@/game/rules/care';
 import { usePet } from '@/stores/petStore';
@@ -114,7 +114,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
               <Icon size={24} color={tint} strokeWidth={2.4} />
               {fresh && (
                 <span className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-[#ff8fb0] text-[10px] text-white ring-2 ring-white" aria-hidden>
-                  ♥
+                  <Heart size={10} fill="currentColor" strokeWidth={0} />
                 </span>
               )}
             </span>

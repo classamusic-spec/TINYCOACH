@@ -105,11 +105,16 @@ shadows.
   whole frames grey through the bloom).
 
 ## 2D sticker set (2026-11-29)
-`src/design-system/stickers/`: wardrobe hats, places, achievements, 50 postcard stamp motifs, 6 postcard scenes and a
-perforated stamp frame, all inline SVG in the portraits' look (#244b3a ink, two-tone fills, white gloss, a cream
-#fff8ec die-cut rim that keeps them crisp on dark tiles). They replace platform emoji in Garden, postcards, the
-Memory Book and the keepsake shelf; emoji stay only as share-text fallbacks and on a few remaining surfaces
-(evolution reveal line, packing card, story panels).
+`src/design-system/stickers/`: wardrobe hats, places, achievements, 50 postcard stamp motifs, 6 postcard scenes, a
+perforated stamp frame, 69 habit icons (`habits*.tsx`, shown through `HabitIcon`), 43 story stickers including the
+hedgehog and bunny visitors (`story*.tsx`, `visitors.tsx`) and 16 UI stickers (`uiArt.tsx`, shown through `UiArt`). All are inline SVG in the
+portraits' look: #244b3a ink, two-tone fills, a white gloss, and a cream #fff8ec die-cut rim that keeps them crisp on
+dark tiles. People habits are acted out by a "sprout buddy", a simplified Sprout with its face.
+
+Platform emoji no longer appear as art. Data keeps emoji strings as keys (saved habits, templates, stories) and the UI
+draws the matching sticker. Emoji remain only in share text, the calendar reminder's title, and as a text fallback for
+an emoji the set doesn't know. Plain UI chrome (lock, warning, copy) uses lucide line icons. Toast art is 26 px
+(`TOAST_ART_SIZE`). Import rules for keeping art out of the first load are in `stickers/index.ts`.
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

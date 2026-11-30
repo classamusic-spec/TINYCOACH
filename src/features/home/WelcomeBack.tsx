@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Gift, Leaf, Sprout } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
+import { UiArt } from '@/design-system/stickers/ui';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
 import { grant, todayKey } from '@/game/services/progression';
@@ -69,7 +70,7 @@ export function WelcomeBack() {
     grant(`welcome:${m.day}`, { xp: 0, dew: WELCOME_GIFT_DEW, reason: 'bonus', dateKey: m.day, sunbeam: false });
     sound.play('garden_unlock');
     haptic('success');
-    toast({ icon: '🎁', title: `+${WELCOME_GIFT_DEW} Dewdrops`, body: `${petName} found a shiny pebble by the pond for you.` });
+    toast({ icon: <UiArt name="gift" />, title: `+${WELCOME_GIFT_DEW} Dewdrops`, body: `${petName} found a shiny pebble by the pond for you.` });
   };
 
   if (!ready || !moment) return null;
@@ -120,7 +121,7 @@ export function WelcomeBack() {
           onClick={() =>
             close(() => {
               useProfile.getState().set({ gentleUntil: addDays(moment.day, 6) });
-              toast({ icon: '🍃', title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
+              toast({ icon: <UiArt name="leaf" />, title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
             })
           }
         >

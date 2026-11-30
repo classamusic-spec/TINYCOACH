@@ -23,8 +23,9 @@ import { sound } from '@/sound/soundEngine';
 import { uid } from '@/utils/id';
 import { localHour } from '@/utils/time';
 import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
-import { addBreakdownAsHabit, addSuggestedHabit } from './coachActions';
+import { BREAKDOWN_EMOJI, addBreakdownAsHabit, addSuggestedHabit } from './coachActions';
 import { Badge, Portal } from '@/features/settings/chrome';
+import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 
 const QUICK = [
   { label: 'Break down a task', prefill: 'Help me break down ' },
@@ -71,7 +72,7 @@ export default function CoachScreen() {
     const now = Date.now();
     if (isRateLimited(useCoach.getState().sentAt, now)) {
       sound.play('ui_error_gentle');
-      toast({ title: 'Let’s take a breath', body: 'Try again in a minute — I’m not going anywhere.', icon: '🫧' });
+      toast({ title: 'Let’s take a breath', body: 'Try again in a minute — I’m not going anywhere.', icon: habitToastIcon('🫧') });
       return;
     }
     recordSend(now);
@@ -111,7 +112,11 @@ export default function CoachScreen() {
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
           <CoachBubble>
             <p>{COACH_INTRO}</p>
-            {petName && <p className="mt-1.5 text-ink-soft">{petName} says hi too. 🌱</p>}
+            {petName && (
+              <p className="mt-1.5 text-ink-soft">
+                {petName} says hi too. <HabitIcon emoji="🌱" size={22} className="inline-block" />
+              </p>
+            )}
           </CoachBubble>
           {messages.map((m) => (
             <MessageView key={m.id} message={m} />
@@ -207,7 +212,7 @@ export default function CoachScreen() {
               onClick={() => {
                 clear();
                 setConfirmClear(false);
-                toast({ title: 'Conversation deleted', icon: '🍃' });
+                toast({ title: 'Conversation deleted', icon: habitToastIcon('🍃') });
               }}
             >
               Delete conversation
@@ -308,7 +313,7 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
                   addBreakdownAsHabit(card.task, card.steps);
                   updateCard(messageId, { ...card, saved: true });
                   sound.play('success_soft_chime');
-                  toast({ title: 'Saved as a habit', body: 'Steps included. Find it in Habits.', icon: '🪜' });
+                  toast({ title: 'Saved as a habit', body: 'Steps included. Find it in Habits.', icon: habitToastIcon(BREAKDOWN_EMOJI) });
                 }}
               >
                 Save as habit
@@ -322,8 +327,8 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
       return (
         <div className="mt-3 rounded-2xl bg-surface-2 p-3.5">
           <div className="flex items-center gap-3">
-            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface text-2xl shadow-sm" aria-hidden>
-              {s.emoji}
+            <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-surface shadow-sm" aria-hidden>
+              <HabitIcon emoji={s.emoji} size={38} />
             </span>
             <div className="min-w-0">
               <p className="font-display font-semibold text-ink">{s.title}</p>
@@ -343,7 +348,7 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
                   addSuggestedHabit(s);
                   updateCard(messageId, { ...card, status: 'added' });
                   sound.play('success_soft_chime');
-                  toast({ title: 'Habit planted!', body: s.title, icon: s.emoji });
+                  toast({ title: 'Habit planted!', body: s.title, icon: habitToastIcon(s.emoji) });
                 }}
               >
                 Add habit

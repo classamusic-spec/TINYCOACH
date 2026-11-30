@@ -13,11 +13,12 @@ import { HABIT_XP } from '@/game/rules/economy';
 import { sunbeamGoalToday } from '@/game/services/progression';
 import { prettyDate } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
-import { HabitRow, EmojiTile } from './HabitRow';
+import { HabitRow, HabitTile } from './HabitRow';
 import { HabitDetailSheet, scheduleLabel } from './HabitDetailSheet';
 import { gentleConsistencyLine, PART_EMOJI, showedUpDays, todaysEntries } from './habitInsights';
 import { CATEGORY_META } from './catalog';
 import { Badge, EmptyState, Portal } from '@/features/settings/chrome';
+import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 
 type Tab = 'today' | 'all' | 'archived';
 
@@ -81,7 +82,7 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
   if (habits.filter((h) => !h.archived).length === 0) {
     return (
       <EmptyState
-        emoji="🌱"
+        icon={<HabitIcon emoji="🌱" size={48} />}
         title="Plant your first tiny habit"
         body="Start with something so small it feels almost silly. That’s the secret."
         action={
@@ -142,7 +143,7 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
             onChange={() => {
               toggleRest(day);
               if (!isRest) {
-                toast({ title: 'Rest day saved', body: 'Rest counts too. Nothing is expected today.', icon: '🌙' });
+                toast({ title: 'Rest day saved', body: 'Rest counts too. Nothing is expected today.', icon: habitToastIcon('🌙') });
               }
             }}
             label="Rest day"
@@ -167,7 +168,7 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
           <section key={part} aria-label={`${TIME_OF_DAY_LABEL[part]} routine`}>
             <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
               <h2 className="flex items-center gap-2 text-lg font-semibold text-ink">
-                <span aria-hidden>{PART_EMOJI[part]}</span>
+                <HabitIcon emoji={PART_EMOJI[part]} size={28} />
                 {part === 'anytime' ? 'Anytime' : `${TIME_OF_DAY_LABEL[part]} routine`}
               </h2>
               <div className="flex items-center gap-2">
@@ -197,7 +198,7 @@ function TodayView({ day, onOpen }: { day: string; onOpen: (id: string) => void 
       })}
 
       {entries.length === 0 && (
-        <EmptyState emoji="🌤️" title="Nothing scheduled today" body="Enjoy the space — or add something tiny." />
+        <EmptyState icon={<HabitIcon emoji="🌤️" size={48} />} title="Nothing scheduled today" body="Enjoy the space — or add something tiny." />
       )}
     </div>
   );
@@ -208,7 +209,7 @@ function AllView({ onOpen }: { onOpen: (id: string) => void }) {
   const habits = useMemo(() => all.filter((h) => !h.archived).sort((a, b) => a.order - b.order), [all]);
   const reorder = useHabits((s) => s.reorder);
   if (habits.length === 0) {
-    return <EmptyState emoji="🪴" title="No habits yet" body="Tap “New habit” to plant one." />;
+    return <EmptyState icon={<HabitIcon emoji="🪴" size={48} />} title="No habits yet" body="Tap “New habit” to plant one." />;
   }
   const move = (h: Habit, dir: -1 | 1) => {
     const ids = habits.map((x) => x.id);
@@ -224,7 +225,7 @@ function AllView({ onOpen }: { onOpen: (id: string) => void }) {
       {habits.map((h, i) => (
         <li key={h.id} className="card-soft flex items-center gap-3 p-3">
           <button type="button" onClick={() => onOpen(h.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <EmojiTile emoji={h.emoji} color={CATEGORY_META[h.category].color} />
+            <HabitTile emoji={h.emoji} color={CATEGORY_META[h.category].color} />
             <span className="min-w-0">
               <span className="block truncate font-display text-[1.05rem] font-semibold text-ink">{h.title}</span>
               <span className="block truncate text-sm text-ink-soft">
@@ -265,14 +266,14 @@ function ArchivedView() {
   const remove = useHabits((s) => s.deleteHabit);
   const [confirm, setConfirm] = useState<Habit | null>(null);
   if (habits.length === 0) {
-    return <EmptyState emoji="🗃️" title="Nothing archived" body="Archived habits rest here. You can bring them back any time." />;
+    return <EmptyState icon={<HabitIcon emoji="🗃️" size={48} />} title="Nothing archived" body="Archived habits rest here. You can bring them back any time." />;
   }
   return (
     <>
       <ul className="space-y-2.5">
         {habits.map((h) => (
           <li key={h.id} className="card-soft flex items-center gap-3 p-3">
-            <EmojiTile emoji={h.emoji} color={CATEGORY_META[h.category].color} />
+            <HabitTile emoji={h.emoji} color={CATEGORY_META[h.category].color} />
             <span className="min-w-0 flex-1 truncate font-display font-semibold text-ink">{h.title}</span>
             <Button
               size="sm"
@@ -280,7 +281,7 @@ function ArchivedView() {
               icon={<RotateCcw size={16} />}
               onClick={() => {
                 restore(h.id);
-                toast({ title: 'Restored', body: `${h.title} is back.`, icon: h.emoji });
+                toast({ title: 'Restored', body: `${h.title} is back.`, icon: habitToastIcon(h.emoji) });
               }}
             >
               Restore
@@ -308,7 +309,7 @@ function ArchivedView() {
               onClick={() => {
                 if (confirm) remove(confirm.id);
                 setConfirm(null);
-                toast({ title: 'Deleted', body: 'XP you already earned stays with you.', icon: '🍂' });
+                toast({ title: 'Deleted', body: 'XP you already earned stays with you.', icon: habitToastIcon('🍂') });
               }}
             >
               Delete forever
