@@ -3,15 +3,18 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { motion, useReducedMotion } from 'motion/react';
 import { AppShell } from './AppShell';
 import { SettingsSync } from './SettingsSync';
-import { SplashScreen } from './SplashScreen';
-import { LogoMark, ToastViewport } from '@/design-system';
+import { SplashScreen, splashFailed } from './SplashScreen';
+import { LogoMark, ToastViewport, useToasts } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 import { HomeScreen } from '@/features/home/HomeScreen';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
 import { SafetyLayer } from '@/features/safety/SafetyLayer';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
-import { ErrorBoundary } from './ErrorBoundary';
+import { useStage } from '@/game/scene/stageStore';
+import { ErrorBoundary, QuietBoundary } from './ErrorBoundary';
+import { WorldSky } from './WorldSky';
+import { useWorldStatus } from './worldStatus';
 
 const WorldCanvas = lazy(() => import('@/game/scene/WorldCanvas'));
 const OnboardingFlow = lazy(() => import('@/features/onboarding/OnboardingFlow'));
@@ -72,6 +75,11 @@ function ScreenFallback() {
   );
 }
 
+/** A failed layer must not leave a cinematic running (the tab bar hides while one is set). */
+const endCinematic = () => useStage.getState().endCinematic();
+/** A toast that can't draw is dropped, so the next one can. */
+const clearToasts = () => useToasts.getState().clear();
+
 export function App() {
   useEffect(() => {
     sound.installUnlockListeners();
@@ -81,75 +89,109 @@ export function App() {
     <BrowserRouter>
       <SettingsSync />
       <WorldLayer />
-      <ErrorBoundary>
-      <Suspense fallback={<ScreenFallback />}>
-        <ChildSessionGuard>
-        <Routes>
-          <Route path="/welcome/*" element={<OnboardingFlow />} />
-          <Route path="/studio" element={<StudioScreen />} />
-          <Route path="/little-sprouts/*" element={<LittleSproutsApp />} />
-          <Route path="/legal/:doc" element={<LegalScreen />} />
-          <Route
-            path="/focus"
-            element={
-              <RequireOnboarding>
-                <FocusScreen />
-              </RequireOnboarding>
-            }
-          />
-          <Route
-            path="/mood"
-            element={
-              <RequireOnboarding>
-                <MoodScreen />
-              </RequireOnboarding>
-            }
-          />
-          <Route
-            path="/parent/*"
-            element={
-              <RequireOnboarding>
-                <ParentArea />
-              </RequireOnboarding>
-            }
-          />
-          <Route
-            element={
-              <RequireOnboarding>
-                <AppShell />
-              </RequireOnboarding>
-            }
-          >
-            <Route index element={<HomeScreen />} />
-            <Route path="habits" element={<HabitsScreen />} />
-            <Route path="habits/new" element={<HabitEditorScreen />} />
-            <Route path="habits/:id" element={<HabitEditorScreen />} />
-            <Route path="coach" element={<CoachScreen />} />
-            <Route path="garden/*" element={<GardenScreen />} />
-            <Route path="settings/*" element={<SettingsScreen />} />
-            <Route path="support" element={<SupportScreen />} />
-            <Route path="memories" element={<MemoriesScreen />} />
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        </ChildSessionGuard>
-      </Suspense>
-      </ErrorBoundary>
-      <CelebrationLayer />
-      <SafetyLayer />
-      <ToastViewport />
-      <SplashScreen />
+      <Screens />
+      {/* Each layer fails on its own (a broken postcard never blanks the app); they try again on the next route. */}
+      <Layer name="celebration" onError={endCinematic}>
+        <CelebrationLayer />
+      </Layer>
+      <Layer name="safety">
+        <SafetyLayer />
+      </Layer>
+      <Layer name="toast" onError={clearToasts}>
+        <ToastViewport />
+      </Layer>
+      <QuietBoundary name="splash" onError={splashFailed}>
+        <SplashScreen />
+      </QuietBoundary>
     </BrowserRouter>
   );
 }
 
-/** The persistent 3D world lives under every adult route; screens choose the view. */
+function Layer({ name, onError, children }: { name: string; onError?: () => void; children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return (
+    <QuietBoundary name={name} onError={onError} resetKey={pathname}>
+      {children}
+    </QuietBoundary>
+  );
+}
+
+/** The routed screens. A screen that throws shows the recovery card; another route tries again. */
+function Screens() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<ScreenFallback />}>
+        <ChildSessionGuard>
+          <Routes>
+            <Route path="/welcome/*" element={<OnboardingFlow />} />
+            <Route path="/studio" element={<StudioScreen />} />
+            <Route path="/little-sprouts/*" element={<LittleSproutsApp />} />
+            <Route path="/legal/:doc" element={<LegalScreen />} />
+            <Route
+              path="/focus"
+              element={
+                <RequireOnboarding>
+                  <FocusScreen />
+                </RequireOnboarding>
+              }
+            />
+            <Route
+              path="/mood"
+              element={
+                <RequireOnboarding>
+                  <MoodScreen />
+                </RequireOnboarding>
+              }
+            />
+            {/*
+              Gated like /little-sprouts (its own parental gate), not by adult onboarding: "Parent settings" and
+              "End play" in Little Sprouts must reach it on a device where nobody set up the adult app.
+            */}
+            <Route path="/parent/*" element={<ParentArea />} />
+            <Route
+              element={
+                <RequireOnboarding>
+                  <AppShell />
+                </RequireOnboarding>
+              }
+            >
+              <Route index element={<HomeScreen />} />
+              <Route path="habits" element={<HabitsScreen />} />
+              <Route path="habits/new" element={<HabitEditorScreen />} />
+              <Route path="habits/:id" element={<HabitEditorScreen />} />
+              <Route path="coach" element={<CoachScreen />} />
+              <Route path="garden/*" element={<GardenScreen />} />
+              <Route path="settings/*" element={<SettingsScreen />} />
+              <Route path="support" element={<SupportScreen />} />
+              <Route path="memories" element={<MemoriesScreen />} />
+            </Route>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ChildSessionGuard>
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+const markWorldFailed = () => useWorldStatus.getState().markFailed();
+
+/**
+ * The persistent 3D world lives under every adult route; screens choose the view. It is optional: while it loads,
+ * and for good if it can't (no WebGL, or its code failed to load), a static time-of-day sky stands in and every
+ * screen keeps working.
+ */
 function WorldLayer() {
   const loc = useLocation();
   if (loc.pathname.startsWith('/little-sprouts')) return null; // child mode never mounts the adult world
   return (
-    <Suspense fallback={null}>
-      <WorldCanvas />
-    </Suspense>
+    <>
+      <WorldSky />
+      <QuietBoundary name="world" onError={markWorldFailed}>
+        <Suspense fallback={null}>
+          <WorldCanvas />
+        </Suspense>
+      </QuietBoundary>
+    </>
   );
 }

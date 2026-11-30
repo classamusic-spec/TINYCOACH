@@ -1,6 +1,8 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, dayKey, isRecord, list, rec, simpleSpec, str, time } from '@/stores/shape';
 
 export type GoalId = 'routines' | 'organized' | 'focus' | 'selfcare' | 'easier';
 
@@ -23,7 +25,8 @@ export interface ConsentRecord {
   at: string;
 }
 
-export interface ProfileState {
+/** What the profile saves. */
+export interface ProfileData {
   onboarded: boolean;
   demo: boolean;
   displayName: string;
@@ -34,12 +37,18 @@ export interface ProfileState {
   tutorialDone: boolean;
   createdAt: string;
   consents: ConsentRecord[];
-  /** Last day the app was opened to Home (drives the gentle welcome-back moment). */
+  /**
+   * Last day the app was in use (drives the gentle welcome-back moment). Written only through
+   * `game/services/presence.ts`: continuous use moves it day by day; a return after 2+ days is Home's to notice.
+   */
   lastActiveDay: string | null;
   /** Day the last welcome-back gift was given (at most one a week). */
   welcomedOn: string | null;
   /** A chosen "gentle week" runs through this day: tiny versions first, a one-step Sunbeam. */
   gentleUntil: string | null;
+}
+
+export interface ProfileState extends ProfileData {
   set: (
     patch: Partial<
       Pick<
@@ -53,7 +62,7 @@ export interface ProfileState {
   reset: () => void;
 }
 
-const defaults = () => ({
+const defaults = (): ProfileData => ({
   onboarded: false,
   demo: false,
   displayName: '',
@@ -67,6 +76,39 @@ const defaults = () => ({
   welcomedOn: null as string | null,
   gentleUntil: null as string | null,
 });
+
+const GOAL_IDS: readonly GoalId[] = GOALS.map((g) => g.id);
+const CONSENT_KEYS: readonly ConsentRecord['key'][] = ['terms', 'privacy', 'analytics', 'notifications'];
+
+function toConsent(v: unknown): ConsentRecord | null {
+  if (!isRecord(v) || !CONSENT_KEYS.includes(v.key as ConsentRecord['key']) || typeof v.granted !== 'boolean') return null;
+  return { key: v.key as ConsentRecord['key'], granted: v.granted, version: str(v.version, '', 60), at: time(v.at, '') };
+}
+
+/** Any saved profile → a well-formed one (data audit 2026-11-30: a `petName: null` blanked every screen). */
+export function normalizeProfile(raw: unknown): ProfileData {
+  const d = defaults();
+  const s = rec(raw);
+  const onboarded = bool(s.onboarded, d.onboarded);
+  const name = str(s.petName, '', 40);
+  return {
+    onboarded,
+    demo: bool(s.demo, d.demo),
+    displayName: str(s.displayName, '', 60),
+    // Onboarding always names the companion; an onboarded profile without a usable name gets the default one.
+    petName: name.trim() || !onboarded ? name : PET_NAME_IDEAS[0]!,
+    goals: [...new Set(list(s.goals, (g) => (GOAL_IDS.includes(g as GoalId) ? (g as GoalId) : null)))],
+    wantsLittleSprouts: bool(s.wantsLittleSprouts, d.wantsLittleSprouts),
+    tutorialDone: bool(s.tutorialDone, d.tutorialDone),
+    createdAt: time(s.createdAt, d.createdAt),
+    consents: list(s.consents, toConsent),
+    lastActiveDay: dayKey(s.lastActiveDay),
+    welcomedOn: dayKey(s.welcomedOn),
+    gentleUntil: dayKey(s.gentleUntil),
+  };
+}
+
+export const PROFILE_PERSIST = simpleSpec('tc.profile.v1', 1, normalizeProfile);
 
 export const useProfile = create<ProfileState>()(
   persist(
@@ -83,9 +125,16 @@ export const useProfile = create<ProfileState>()(
       completeOnboarding: () => set({ onboarded: true }),
       reset: () => set(defaults()),
     }),
-    { name: 'tc.profile.v1', version: 1, storage: createJSONStorage(() => localStorage) },
+    {
+      name: PROFILE_PERSIST.name,
+      version: PROFILE_PERSIST.version,
+      storage: safeJSONStorage(),
+      migrate: (persisted, version) => PROFILE_PERSIST.migrate(persisted, version) as ProfileState,
+      merge: (persisted, current) => ({ ...current, ...normalizeProfile(persisted) }),
+    },
   ),
 );
 
 // Another tab's writes reach this one (stores/crossTab.ts).
 syncAcrossTabs(useProfile);
+

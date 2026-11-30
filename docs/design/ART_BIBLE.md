@@ -64,11 +64,12 @@ distant islets (and, for Starbloom and Prism, the cottage) for its own pieces, r
 (`palette.ts`), and adds one Points layer of motes.
 | Realm | Look (from the form's sheet) | Pieces |
 |---|---|---|
-| Honey bloom garden (`env-blossom`, stage 3) | golden horizon #ffe2a0, warm fog, creamy clouds | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
+| Honey bloom garden (`env-blossom`, stage 3) | golden hour all day: a honey horizon #fbd06c over an amber haze #c8782a (on Home the haze sits behind the Blossom; `SKY_SHAPE` reach 6.5, curve 1.4 gives it full colour 9° below the horizon), warm sun held ≤34°, purple shade #6e5070 (fill ×0.72), creamy honey clouds, a rosy apricot dawn and dusk, an indigo and plum night (#1f1b4d / #6a4a72) | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
 | Starlight grove (`env-starbloom`, stage 4) | navy #0a1238 → indigo #3b3f9c, stars always on, aurora (sky `uAurora`), night held at 0.62 by day (below the nap threshold) | glowing crystal spires (#d152d3 / #3986de / #37d4e0) on slate with green #52a442 leaves, a grand cluster where the cottage was, floating gold stars, crystal islets, rising star motes |
-| Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
-Budget (measured, Home, 2026-11-29 polish): phone ≤126 calls / ≤270k tris, desktop ≤153 calls in the heaviest states
-(woodland or Honey bloom + Blossom + winter + 3 visitors + a full week bed; limits 150 / 300k and 300 / 750k). The
+| Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass, a periwinkle night (#232c6c / #7363a6) | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
+Budget (measured, Home, 2026-11-30, with strolls): phone ≤127 calls / ≤276k tris, desktop ≤152 calls / ≤291k in the
+heaviest states (woodland or Honey bloom + Blossom + winter + 3 visitors + a full week bed, crown hat included;
+limits 150 / 300k and 300 / 750k). The
 cottage is one vertex-coloured material (≈14 draws → 3), which pays for the visitors' ink hull and Prism's diamond hull.
 World blooms use a lighter `puffyFlowerGeometry` (fewer segments) than the companion's; realm bloom heads cast no
 shadows.
@@ -115,6 +116,23 @@ Platform emoji no longer appear as art. Data keeps emoji strings as keys (saved 
 draws the matching sticker. Emoji remain only in share text, the calendar reminder's title, and as a text fallback for
 an emoji the set doesn't know. Plain UI chrome (lock, warning, copy) uses lucide line icons. Toast art is 26 px
 (`TOAST_ART_SIZE`). Import rules for keeping art out of the first load are in `stickers/index.ts`.
+
+## Strolls (2026-11-30)
+- **Gaits** (`pet/gait.ts`, posed in `PetRig.applyGait` from the brain's phase): Sprout hops (crouch → 0.12 arc → squash, a beat of rest; 1.5 hops/s), Budling waddles (rolls ±0.11 onto the planted foot, a 0.026 lift, arms out for balance; 2.5 steps/s), Blossom skips (a 0.07 skip each step, arms up on alternate sides, ears perk; 2.2/s), Starbloom drifts (lifts 0.12 off the grass, bobs, leans, arms trail), Prism glides (0.08 up, banks into turns, arms out). All lean into starts and stop with a small settle; stepping forms move and turn only while lifted.
+- **Activities** (quiet, no sounds; not the bond tricks): smell (bend to the flowers in front), peek (lean over the water; a few drops), sky (gaze up; a twinkle), sit, stretch, greet (bounce, wave, hearts; the visitor hops), admire (look up, wide-eyed), knock (two taps, a curious tilt), look (a gentle look around). Activity facing turns ≤ 0.6 rad toward the viewer for a three-quarter face.
+- **Visitors** move in the vertex shader: `aVis` (visitor slot, −1 for fixed scenery such as lily pads and the daisy; a head flag for the owl) and per-visitor uniforms (offset + yaw, squash, head yaw). Roam radii: bunny 0.2, frog its 3 lily pads, hedgehog 0.1, songbird 0.09 along the backrest, snail 0.08, ladybug 0.035 on its daisy, owl head only.
+- **Night**: pale forms take the moonlight's brightness but less of its blue (toon shader, by body luma); Blossom's aura ×0.6 at night.
+
+## Places by night (2026-11-30)
+Each place leans to its own day look × (1 − night) and to its own night colours × 0.8·night (`dayNight` in
+`palette.ts`); day colours are never mixed into navy. Greenhouse nights are slate (#141c30 / #34405a), the woodland
+deep teal (#2a4f66), Honey bloom indigo and plum, Prism periwinkle. In winter the daylight tint fades out by night and
+a moonlit snowy night (#18275a / #5d6aa6) leans in; realms keep their own sky (×0.2 of the winter tint).
+
+World kit (2026-11-30): canopy lumps at detail 6/5/4 by size with buried triangles dropped and a ±4.5% wobble at 2.2
+per unit; tapered trunks with roots that dip under the lawn, inside the old body reach; the lantern is a rounded kit
+piece (one kit draw plus its glass); the mailbox is a soft coral loaf; snow drifts follow the lawn. Footprints are
+kept, because the walk map (`world/walkMap.ts`) measures the meshes.
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

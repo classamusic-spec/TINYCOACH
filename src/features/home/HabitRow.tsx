@@ -36,7 +36,7 @@ export function useCompleteHabit() {
     toast({
       icon: habitToastIcon('🌱'),
       title: `+${res.xp} XP · +${res.dew} Dewdrop${res.dew === 1 ? '' : 's'}`,
-      body: res.routineBonus ? 'Routine complete — bonus bloom!' : lowEnergy ? 'Low-energy version counts. Nice.' : habit.title,
+      body: res.routineBonus ? 'Routine complete — bonus bloom!' : lowEnergy ? 'The tiny version counts. Nice.' : habit.title,
       actionLabel: 'Undo',
       onAction: () => {
         if (undoHabit(habit.id, { day })) sound.play('habit_undo');
@@ -52,7 +52,10 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
   const xp = HABIT_XP[habit.size];
   const stepChecks = useHabits((s) => s.stepChecks);
   const toggleStep = useHabits((s) => s.toggleStep);
-  const checked = stepChecks[`${habit.id}:${day}`] ?? [];
+  // Only steps the habit still has count: an edit that removes or replaces steps leaves their old ids in today's
+  // checks (the row read "3/2" and could never complete).
+  const isStep = (id: string) => habit.steps.some((s) => s.id === id);
+  const checked = (stepChecks[`${habit.id}:${day}`] ?? []).filter(isStep);
   const expandable = habit.steps.length > 0 || (!!habit.lowEnergy && !done);
 
   return (
@@ -137,7 +140,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
                         className="flex min-h-11 w-full items-center gap-3 text-left"
                         aria-pressed={on}
                         onClick={(e) => {
-                          const next = toggleStep(habit.id, day, s.id);
+                          const next = toggleStep(habit.id, day, s.id).filter(isStep);
                           sound.play(on ? 'ui_toggle_off' : 'ui_toggle_on');
                           if (!on && next.length === habit.steps.length && !done) complete(habit, e.currentTarget);
                         }}
@@ -156,13 +159,13 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
               <div className="px-2.5 pb-2.5">
                 <button
                   type="button"
-                  aria-label={`Low-energy version: ${habit.lowEnergy}`}
+                  aria-label={`Tiny version: ${habit.lowEnergy}`}
                   onClick={(e) => complete(habit, e.currentTarget, true)}
                   className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 text-left text-[0.84rem] font-bold text-ink-soft transition hover:bg-surface-3 active:scale-[0.98] dark:bg-black/20"
                 >
                   <BatteryLow size={18} className="shrink-0" aria-hidden />
                   <span className="flex-1">
-                    Low energy? <span className="text-ink">{habit.lowEnergy}</span> counts too
+                    Low energy? Tiny version: <span className="text-ink">{habit.lowEnergy}</span>
                   </span>
                   <span className="rounded-full bg-[#e9f6da] px-2 py-1 text-[0.72rem] font-extrabold whitespace-nowrap text-[#3f7a2a] dark:bg-[#2d4d35] dark:text-lime">
                     +{LOW_ENERGY_XP} XP

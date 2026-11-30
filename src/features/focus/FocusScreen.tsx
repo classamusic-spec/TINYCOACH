@@ -116,9 +116,11 @@ export default function FocusScreen() {
       : 'setup';
 
   return (
-    <main className="relative z-10 flex min-h-dvh flex-col" aria-label="Focus timer">
+    // Taps on the open sky reach the 3D canvas behind (the companion can be patted mid-focus); the header controls
+    // and the panel opt back in.
+    <main className="pointer-events-none relative z-10 flex min-h-dvh flex-col" aria-label="Focus timer">
       <div className="safe-px pt-[calc(var(--safe-top)+10px)]">
-        <header className="mx-auto flex w-full max-w-md items-center justify-between">
+        <header className="mx-auto flex w-full max-w-md items-center justify-between [&>*]:pointer-events-auto">
           <IconButton label="Close focus" tone="glass" onClick={close}>
             <X size={22} />
           </IconButton>
@@ -146,7 +148,7 @@ export default function FocusScreen() {
         <motion.section
           ref={panelRef}
           layout
-          className="glass mx-auto w-full max-w-md rounded-[2rem] p-5 sm:p-6 lg:pointer-events-auto lg:w-[400px]"
+          className="glass pointer-events-auto mx-auto w-full max-w-md rounded-[2rem] p-5 sm:p-6 lg:w-[400px]"
           transition={{ type: 'spring', stiffness: 220, damping: 28 }}
         >
           <AnimatePresence mode="wait" initial={false}>

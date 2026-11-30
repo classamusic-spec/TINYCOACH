@@ -1,6 +1,6 @@
 /**
  * Simplified (ADHD-friendly) Today: one task at a time, big targets, a
- * low-energy version, "not now" without penalty, and a one-tap focus timer.
+ * tiny version for low-energy days, "not now" without penalty, and a one-tap focus timer.
  * An interface preference — not a diagnosis or treatment.
  */
 import { useState } from 'react';
@@ -8,7 +8,8 @@ import { sunbeamGoalToday } from '@/game/services/progression';
 import { Link } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
-import { Button } from '@/design-system';
+import { Button, buttonClassName, haptic } from '@/design-system';
+import { sound } from '@/sound/soundEngine';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { useToday } from './useToday';
@@ -35,6 +36,8 @@ export function SimplifiedToday() {
           {today.doneCount}/{today.total} today
         </span>
       </header>
+      {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
+      <div id="tc-today-notice" className="empty:hidden" />
       <AnimatePresence mode="wait">
         {current ? (
           <motion.section
@@ -58,8 +61,8 @@ export function SimplifiedToday() {
             </Button>
             <div className="mt-3 grid grid-cols-2 gap-2">
               {current.lowEnergy ? (
-                <Button variant="secondary" size="md" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
-                  Smaller version
+                <Button variant="secondary" size="md" className="max-[420px]:px-3" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
+                  Tiny version
                 </Button>
               ) : (
                 <span />
@@ -73,7 +76,7 @@ export function SimplifiedToday() {
                 Not now
               </Button>
             </div>
-            {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Smaller version: {current.lowEnergy}</p>}
+            {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Tiny version: {current.lowEnergy}</p>}
           </motion.section>
         ) : (
           <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">
@@ -86,10 +89,17 @@ export function SimplifiedToday() {
         )}
       </AnimatePresence>
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
-      <Link to="/focus">
-        <Button variant="cosmic" size="lg" block icon={<Timer size={22} />}>
-          5-minute focus
-        </Button>
+      {/* always five minutes (it used to reopen with the last length); one link, one Tab stop */}
+      <Link
+        to="/focus?minutes=5"
+        onClick={() => {
+          sound.play('ui_tap_soft');
+          haptic('light');
+        }}
+        className={buttonClassName('cosmic', 'lg', true)}
+      >
+        <Timer size={22} aria-hidden />
+        5-minute focus
       </Link>
       <p className="text-center text-sm font-bold text-ink-soft">
         {today.doneCount} small win{today.doneCount === 1 ? '' : 's'} today

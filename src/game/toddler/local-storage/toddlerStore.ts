@@ -4,12 +4,14 @@
  * and the current session. No names, no emotional state, no device IDs.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { ACTIVITY_IDS, type ActivityId, type StickerId, type WorldId } from '../engine/activities';
 import { applyReward, rewardForCompletion, type CompletionReward } from '../rewards/rewards';
 import { extendedLimit } from '../engine/session';
-import { LITTLE_SPROUTS_STORE_KEY, clearLittleSproutsStorage, littleSproutsStorage } from './storage';
+import { LITTLE_SPROUTS_STORE_KEY, listLittleSproutsKeys, littleSproutsStorage } from './storage';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, dict, id, int, isRecord, num, oneOf, optNum, rec, simpleSpec, strList } from '@/stores/shape';
 
 /** Worlds this version knows (engine/activities.ts WorldId). */
 const KNOWN_WORLDS: readonly WorldId[] = ['sunny-garden', 'rainbow-meadow', 'animal-forest', 'music-pond', 'moon-garden'];
@@ -96,6 +98,69 @@ export const defaultProgress = (): ChildProgress => ({
 
 const idleSession = (): SessionState => ({ active: false, startedAt: null, elapsedMs: 0, limitMin: 0 });
 
+/* ------------------------------------------------------------ saved shape */
+
+export type LittleSproutsData = Pick<LittleSproutsState, 'parent' | 'progress' | 'session'>;
+
+const counts = (v: unknown): Partial<Record<ActivityId, number>> =>
+  dict(v, (n, key) => (ACTIVITY_IDS.includes(key as ActivityId) ? int(n, 0, 0) : null)) as Partial<Record<ActivityId, number>>;
+
+function normalizeParent(raw: unknown): ParentSettings {
+  const d = defaultParentSettings();
+  const p = rec(raw);
+  const picked = Array.isArray(p.enabledActivities) ? ACTIVITY_IDS.filter((a) => (p.enabledActivities as unknown[]).includes(a)) : [];
+  const pinHash = id(p.pinHash, 512);
+  const pinSalt = id(p.pinSalt, 512);
+  return {
+    // The parent area never lets the last activity go; an empty or broken list opens them all again.
+    enabledActivities: picked.length ? picked : d.enabledActivities,
+    sessionLimitMin: int(p.sessionLimitMin, d.sessionLimitMin, 0, 120),
+    countingMax: oneOf(p.countingMax, [3, 5, 10] as const, 3),
+    memoryPairs: oneOf(p.memoryPairs, [2, 3, 4] as const, 2),
+    voice: bool(p.voice, d.voice),
+    volume: num(p.volume, d.volume, 0, 1),
+    reducedMotion: bool(p.reducedMotion, d.reducedMotion),
+    allWorldsOpen: bool(p.allWorldsOpen, d.allWorldsOpen),
+    // A PIN is a hash and its salt together, or nothing.
+    pinHash: pinHash && pinSalt ? pinHash : null,
+    pinSalt: pinHash && pinSalt ? pinSalt : null,
+  };
+}
+
+function normalizeChildProgress(raw: unknown): ChildProgress {
+  const d = defaultProgress();
+  const p = rec(raw);
+  return {
+    stars: int(p.stars, 0, 0),
+    stickers: strList(p.stickers) as StickerId[],
+    completions: counts(p.completions),
+    plays: counts(p.plays),
+    secondsPlayed: num(p.secondsPlayed, 0, 0),
+    sessionsPlayed: int(p.sessionsPlayed, 0, 0),
+    // A saved world this version doesn't know (an old or hand-edited save) used to crash the world map.
+    lastWorld: oneOf(p.lastWorld, KNOWN_WORLDS, d.lastWorld),
+    pendingUnlock: KNOWN_WORLDS.includes(p.pendingUnlock as WorldId) ? (p.pendingUnlock as WorldId) : null,
+  };
+}
+
+function normalizeSession(raw: unknown): SessionState {
+  if (!isRecord(raw)) return idleSession();
+  return {
+    active: bool(raw.active, false),
+    startedAt: optNum(raw.startedAt),
+    elapsedMs: num(raw.elapsedMs, 0, 0),
+    limitMin: num(raw.limitMin, 0, 0),
+  };
+}
+
+/** Any saved Little Sprouts record → a well-formed one (data audit 2026-11-30: `session: null` blanked every page). */
+export function normalizeLittleSprouts(raw: unknown): LittleSproutsData {
+  const s = rec(raw);
+  return { parent: normalizeParent(s.parent), progress: normalizeChildProgress(s.progress), session: normalizeSession(s.session) };
+}
+
+export const LITTLE_SPROUTS_PERSIST = simpleSpec(LITTLE_SPROUTS_STORE_KEY, 1, normalizeLittleSprouts);
+
 export const useLittleSprouts = create<LittleSproutsState>()(
   persist(
     (set, get) => ({
@@ -158,24 +223,18 @@ export const useLittleSprouts = create<LittleSproutsState>()(
       resetProgress: () => set({ progress: defaultProgress(), session: idleSession() }),
 
       deleteAll: () => {
-        clearLittleSproutsStorage();
+        // Written over rather than removed: other tabs read a removed key as an erase (data audit 2026-11-30).
         set({ parent: defaultParentSettings(), progress: defaultProgress(), session: idleSession() });
+        for (const k of listLittleSproutsKeys()) if (k !== LITTLE_SPROUTS_STORE_KEY) littleSproutsStorage.removeItem(k);
       },
     }),
     {
       name: LITTLE_SPROUTS_STORE_KEY,
       version: 1,
-      storage: createJSONStorage(() => littleSproutsStorage),
+      storage: safeJSONStorage({ backend: littleSproutsStorage }),
       partialize: (s) => ({ parent: s.parent, progress: s.progress, session: s.session }),
-      // A saved world this version doesn't know (an old or hand-edited save) used to crash the world map.
-      merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<LittleSproutsState>;
-        const merged = { ...current, ...p } as LittleSproutsState;
-        if (merged.progress && !KNOWN_WORLDS.includes(merged.progress.lastWorld)) {
-          merged.progress = { ...merged.progress, lastWorld: 'sunny-garden' };
-        }
-        return merged;
-      },
+      migrate: (persisted, version) => LITTLE_SPROUTS_PERSIST.migrate(persisted, version),
+      merge: (persisted, current) => ({ ...current, ...normalizeLittleSprouts(persisted) }),
     },
   ),
 );

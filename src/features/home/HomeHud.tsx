@@ -96,25 +96,30 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
         <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-[1.35rem] p-2 pr-3.5 sm:max-w-[22rem] sm:flex-none">
           <StageBadge stage={stage} level={lvl.level} ratio={evo.ratio} size={52} />
           <div className="min-w-0 flex-1 sm:w-56">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="font-display text-[1rem] leading-tight font-semibold break-words text-ink">
-                {petName} <span className="text-[0.8rem] font-bold text-ink-soft">· {def.name}</span>
-              </p>
-              <div className="flex shrink-0 items-center gap-0.5" aria-label={`Joy ${Math.round(joy)} of 5`}>
+            {/* Name and form share one line (the joy hearts sit beside the growth bar, which made the room), so a
+                phone-width card never strands "Mallow ·" on a line of its own. With larger text the form moves down
+                as a whole rather than cutting the name short; only a name too long for the card is truncated. */}
+            <p className="flex min-w-0 flex-wrap items-baseline gap-x-1 font-display text-[1rem] leading-tight font-semibold text-ink">
+              <span className="min-w-0 truncate">{petName}</span>
+              <span className="text-[0.8rem] font-bold whitespace-nowrap">· {def.name}</span>
+            </p>
+            {/* (on a very narrow card, e.g. 320 px with larger text, the hearts drop below the bar) */}
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <div id="tc-xp-target" className="min-w-16 flex-1">
+                <ProgressBar
+                  value={evo.ratio}
+                  label={evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
+                  height={8}
+                  fill="linear-gradient(90deg,#b8ec7c,#6fc04a)"
+                />
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5" role="img" aria-label={`Joy ${Math.round(joy)} of 5`}>
                 {Array.from({ length: 5 }, (_, i) => (
                   <HeartJoyIcon key={i} size={12} filled={i < Math.round(joy)} />
                 ))}
               </div>
             </div>
-            <div id="tc-xp-target" className="mt-1.5">
-              <ProgressBar
-                value={evo.ratio}
-                label={evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
-                height={8}
-                fill="linear-gradient(90deg,#b8ec7c,#6fc04a)"
-              />
-            </div>
-            <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink-soft">
+            <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink">
               {evo.next
                 ? `${evo.days}/${evo.daysNeeded} days to ${evo.next.name} · Lv ${lvl.level}`
                 : `${evo.days} days together · Lv ${lvl.level}`}

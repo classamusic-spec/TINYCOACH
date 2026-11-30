@@ -53,7 +53,8 @@ function payload(over: Partial<ExportPayload> & Record<string, unknown> = {}): E
     exportedAt: '2026-11-28T14:03:00.000Z',
     version: EXPORT_VERSION,
     note: 'test',
-    data: { 'tc.profile.v1': PROFILE },
+    // A backup holds the garden itself (data audit 2026-11-30): the profile and the progress ledger.
+    data: { 'tc.profile.v1': PROFILE, 'tc.progress.v1': PROGRESS },
     ...over,
   } as ExportPayload;
 }
@@ -229,8 +230,18 @@ describe('validation', () => {
     for (const key of ['other.key', 'tc.', '__proto__', 'tc.bad key', 'TC.profile.v1']) {
       expect(await problemOf(() => validateBackupPayload(payload({ data: { 'tc.profile.v1': PROFILE, [key]: 1 } })))).toBe('unknown-keys');
     }
-    const b = validateBackupPayload(payload({ data: { 'tc.a.v1': { n: 1 }, 'tc.b': 'raw text', 'tc.c': 3, 'tc.d': null, 'tc.e': true } }));
-    expect(b.entries).toEqual({ 'tc.a.v1': '{"n":1}', 'tc.b': 'raw text', 'tc.c': '3', 'tc.d': 'null', 'tc.e': 'true' });
+    const b = validateBackupPayload(
+      payload({ data: { 'tc.profile.v1': PROFILE, 'tc.progress.v1': PROGRESS, 'tc.a.v1': { n: 1 }, 'tc.b': 'raw text', 'tc.c': 3, 'tc.d': null, 'tc.e': true } }),
+    );
+    expect(b.entries).toEqual({
+      'tc.profile.v1': JSON.stringify(PROFILE),
+      'tc.progress.v1': JSON.stringify(PROGRESS),
+      'tc.a.v1': '{"n":1}',
+      'tc.b': 'raw text',
+      'tc.c': '3',
+      'tc.d': 'null',
+      'tc.e': 'true',
+    });
     expect(Object.values(b.entries).every((v) => typeof v === 'string')).toBe(true);
   });
 
@@ -252,8 +263,10 @@ describe('validation', () => {
   });
 
   it('peeks inside without trusting what it finds', () => {
-    const b = validateBackupPayload(payload({ data: { 'tc.profile.v1': { state: { petName: 42 } }, 'tc.habits.v1': 'garbage' } }));
+    // (A backup this odd no longer passes validation — see restore-and-tabs.test.ts — but the peek never throws.)
+    const b = { exportedAt: '2026-11-28T14:03:00.000Z', version: EXPORT_VERSION, size: 0, entries: { 'tc.profile.v1': '{"state":{"petName":42}}', 'tc.habits.v1': 'garbage' } };
     expect(summarizeBackup(b)).toEqual({ petName: null, habits: null });
+    expect(summarizeBackup(validateBackupPayload(payload({ data: { 'tc.profile.v1': { state: { petName: 42 } }, 'tc.progress.v1': PROGRESS } })))).toEqual({ petName: null, habits: null });
   });
 });
 

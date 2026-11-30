@@ -2,6 +2,7 @@
  * First habits: up to three picks from suggestions tailored to the goals,
  * plus an optional habit written in your own words. Each pick says when it
  * fits and roughly how long it takes ("Morning · 1 min").
+ * In a replay (Settings → Replay welcome) nothing is planted: the button just moves on.
  */
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -22,6 +23,7 @@ export function HabitsStep({
   custom,
   onCustom,
   onPlant,
+  replay = false,
 }: {
   options: string[];
   picked: string[];
@@ -29,6 +31,8 @@ export function HabitsStep({
   custom: string;
   onCustom: (v: string) => void;
   onPlant: () => void;
+  /** A look back: your habits stay as they are, so the button only moves on. */
+  replay?: boolean;
 }) {
   const [writeOwn, setWriteOwn] = useState(custom.trim().length > 0);
   const [limitHint, setLimitHint] = useState(false);
@@ -57,7 +61,7 @@ export function HabitsStep({
       <Kicker>Your first tiny habits</Kicker>
       <StepTitle>Pick 1–3 tiny habits</StepTitle>
       <p className={clsx('mt-1 text-sm transition-colors', limitHint ? 'font-bold text-[#a0661a] dark:text-[#ffd27a]' : 'text-ink-soft')} aria-live="polite">
-        {limitHint ? 'Three is plenty to start. Tiny is mighty.' : 'Start small. You can add more anytime.'}
+        {limitHint ? 'Three is plenty to start. Tiny is mighty.' : replay ? 'Your own habits stay just as they are.' : 'Start small. You can add more anytime.'}
       </p>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {options.map((id) => {
@@ -131,9 +135,15 @@ export function HabitsStep({
           <Plus size={16} /> Write your own
         </button>
       )}
-      <Button block size="lg" className="mt-3" disabled={count === 0} onClick={onPlant}>
-        {count === 0 ? 'Pick at least one' : `Plant ${count} habit${count === 1 ? '' : 's'}`}
-      </Button>
+      {replay ? (
+        <Button block size="lg" className="mt-3" onClick={onPlant}>
+          Next
+        </Button>
+      ) : (
+        <Button block size="lg" className="mt-3" disabled={count === 0} onClick={onPlant}>
+          {count === 0 ? 'Pick at least one' : `Plant ${count} habit${count === 1 ? '' : 's'}`}
+        </Button>
+      )}
     </>
   );
 }

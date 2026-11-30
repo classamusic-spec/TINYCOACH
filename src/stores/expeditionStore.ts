@@ -6,8 +6,10 @@
  * from the readable list only (counts, keepsakes and stories seen are kept forever).
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { simpleSpec } from '@/stores/shape';
 
 export const EXPEDITIONS_STORE_KEY = 'tc.expeditions.v1';
 
@@ -162,6 +164,8 @@ export function normalizeExpeditions(raw: unknown): ExpeditionData {
   };
 }
 
+export const EXPEDITIONS_PERSIST = simpleSpec(EXPEDITIONS_STORE_KEY, 1, normalizeExpeditions);
+
 export const useExpeditions = create<ExpeditionState>()(
   persist(
     (set, get) => ({
@@ -176,8 +180,9 @@ export const useExpeditions = create<ExpeditionState>()(
     {
       name: EXPEDITIONS_STORE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: safeJSONStorage(),
       partialize: (s) => pickExpeditionData(s),
+      migrate: (persisted, version) => EXPEDITIONS_PERSIST.migrate(persisted, version),
       merge: (persisted, current) => ({ ...current, ...normalizeExpeditions(persisted) }),
     },
   ),

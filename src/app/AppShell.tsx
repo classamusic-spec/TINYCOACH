@@ -28,7 +28,10 @@ export function AppShell() {
   const reduce = useReducedMotion();
   const worldPanel = WORLD_PANEL_ROUTES.some((r) => (r === '/' ? loc.pathname === '/' : loc.pathname.startsWith(r)));
   return (
-    <div className="relative min-h-dvh">
+    // On the world screens (Home, Garden) this full-height wrapper sits above the fixed 3D canvas, so it must let
+    // taps through: otherwise R3F never sees a tap on the companion. Their own panels, HUD, dock and the nav below
+    // opt back in with pointer-events-auto; the opaque screens (Habits, Settings…) keep catching events as before.
+    <div className={clsx('relative min-h-dvh', worldPanel && 'pointer-events-none')}>
       <Outlet />
       <nav
         aria-label="Main"
@@ -40,7 +43,7 @@ export function AppShell() {
       >
         <div
           className={clsx(
-            'pointer-events-auto relative flex w-full items-stretch justify-around bg-surface px-1.5 pt-1.5 pb-[max(10px,var(--safe-bottom))]',
+            'pointer-events-auto relative flex w-full items-stretch justify-around bg-surface px-1.5 pt-1.5 pb-[max(10px,var(--safe-bottom))] max-[380px]:px-0.5',
             'rounded-t-[1.9rem] border-t border-line shadow-[0_-16px_36px_-24px_rgb(var(--tc-shadow)/0.6),0_1px_0_rgba(255,255,255,0.6)_inset]',
             'lg:max-w-[30rem] lg:rounded-[1.9rem] lg:border lg:pb-1.5 lg:shadow-[0_18px_40px_-20px_rgb(var(--tc-shadow)/0.55)]',
           )}
@@ -59,10 +62,12 @@ export function AppShell() {
                     haptic('light');
                   }
                 }}
-                className="group relative flex min-h-[3.75rem] flex-1 flex-col items-center justify-center gap-1 rounded-2xl"
+                // min-w-0: five equal tabs even when a label is wide (larger text on a 320 px phone pushed "Settings"
+                // off the screen)
+                className="group relative flex min-h-[3.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl"
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="relative grid h-8 w-[3.3rem] place-items-center">
+                <span className="relative grid h-8 w-[3.3rem] max-w-full place-items-center">
                   {active && (
                     <motion.span
                       layoutId="nav-blob"
@@ -85,7 +90,7 @@ export function AppShell() {
                 </span>
                 <span
                   className={clsx(
-                    'text-[0.7rem] leading-none font-extrabold tracking-wide transition-colors',
+                    'max-w-full text-[0.7rem] leading-none font-extrabold tracking-wide transition-colors max-[380px]:tracking-normal',
                     active ? 'text-forest dark:text-lime' : 'text-ink-soft',
                   )}
                 >

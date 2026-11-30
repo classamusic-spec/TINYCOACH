@@ -3,7 +3,8 @@
  * the days someone showed up, never the days they didn't.
  */
 import { completionKey, isScheduledOn, type Completion, type Habit } from '@/stores/habitStore';
-import { addDays, weekdayOfKey, type DateKey } from '@/utils/time';
+import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
+import { addDays, dateKey, weekdayOfKey, type DateKey } from '@/utils/time';
 
 /** Monday-based week start for a day key. */
 export function weekStartKey(day: DateKey): DateKey {
@@ -66,15 +67,37 @@ export interface HeatColumn {
   cells: { day: DateKey; state: HeatCell; isToday: boolean }[];
 }
 
-/** 14-week calendar heat map (columns = weeks, rows = Mon..Sun). */
+export interface LocalDay {
+  timeZone: string;
+  dayStartHour: number;
+}
+
+/**
+ * The local (logical) day a habit was made — not the UTC date of `createdAt`, which is already tomorrow for a
+ * habit made in the evening west of UTC (data audit 2026-11-30). Null when the date is unreadable.
+ */
+export function habitStartDay(habit: Pick<Habit, 'createdAt'>, zone: LocalDay): DateKey | null {
+  const t = Date.parse(habit.createdAt);
+  return Number.isFinite(t) ? dateKey(new Date(t), zone.timeZone, zone.dayStartHour) : null;
+}
+
+const settingsZone = (): LocalDay => {
+  const s = useSettings.getState();
+  return { timeZone: effectiveTimeZone(s), dayStartHour: s.dayStartHour };
+};
+
+/** 14-week calendar heat map (columns = weeks, rows = Mon..Sun). `zone` defaults to the person's settings. */
 export function heatmap(
   habit: Habit,
   completions: Record<string, Completion>,
   today: DateKey,
   weeks = 14,
+  zone: LocalDay = settingsZone(),
 ): HeatColumn[] {
   const firstWeek = addDays(weekStartKey(today), -(weeks - 1) * 7);
-  const created = habit.createdAt.slice(0, 10);
+  // Today is never "before it was made", whatever a clock or zone change says.
+  const start = habitStartDay(habit, zone);
+  const created = start === null ? '' : start < today ? start : today;
   const cols: HeatColumn[] = [];
   for (let w = 0; w < weeks; w += 1) {
     const weekStart = addDays(firstWeek, w * 7);

@@ -4,9 +4,9 @@
  * Builds the island world + companion once, then each frame:
  *  - resolves time of day / environment → palette → lights, sky, fog, pet toon lighting
  *  - updates foliage wind, clouds, ambient life, lanterns
- *  - drives the PetRig (base state, actions, look-at) and the VFX system
+ *  - drives the PetRig (base state, actions, look-at, its strolls around the island) and the VFX system
  *  - runs the evolution + hatch cinematics
- *  - frames the camera per view with UI-aware lens shift
+ *  - frames the camera per view with UI-aware lens shift (on Home it follows the companion, with a dead-zone)
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -14,22 +14,39 @@ import { PetRig } from '@/game/pet/PetRig';
 import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
-import { buildBush, buildFlowers, buildGrass, buildMushrooms, buildTree, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildBench, buildCottage, buildFence, buildGreenhouse, buildLantern, buildMailbox, buildPathStones, buildPond, buildPuddles, buildWateringCan, type Lantern } from '@/game/world/props';
+import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
+import { buildBench, buildCottage, buildFence, buildLantern, buildMailbox, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
+import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
-import { HOUSE, TREE_A, TREE_B } from '@/game/world/layout';
+import { BENCH, BUSHES, LANTERN, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
 import { buildRealms, type Realm } from '@/game/world/realms';
 import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
-import { buildVisitors, type VisitorLayer } from '@/game/world/visitors';
+import { buildVisitors, visitorPlaces, type VisitorLayer } from '@/game/world/visitors';
+import { buildWalkMap, cottageShown, type Piece } from '@/game/world/walkMap';
+import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
+import { WanderBrain, wanderWant, type WanderInput, type WanderWant, type WantContext } from '@/game/pet/wander';
+import { gaitFor } from '@/game/pet/gait';
 import type { Season } from '@/game/world/seasons';
 import type { VisitorId } from '@/game/rules/visitors';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
-import { bandFocus, clampPitch, fitDistance, minDistanceInBand, onboardingZoom, tiltDown } from './cameraFit';
+import {
+  bandFocus,
+  clampPitch,
+  fitDistance,
+  FOLLOW,
+  FOLLOW_WIDE,
+  followStep,
+  minDistanceInBand,
+  ONBOARDING_ZOOM,
+  ONBOARDING_ZOOM_WIDE,
+  onboardingZoom,
+  tiltDown,
+} from './cameraFit';
 
 export interface DirectorInput {
   view: StageView;
@@ -56,12 +73,16 @@ export interface DirectorInput {
   visitors?: readonly VisitorId[];
   /** Seasonal dressing (world/seasons.ts). */
   season?: Season;
+  /** The app lets the companion stroll (false until the first-run tour is done). Default true. */
+  roam?: boolean;
+  /** QA: strolls forced on or off ('on' still never strolls under reduced motion, asleep, in a cinematic, focus or onboarding). */
+  wander?: 'on' | 'off' | null;
+  /** Another form is being previewed (Garden): the companion stays home. */
+  preview?: boolean;
 }
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
 const NO_VISITORS: readonly VisitorId[] = [];
-/** Snowman stands beside the cottage door (left of the bed, clear of the door → companion path). */
-const SNOWMAN = { x: HOUSE.x - 0.67, z: HOUSE.z + 0.53, yaw: -0.45 };
 const FROST = new THREE.Color('#3a4859');
 const WINDOW_WARM = new THREE.Color('#ff9a3c');
 
@@ -84,6 +105,8 @@ const CROSSFADE = 0.4;
 const REDUCED_FLASH = 0.2;
 /** Blossom's golden aura is softened in its own (already golden) realm: 0.42 → 0.2. */
 const BLOSSOM_REALM_AURA = 0.2 / 0.42;
+/** …and at night it glows at 60% (art audit: at full strength it read as a lamp). */
+const NIGHT_AURA = 0.6;
 /** The companion is lit like the owner's sticker art (key light from the upper left, in view space). */
 const PET_STUDIO_LIGHT = new THREE.Vector3(-0.5, 0.72, 0.48).normalize();
 const PET_WHITE = new THREE.Color(1, 1, 1);
@@ -233,6 +256,25 @@ export class WorldDirector {
   /** Studio orbit controls (set by WorldCanvas) so framing can re-aim them per evolution. */
   controls: { target: THREE.Vector3; update: () => void } | null = null;
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
+  private tmp3 = new THREE.Vector3();
+  private offsetV = new THREE.Vector3();
+  private focusV = new THREE.Vector2();
+  /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
+  readonly wander: WanderBrain;
+  private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
+  private wantCtx: WantContext = { stage: 0, view: 'hidden', reduced: false, cinematic: false, asleep: false };
+  private wantNow: WanderWant = 'snap';
+  private walkKey = '';
+  /** Each place's own scenery (realm blooms, crystals, gems, pines, the greenhouse), measured before batching. */
+  private envPieces: Record<string, Piece[]> = {};
+  private treePieces: Piece[] = [];
+  private cottagePieces: Piece[] = [];
+  /** Where the Home camera frames: follows the companion with a dead-zone (x, ground y, z). */
+  private follow = new THREE.Vector3();
+  private followW = 0;
+  private followIdle = 0;
+  private night = 0;
 
   constructor(private camera: THREE.PerspectiveCamera, stage: number) {
     // Sky & lights
@@ -272,28 +314,25 @@ export class WorldDirector {
     this.root.add(this.bed.base, this.bed.flowers);
     this.flowers = buildFlowers();
     this.root.add(this.flowers.group);
-    const treeA = buildTree('puff', 4, 1.15);
-    treeA.position.set(TREE_A.x, groundHeight(TREE_A.x, TREE_A.z), TREE_A.z);
-    const treeB = buildTree('blossom', 9, 0.95);
-    treeB.position.set(TREE_B.x, groundHeight(TREE_B.x, TREE_B.z), TREE_B.z);
-    this.meadowTrees.add(treeA, treeB);
+    this.meadowTrees.add(...buildMeadowTrees());
     this.meadowTrees.userData.dynamic = true; // batched separately so realms can hide it
     this.root.add(this.meadowTrees);
-    const bushes: [number, number, string, string][] = [
-      [-2.7, 0.6, '#5fae4e', '#ffffff'],
-      [2.75, 1.25, '#64b552', '#ffd0e0'],
-      [-0.9, -2.6, '#5aa84c', '#ffe27a'],
-      [2.95, -0.5, '#5fae4e', '#c9b3f2'],
+    // (positions live in layout.ts, which the companion's walk map reads too)
+    const bushLook: [string, string][] = [
+      ['#5fae4e', '#ffffff'],
+      ['#64b552', '#ffd0e0'],
+      ['#5aa84c', '#ffe27a'],
+      ['#5fae4e', '#c9b3f2'],
     ];
-    bushes.forEach(([x, z, c, f], i) => {
+    BUSHES.forEach(([x, z, s], i) => {
+      const [c, f] = bushLook[i % bushLook.length]!;
       const b = buildBush(30 + i, c, f);
       b.position.set(x, groundHeight(x, z), z);
-      // (the right-hand bush is a little smaller so it frames the week bed instead of hiding its weekend)
-      b.scale.setScalar(i === 3 ? 0.86 : 0.85 + (i % 2) * 0.25);
+      b.scale.setScalar(s);
       this.root.add(b);
     });
     const shrooms = buildMushrooms(5);
-    shrooms.position.set(-1.25, groundHeight(-1.25, -1.05), -1.05);
+    shrooms.position.set(TOADSTOOLS.x, groundHeight(TOADSTOOLS.x, TOADSTOOLS.z), TOADSTOOLS.z);
     this.root.add(shrooms);
     this.root.add(buildPond(), buildPathStones(), buildFence());
     const cottage = buildCottage();
@@ -301,66 +340,18 @@ export class WorldDirector {
     this.cottage = cottage.group;
     cottage.group.userData.dynamic = true; // batched separately so places can swap it
     this.root.add(cottage.group);
-    this.root.add(buildMailbox(1.25, 1.75), buildBench(-1.05, -2.15, 0.5));
+    this.root.add(buildMailbox(MAILBOX.x, MAILBOX.z), buildBench(BENCH.x, BENCH.z, BENCH.rot));
     // One lantern on the right of the path (the owner asked for the left one by the pond to go).
-    for (const [x, z] of [[0.78, 2.35]] as [number, number][]) {
-      const l = buildLantern(x, z);
-      if (x > 0) l.group.rotation.y = Math.PI;
-      this.lanterns.push(l);
-      this.root.add(l.group);
-    }
+    const lantern = buildLantern(LANTERN.x, LANTERN.z);
+    lantern.group.rotation.y = Math.PI;
+    this.lanterns.push(lantern);
+    this.root.add(lantern.group);
 
-    // Environment-specific dressing
-    const woodland = new THREE.Group();
-    for (const [x, z, s] of [
-      [-2.4, -0.9, 1.1],
-      [2.6, 0.2, 0.9],
-      [-0.2, -2.95, 1.2],
-      [-2.9, 1.5, 0.8],
-    ] as [number, number, number][]) {
-      const p = buildTree('pine', 40 + x, s);
-      p.position.set(x, groundHeight(x, z), z);
-      woodland.add(p);
-    }
-    for (const [x, z, seed] of [
-      [1.6, 0.7, 1.6],
-      [-0.9, 2.2, -0.9],
-      // (stood on the week bed's front edge; moved onto the right lawn, same look)
-      [1.75, 0.15, 2.2],
-    ] as [number, number, number][]) {
-      const m = buildMushrooms(70 + seed * 10, true);
-      m.position.set(x, groundHeight(x, z), z);
-      m.scale.setScalar(1.6);
-      m.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (mesh.isMesh && (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity > 0) {
-          this.glowShrooms.push(mesh.material as THREE.MeshStandardMaterial);
-        }
-      });
-      woodland.add(m);
-    }
-    this.envGroups['env-woodland'] = woodland;
-    const moon = new THREE.Group();
-    for (const [x, z] of [
-      [0.9, 0.9],
-      [-1.0, 0.5],
-      [1.9, 1.9],
-      [-2.2, -0.4],
-    ] as [number, number][]) {
-      const m = buildMushrooms(90 + x * 7, true);
-      m.position.set(x, groundHeight(x, z), z);
-      moon.add(m);
-      m.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (mesh.isMesh && (mesh.material as THREE.MeshStandardMaterial).emissiveIntensity > 0) {
-          this.glowShrooms.push(mesh.material as THREE.MeshStandardMaterial);
-        }
-      });
-    }
-    this.envGroups['env-moonlight'] = moon;
-    const greenhouse = new THREE.Group();
-    greenhouse.add(buildGreenhouse(), buildPuddles());
-    this.envGroups['env-greenhouse'] = greenhouse;
+    // Environment-specific dressing (places.ts): woodland pines + toadstools, moonlit toadstools, the greenhouse
+    const places = buildPlaces();
+    Object.assign(this.envGroups, places.groups);
+    this.glowShrooms.push(...places.glow);
+    const woodland = places.groups['env-woodland'];
     // Evolution realms (Blossom, Starbloom, Prism): each a whole place of its own.
     const realmGlow: THREE.Material[] = [];
     for (const r of buildRealms()) {
@@ -393,6 +384,13 @@ export class WorldDirector {
     this.winter = buildWinterDressing({ crowns, pineTiers, roof, snowman: SNOWMAN });
     this.root.add(this.winter.mesh);
 
+    // The companion's walk map needs the scenery's real shapes before batching merges them away: each place's own
+    // pieces, the meadow's trees (canopies) and the cottage (eaves).
+    for (const [id, g] of Object.entries(this.envGroups)) this.envPieces[id] = measurePieces(g, id);
+    this.treePieces = measurePieces(this.meadowTrees, 'tree');
+    const cottagePiece = measurePiece(this.cottage, 'cottage');
+    this.cottagePieces = cottagePiece ? [cottagePiece] : [];
+
     // Static batching: one draw per material look for all non-moving scenery.
     const dynamicMats = new Set<THREE.Material>([...this.lanterns.map((l) => l.pane), this.cottageWindow, ...this.glowShrooms, ...realmGlow]);
     for (const g of Object.values(this.envGroups)) g.userData.dynamic = true;
@@ -415,6 +413,8 @@ export class WorldDirector {
     this.pet.onEvent = (name) => this.onRigEvent(name);
     this.root.add(this.pet.root);
     this.currentStage = stage;
+    // (seeded per session: every visit strolls a little differently; QA reseeds it)
+    this.wander = new WanderBrain(buildWalkMap({ env: 'env-meadow', pieces: [...this.treePieces, ...this.cottagePieces], body: gaitFor(stage).body, crown: gaitFor(stage).crown }), stage, (Math.random() * 0x7fffffff) | 0);
     this.hitTarget = new THREE.Mesh(
       new THREE.SphereGeometry(0.75, 12, 10),
       new THREE.MeshBasicMaterial({ visible: false }),
@@ -536,6 +536,21 @@ export class WorldDirector {
         this.vfx.burst('z', p, { count: 1, color: '#e8eeff', speed: 0.35, up: 2, gravity: 0.25, size: 0.15, life: 2.6, spread: 0.4, drag: 0.5 });
         break;
       }
+      // ---- stroll activities (quiet: no sounds)
+      case 'greet-hearts':
+        this.vfx.burst('heart', head, { count: 4, color: ['#ff8fb0', '#ffb3c7'], speed: 0.7, up: 1.1, gravity: 0.6, size: 0.13, life: 1.9, spread: 0.5 });
+        break;
+      case 'ripple': {
+        // a few drops where it peeks in: just in front of it, on the water
+        const h = this.pet.getHeading();
+        const p = this.tmp2.set(Math.sin(h) * 0.62, 0, Math.cos(h) * 0.62).add(this.pet.root.position);
+        p.y = -0.02;
+        this.vfx.burst('drop', p, { count: 6, color: ['#c9f0ff', '#9fe0ff', '#ffffff'], speed: 0.5, up: 0.9, gravity: -4, size: 0.06, life: 0.8, spread: 0.25 });
+        break;
+      }
+      case 'twinkle':
+        this.vfx.burst('sparkle', head.add(this.tmp2.set(0, 0.35, 0)), { count: 5, color: ['#fff6c8', '#ffffff', '#c9f0ff'], speed: 0.35, up: 0.6, gravity: 0.1, size: 0.09, life: 1.4, spread: 0.5 });
+        break;
       default:
         break;
     }
@@ -543,6 +558,8 @@ export class WorldDirector {
   }
 
   play(action: PetAction): void {
+    // any reaction stops a stroll: it turns to you, acts where it stands, lingers, then carries on
+    if (action !== 'sleep' && action !== 'focus') this.wander.interrupt();
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
       this.pet.setBase('idle');
       this.pet.play('wake');
@@ -616,16 +633,27 @@ export class WorldDirector {
     const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.greeted || this.cine.revealed ? 0.4 : 1) : 0;
     this.applyPalette(pal, dim);
     this.activeRealm?.update(t, pal.night);
+    this.night = pal.night;
+
+    // ---- garden visitors (who is here shapes the walk map) and the companion's strolls around the island.
+    // Visitors never come while the seed is still waiting to hatch.
+    this.visitors.set(input.view !== 'onboarding' && this.pet.stage > 0 ? (input.visitors ?? NO_VISITORS) : NO_VISITORS);
+    this.visitors.setReducedMotion(input.reduced);
+    this.updateWander(dt, input);
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
     // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree. The seed
     // dozes on onboarding's intro and wakes on the "You" step (the onboarding override sets `asleep`).
+    // Out on a stroll it walks home first, then settles (sleep, focus).
     const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && (this.pet.stage > 0 || input.view === 'onboarding');
     const base = this.pet.getBase();
+    const atHome = this.wander.frame.atHome;
     if (input.view === 'focus') {
-      if (base !== 'focus') this.pet.setBase('focus');
+      if (atHome && base !== 'focus') this.pet.setBase('focus');
+      else if (!atHome && base !== 'idle') this.pet.setBase('idle');
     } else if (shouldSleep && base !== 'sleep') {
-      if (!this.pet.busy) this.pet.setBase('sleep');
+      if (!this.pet.busy && atHome) this.pet.setBase('sleep');
+      else if (base === 'focus') this.pet.setBase('idle');
     } else if (!shouldSleep && base !== 'idle') {
       if (base === 'sleep') this.pet.play('wake');
       this.pet.setBase('idle');
@@ -636,8 +664,9 @@ export class WorldDirector {
     const onboardingSeed = this.pet.stage === 0 && input.view === 'onboarding';
     this.pet.setGlowBoost(onboardingSeed && input.onboardingProgress != null ? SEED_GLOW_MAX * Math.min(1, Math.max(0, input.onboardingProgress)) : 0);
     this.pet.setBreath(onboardingSeed && !this.cine.active ? (input.hatchBreath ?? 0) : 0);
-    // Blossom's aura is softened in its own golden realm
-    this.pet.setAuraScale(input.environment === 'env-blossom' ? BLOSSOM_REALM_AURA : 1);
+    // Blossom's aura is softened in its own golden realm, and at night (×0.6: it read as a lamp in the dark)
+    const nightAura = 1 - (1 - NIGHT_AURA) * THREE.MathUtils.smoothstep(this.night, 0.4, 0.6);
+    this.pet.setAuraScale((input.environment === 'env-blossom' ? BLOSSOM_REALM_AURA : 1) * nightAura);
     if (this.pet.stage === 0 && !this.cine.active) {
       this.pet.setCrack(0, Math.min(3, Math.max(0, input.hatchProgress)));
       if (input.hatchProgress > this.lastHatch) {
@@ -656,8 +685,10 @@ export class WorldDirector {
     this.pet.update(dt);
     this.updateCrossfade(dt);
     this.vfx.update(dt);
+    // the tap target walks with it
+    const P = this.pet.root.position;
     this.hitTarget.scale.setScalar(this.stageScale() * (0.75 + this.pet.height * 0.3));
-    this.hitTarget.position.y = this.pet.height * this.stageScale() * 0.42;
+    this.hitTarget.position.set(P.x, P.y + this.pet.height * this.stageScale() * 0.42, P.z);
 
     // ---- world motion
     const born = this.flowers.setBloom(input.bloom);
@@ -675,15 +706,117 @@ export class WorldDirector {
       this.vfx.burst('petal', s.position.clone().add(new THREE.Vector3(0, 0.2, 0)), { count: 3, color: [s.color, '#fff4e0'], speed: 0.7, size: 0.06, life: 1.2 });
     }
     this.bed.update(dt);
-    // Garden visitors: never while the seed is still waiting to hatch.
-    this.visitors.set(input.view !== 'onboarding' && this.pet.stage > 0 ? (input.visitors ?? NO_VISITORS) : NO_VISITORS);
-    this.visitors.setReducedMotion(input.reduced);
+    // garden visitors get about a little (the owl watches the companion go by)
+    this.visitors.update(dt, P.x, P.z);
     this.atmosphere.update(t, dt);
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
 
     // ---- camera
     this.updateCamera(dt, input);
+  }
+
+  /** Rebuild the walk map when the place, season, visitors, form or bed change; run the brain; place the rig. */
+  private updateWander(dt: number, input: DirectorInput) {
+    const env = input.environment;
+    const winter = input.season === 'winter';
+    const week = input.week ?? NO_WEEK;
+    let blooms = 0;
+    for (const d of week) if (d) blooms += 1;
+    const stage = this.pet.stage;
+    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}`;
+    if (key !== this.walkKey) {
+      this.walkKey = key;
+      const g = gaitFor(stage);
+      this.wander.setStage(stage);
+      const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
+      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown }));
+    }
+    const P = this.pet.root.position;
+    const c = this.wantCtx;
+    c.stage = stage;
+    c.view = input.view;
+    c.reduced = input.reduced;
+    c.cinematic = !!input.cinematic || this.cine.active;
+    c.asleep = input.asleep;
+    c.roam = input.roam;
+    c.force = input.wander ?? null;
+    c.preview = input.preview;
+    const w = this.wanderIn;
+    w.want = this.wantNow = wanderWant(c);
+    w.busy = this.pet.busy;
+    w.night = this.night;
+    // it faces the viewer: the camera on Home and in the Garden, straight ahead elsewhere (the Studio orbits)
+    const cam = this.camera.position;
+    w.faceHeading = input.view === 'home' || input.view === 'garden' ? Math.atan2(cam.x - P.x, cam.z - P.z) : 0;
+    const f = this.wander.update(dt, w);
+    P.set(f.x, groundHeight(f.x, f.z), f.z);
+    // the contact shadow lies on the slope under it
+    const e = 0.12;
+    this.pet.setGroundNormal(groundHeight(f.x - e, f.z) - groundHeight(f.x + e, f.z), 2 * e, groundHeight(f.x, f.z - e) - groundHeight(f.x, f.z + e));
+    this.pet.setHeading(f.heading);
+    this.pet.setLocomotion(f.stepping, f.moving, f.phase, f.pace, f.turnRate);
+    this.pet.setLookWeight(f.lookWeight);
+    this.pet.setChatter(f.chatter);
+    if (f.activity) this.pet.playActivity(f.activity, f.hold);
+    if (f.greet) this.visitors.react(f.greet);
+    // the cinematic's pull home leaves a faint trail of sparkles
+    if (f.glide >= 0 && f.glide < 0.9 && !input.reduced && Math.random() < dt * 24) {
+      const p = this.tmp2.set(P.x + (Math.random() - 0.5) * 0.4, P.y + 0.2 + Math.random() * this.pet.height * this.stageScale() * 0.6, P.z);
+      this.vfx.emit('sparkle', p, this.tmp3.set(0, 0.3, 0), { color: ['#ffffff', '#fff1b8', '#c9f0ff'], size: 0.08, life: 0.7 });
+    }
+  }
+
+  /**
+   * QA: the companion's silhouette on screen (normalized 0..1, y down) — its feet, crown top and widest sides, from
+   * its height, body radius and crown span (gait.ts), projected with the live camera. Computed on demand only.
+   */
+  petBox() {
+    const P = this.pet.root.position;
+    const g = gaitFor(this.pet.stage);
+    const h = this.pet.height * this.stageScale();
+    const right = this.tmp3.setFromMatrixColumn(this.camera.matrixWorld, 0).setY(0).normalize();
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let y0 = Infinity;
+    let y1 = -Infinity;
+    const levels: [number, number][] = [
+      [0, g.body],
+      [Math.min(h, 0.6), g.body],
+      ...g.crown.map((r, j) => [Math.min(h, 0.75 + 0.25 * j + 0.125), r] as [number, number]),
+      [h, 0.1],
+    ];
+    for (const [y, r] of levels) {
+      for (const side of [-1, 1]) {
+        const v = this.tmp2.copy(P).addScaledVector(right, side * r);
+        v.y += y;
+        v.project(this.camera);
+        const sx = (v.x + 1) / 2;
+        const sy = (1 - v.y) / 2;
+        x0 = Math.min(x0, sx);
+        x1 = Math.max(x1, sx);
+        y0 = Math.min(y0, sy);
+        y1 = Math.max(y1, sy);
+      }
+    }
+    return { left: +x0.toFixed(4), right: +x1.toFixed(4), top: +y0.toFixed(4), bottom: +y1.toFixed(4) };
+  }
+
+  /** QA / diagnostics: what the companion is up to on its stroll. */
+  wanderInfo() {
+    const f = this.wander.frame;
+    return {
+      want: this.wantNow,
+      state: f.state,
+      spot: f.spot,
+      x: +f.x.toFixed(3),
+      z: +f.z.toFixed(3),
+      heading: +f.heading.toFixed(3),
+      atHome: f.atHome,
+      clip: this.pet.clip,
+      spots: this.wander.walkMap.spots.map((s) => s.id),
+      follow: { x: +this.follow.x.toFixed(3), z: +this.follow.z.toFixed(3) },
+    };
   }
 
   private applyPalette(p: Palette, dim: number) {
@@ -738,7 +871,8 @@ export class WorldDirector {
       .copy(p.petLight)
       .lerp(PET_WHITE, 0.45 * (1 - 0.6 * n))
       .multiplyScalar((1 - 0.24 * n) * (1 - dim * 0.15));
-    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45 * (1 - 0.7 * n));
+    // (night keeps more of the neutral ambient than it used to: 0.45·(1 − 0.7n) turned pale forms grey — art audit)
+    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45 * (1 - 0.35 * n));
     PET_GLOBALS.uNight.value = n;
     // the glass form reflects this sky
     PET_GLOBALS.uSkyTop.value.copy(u.uTop.value);
@@ -759,6 +893,8 @@ export class WorldDirector {
   }
 
   private updateCareProps(dt: number) {
+    // every care prop and effect plays where the companion actually stands
+    const P = this.pet.root.position;
     if (this.canAnim >= 0) {
       this.canAnim += dt;
       const k = this.canAnim / 2.0;
@@ -767,7 +903,7 @@ export class WorldDirector {
       const appear = Math.min(1, k / 0.15);
       const leave = k > 0.85 ? (k - 0.85) / 0.15 : 0;
       const h = this.pet.height * this.stageScale();
-      g.position.set(-0.6 + 0.06 * Math.sin(k * 6), h + 0.18 + (1 - appear) * 0.4 + leave * 0.5, 0.42);
+      g.position.set(P.x - 0.6 + 0.06 * Math.sin(k * 6), P.y + h + 0.18 + (1 - appear) * 0.4 + leave * 0.5, P.z + 0.42);
       g.rotation.z = -0.15 - 0.6 * Math.min(1, Math.max(0, (k - 0.15) / 0.15)) * (1 - leave);
       g.scale.setScalar(1.15 * appear * (1 - leave * 0.5));
       if (k > 0.22 && k < 0.84 && Math.random() < dt * 60) {
@@ -786,7 +922,7 @@ export class WorldDirector {
     this.rays.visible = rayStrength > 0.01;
     if (this.rays.visible) {
       const hh = this.pet.height * this.stageScale();
-      this.rays.position.set(0, hh * 0.5, -0.35);
+      this.rays.position.set(P.x, P.y + hh * 0.5, P.z - 0.35);
       this.rays.quaternion.copy(this.camera.quaternion);
       this.rays.rotateZ(this.time * THREE.MathUtils.degToRad(6));
       this.rays.scale.setScalar(0.7 + rayStrength * 0.8);
@@ -796,6 +932,7 @@ export class WorldDirector {
       this.ringAnim += dt;
       const k = this.ringAnim / 0.9;
       this.ring.visible = k < 1;
+      this.ring.position.set(P.x, P.y + 0.03, P.z);
       this.ring.scale.setScalar(0.3 + k * 2.6);
       (this.ring.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.75;
       if (k >= 1) this.ringAnim = -1;
@@ -807,10 +944,10 @@ export class WorldDirector {
       this.ball.visible = k < 1;
       if (k < 0.85) {
         const phase = k * Math.PI * 4;
-        this.ball.position.set(0.62 * Math.cos(phase), h * 0.95 + 0.42 * Math.abs(Math.sin(phase)), 0.38);
+        this.ball.position.set(P.x + 0.62 * Math.cos(phase), P.y + h * 0.95 + 0.42 * Math.abs(Math.sin(phase)), P.z + 0.38);
       } else {
         const f = (k - 0.85) / 0.15;
-        this.ball.position.set(0.62 + f * 0.9, Math.max(0.13, h * 0.95 * (1 - f * f)), 0.38 + f * 0.4);
+        this.ball.position.set(P.x + 0.62 + f * 0.9, P.y + Math.max(0.13, h * 0.95 * (1 - f * f)), P.z + 0.38 + f * 0.4);
         this.ball.scale.setScalar(1 - f * 0.6);
       }
       this.ball.rotation.z -= dt * 9;
@@ -825,9 +962,10 @@ export class WorldDirector {
       const k = this.sunbeamAnim / 2.6;
       this.sunbeam.visible = k < 1;
       (this.sunbeam.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = Math.sin(Math.min(1, k) * Math.PI) * 0.42;
+      this.sunbeam.position.set(P.x, P.y + 3.2, P.z - 0.38);
       this.sunbeam.rotation.y += dt * 0.3;
       if (Math.random() < dt * 10) {
-        const p = new THREE.Vector3((Math.random() - 0.5) * 0.9, 0.3 + Math.random() * 1.4, (Math.random() - 0.5) * 0.9);
+        const p = this.tmp2.set(P.x + (Math.random() - 0.5) * 0.9, P.y + 0.3 + Math.random() * 1.4, P.z + (Math.random() - 0.5) * 0.9);
         this.vfx.burst('sparkle', p, { count: 1, color: ['#fff1b8', '#ffe27a'], speed: 0.3, up: 1, gravity: 0.2, size: 0.09, life: 1.2 });
       }
       if (k >= 1) {
@@ -882,12 +1020,14 @@ export class WorldDirector {
       }
       this.pet.flash(Math.max(0, (c.t - (T.charge - 0.6)) / 0.6) * 0.95);
       // Converging stardust (none under reduced motion)
+      // (it converges on the companion wherever it is: it may still be floating home)
       if (!c.calm && Math.random() < dt * (c.kind === 'evolve' ? 40 : 20)) {
+        const P = this.pet.root.position;
         const a = Math.random() * Math.PI * 2;
         const r = 1.4 + Math.random() * 0.8;
-        const h = this.pet.height * this.stageScale() * 0.5 + this.pet.root.position.y;
-        const p = new THREE.Vector3(Math.cos(a) * r, h + (Math.random() - 0.5) * 1.2, Math.sin(a) * r);
-        const v = p.clone().sub(new THREE.Vector3(0, h, 0)).multiplyScalar(-1.3);
+        const h = this.pet.height * this.stageScale() * 0.5 + P.y;
+        const p = this.tmp2.set(P.x + Math.cos(a) * r, h + (Math.random() - 0.5) * 1.2, P.z + Math.sin(a) * r);
+        const v = this.tmp3.set(P.x, h, P.z).sub(p).multiplyScalar(1.3);
         this.vfx.emit('sparkle', p, v, { color: ['#ffffff', '#fff1b8', '#c9f0ff'], size: 0.1, life: 0.75 });
       }
       if (c.t >= T.swap) {
@@ -908,16 +1048,17 @@ export class WorldDirector {
         };
         const colors = themes[c.to] ?? ['#ffffff'];
         const scale = this.stageScale();
+        const P = this.pet.root.position;
         if (c.calm) {
           // six still sparkles around the new form (no burst, no shockwave)
           for (let i = 0; i < 6; i += 1) {
             const a = (i / 6) * Math.PI * 2 + 0.3;
             const y = this.pet.height * scale * (0.35 + 0.45 * ((i * 0.37) % 1));
-            const p = new THREE.Vector3(Math.cos(a) * 0.62, y, Math.sin(a) * 0.3 + 0.25);
+            const p = new THREE.Vector3(P.x + Math.cos(a) * 0.62, P.y + y, P.z + Math.sin(a) * 0.3 + 0.25);
             this.vfx.emit('sparkle', p, new THREE.Vector3(), { color: colors, size: 0.12, life: 1.8 });
           }
         } else {
-          const head = new THREE.Vector3(0, this.pet.height * scale * 0.5, 0);
+          const head = new THREE.Vector3(P.x, P.y + this.pet.height * scale * 0.5, P.z);
           this.vfx.burst('sparkle', head, { count: 46, color: colors, speed: 4.2, size: 0.2, life: 1.6, up: 0.3 });
           this.vfx.burst(c.to === 3 ? 'petal' : c.to <= 2 ? 'leaf' : 'sparkle', head, { count: 22, color: colors, speed: 3, size: 0.14, life: 2.4 });
           if (c.kind === 'hatch') {
@@ -1027,7 +1168,7 @@ export class WorldDirector {
         }
       }
       this.lastView = 'studio';
-      this.focus.lerp(new THREE.Vector2(0.5, portrait ? 0.4 : 0.36), 1 - Math.exp(-dt * 3));
+      this.focus.lerp(this.focusV.set(0.5, portrait ? 0.4 : 0.36), 1 - Math.exp(-dt * 3));
       this.camera.updateProjectionMatrix();
       this.applyLensShift();
       return;
@@ -1035,8 +1176,8 @@ export class WorldDirector {
     this.lastView = input.view;
     const portrait = input.aspect < 0.95;
     const fit = portrait ? Math.min(2.0, Math.pow(0.95 / Math.max(0.35, input.aspect), 0.62)) : 1;
-    const target = this.tmp.set(...shot.target);
-    const offset = new THREE.Vector3(...shot.offset).multiplyScalar(fit);
+    const target = this.tmp.set(shot.target[0], shot.target[1], shot.target[2]);
+    const offset = this.offsetV.set(shot.offset[0], shot.offset[1], shot.offset[2]).multiplyScalar(fit);
     if (input.view === 'home' || input.view === 'studio' || input.view === 'focus') {
       // Bigger evolved forms get a touch more room.
       const grow = 1 + Math.max(0, this.pet.stage - 1) * 0.045;
@@ -1069,7 +1210,8 @@ export class WorldDirector {
       fx = portrait ? 0.5 : 0.36;
       fy = portrait ? (hint === 'wide' ? 0.2 : hint === 'close' ? 0.26 : 0.31) : hint === 'wide' ? 0.42 : 0.45;
       if (progress != null) {
-        offset.multiplyScalar(onboardingZoom(progress));
+        // (wide screens stop the push-in further out: the close-up filled the foreground with props — art audit)
+        offset.multiplyScalar(onboardingZoom(progress, portrait ? ONBOARDING_ZOOM : ONBOARDING_ZOOM_WIDE));
         fy = portrait ? 0.26 : 0.44;
       } else if (hint === 'wide') {
         offset.multiplyScalar(portrait ? 2.1 : 1.8);
@@ -1100,7 +1242,8 @@ export class WorldDirector {
     }
     if (this.cine.active) {
       const c = this.cine;
-      const k = input.reduced ? 1 : Math.min(1, c.t / 1.2);
+      // (phones ease in twice as fast: the Today sheet leaves at once, and a slow push showed the island's underside)
+      const k = input.reduced ? 1 : Math.min(1, c.t / (portrait ? 0.6 : 1.2));
       const ease = k * k * (3 - 2 * k);
       const h = this.pet.height * this.stageScale();
       // The camera reframes for the reveal card only once it has slid in (the far framing above the card shows the
@@ -1109,10 +1252,12 @@ export class WorldDirector {
       // frame the hop's highest point, not just the resting form (the leaves stay inside the frame); after the reveal
       // only a little room for an idle hop is kept
       const H = Math.max(0.8, h * (revealLift ? 1.2 : JUMP_ROOM));
-      target.lerp(new THREE.Vector3(0, H * 0.5, 0), ease);
+      // (aimed at the companion itself: it may still be floating home when the charge begins)
+      const P = this.pet.root.position;
+      target.lerp(this.tmp2.set(P.x, P.y + H * 0.5, P.z), ease);
       const orbitA = input.reduced ? 0 : c.t * 0.12;
       // (y 0.85: a low camera filled the frame with the island's underside)
-      const close = new THREE.Vector3(Math.sin(orbitA) * 0.8, 0.85, 2.9 + h * 1.05).multiplyScalar(fit);
+      const close = this.tmp3.set(Math.sin(orbitA) * 0.8, 0.85, 2.9 + h * 1.05).multiplyScalar(fit);
       let cfx = !portrait && revealLift ? 0.36 : 0.5;
       let cfy = portrait ? 0.36 - revealLift * 0.1 : 0.47;
       if (input.view === 'onboarding' && input.band) {
@@ -1122,6 +1267,8 @@ export class WorldDirector {
         cfx = f.x;
         cfy = f.y;
         close.setLength(Math.max(close.length(), fitDistance(H, Math.min(0.5, (b.bottom - b.top) * 0.82), shot.fov)));
+        // wide screens: as far back as the onboarding dolly ends there (the close-up filled the foreground with props)
+        if (!portrait) close.multiplyScalar(ONBOARDING_ZOOM_WIDE[ONBOARDING_ZOOM_WIDE.length - 1]! / ONBOARDING_ZOOM[ONBOARDING_ZOOM.length - 1]!);
       } else if (portrait) {
         // Phones: keep the whole form (crown and hop included) in frame — ~50% of the view height while
         // charging, ~36% above the reveal card once it slides up.
@@ -1142,20 +1289,47 @@ export class WorldDirector {
       offset.y += Math.sin(this.time * 0.21) * 0.05;
     }
     clampPitch(offset, MIN_PITCH);
-    const desiredPos = target.clone().add(offset);
+    const desiredPos = this.tmp2.copy(target).add(offset);
     // reduced motion: framings snap instead of gliding
     const k = input.reduced ? 1 : 1 - Math.exp(-dt * 2.2);
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
-    this.focus.lerp(new THREE.Vector2(fx, fy), k);
-    this.camera.position.copy(this.camPos);
-    this.camera.lookAt(this.camTarget);
+    this.focus.lerp(this.focusV.set(fx, fy), k);
+    // Home (and Focus) frame the companion wherever it strolls: the follow anchor is added on top of the view's
+    // framing, so switching views still glides calmly and the framing never re-centres on small steps.
+    this.updateFollow(dt, input);
+    const fw = this.followW;
+    this.camera.position.copy(this.camPos).addScaledVector(this.follow, fw);
+    this.camera.lookAt(this.tmp2.copy(this.camTarget).addScaledVector(this.follow, fw));
     if (Math.abs(this.camera.fov - shot.fov) > 0.01) {
       this.camera.fov += (shot.fov - this.camera.fov) * k;
     }
     this.camera.updateProjectionMatrix();
     // Off-axis lens shift so the companion lands on the UI's chosen focus point.
     this.applyLensShift();
+  }
+
+  /**
+   * The Home framing's anchor follows the companion (cameraFit.ts followStep): it only pans once the companion is
+   * FOLLOW.deadZone away from it (so small steps never pan), keeps it near the edge of that zone while it walks, and
+   * once it has stood still for a moment settles back onto it, slowly. It blends in on Home and Focus and out elsewhere (and for cinematics,
+   * which aim at the companion directly). Reduced motion: no glide (the companion is always home then anyway).
+   */
+  private updateFollow(dt: number, input: DirectorInput) {
+    const P = this.pet.root.position;
+    const f = this.follow;
+    const want = (input.view === 'home' || input.view === 'focus') && !this.cine.active ? 1 : 0;
+    if (input.reduced) {
+      f.copy(P);
+      this.followW = want;
+      this.followIdle = 0;
+      return;
+    }
+    this.followW += (want - this.followW) * (1 - Math.exp(-dt * 2.2));
+    const fr = this.wander.frame;
+    this.followIdle = fr.moving || fr.state === 'turn' || fr.state === 'glide' ? 0 : this.followIdle + dt;
+    followStep(f, P.x, P.z, this.followIdle, dt, input.aspect < 0.95 ? FOLLOW : FOLLOW_WIDE);
+    f.y += (P.y - f.y) * (1 - Math.exp(-dt * 2));
   }
 
   /** Point-sprite scale for sparkles/VFX: drawing-buffer height / (2·tan(fov/2)). */

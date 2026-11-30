@@ -7,10 +7,12 @@
  * Erase / export / restore already cover every `tc.*` key.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { uid } from '@/utils/id';
 import type { DateKey } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { dayKey, id, isRecord, list, rec, simpleSpec, time } from '@/stores/shape';
 
 export const MEMORY_STORE_KEY = 'tc.memories.v1';
 /** "One tiny line" — long enough for a sentence, short enough to stay a line. */
@@ -63,6 +65,40 @@ const defaults = () => ({
   themes: [] as WeekTheme[],
 });
 
+export type MemoryData = ReturnType<typeof defaults>;
+
+const byDay = <T extends { day?: string; week?: string }>(a: T, b: T) => {
+  const x = a.day ?? a.week ?? '';
+  const y = b.day ?? b.week ?? '';
+  return x < y ? -1 : x > y ? 1 : 0;
+};
+
+/** Any saved Memory Jar → a well-formed one (data audit 2026-11-30: `notes` as a string crashed Memories). */
+export function normalizeMemories(raw: unknown): MemoryData {
+  const s = rec(raw);
+  const notes = list(s.notes, (n, i) => {
+    if (!isRecord(n)) return null;
+    const day = dayKey(n.day);
+    const text = typeof n.text === 'string' ? cleanNote(n.text) : '';
+    return day && text ? { id: id(n.id) ?? `note_saved_${i}`, day, text, at: time(n.at, '') } : null;
+  }).sort(byDay);
+  const themes = list(s.themes, (t) => {
+    if (!isRecord(t)) return null;
+    const week = dayKey(t.week);
+    const label = typeof t.label === 'string' ? cleanNote(t.label).slice(0, 40) : '';
+    return week && label ? { week, label } : null;
+  }).sort(byDay);
+  return {
+    notes,
+    noteOfferedOn: dayKey(s.noteOfferedOn),
+    happyOfferedOn: dayKey(s.happyOfferedOn),
+    weekCardWeek: dayKey(s.weekCardWeek),
+    themes,
+  };
+}
+
+export const MEMORIES_PERSIST = simpleSpec(MEMORY_STORE_KEY, 1, normalizeMemories);
+
 export const useMemories = create<MemoryState>()(
   persist(
     (set, get) => ({
@@ -89,7 +125,13 @@ export const useMemories = create<MemoryState>()(
       },
       reset: () => set(defaults()),
     }),
-    { name: MEMORY_STORE_KEY, version: 1, storage: createJSONStorage(() => localStorage) },
+    {
+      name: MEMORIES_PERSIST.name,
+      version: MEMORIES_PERSIST.version,
+      storage: safeJSONStorage(),
+      migrate: (persisted, version) => MEMORIES_PERSIST.migrate(persisted, version) as MemoryState,
+      merge: (persisted, current) => ({ ...current, ...normalizeMemories(persisted) }),
+    },
   ),
 );
 

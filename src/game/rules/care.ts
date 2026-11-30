@@ -8,6 +8,10 @@
 
 export type CareAction = 'water' | 'sunlight' | 'pat' | 'play' | 'tuck';
 
+/** Every kind of care, in the bond's tie-break order (bond.ts re-exports it). Lives here, not in bond.ts, so the
+ * pet store can check saved care without pulling the bond rules into the first load. */
+export const CARE_ACTIONS: readonly CareAction[] = ['water', 'sunlight', 'play', 'tuck', 'pat'];
+
 export const JOY_MAX = 5;
 export const JOY_FLOOR = 2; // "content" — still smiling
 export const JOY_DECAY_PER_HOUR = 0.25;

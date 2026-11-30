@@ -5,6 +5,12 @@ import { App } from './app/App';
 import { installLoopMetrics } from './game/services/loopMetrics';
 import { installExpeditions } from './game/services/expeditions';
 import { installCrossTabSync } from './stores/crossTab';
+import { installLifecycle } from './game/services/lifecycle';
+import { installChunkReload } from './app/chunkErrors';
+
+// A lazy chunk that fails to load (an old tab after a deploy, a dropped connection) reloads the page once; art
+// that recovers by itself is left alone, and a second failure falls to the error boundaries (app/chunkErrors.ts).
+installChunkReload();
 
 if (import.meta.env.DEV) {
   // Dev-only QA helpers (never shipped in production builds).
@@ -28,6 +34,9 @@ void import('./game/services/bond').then(({ installBond }) => installBond());
 // Little Expeditions: a full Sunbeam packs a trip, a tuck-in starts a dream; stories come home later (nothing in
 // Little Sprouts). Imported statically: the Home cards already import it, so a dynamic import would only warn.
 installExpeditions();
+// App start and back into view: the device's time zone, an unhatched companion after lost progress, a focus timer
+// that ran out while Focus was closed, saves that didn't fit, and today as an active day (game/services/lifecycle.ts).
+installLifecycle();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

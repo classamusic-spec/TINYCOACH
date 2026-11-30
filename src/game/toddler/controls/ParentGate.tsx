@@ -21,31 +21,33 @@ import {
 } from '../engine/gate';
 import { useLittleSprouts } from '../local-storage/toddlerStore';
 import { sound } from '@/sound/soundEngine';
+import { ctaGreen } from '@/design-system/cta';
 
 type Step = 'hold' | 'pin' | 'challenge' | 'forgot' | 'locked';
 
 function Keypad({ onDigit, onDelete, label }: { onDigit: (d: string) => void; onDelete: () => void; label: string }) {
   return (
-    <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2.5" role="group" aria-label={label}>
+    // compact keys on short (landscape) screens; still well over 44 px
+    <div className="mx-auto grid max-w-[16rem] grid-cols-3 gap-2.5 [@media(max-height:500px)]:gap-2" role="group" aria-label={label}>
       {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
         <button
           key={d}
           type="button"
           onClick={() => onDigit(d)}
-          className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95"
+          className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95 [@media(max-height:500px)]:min-h-12"
         >
           {d}
         </button>
       ))}
       <span />
-      <button type="button" onClick={() => onDigit('0')} className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95">
+      <button type="button" onClick={() => onDigit('0')} className="min-h-14 rounded-2xl bg-surface-2 text-xl font-bold ring-1 ring-line active:scale-95 [@media(max-height:500px)]:min-h-12">
         0
       </button>
       <button
         type="button"
         aria-label="Delete last digit"
         onClick={onDelete}
-        className="grid min-h-14 place-items-center rounded-2xl text-ink-soft active:scale-95"
+        className="grid min-h-14 place-items-center rounded-2xl text-ink-soft active:scale-95 [@media(max-height:500px)]:min-h-12"
       >
         <Delete size={22} />
       </button>
@@ -237,7 +239,7 @@ export function ParentGate({
       {step === 'hold' && (
         <div className="mt-6 flex flex-col items-center gap-3">
           <HoldButton onComplete={afterHold} label="Press and hold for two seconds" size={132}>
-            <span className="grid size-24 place-items-center rounded-full bg-[linear-gradient(180deg,#6fc06a,#3f9a55)] text-white shadow-[0_6px_0_#2b6e3d]">
+            <span className={clsx('grid size-24 place-items-center rounded-full shadow-[0_6px_0_var(--btn-lip)]', ctaGreen)}>
               <Lock size={34} />
             </span>
           </HoldButton>
@@ -320,9 +322,10 @@ export function ParentGate({
   );
 
   if (variant === 'page') return body;
+  // The overlay scrolls when the card is taller than the screen (a landscape phone): every key stays reachable.
   return (
-    <div className="fixed inset-0 z-[90] grid place-items-center bg-[rgba(20,32,26,0.55)] p-5 backdrop-blur-sm">
-      {body}
+    <div className="fixed inset-0 z-[90] overflow-y-auto overscroll-contain bg-[rgba(20,32,26,0.55)] backdrop-blur-sm">
+      <div className="flex min-h-full items-center justify-center p-5 [@media(max-height:500px)]:p-3">{body}</div>
     </div>
   );
 }

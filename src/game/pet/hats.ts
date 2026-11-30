@@ -170,17 +170,32 @@ function buildHatInner(id: string, stage: number): THREE.Group | null {
       break;
     }
     case 'hat-crown': {
-      const base = inked(new THREE.CylinderGeometry(0.2, 0.22, 0.12, 6, 1, true), '#ffe27a', '#f0b52a', '#8a5a12');
-      g.add(base);
+      // One gold band with its six points (one mesh, one outline) and the six gems as one vertex-coloured mesh
+      // with one outline: 4 draws instead of 26 (art audit 2026-11-30: the crown cost +22 calls on a phone).
+      const gold: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.2, 0.22, 0.12, 6, 1, true)];
+      const gems: THREE.BufferGeometry[] = [];
+      const c = new THREE.Color();
       for (let i = 0; i < 6; i += 1) {
         const a = (i / 6) * Math.PI * 2;
-        const spike = inked(new THREE.ConeGeometry(0.05, 0.12, 4), '#ffe27a', '#f0b52a', '#8a5a12');
-        spike.position.set(Math.sin(a) * 0.19, 0.11, Math.cos(a) * 0.19);
-        g.add(spike);
-        const gem = inked(new THREE.OctahedronGeometry(0.03), i % 2 ? '#7fd6f2' : '#f48aa0', i % 2 ? '#3a9fe0' : '#d0566e', '#5a3a2a', { thickness: 0.006 });
-        gem.position.set(Math.sin(a) * 0.215, 0.01, Math.cos(a) * 0.215);
-        g.add(gem);
+        gold.push(new THREE.ConeGeometry(0.05, 0.12, 4).translate(Math.sin(a) * 0.19, 0.11, Math.cos(a) * 0.19));
+        // each gem keeps its own two-tone gradient (top → bottom) in its vertex colours
+        const gem = new THREE.OctahedronGeometry(0.03);
+        const top = new THREE.Color(i % 2 ? '#7fd6f2' : '#f48aa0');
+        const bottom = new THREE.Color(i % 2 ? '#3a9fe0' : '#d0566e');
+        const pos = gem.getAttribute('position');
+        const col = new Float32Array(pos.count * 3);
+        for (let k = 0; k < pos.count; k += 1) {
+          c.copy(bottom).lerp(top, (pos.getY(k) + 0.03) / 0.06);
+          col.set([c.r, c.g, c.b], k * 3);
+        }
+        gem.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        gems.push(gem.translate(Math.sin(a) * 0.215, 0.01, Math.cos(a) * 0.215));
       }
+      const band = mergeGeometries(gold.map((x) => x.toNonIndexed()))!;
+      const jewels = mergeGeometries(gems.map((x) => (x.index ? x.toNonIndexed() : x)))!;
+      for (const x of [...gold, ...gems]) x.dispose();
+      g.add(inked(band, '#ffe27a', '#f0b52a', '#8a5a12'));
+      g.add(inked(jewels, '#ffffff', '#ffffff', '#5a3a2a', { thickness: 0.006, vertexColors: true }));
       break;
     }
     case 'hat-party': {

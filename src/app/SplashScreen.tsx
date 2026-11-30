@@ -11,6 +11,8 @@
  * - The lift is a 450 ms exit: the logo shrinks toward the companion while the sky fades and grows slightly.
  *   From the first frame of the exit it no longer takes taps, and while it's up the app behind is inert.
  * - Reduced motion: no clouds or drift, a quick fade.
+ * - A world that can't run (no WebGL, its chunk failed: worldStatus.ts) counts as done; the static sky
+ *   (WorldSky) is what the splash lifts onto, as it is on a slow network while the world is still loading.
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -20,6 +22,7 @@ import { useLayer } from '@/design-system/layers';
 import { useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
 import { dayPartForHour, localHour } from '@/utils/time';
+import { useWorldStatus } from './worldStatus';
 
 const FIRST_RUN_MIN_MS = 1400;
 const RETURNING_MIN_MS = 350;
@@ -97,6 +100,25 @@ function seenThisSession(): boolean {
   } catch {
     return false;
   }
+}
+
+function markSplashSeen(): void {
+  try {
+    sessionStorage.setItem('tc.splash.seen', '1');
+  } catch {
+    /* private mode */
+  }
+}
+
+/**
+ * If the splash itself ever fails to render (its boundary in App.tsx calls this), nothing may stay half-up: the
+ * boot sky goes, screens stop waiting for the lift (stageStore.splashUp), and it isn't tried again this session.
+ * #root comes back to life on its own (the splash's layer unregisters as it unmounts).
+ */
+export function splashFailed(): void {
+  document.getElementById('tc-boot')?.remove();
+  useStage.getState().setSplashUp(false);
+  markSplashSeen();
 }
 
 function returningPerson(): boolean {
@@ -229,6 +251,7 @@ function SplashBody({ sky, reduce, waiting }: { sky: SplashSky; reduce: boolean;
 export function SplashScreen() {
   const reduce = !!useReducedMotion();
   const ready = useStage((s) => s.ready);
+  const worldFailed = useWorldStatus((s) => s.failed);
   const view = useStage((s) => s.view);
   const timeZone = useSettings((s) => s.timeZone);
   const [show, setShow] = useState(() => !seenThisSession());
@@ -274,16 +297,13 @@ export function SplashScreen() {
   useEffect(() => {
     if (!show) return;
     const min = returning ? (reduce ? 200 : RETURNING_MIN_MS) : reduce ? 700 : FIRST_RUN_MIN_MS;
-    const worldDone = view === 'hidden' ? true : ready;
+    // A world that can't run (no WebGL, its code failed) won't draw: the static sky stands in, so don't wait for it.
+    const worldDone = view === 'hidden' ? true : ready || worldFailed;
     const lift = (elapsed >= min && mounted && worldDone) || (elapsed >= SOFT_MAX_MS && mounted) || elapsed >= HARD_MAX_MS;
     if (!lift) return;
     setShow(false);
-    try {
-      sessionStorage.setItem('tc.splash.seen', '1');
-    } catch {
-      /* private mode */
-    }
-  }, [show, elapsed, mounted, ready, view, returning, reduce]);
+    markSplashSeen();
+  }, [show, elapsed, mounted, ready, worldFailed, view, returning, reduce]);
 
   if (typeof document === 'undefined') return null;
   // Portaled outside #root: #root is inert while it shows (layers.ts).

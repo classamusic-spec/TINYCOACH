@@ -7,6 +7,7 @@
  * Never shown in the first-run tour, during cinematics, or in Little Sprouts (Home only).
  */
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { Gift, Leaf, Sprout } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
@@ -14,6 +15,7 @@ import { UiArt } from '@/design-system/stickers/ui';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
 import { grant, todayKey } from '@/game/services/progression';
+import { usePresence } from '@/game/services/presence';
 import { WELCOME_GIFT_DEW } from '@/game/rules/economy';
 import { addDays, diffDays } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
@@ -39,19 +41,25 @@ export function WelcomeBack() {
   const say = usePetLine();
   const [moment, setMoment] = useState<Moment | null>(null);
 
-  // Once per Home visit: work out how long it's been, then remember today.
+  // Once per Home visit: work out how long it's been, then remember today. A gift or a fresh-start choice that's
+  // still waiting keeps "last active" where it was until it's answered (giveGift), so leaving Home first (Back,
+  // closing the app) brings it back next time instead of losing it.
+  // Day-to-day use keeps "last active" current elsewhere (game/services/presence.ts: steps, check-ins, focus, the
+  // app coming back into view, a new day while it's open), but never across a gap of 2+ days: that's a real return,
+  // read here. `wake` asks again when the app comes back into view or a new day begins with Home still mounted
+  // (an installed app resumed from the background never remounts Home).
+  const wake = usePresence((s) => s.wake);
   useEffect(() => {
     if (!onboarded || !tutorialDone) return;
     const today = todayKey();
     const p = useProfile.getState();
     const last = p.lastActiveDay;
-    if (last !== today) p.set({ lastActiveDay: today });
-    if (!last || last >= today) return;
-    const gap = diffDays(today, last);
+    const gap = last && last < today ? diffDays(today, last) : 0;
+    const gift = gap >= 2 && (!p.welcomedOn || diffDays(today, p.welcomedOn) >= 7);
+    if (last !== today && !gift && gap < 7) p.set({ lastActiveDay: today });
     if (gap < 2) return;
-    const gift = !p.welcomedOn || diffDays(today, p.welcomedOn) >= 7;
-    setMoment({ gap, gift, day: today });
-  }, [onboarded, tutorialDone]);
+    setMoment((m) => (m && m.day === today ? m : { gap, gift, day: today }));
+  }, [onboarded, tutorialDone, wake]);
 
   // The companion notices you (after any cinematic has finished).
   const ready = !!moment && !cinematic;
@@ -65,6 +73,7 @@ export function WelcomeBack() {
   }, [ready, moment, trigger, say]);
 
   const giveGift = (m: Moment) => {
+    useProfile.getState().set({ lastActiveDay: m.day }); // answered: today counts as a visit now
     if (!m.gift) return;
     useProfile.getState().set({ welcomedOn: m.day });
     grant(`welcome:${m.day}`, { xp: 0, dew: WELCOME_GIFT_DEW, reason: 'bonus', dateKey: m.day, sunbeam: false });
@@ -75,30 +84,33 @@ export function WelcomeBack() {
 
   if (!ready || !moment) return null;
 
-  // Short break: a small gift card above the sheet (or nothing but the wave if a gift was given this week).
+  // Short break: a small gift card at the top of today's steps (or nothing but the wave if a gift was given this
+  // week). It sits in the Today sheet's flow (TodayPanel / SimplifiedToday leave a slot for it), so it never covers
+  // the next step on phones or hides under the nav dock on wide screens.
   if (moment.gap < 7) {
     if (!moment.gift) return null;
-    return (
-      <div className="pointer-events-auto absolute inset-x-3 bottom-[calc(var(--nav-h)+var(--safe-bottom)+12px)] z-30 mx-auto max-w-sm lg:right-[486px] lg:left-auto lg:bottom-8">
-        <div className="card-soft flex items-center gap-3 p-3 shadow-[0_18px_40px_-20px_rgba(20,40,30,0.6)]" role="status">
-          <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
-            <Gift size={22} />
-          </span>
-          <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
-            Welcome back{displayName ? `, ${displayName}` : ''}! {petName} saved you a little something.
-          </p>
-          <Button
-            size="sm"
-            onClick={() => {
-              giveGift(moment);
-              setMoment(null);
-            }}
-          >
-            Open
-          </Button>
-        </div>
+    const card = (
+      <div className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3" role="status">
+        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
+          <Gift size={21} />
+        </span>
+        <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
+          Welcome back{displayName ? `, ${displayName}` : ''}! {petName} saved you a little something.
+        </p>
+        <Button
+          size="sm"
+          onClick={() => {
+            giveGift(moment);
+            setMoment(null);
+          }}
+        >
+          Open
+        </Button>
       </div>
     );
+    // (read at render: the slot is already on the page by the time this moment exists — it starts in an effect)
+    const slot = typeof document === 'undefined' ? null : document.getElementById('tc-today-notice');
+    return slot ? createPortal(card, slot) : card;
   }
 
   // Longer break: a fresh start, with no mention of how long it's been.

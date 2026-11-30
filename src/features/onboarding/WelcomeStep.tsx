@@ -2,6 +2,9 @@
  * The welcome card: agree to the Terms, then begin (or peek at the demo garden). Consent stays here (moving it
  * needs owner/legal sign-off). The documents open in a sheet so the tick survives reading them, and tapping
  * Begin before ticking gives a gentle nudge instead of a dead grey button.
+ *
+ * The demo replaces everything on the device, so it's only offered (`onDemo`) when there's no garden to lose:
+ * not during a replay, and not to someone whose companion or habits already live here.
  */
 import { useId, useState } from 'react';
 import { useAnimate } from 'motion/react';
@@ -22,7 +25,8 @@ export function WelcomeStep({
   accepted: boolean;
   onAccept: (v: boolean) => void;
   onBegin: () => void;
-  onDemo: () => void;
+  /** Omitted when a garden already lives here (the demo would replace it). */
+  onDemo?: () => void;
 }) {
   const calm = useCalmMotion();
   const [doc, setDoc] = useState<string | null>(null);
@@ -94,20 +98,22 @@ export function WelcomeStep({
       >
         Begin
       </Button>
-      <p className="mt-2 flex items-center justify-center gap-1 text-sm text-ink-soft">
-        Just looking?
-        <button
-          type="button"
-          onClick={() => {
-            if (!accepted) return nudge();
-            sound.play('ui_tap_soft');
-            onDemo();
-          }}
-          className="min-h-11 rounded-full px-1.5 font-bold text-primary-strong underline-offset-4 hover:underline"
-        >
-          Explore the demo
-        </button>
-      </p>
+      {onDemo && (
+        <p className="mt-2 flex items-center justify-center gap-1 text-sm text-ink-soft">
+          Just looking?
+          <button
+            type="button"
+            onClick={() => {
+              if (!accepted) return nudge();
+              sound.play('ui_tap_soft');
+              onDemo();
+            }}
+            className="min-h-11 rounded-full px-1.5 font-bold text-primary-strong underline-offset-4 hover:underline"
+          >
+            Explore the demo
+          </button>
+        </p>
+      )}
       <LegalSheet doc={doc} onDoc={setDoc} onClose={() => setDoc(null)} />
     </>
   );

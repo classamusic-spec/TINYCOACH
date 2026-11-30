@@ -14,6 +14,7 @@ import { useStage, type StageView } from './stageStore';
 import { useSettings, prefersReducedMotion, type GraphicsQuality } from '@/stores/settingsStore';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
+import { useProfile } from '@/stores/profileStore';
 import { companionAsleep } from '@/game/rules/care';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
@@ -121,6 +122,7 @@ const testState: {
   view?: StageView;
   week?: boolean[];
   visitors?: VisitorId[];
+  wander?: 'on' | 'off';
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -207,6 +209,24 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get vfx() {
         return { activeParticles: director.vfx.activeCount };
       },
+      /** The companion's stroll: want, state, spot, position, heading, the clip playing, this place's spots. */
+      get wander() {
+        return director.wanderInfo();
+      },
+      /** The companion's silhouette on screen (0..1, y down) and the free band the UI leaves (QA: band fit). */
+      petBox: () => ({ ...director.petBox(), band: useStage.getState().band }),
+      /**
+       * QA: a point on the companion's forehead (between the eyes and the top of the head, on the skin) projected to
+       * the screen (0..1, y down) — where its body colour is sampled.
+       */
+      petForehead: () => {
+        const pet = director.pet;
+        const y = (pet.faceY + pet.headTop.y) / 2;
+        const v = pet.root.localToWorld(new THREE.Vector3(0, y, pet.body.radiusAt(y) * 0.98)).project(camera);
+        return { x: (v.x + 1) / 2, y: (1 - v.y) / 2 };
+      },
+      /** Where a visitor is right now (world x/z) — QA for the visitors' little outings. */
+      visitorAt: (id: VisitorId) => director.visitors.where(id),
       /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
       get world() {
         const i = lastInput.current;
@@ -230,11 +250,18 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
     };
     w.__THREE_GAME_TEST_HOOKS__ = {
-      seed: () => undefined,
+      /** Reseed the companion's strolls (deterministic QA). */
+      seed: (n: number) => {
+        director.wander.seed(Number(n) || 1);
+        return true;
+      },
       /**
        * e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0"
        * World features: "season=winter|none|auto" (also drives the shop's winter shelf), "bed=1010100|3|auto",
        * "visitors=frog+owl+bunny|none|auto" (`+` between ids).
+       * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
+       * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
+       * "wanderSeed=42".
        */
       setState: (spec: string) => {
         for (const part of spec.split(/[;,]/)) {
@@ -250,6 +277,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'evolve') useStage.getState().startCinematic('evolve', Number(v) - 1, Number(v));
           if (k === 'season') setSeasonOverride(v === 'winter' || v === 'none' ? v : null);
           if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
+          if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
+          if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
+          if (k === 'walkTo' && v) director.wander.walkTo(v);
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -322,6 +352,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       week: testState.week ?? weekFor(progress.showedUpDays, today.current),
       visitors: testState.visitors ?? visitorsFor(today.current),
       season: useSeasonOverride.getState().season ?? calendarSeason.current,
+      // strolls wait for the first-run tour (it spotlights the companion where it stands)
+      roam: useProfile.getState().tutorialDone,
+      wander: testState.wander ?? null,
+      preview: override.stage !== undefined,
     };
     lastInput.current = input;
     // First visits for the Visitor book: once a visitor has actually been on the island (home / garden).
@@ -338,7 +372,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
 
     screenTick.current -= dt;
     if (screenTick.current <= 0) {
-      screenTick.current = 0.1;
+      // (thought bubbles keep up with it while it strolls)
+      screenTick.current = director.wander.frame.atHome ? 0.1 : 1 / 30;
       const p = director.petScreen();
       const prev = stage.petScreen;
       const next = { x: (p.x + 1) / 2, y: (1 - p.y) / 2, visible: p.z < 1 };

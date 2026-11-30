@@ -11,7 +11,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
-import { Button, modalLayerOpen, useLayer } from '@/design-system';
+import { Button, focusQuietly, modalLayerOpen, useLayer } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
 import { useStage } from '@/game/scene/stageStore';
@@ -142,7 +142,7 @@ export function CoachMarks() {
   // Focus "Next" once the tip has found its place (a hidden tip can't take focus).
   const placed = tipTop !== null;
   useEffect(() => {
-    if (open && placed) nextRef.current?.focus({ preventScroll: true });
+    if (open && placed) focusQuietly(nextRef.current, { preventScroll: true });
   }, [open, mark, placed]);
 
   // Track the target every frame (sheet springs, scrolling, resizes).

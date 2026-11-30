@@ -325,23 +325,57 @@ export function buildFlowers(max = 220): FlowerField {
   };
 }
 
-/** Lumpy vertex-coloured canopy (light on top, dark below), shared by trees, bushes and the realms. */
-export function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7): THREE.BufferGeometry {
+/** Icosphere detail by lump size (world units, before the tree's scale): big tree lumps 6, bush lumps 5 or 4. */
+const canopyDetail = (r: number) => (r >= 0.34 ? 6 : r >= 0.26 ? 5 : 4);
+/** The canopy's organic wobble: a ±4.5% radial lump at a low frequency (2.2 per unit). */
+const CANOPY_WOBBLE = 0.09;
+const CANOPY_WOBBLE_FREQ = 2.2;
+
+/**
+ * The lumps of a canopy: overlapping spheres, as fine icospheres (detail 6; 5 or 4 for small bush lumps) so their
+ * silhouettes stay round in close shots (art audit 2026-11-30: detail 3 under a ±6% wobble at 3 per unit showed
+ * straight runs and corners at 1× desktop). Every triangle buried inside a neighbouring lump is dropped — half to
+ * two thirds of them — so the finer mesh costs about what the old one did (meadow trees +2–10%, bushes ±7%).
+ */
+function canopyLumps(seed: number, radius: number, lumps: number): THREE.BufferGeometry {
   const rand = seededRandom(seed);
-  const parts: THREE.BufferGeometry[] = [];
+  const spheres: { c: THREE.Vector3; r: number }[] = [];
   for (let i = 0; i < lumps; i += 1) {
+    // (same random sequence as before: the lumps keep their sizes and places)
     const r = radius * (0.45 + rand() * 0.35);
-    const g = new THREE.IcosahedronGeometry(r, 3);
     const a = rand() * Math.PI * 2;
     const d = i === 0 ? 0 : radius * (0.35 + rand() * 0.4);
-    g.translate(Math.cos(a) * d, (i === 0 ? 0.15 : rand() * 0.5 - 0.15) * radius, Math.sin(a) * d * 0.85);
-    parts.push(g);
+    const y = (i === 0 ? 0.15 : rand() * 0.5 - 0.15) * radius;
+    spheres.push({ c: new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d * 0.85), r });
   }
-  for (const p of parts) {
-    p.deleteAttribute('normal');
-    p.deleteAttribute('uv');
-  }
-  const merged = mergeVertices(mergeGeometries(parts)!, 1e-4);
+  const out: number[] = [];
+  const v = new THREE.Vector3();
+  const inside = (j: number, x: number, y: number, z: number) => {
+    const s = spheres[j]!;
+    return v.set(x, y, z).distanceToSquared(s.c) < (s.r * 0.995) ** 2;
+  };
+  spheres.forEach((s, i) => {
+    const ico = new THREE.IcosahedronGeometry(s.r, canopyDetail(s.r));
+    ico.translate(s.c.x, s.c.y, s.c.z);
+    const p = ico.getAttribute('position').array;
+    for (let t = 0; t < p.length; t += 9) {
+      let buried = false;
+      for (let j = 0; j < spheres.length && !buried; j += 1) {
+        // a triangle whose corners are all inside one other (convex) lump is hidden by it
+        buried = j !== i && inside(j, p[t]!, p[t + 1]!, p[t + 2]!) && inside(j, p[t + 3]!, p[t + 4]!, p[t + 5]!) && inside(j, p[t + 6]!, p[t + 7]!, p[t + 8]!);
+      }
+      if (!buried) for (let k = 0; k < 9; k += 1) out.push(p[t + k]!);
+    }
+    ico.dispose();
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  return g;
+}
+
+/** Lumpy vertex-coloured canopy (light on top, dark below), shared by trees, bushes and the realms. */
+export function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7): THREE.BufferGeometry {
+  const merged = mergeVertices(canopyLumps(seed, radius, lumps), 1e-4);
   const pos = merged.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
   const cl = new THREE.Color(light);
@@ -357,7 +391,7 @@ export function canopy(seed: number, radius: number, light: string, dark: string
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const k = 1 + (noise3(x * 3, y * 3, z * 3, seed) - 0.5) * 0.12;
+    const k = 1 + (noise3(x * CANOPY_WOBBLE_FREQ, y * CANOPY_WOBBLE_FREQ, z * CANOPY_WOBBLE_FREQ, seed) - 0.5) * CANOPY_WOBBLE;
     pos.setXYZ(i, x * k, y * k, z * k);
     tmp.copy(cd).lerp(cl, THREE.MathUtils.smoothstep(y, minY, maxY));
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
@@ -367,14 +401,47 @@ export function canopy(seed: number, radius: number, light: string, dark: string
   return merged;
 }
 
-function trunkGeometry(height: number, r0: number, r1: number, lean: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(r1, r0, height, 10, 8);
-  g.translate(0, height / 2, 0);
-  const pos = g.getAttribute('position');
-  for (let i = 0; i < pos.count; i += 1) {
-    const y = pos.getY(i) / height;
-    pos.setX(i, pos.getX(i) + Math.sin(y * 2.4) * lean * y);
+/** Trunk rows (fraction of the height), dense at the foot where the roots flare. */
+const TRUNK_ROWS = [0, 0.025, 0.06, 0.1, 0.15, 0.21, 0.29, 0.39, 0.51, 0.64, 0.8, 1];
+const TRUNK_AROUND = 20;
+
+/**
+ * A tree trunk: a gently tapered shaft (r0 at the foot → r1 at the top, a soft concave curve, a slightly irregular
+ * section) leaning by `lean`, with `roots` buttress roots flaring out to `rootR` at the foot and tucking just under
+ * the lawn. One wrapped ring of vertices (no seam), smooth-shaded; open at both ends (the foot is underground, the
+ * top inside the crown). The companion's walk map measures each tree from its meshes (walkMeasure.ts), so the
+ * roots stay inside the old cylinder's reach at body height.
+ */
+export function trunkGeometry(height: number, r0: number, r1: number, lean: number, rootR = r0 * 1.3, roots = 5, seed = 1): THREE.BufferGeometry {
+  const rand = seededRandom(seed);
+  const phase = rand() * Math.PI * 2;
+  const wob = rand() * Math.PI * 2;
+  const pos: number[] = [];
+  for (const t of TRUNK_ROWS) {
+    const y = t * height - (t === 0 ? 0.045 : 0);
+    const shaft = r1 + (r0 - r1) * Math.pow(1 - t, 1.3);
+    // the flare climbs the first ~22% of the trunk
+    const flare = Math.pow(1 - THREE.MathUtils.smoothstep(t, 0, 0.22), 2);
+    const leanX = Math.sin(t * 2.4) * lean * t;
+    for (let j = 0; j < TRUNK_AROUND; j += 1) {
+      const a = (j / TRUNK_AROUND) * Math.PI * 2;
+      const lobe = Math.pow(0.5 + 0.5 * Math.cos(roots * (a - phase)), 3);
+      const section = 1 + 0.035 * Math.sin(3 * a + wob) * (1 - flare);
+      const r = shaft * section * (1 + 0.1 * flare) + Math.max(0, rootR - shaft * 1.1) * lobe * flare;
+      pos.push(Math.cos(a) * r + leanX, y, Math.sin(a) * r);
+    }
   }
+  const idx: number[] = [];
+  for (let i = 0; i < TRUNK_ROWS.length - 1; i += 1) {
+    for (let j = 0; j < TRUNK_AROUND; j += 1) {
+      const a = i * TRUNK_AROUND + j;
+      const b = i * TRUNK_AROUND + ((j + 1) % TRUNK_AROUND);
+      idx.push(a, b + TRUNK_AROUND, b, a, a + TRUNK_AROUND, b + TRUNK_AROUND);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
   g.computeVertexNormals();
   return g;
 }
@@ -445,7 +512,8 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
   const g = new THREE.Group();
   const bark = new THREE.MeshStandardMaterial({ color: '#7d5333', roughness: 1 });
   if (kind === 'pine') {
-    const trunk = new THREE.Mesh(trunkGeometry(0.5, 0.1, 0.07, 0), bark);
+    // (mostly under the skirts: a short flared foot)
+    const trunk = new THREE.Mesh(trunkGeometry(0.5, 0.09, 0.066, 0, 0.125, 4, Math.floor(seed * 7)), bark);
     trunk.castShadow = true;
     g.add(trunk);
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
@@ -460,7 +528,11 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
       g.add(c);
     }
   } else {
-    const trunk = new THREE.Mesh(trunkGeometry(1.25, 0.15, 0.09, kind === 'blossom' ? -0.18 : 0.15), bark);
+    // A tapered, rooted trunk; the roots reach no further than the old cylinder's lean does at body height.
+    const trunk = new THREE.Mesh(
+      kind === 'blossom' ? trunkGeometry(1.25, 0.14, 0.088, -0.18, 0.195, 4, seed) : trunkGeometry(1.25, 0.14, 0.088, 0.15, 0.182, 5, seed),
+      bark,
+    );
     trunk.castShadow = true;
     g.add(trunk);
     // (the blossom's shaded side used to go muddy: a lighter rose underneath and a soft glow of its own)

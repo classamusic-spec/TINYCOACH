@@ -22,8 +22,12 @@ import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
 import { WeekCard } from './WeekCard';
 import { useToday } from './useToday';
-import { useIsDesktop } from '@/accessibility/useMediaQuery';
+import { useIsDesktop, useMediaQuery } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
+import { useToastSlot } from '@/design-system';
+
+/** Width of the Today panel on wide screens (the world area is everything left of it). */
+const WORLD_PANEL_W = 470;
 
 export function HomeScreen() {
   useStageView('home');
@@ -54,20 +58,35 @@ export function HomeScreen() {
   const hide = !!cinematic && cinematic.kind === 'evolve';
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
-  // Rest the sheet so the next tiny step is always visible above the nav, even on short phones.
-  const restTop = Math.round(experience === 'simplified' ? Math.max(vh * 0.42, vh - 430) : Math.max(vh * 0.44, vh - 372));
-  // Larger text makes the care dock taller; if it would run under the sheet, fold it into a 2×2 grid.
   const textScale = useSettings((s) => s.textScale);
+  // Landscape phones have no height for a column of care buttons: they sit in one row under the HUD instead.
+  const landscape = useMediaQuery('(orientation: landscape) and (max-height: 520px)') && !desktop;
+  // Rest the sheet so the next tiny step is visible above the nav, even on short phones (the sheet's content grows
+  // with larger text, so does the room it gets)…
+  const baseTop = Math.round(
+    experience === 'simplified' ? Math.max(vh * 0.42, vh - 430 * textScale) : Math.max(vh * 0.44, vh - 372 * textScale),
+  );
+  // …but never over a care button: with larger text or in landscape the dock used to end up under the sheet.
+  const [dockBottom, setDockBottom] = useState(0);
+  const restTop = desktop ? baseTop : Math.max(baseTop, dockBottom ? dockBottom + 8 : 0);
+  // Larger text makes the care dock taller; if it would run under the sheet, fold it into a 2×2 grid.
   const [dockCompact, setDockCompact] = useState(false);
   useEffect(() => setDockCompact(false), [vh, textScale, experience]);
   useEffect(() => {
-    if (desktop || dockCompact) return;
+    if (desktop || dockCompact || landscape) return;
     const t = window.setTimeout(() => {
       const bottom = document.getElementById('tc-care-dock')?.getBoundingClientRect().bottom ?? 0;
-      if (bottom > restTop - 6) setDockCompact(true);
+      if (bottom > baseTop - 6) setDockCompact(true);
     }, 150);
     return () => window.clearTimeout(t);
-  }, [desktop, dockCompact, restTop, vh, textScale]);
+  }, [desktop, dockCompact, landscape, baseTop, vh, textScale]);
+  useEffect(() => {
+    if (desktop) return;
+    const t = window.setTimeout(() => {
+      setDockBottom(Math.round(document.getElementById('tc-care-dock')?.getBoundingClientRect().bottom ?? 0));
+    }, 220);
+    return () => window.clearTimeout(t);
+  }, [desktop, dockCompact, landscape, hudBottom, vh, textScale, experience]);
   useEffect(() => {
     const measure = () => {
       const hudBottom = hudRef.current?.getBoundingClientRect().bottom ?? 120;
@@ -88,6 +107,36 @@ export function HomeScreen() {
       setBand(null);
     };
   }, [desktop, vh, restTop, setBand]);
+  // Toasts (a step's "+XP · Undo") stay off the HUD, the care dock, the companion's face and the next-step card:
+  // phones stack them just under the HUD, left of the dock (full width while the sheet is up and the dock hidden);
+  // wide screens keep them in the world area above the nav, clear of the Today panel (D-067). A landscape phone's
+  // world strip is all companion, so there they keep the usual place above the nav.
+  const setToastSlot = useToastSlot((s) => s.setSlot);
+  useEffect(() => {
+    const publish = () => {
+      const vw = window.innerWidth;
+      if (landscape) {
+        setToastSlot(null);
+        return;
+      }
+      if (desktop) {
+        const navTop = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect().top ?? vh - 94;
+        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navTop + 12), left: 16, right: WORLD_PANEL_W + 16, single: true });
+        return;
+      }
+      const dockLeft = expanded ? vw : (document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? vw - 76);
+      setToastSlot({ edge: 'top', offset: hudBottom + 8, left: 16, right: Math.max(16, Math.round(vw - dockLeft + 8)), single: true });
+    };
+    publish();
+    // again once the dock has settled (it may fold into a 2×2 grid, and larger text widens it)
+    const t = window.setTimeout(publish, 400);
+    window.addEventListener('resize', publish);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('resize', publish);
+    };
+  }, [desktop, landscape, expanded, hudBottom, vh, dockCompact, textScale, setToastSlot]);
+  useEffect(() => () => setToastSlot(null), [setToastSlot]);
 
   return (
     <main className="pointer-events-none fixed inset-0 z-10" aria-label="Home">
@@ -114,7 +163,7 @@ export function HomeScreen() {
         style={desktop ? undefined : { top: Math.max(hudBottom + 8, 104) }}
         animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
       >
-        <CareDock compact={dockCompact} />
+        <CareDock compact={dockCompact} orientation={landscape ? 'horizontal' : 'vertical'} />
       </motion.div>
 
       <ThoughtBubble hour={hour} asleep={asleep} hidden={expanded} />

@@ -121,7 +121,7 @@ export function HabitDetailSheet({ habitId, today, onClose }: { habitId: string 
             <div className="flex items-start gap-3 rounded-2xl bg-[#f1eefc] p-4 dark:bg-[#2b2944]">
               <Feather size={18} className="mt-0.5 text-[#5b4bb0] dark:text-lavender" />
               <p className="text-ink">
-                <span className="font-bold">Low-energy version:</span> {habit.lowEnergy}
+                <span className="font-bold">Tiny version:</span> {habit.lowEnergy}
               </p>
             </div>
           )}

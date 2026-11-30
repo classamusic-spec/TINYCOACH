@@ -10,7 +10,8 @@ import { sunbeamTripStatus } from '@/game/services/expeditions';
 import { useExpeditions } from '@/stores/expeditionStore';
 import type { DateKey } from '@/utils/time';
 
-export function CheckCircle({ done, size = 48, color = '#5fb04a' }: { done: boolean; size?: number; color?: string }) {
+/** The done fill is the middle of ctaGreen (cta.ts): the white tick reads at ≈5.4:1 (was #5fb04a, ≈2.7:1). */
+export function CheckCircle({ done, size = 48, color = '#337745' }: { done: boolean; size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden>
       <circle
@@ -20,7 +21,8 @@ export function CheckCircle({ done, size = 48, color = '#5fb04a' }: { done: bool
         fill={done ? color : 'transparent'}
         stroke={done ? color : 'currentColor'}
         strokeWidth="3"
-        opacity={done ? 1 : 0.3}
+        // unchecked ring ≥ 3:1 against its tile in light, dark and high contrast (WCAG 1.4.11; 0.3 was 1.8:1)
+        opacity={done ? 1 : 0.55}
       />
       {done && <ellipse cx="16.5" cy="13.5" rx="6" ry="3.2" transform="rotate(-32 16.5 13.5)" fill="#fff" opacity="0.38" />}
       <motion.path
@@ -83,7 +85,7 @@ export function SunbeamTrail({
         <p className="flex items-center gap-1.5 font-display text-[0.98rem] font-semibold text-[#7a5410] dark:text-[#ffe08a]">
           <SunbeamIcon size={20} /> Sunbeam
         </p>
-        <p className="text-[0.78rem] font-extrabold text-[#94701f] dark:text-[#e9cf86]">
+        <p className="text-[0.78rem] font-extrabold text-[#7a5a12] dark:text-[#e9cf86]">
           {full
             ? claimed
               ? tripPacked
@@ -180,7 +182,7 @@ export function BigCheck({
       whileTap={reduce ? undefined : { scale: 0.84 }}
       className={clsx(
         'grid shrink-0 place-items-center rounded-full transition-colors',
-        done ? 'text-[#5fb04a]' : 'text-ink hover:text-[#5fb04a]',
+        done ? 'text-[#337745]' : 'text-ink hover:text-[#337745]',
         className,
       )}
       style={{ width: size + 8, height: size + 8 }}

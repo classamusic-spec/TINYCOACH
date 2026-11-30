@@ -185,7 +185,9 @@ class SoundEngine {
     this.notify();
   }
 
+  /** Volumes that aren't numbers (a damaged saved setting) are ignored: an AudioParam throws on them. */
   setMasterVolume(volume: number): void {
+    if (typeof volume !== 'number' || !Number.isFinite(volume)) return;
     this.masterVolume = Math.max(0, Math.min(1, volume));
     if (this.master && this.ctx && !this.muted) {
       this.master.gain.setTargetAtTime(this.masterVolume, this.ctx.currentTime, 0.05);
@@ -193,6 +195,7 @@ class SoundEngine {
   }
 
   setCategoryVolume(category: SoundCategory, volume: number): void {
+    if (typeof volume !== 'number' || !Number.isFinite(volume) || !(category in this.categoryVolume)) return;
     const v = Math.max(0, Math.min(1, volume));
     this.categoryVolume[category] = v;
     const bus = this.buses.get(category);

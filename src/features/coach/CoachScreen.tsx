@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { Coffee, HeartHandshake, ListChecks, Phone, Play, Plus, SendHorizontal, Trash2, Globe, Check } from 'lucide-react';
-import { Button, Dialog, IconButton, ProgressRing, SproutMark, toast } from '@/design-system';
+import { Button, Dialog, IconButton, ProgressRing, SproutMark, ctaGreen, toast } from '@/design-system';
 import { useCoach, type CoachCard, type CoachMessage } from '@/stores/coachStore';
-import { useHabits, completionKey, isScheduledOn } from '@/stores/habitStore';
+import { useHabits, completionKey, isExpectedOn } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -17,13 +17,14 @@ import {
   isRateLimited,
   type CoachContext,
 } from '@/game/services/coachService';
-import { startBreak } from '@/game/services/focusService';
+import { completeFocus, startBreak } from '@/game/services/focusService';
+import { useFocus } from '@/stores/focusStore';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { uid } from '@/utils/id';
 import { localHour } from '@/utils/time';
 import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
-import { BREAKDOWN_EMOJI, addBreakdownAsHabit, addSuggestedHabit } from './coachActions';
+import { BREAKDOWN_EMOJI, addBreakdownAsHabit, addSuggestedHabit, existingHabit, freshSuggestion } from './coachActions';
 import { Badge, Portal } from '@/features/settings/chrome';
 import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 
@@ -37,7 +38,8 @@ const QUICK = [
 function buildContext(): CoachContext {
   const day = todayKey();
   const hs = useHabits.getState();
-  const scheduled = hs.habits.filter((h) => isScheduledOn(h, day));
+  // Due today, like Home's count: a weekly habit whose goal is already met this week isn't expected today.
+  const scheduled = hs.habits.filter((h) => isExpectedOn(h, day, hs.completions));
   return {
     habitsToday: scheduled.length,
     completedToday: scheduled.filter((h) => hs.completions[completionKey(h.id, day)]).length,
@@ -83,7 +85,19 @@ export default function CoachScreen() {
     const res = await defaultCoachProvider.reply({ message: text, context: buildContext() });
     await new Promise((r) => window.setTimeout(r, res.intent === 'crisis' ? 250 : 650));
     setTyping(false);
-    add({ id: uid('msg'), role: 'coach', text: res.text, at: new Date().toISOString(), ...(res.card ? { card: res.card } : {}) });
+    // A habit idea is never one they already have, and asking again brings a different one (bug audit).
+    let card = res.card;
+    let reply = res.text;
+    if (card?.type === 'habit') {
+      const shown = useCoach.getState().messages.flatMap((m) => (m.card?.type === 'habit' ? [m.card.suggestion.title] : []));
+      const fresh = freshSuggestion(card.suggestion, shown);
+      if (fresh) card = { ...card, suggestion: fresh };
+      else {
+        card = undefined;
+        reply = 'You already have every tiny habit idea I know — what a garden. Want to break a task down instead?';
+      }
+    }
+    add({ id: uid('msg'), role: 'coach', text: reply, at: new Date().toISOString(), ...(card ? { card } : {}) });
     if (res.intent !== 'crisis') sound.play('ui_tap_confirm');
   };
 
@@ -144,7 +158,7 @@ export default function CoachScreen() {
 
       <div className="safe-px pt-2 pb-[calc(var(--nav-h)+var(--safe-bottom)+16px)]">
         <div className="mx-auto w-full max-w-2xl">
-          <div className="-mx-4 mb-2 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
+          <div className="-mx-[16px] mb-2 flex gap-2 overflow-x-auto px-[16px] pb-1 no-scrollbar">
             {QUICK.map((q) => (
               <button
                 key={q.label}
@@ -189,7 +203,7 @@ export default function CoachScreen() {
               type="submit"
               aria-label="Send"
               disabled={!input.trim() || typing}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#6fc06a,#3f9a55)] text-white shadow-md transition active:scale-90 disabled:opacity-40"
+              className={clsx('grid size-11 shrink-0 place-items-center rounded-full shadow-md transition active:scale-90 disabled:opacity-40', ctaGreen)}
             >
               <SendHorizontal size={20} />
             </button>
@@ -274,6 +288,68 @@ function MessageView({ message }: { message: CoachMessage }) {
   );
 }
 
+/**
+ * "Start a break" never silently throws away a focus session that's running (bug audit): it asks first, and ending
+ * the session keeps its minutes (the same early finish as the Focus screen's "I'm done").
+ */
+function BreakCard({ minutes }: { minutes: number }) {
+  const navigate = useNavigate();
+  const [ask, setAsk] = useState(false);
+  const begin = () => {
+    startBreak(minutes);
+    navigate('/focus');
+  };
+  return (
+    <div className="mt-3">
+      <Button
+        size="sm"
+        variant="sun"
+        icon={<Coffee size={16} />}
+        onClick={() => {
+          const active = useFocus.getState().active;
+          if (active?.kind === 'focus') setAsk(true);
+          else if (active?.kind === 'break') navigate('/focus');
+          else begin();
+        }}
+      >
+        Start a {minutes}-minute break
+      </Button>
+      <Dialog
+        open={ask}
+        onClose={() => setAsk(false)}
+        title="Finish your focus session first?"
+        actions={
+          <>
+            <Button
+              block
+              onClick={() => {
+                setAsk(false);
+                const session = completeFocus({ now: Date.now(), early: true });
+                if (!session) toast({ title: 'No worries', body: 'Starting counts. Enjoy your break.', icon: habitToastIcon('🫧') });
+                begin();
+              }}
+            >
+              End it and take the break
+            </Button>
+            <Button
+              block
+              variant="secondary"
+              onClick={() => {
+                setAsk(false);
+                navigate('/focus');
+              }}
+            >
+              Keep focusing
+            </Button>
+          </>
+        }
+      >
+        <p>A focus session is still running. Ending it now keeps the minutes you’ve focused.</p>
+      </Dialog>
+    </div>
+  );
+}
+
 function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
   const navigate = useNavigate();
   const updateCard = useCoach((s) => s.updateCard);
@@ -285,7 +361,7 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
           <ol className="space-y-2">
             {card.steps.map((s, i) => (
               <li key={i} className="flex items-start gap-2.5">
-                <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#8fd46e,#4c9a5e)] text-xs font-extrabold text-white">
+                <span className={clsx('grid size-7 shrink-0 place-items-center rounded-full text-xs font-extrabold', ctaGreen)}>
                   {i + 1}
                 </span>
                 <span className="pt-0.5 text-ink">{s}</span>
@@ -337,7 +413,7 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
               </p>
             </div>
           </div>
-          <p className="mt-2 text-sm text-ink-soft">Low-energy version: “{s.lowEnergy}”</p>
+          <p className="mt-2 text-sm text-ink-soft">Tiny version: “{s.lowEnergy}”</p>
           {card.status === 'pending' && (
             <div className="mt-3 flex gap-2">
               <Button
@@ -345,8 +421,13 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
                 className="whitespace-nowrap"
                 icon={<Plus size={16} />}
                 onClick={() => {
+                  const had = !!existingHabit(s.title);
                   addSuggestedHabit(s);
                   updateCard(messageId, { ...card, status: 'added' });
+                  if (had) {
+                    toast({ title: 'Already in your habits', body: s.title, icon: habitToastIcon(s.emoji) });
+                    return;
+                  }
                   sound.play('success_soft_chime');
                   toast({ title: 'Habit planted!', body: s.title, icon: habitToastIcon(s.emoji) });
                 }}
@@ -396,21 +477,7 @@ function CardView({ messageId, card }: { messageId: string; card: CoachCard }) {
         </div>
       );
     case 'break':
-      return (
-        <div className="mt-3">
-          <Button
-            size="sm"
-            variant="sun"
-            icon={<Coffee size={16} />}
-            onClick={() => {
-              startBreak(card.minutes);
-              navigate('/focus');
-            }}
-          >
-            Start a {card.minutes}-minute break
-          </Button>
-        </div>
-      );
+      return <BreakCard minutes={card.minutes} />;
     case 'progress':
       return (
         <div className="mt-3 flex items-center gap-3 rounded-2xl bg-surface-2 p-3">

@@ -10,12 +10,14 @@
  *   contract (see docs/architecture/BACKEND_CONTRACT.md).
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { nextPostcardId } from '@/game/rules/postcards';
 import type { DateKey } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, dayKey, dayList, dict, id, int, isRecord, list, num, oneOf, rec, str, strList, time, type PersistSpec } from '@/stores/shape';
 
 export type XpReason = 'habit' | 'routine' | 'focus' | 'mood' | 'sunbeam' | 'bonus' | 'demo';
 
@@ -48,7 +50,7 @@ export interface SunbeamDay {
   goal?: number;
 }
 
-export interface ProgressState {
+export interface ProgressData {
   hatched: boolean;
   stage: number;
   xpTotal: number;
@@ -65,7 +67,9 @@ export interface ProgressState {
   deckSeed: string;
   /** Every day with at least one tiny step (sorted, permanent). Forms are reached by this count (D-048). */
   showedUpDays: DateKey[];
+}
 
+export interface ProgressState extends ProgressData {
   award: (key: string, a: Omit<Award, 'at'>) => AwardResult;
   revoke: (key: string) => boolean;
   hasAward: (key: string) => boolean;
@@ -85,7 +89,7 @@ export interface ProgressState {
 
 const HISTORY_CAP = 400;
 
-const defaults = () => ({
+const defaults = (): ProgressData => ({
   hatched: false,
   stage: 0,
   xpTotal: 0,
@@ -100,6 +104,108 @@ const defaults = () => ({
   deckSeed: Math.random().toString(36).slice(2, 12),
   showedUpDays: [] as DateKey[],
 });
+
+/* ------------------------------------------------------------ saved shape */
+
+const AWARD_REASONS: readonly XpReason[] = ['habit', 'routine', 'focus', 'mood', 'sunbeam', 'bonus', 'demo'];
+const HISTORY_REASONS: readonly HistoryEntry['reason'][] = [...AWARD_REASONS, 'undo', 'level', 'evolution', 'purchase'];
+
+/** An award whose shape was damaged is kept (its key is what stops a step paying twice), with harmless values. */
+function toAward(v: unknown): Award {
+  const a = rec(v);
+  return {
+    amount: num(a.amount, 0),
+    dew: num(a.dew, 0),
+    reason: oneOf(a.reason, AWARD_REASONS, 'bonus'),
+    at: time(a.at, ''),
+    dateKey: str(a.dateKey, '', 10),
+  };
+}
+
+function toHistory(v: unknown): HistoryEntry | null {
+  if (!isRecord(v)) return null;
+  const key = id(v.key);
+  if (!key) return null;
+  return { at: time(v.at, ''), key, xp: num(v.xp, 0), dew: num(v.dew, 0), reason: oneOf(v.reason, HISTORY_REASONS, 'bonus') };
+}
+
+function toSunbeamDay(v: unknown): SunbeamDay | null {
+  if (!isRecord(v)) return null;
+  const day: SunbeamDay = { keys: strList(v.keys), claimed: bool(v.claimed, false) };
+  if (typeof v.goal === 'number' && Number.isFinite(v.goal)) day.goal = int(v.goal, SUNBEAM_GOAL, 1, 10);
+  return day;
+}
+
+/**
+ * Any saved progress → a well-formed ledger (data audit 2026-11-30: `awards`, `sunbeam` or `showedUpDays` set to
+ * null crashed Home, Habits and Focus on every load). Values keep their meaning; only broken ones are replaced.
+ */
+export function normalizeProgress(raw: unknown): ProgressData {
+  const d = defaults();
+  const s = rec(raw);
+  const savedStage = int(s.stage, 0, 0, MAX_STAGE);
+  // A hatched companion is at least a Sprout, and a Sprout or later has hatched.
+  const hatched = bool(s.hatched, false) || savedStage >= 1;
+  const stage = hatched ? Math.max(1, savedStage) : 0;
+  const pending = s.pendingEvolution;
+  return {
+    hatched,
+    stage,
+    xpTotal: num(s.xpTotal, 0, 0),
+    dew: num(s.dew, 0, 0),
+    awards: dict(s.awards, toAward),
+    claimedLevel: int(s.claimedLevel, 1, 1),
+    pendingEvolution: hatched && typeof pending === 'number' && Number.isInteger(pending) && pending > stage && pending <= MAX_STAGE ? pending : null,
+    evolutionHistory: list(s.evolutionHistory, (e) =>
+      isRecord(e) ? { stage: int(e.stage, 1, 0, MAX_STAGE), at: time(e.at, ''), xp: num(e.xp, 0, 0) } : null,
+    ),
+    sunbeam: dict(s.sunbeam, (v, key) => (dayKey(key) ? toSunbeamDay(v) : null)),
+    postcards: list(s.postcards, (p) => {
+      const pid = isRecord(p) ? id(p.id) : null;
+      return isRecord(p) && pid ? { id: pid, at: time(p.at, ''), dateKey: str(p.dateKey, '', 10) } : null;
+    }),
+    history: list(s.history, toHistory, HISTORY_CAP),
+    deckSeed: id(s.deckSeed, 64) ?? d.deckSeed,
+    showedUpDays: dayList(s.showedUpDays),
+  };
+}
+
+/** Older saved ledgers → today's (v3). Accepts anything: it's shape-checked first. */
+export function migrateProgress(persisted: unknown, version: number): ProgressData {
+  let st = normalizeProgress(persisted);
+  if (version < 2) {
+    // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
+    // (same form, same Dewdrops already paid — evolution keys move with them).
+    const up = (n: number) => (n >= 2 ? Math.min(MAX_STAGE, n + 1) : n);
+    st = {
+      ...st,
+      stage: up(st.stage),
+      evolutionHistory: st.evolutionHistory.map((e) => ({ ...e, stage: up(e.stage) })),
+      history: st.history.map((h) => {
+        const m = /^evolution:(\d+)$/.exec(h.key);
+        return m ? { ...h, key: `evolution:${up(Number(m[1]))}` } : h;
+      }),
+    };
+  }
+  if (version < 3) {
+    // v3: forms are reached by days showed up. Rebuild that count from the award ledger (steps only).
+    const stepReasons = new Set(['habit', 'mood', 'focus', 'demo']);
+    const days = new Set<string>();
+    for (const [key, a] of Object.entries(st.awards)) {
+      if ((stepReasons.has(a.reason) || key === 'hatch:first-step') && dayKey(a.dateKey)) days.add(a.dateKey);
+    }
+    st = { ...st, showedUpDays: [...days].sort() };
+  }
+  // Never regress a form; queue the next one only if the (new) rule says it's due.
+  return { ...st, pendingEvolution: st.hatched ? dueEvolution(st.stage, st.showedUpDays.length) : null };
+}
+
+export const PROGRESS_PERSIST: PersistSpec<ProgressData> = {
+  name: 'tc.progress.v1',
+  version: 3,
+  migrate: migrateProgress,
+  normalize: normalizeProgress,
+};
 
 const pushHistory = (h: HistoryEntry[], e: HistoryEntry) => [e, ...h].slice(0, HISTORY_CAP);
 
@@ -286,40 +392,11 @@ export const useProgress = create<ProgressState>()(
       reset: () => set(defaults()),
     }),
     {
-      name: 'tc.progress.v1',
-      version: 3,
-      storage: createJSONStorage(() => localStorage),
-      // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
-      // (same form, same Dewdrops already paid — evolution keys move with them).
-      migrate: (persisted, version) => {
-        let st = (persisted ?? {}) as Partial<ProgressState>;
-        if (version < 2) {
-          // v2: Budling was inserted at stage 2, so saved Blossom/Starbloom/Prism shift up one index
-          // (same form, same Dewdrops already paid — evolution keys move with them).
-          const up = (n: number | null | undefined) => (typeof n === 'number' && n >= 2 ? n + 1 : n);
-          st = {
-            ...st,
-            stage: up(st.stage) ?? 0,
-            evolutionHistory: (st.evolutionHistory ?? []).map((e) => ({ ...e, stage: up(e.stage) ?? e.stage })),
-            history: (st.history ?? []).map((h) => {
-              const m = /^evolution:(\d+)$/.exec(h.key);
-              return m ? { ...h, key: `evolution:${up(Number(m[1]))}` } : h;
-            }),
-          };
-        }
-        if (version < 3) {
-          // v3: forms are reached by days showed up. Rebuild that count from the award ledger (steps only).
-          const stepReasons = new Set(['habit', 'mood', 'focus', 'demo']);
-          const days = new Set<string>();
-          for (const [key, a] of Object.entries(st.awards ?? {})) {
-            if (stepReasons.has(a.reason) || key === 'hatch:first-step') days.add(a.dateKey);
-          }
-          st = { ...st, showedUpDays: [...days].sort() };
-        }
-        // Never regress a form; queue the next one only if the (new) rule says it's due.
-        st = { ...st, pendingEvolution: st.hatched ? dueEvolution(st.stage ?? 1, (st.showedUpDays ?? []).length) : null };
-        return st as ProgressState;
-      },
+      name: PROGRESS_PERSIST.name,
+      version: PROGRESS_PERSIST.version,
+      storage: safeJSONStorage(),
+      migrate: (persisted, version) => PROGRESS_PERSIST.migrate(persisted, version) as ProgressState,
+      merge: (persisted, current) => ({ ...current, ...normalizeProgress(persisted) }),
     },
   ),
 );

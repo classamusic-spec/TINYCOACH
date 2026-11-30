@@ -3,9 +3,11 @@
  * until the support backend (POST /api/support/tickets) is connected.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { uid } from '@/utils/id';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, id, isRecord, list, oneOf, rec, simpleSpec, str, time } from '@/stores/shape';
 
 export type TicketCategory =
   | 'account'
@@ -78,6 +80,34 @@ export function makeTicketId(): string {
   return `TC-${out}`;
 }
 
+const CATEGORY_IDS: readonly TicketCategory[] = TICKET_CATEGORIES.map((c) => c.id);
+
+/** Any saved support tickets → well-formed ones. */
+export function normalizeSupport(raw: unknown): Pick<SupportState, 'tickets'> {
+  return {
+    tickets: list(rec(raw).tickets, (t) => {
+      if (!isRecord(t)) return null;
+      const tid = id(t.id, 40);
+      if (!tid) return null;
+      const category = oneOf(t.category, CATEGORY_IDS, 'other');
+      const meta = TICKET_CATEGORIES.find((c) => c.id === category)!;
+      return {
+        id: tid,
+        category,
+        subject: str(t.subject, '', 120),
+        message: str(t.message, '', 4000),
+        status: oneOf(t.status, ['open', 'in-review', 'resolved'] as const, 'open'),
+        priority: oneOf(t.priority, ['normal', 'high'] as const, meta.priority),
+        requiresHuman: bool(t.requiresHuman, meta.requiresHuman),
+        createdAt: time(t.createdAt, ''),
+        updatedAt: time(t.updatedAt, ''),
+      } satisfies SupportTicket;
+    }),
+  };
+}
+
+export const SUPPORT_PERSIST = simpleSpec('tc.support.v1', 1, normalizeSupport);
+
 export const useSupport = create<SupportState>()(
   persist(
     (set, get) => ({
@@ -107,7 +137,13 @@ export const useSupport = create<SupportState>()(
         })),
       clear: () => set({ tickets: [] }),
     }),
-    { name: 'tc.support.v1', version: 1, storage: createJSONStorage(() => localStorage) },
+    {
+      name: SUPPORT_PERSIST.name,
+      version: SUPPORT_PERSIST.version,
+      storage: safeJSONStorage(),
+      migrate: (persisted, version) => SUPPORT_PERSIST.migrate(persisted, version) as SupportState,
+      merge: (persisted, current) => ({ ...current, ...normalizeSupport(persisted) }),
+    },
   ),
 );
 

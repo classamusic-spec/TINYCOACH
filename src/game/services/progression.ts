@@ -5,15 +5,17 @@
  */
 import { gameEvents } from '@/game/core/events';
 import { useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
-import { useSettings } from '@/stores/settingsStore';
+import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
 import { sunbeamGoalFor } from '@/game/rules/economy';
 import { isExpectedOn, useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { dateKey, type DateKey } from '@/utils/time';
+import { touchActiveDay } from './presence';
 
+/** The logical day (`YYYY-MM-DD`) at `now`, in the zone in effect right now (the picked one, or this device's). */
 export function todayKey(now: Date = new Date()): DateKey {
   const s = useSettings.getState();
-  return dateKey(now, s.timeZone, s.dayStartHour);
+  return dateKey(now, effectiveTimeZone(s), s.dayStartHour);
 }
 
 export interface GrantInput {
@@ -80,6 +82,8 @@ export function grant(key: string, input: GrantInput): GrantResult {
     if (pending !== null) {
       gameEvents.emit('evolution:ready', { from: useProgress.getState().stage, to: pending });
     }
+    // Doing something (a step, a check-in, a focus session) means you're here today (presence.ts).
+    touchActiveDay();
   }
   return { ...res, sunbeamCount, sunbeamFull, postcardId };
 }

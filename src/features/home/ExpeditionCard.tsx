@@ -25,7 +25,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
-import { Button, DewdropIcon, haptic, toast, useLayer } from '@/design-system';
+import { Button, DewdropIcon, focusQuietly, haptic, toast, useLayer } from '@/design-system';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import type { StorySticker } from '@/design-system/stickers/story';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
@@ -268,19 +268,20 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
     if (n === index) return;
     setDir(delta);
     setIndex(n);
-    if (n === 0) nextRef.current?.focus({ preventScroll: true }); // Back leaves on the first page: keep focus on Next
+    if (n === 0) focusQuietly(nextRef.current, { preventScroll: true }); // Back leaves on the first page: keep focus on Next
   };
 
   // Escape (topmost layer only) closes it; while it's open the app behind is inert, so Tab stays in the card.
   useLayer(true, { onEscape: () => finish() });
   // A happy hello when the card opens; a little fanfare for each reveal. Focus starts on Next without scrolling,
-  // so a card taller than a short screen opens at its title; on close it goes back where it was.
+  // so a card taller than a short screen opens at its title; on close it goes back where it was. The story often
+  // opens by itself on launch, so the focus ring waits for a key press (design-system/focus.ts).
   useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
+    const before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     sound.play('pet_happy_chime');
     haptic('success');
-    nextRef.current?.focus({ preventScroll: true });
-    return () => before?.focus?.({ preventScroll: true });
+    focusQuietly(nextRef.current, { preventScroll: true });
+    return () => focusQuietly(before, { preventScroll: true });
   }, []);
   useEffect(() => {
     if (step.kind === 'panel') return;

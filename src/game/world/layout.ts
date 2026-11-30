@@ -8,6 +8,23 @@ export const POND = { x: -1.85, z: 0.95, rx: 0.86, rz: 0.62 };
 export const HOUSE = { x: 2.05, z: -1.95, r: 0.95 };
 export const TREE_A = { x: -1.75, z: -1.55 };
 export const TREE_B = { x: 1.05, z: -2.45 };
+/** The cottage turns this far about y (props.ts buildCottage): its door faces (sin, cos) of it, toward the clearing. */
+export const COTTAGE_YAW = -0.55;
+/** Garden bench (turned `rot` about y; its seat faces local +z), the mailbox (door on local +x), the lantern post. */
+export const BENCH = { x: -1.05, z: -2.15, rot: 0.5 } as const;
+export const MAILBOX = { x: 1.25, z: 1.75, rot: -0.4 } as const;
+export const LANTERN = { x: 0.78, z: 2.35 } as const;
+/** Bushes around the rim: x, z, scale (the right-hand one is smaller so it frames the week bed's weekend). */
+export const BUSHES: readonly (readonly [number, number, number])[] = [
+  [-2.7, 0.6, 0.85],
+  [2.75, 1.25, 1.1],
+  [-0.9, -2.6, 0.85],
+  [2.95, -0.5, 0.86],
+];
+/** The toadstool ring left of the companion's clearing. */
+export const TOADSTOOLS = { x: -1.25, z: -1.05 } as const;
+/** Winter's snowman beside the cottage door (left of the week bed, clear of the door → companion walk). */
+export const SNOWMAN = { x: HOUSE.x - 0.67, z: HOUSE.z + 0.53, yaw: -0.45 } as const;
 
 /**
  * Winding path from the front edge to the companion's spot: centre line x = amp · sin(z · freq + phase) from

@@ -1,9 +1,11 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
-import type { SoundCategory } from '@/sound/soundEvents';
+import { persist } from 'zustand/middleware';
+import { SOUND_CATEGORIES, type SoundCategory } from '@/sound/soundEvents';
 import { DEFAULT_CATEGORY_VOLUME } from '@/sound/soundEngine';
-import { detectTimeZone } from '@/utils/time';
+import { detectTimeZone, isValidTimeZone } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, hhmm, int, num, oneOf, rec, type PersistSpec } from '@/stores/shape';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type MotionPref = 'system' | 'reduced' | 'full';
@@ -34,7 +36,8 @@ export interface NotificationPrefs {
   calendarNudgeDismissed?: boolean;
 }
 
-export interface SettingsState {
+/** Everything the person set (what's saved, apart from how the time zone is written). */
+export interface SettingsData {
   theme: ThemePref;
   highContrast: boolean;
   textScale: number; // 1 | 1.15 | 1.3
@@ -44,63 +47,238 @@ export interface SettingsState {
   graphics: GraphicsQuality;
   sound: SoundPrefs;
   notifications: NotificationPrefs;
-  timeZone: string;
+  /** The time zone the person picked in Settings; null = follow this device (data audit 2026-11-30). */
+  chosenTimeZone: string | null;
+  /** The chosen zone came from a save made before zones were kept only when picked (see `migrateSettings`). */
+  timeZoneInherited: boolean;
   dayStartHour: number;
   bedtimeHour: number;
   wakeHour: number;
-  set: (patch: Partial<Omit<SettingsState, 'set' | 'setSound' | 'setNotifications' | 'reset'>>) => void;
+}
+
+/** A settings change. `timeZone` picks a zone, or `null` follows this device again. */
+export type SettingsPatch = Partial<Omit<SettingsData, 'chosenTimeZone' | 'timeZoneInherited'>> & { timeZone?: string | null };
+
+export interface SettingsState extends SettingsData {
+  /**
+   * The time zone in effect: the chosen one, or this device's. Never saved — it's resolved when settings load and
+   * kept current by `refreshDeviceTimeZone()` (app start, back into view). Code outside React can call
+   * `effectiveTimeZone(useSettings.getState())` to read the device at that very moment.
+   */
+  timeZone: string;
+  set: (patch: SettingsPatch) => void;
   setSound: (patch: Partial<SoundPrefs>) => void;
   setNotifications: (patch: Partial<NotificationPrefs>) => void;
   reset: () => void;
 }
 
-const defaults = () => ({
-  theme: 'system' as ThemePref,
+const defaultSound = (): SoundPrefs => ({
+  muted: false,
+  master: 0.8,
+  categories: { ...DEFAULT_CATEGORY_VOLUME },
+  ambient: true,
+  voice: false,
+});
+
+const defaultNotifications = (): NotificationPrefs => ({
+  enabled: false,
+  habitReminders: true,
+  dailyCheckin: true,
+  focusReminders: false,
+  quietStart: '21:30',
+  quietEnd: '08:00',
+  maxPerDay: 3,
+  reminderTime: '09:00',
+});
+
+const defaults = (): SettingsData => ({
+  theme: 'system',
   highContrast: false,
   textScale: 1,
-  motion: 'system' as MotionPref,
+  motion: 'system',
   haptics: true,
-  experience: 'standard' as Experience,
-  graphics: 'auto' as GraphicsQuality,
-  sound: {
-    muted: false,
-    master: 0.8,
-    categories: { ...DEFAULT_CATEGORY_VOLUME },
-    ambient: true,
-    voice: false,
-  },
-  notifications: {
-    enabled: false,
-    habitReminders: true,
-    dailyCheckin: true,
-    focusReminders: false,
-    quietStart: '21:30',
-    quietEnd: '08:00',
-    maxPerDay: 3,
-    reminderTime: '09:00',
-  },
-  timeZone: detectTimeZone(),
+  experience: 'standard',
+  graphics: 'auto',
+  sound: defaultSound(),
+  notifications: defaultNotifications(),
+  chosenTimeZone: null,
+  timeZoneInherited: false,
   dayStartHour: 0,
   bedtimeHour: 22,
   wakeHour: 7,
 });
 
+/** The zone in effect for these settings, read from the device right now when none was picked. */
+export function effectiveTimeZone(s: Pick<SettingsData, 'chosenTimeZone'>): string {
+  return s.chosenTimeZone ?? detectTimeZone();
+}
+
+/** An inherited zone (from an old save) is let go once the device is back in it: from then on the device leads. */
+function withDeviceZone<T extends Pick<SettingsData, 'chosenTimeZone' | 'timeZoneInherited'>>(s: T): T & { timeZone: string } {
+  const device = detectTimeZone();
+  const release = s.timeZoneInherited && s.chosenTimeZone === device;
+  const chosenTimeZone = release ? null : s.chosenTimeZone;
+  return { ...s, chosenTimeZone, timeZoneInherited: chosenTimeZone !== null && s.timeZoneInherited, timeZone: chosenTimeZone ?? device };
+}
+
+/* ------------------------------------------------------------ saved shape */
+
+/** How settings are saved (v2): the zone is written only when picked (`timeZone: null` = follow the device). */
+export type SavedSettings = Omit<SettingsData, 'chosenTimeZone'> & { timeZone: string | null };
+
+const THEMES: readonly ThemePref[] = ['system', 'light', 'dark'];
+const MOTIONS: readonly MotionPref[] = ['system', 'reduced', 'full'];
+const EXPERIENCES: readonly Experience[] = ['standard', 'simplified'];
+const GRAPHICS: readonly GraphicsQuality[] = ['auto', 'high', 'balanced', 'low'];
+
+function normalizeSound(raw: unknown): SoundPrefs {
+  const d = defaultSound();
+  const s = rec(raw);
+  const cats = rec(s.categories);
+  const categories = { ...d.categories };
+  // A category added in a later version (or lost from a hand-edited file) gets its default volume.
+  for (const c of SOUND_CATEGORIES) categories[c] = num(cats[c], d.categories[c], 0, 1);
+  return {
+    muted: bool(s.muted, d.muted),
+    master: num(s.master, d.master, 0, 1),
+    categories,
+    ambient: bool(s.ambient, d.ambient),
+    voice: bool(s.voice, d.voice),
+  };
+}
+
+function normalizeNotifications(raw: unknown): NotificationPrefs {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return defaultNotifications();
+  const d = defaultNotifications();
+  const n = rec(raw);
+  const out: NotificationPrefs = {
+    enabled: bool(n.enabled, d.enabled),
+    habitReminders: bool(n.habitReminders, d.habitReminders),
+    dailyCheckin: bool(n.dailyCheckin, d.dailyCheckin),
+    focusReminders: bool(n.focusReminders, d.focusReminders),
+    quietStart: hhmm(n.quietStart, d.quietStart),
+    quietEnd: hhmm(n.quietEnd, d.quietEnd),
+    maxPerDay: int(n.maxPerDay, d.maxPerDay, 0, 24),
+  };
+  // Optional fields stay absent when an older save never had them.
+  const reminderTime = hhmm(n.reminderTime, undefined);
+  if (reminderTime !== undefined) out.reminderTime = reminderTime;
+  const calendarReminderAt = hhmm(n.calendarReminderAt, undefined);
+  if (calendarReminderAt !== undefined) out.calendarReminderAt = calendarReminderAt;
+  if (typeof n.calendarNudgeDismissed === 'boolean') out.calendarNudgeDismissed = n.calendarNudgeDismissed;
+  return out;
+}
+
+/** Any saved settings → a well-formed v2 save. */
+export function normalizeSettings(raw: unknown): SavedSettings {
+  const d = defaults();
+  const s = rec(raw);
+  const zone = isValidTimeZone(s.timeZone) ? s.timeZone : null;
+  return {
+    theme: oneOf(s.theme, THEMES, d.theme),
+    highContrast: bool(s.highContrast, d.highContrast),
+    textScale: num(s.textScale, d.textScale, 1, 1.3),
+    motion: oneOf(s.motion, MOTIONS, d.motion),
+    haptics: bool(s.haptics, d.haptics),
+    experience: oneOf(s.experience, EXPERIENCES, d.experience),
+    graphics: oneOf(s.graphics, GRAPHICS, d.graphics),
+    sound: normalizeSound(s.sound),
+    notifications: normalizeNotifications(s.notifications),
+    timeZone: zone,
+    timeZoneInherited: zone !== null && s.timeZoneInherited === true,
+    dayStartHour: int(s.dayStartHour, d.dayStartHour, 0, 6),
+    bedtimeHour: int(s.bedtimeHour, d.bedtimeHour, 0, 23),
+    wakeHour: int(s.wakeHour, d.wakeHour, 0, 23),
+  };
+}
+
+/**
+ * v1 → v2. Version 1 saved the zone detected on first launch with every write (any setting change pinned it), so a
+ * saved zone can't be told apart from one picked in Settings. The careful rule:
+ * - equal to this device's zone → follow the device (nothing changes today; travelling later just works);
+ * - different → kept (it may have been picked; we never silently move someone's day), marked inherited, and let
+ *   go the first time the device is back in that zone (a stale pin from travel then heals by itself);
+ * - not a real zone → follow the device.
+ */
+export function migrateSettings(raw: unknown, version: number): SavedSettings {
+  const s = rec(raw);
+  if (version < 2) {
+    const zone = isValidTimeZone(s.timeZone) ? s.timeZone : null;
+    const inherited = zone !== null && zone !== detectTimeZone();
+    return normalizeSettings({ ...s, timeZone: inherited ? zone : null, timeZoneInherited: inherited });
+  }
+  return normalizeSettings(s);
+}
+
+export const SETTINGS_PERSIST: PersistSpec<SavedSettings> = {
+  name: 'tc.settings.v1',
+  version: 2,
+  migrate: migrateSettings,
+  normalize: normalizeSettings,
+};
+
+function fromSaved(saved: SavedSettings): SettingsData & { timeZone: string } {
+  const { timeZone: chosenTimeZone, ...rest } = saved;
+  return withDeviceZone({ ...rest, chosenTimeZone });
+}
+
+function toSaved(s: SettingsState): SavedSettings {
+  return {
+    theme: s.theme,
+    highContrast: s.highContrast,
+    textScale: s.textScale,
+    motion: s.motion,
+    haptics: s.haptics,
+    experience: s.experience,
+    graphics: s.graphics,
+    sound: s.sound,
+    notifications: s.notifications,
+    timeZone: s.chosenTimeZone,
+    timeZoneInherited: s.timeZoneInherited,
+    dayStartHour: s.dayStartHour,
+    bedtimeHour: s.bedtimeHour,
+    wakeHour: s.wakeHour,
+  };
+}
+
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
-      ...defaults(),
-      set: (patch) => set(patch),
+      ...withDeviceZone(defaults()),
+      set: (patch) =>
+        set((s) => {
+          const { timeZone, ...rest } = patch;
+          if (timeZone === undefined) return rest;
+          // Picking this device's own zone means "my local time": follow the device (it moves with it).
+          const chosen = timeZone === null || timeZone === detectTimeZone() ? null : isValidTimeZone(timeZone) ? timeZone : s.chosenTimeZone;
+          return { ...rest, ...withDeviceZone({ chosenTimeZone: chosen, timeZoneInherited: chosen !== null && chosen === s.chosenTimeZone && s.timeZoneInherited }) };
+        }),
       setSound: (patch) => set((s) => ({ sound: { ...s.sound, ...patch } })),
       setNotifications: (patch) => set((s) => ({ notifications: { ...s.notifications, ...patch } })),
-      reset: () => set(defaults()),
+      reset: () => set(withDeviceZone(defaults())),
     }),
     {
-      name: 'tc.settings.v1',
-      version: 1,
-      storage: createJSONStorage(() => localStorage),
+      name: SETTINGS_PERSIST.name,
+      version: SETTINGS_PERSIST.version,
+      storage: safeJSONStorage<SavedSettings>(),
+      partialize: toSaved,
+      migrate: (persisted, version) => SETTINGS_PERSIST.migrate(persisted, version),
+      merge: (persisted, current) => ({ ...current, ...fromSaved(normalizeSettings(persisted)) }),
     },
   ),
 );
+
+/**
+ * Read the device's time zone again (app start, back into view): a phone that travelled shows its new local day,
+ * unless a zone was picked. Writes nothing when nothing changed.
+ */
+export function refreshDeviceTimeZone(): void {
+  const s = useSettings.getState();
+  const next = withDeviceZone({ chosenTimeZone: s.chosenTimeZone, timeZoneInherited: s.timeZoneInherited });
+  if (next.timeZone !== s.timeZone || next.chosenTimeZone !== s.chosenTimeZone || next.timeZoneInherited !== s.timeZoneInherited) {
+    useSettings.setState(next);
+  }
+}
 
 /** Resolve reduced motion from the setting + OS preference. */
 export function prefersReducedMotion(pref: MotionPref): boolean {

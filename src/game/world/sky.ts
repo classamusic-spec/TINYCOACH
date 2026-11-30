@@ -3,12 +3,16 @@
  * One draw call (shader-cookbook "Gradient Sky Dome", extended).
  */
 import * as THREE from 'three';
+import { SKY_SHAPE } from './palette';
 
 export function createSky() {
   const uniforms = {
     uTop: { value: new THREE.Color() },
     uHorizon: { value: new THREE.Color() },
     uBelow: { value: new THREE.Color() },
+    /** How soon the below-horizon haze takes over (palette.ts SKY_SHAPE, written per place by paletteAt). */
+    uBelowReach: SKY_SHAPE.uBelowReach,
+    uBelowCurve: SKY_SHAPE.uBelowCurve,
     uSunColor: { value: new THREE.Color() },
     uSunDir: { value: new THREE.Vector3(0.3, 0.5, -0.8).normalize() },
     uStars: { value: 0 },
@@ -33,14 +37,14 @@ export function createSky() {
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
       uniform vec3 uTop, uHorizon, uBelow, uSunColor, uSunDir;
-      uniform float uStars, uNight, uTime, uDim, uAurora;
+      uniform float uStars, uNight, uTime, uDim, uAurora, uBelowReach, uBelowCurve;
       float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 d = normalize(vDir);
         float y = d.y;
         vec3 col = y > 0.0
           ? mix(uHorizon, uTop, pow(clamp(y, 0.0, 1.0), 0.55))
-          : mix(uHorizon, uBelow, pow(clamp(-y * 2.2, 0.0, 1.0), 0.7));
+          : mix(uHorizon, uBelow, pow(clamp(-y * uBelowReach, 0.0, 1.0), uBelowCurve));
         // sun / moon
         vec3 sd = normalize(uSunDir);
         float sdot = clamp(dot(d, sd), 0.0, 1.0);

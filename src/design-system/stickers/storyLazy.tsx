@@ -4,33 +4,29 @@
  * their own chunk instead of the first load; `preloadStoryStickers()` warms that chunk in the background, so the
  * art is ready long before a card or toast shows. Garden and Memories load lazily anyway and may import
  * `StoryArt` from story.tsx directly.
+ *
+ * The art never throws into React (lazyModule.ts): while the chunk loads, or if it can't (retried once), an empty
+ * box of the same size holds its place, so a failed chunk never takes a card, a toast or the app down with it.
  */
-import { lazy, Suspense, type ComponentProps, type ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import type { StoryArt as StoryArtType, StorySticker } from './story';
 import { TOAST_ART_SIZE } from './ui';
+import { lazyModule } from './lazyModule';
 
-const load = () => import('./story');
-const StoryArtLazy = lazy(() => load().then((m) => ({ default: m.StoryArt })));
+const story = lazyModule(() => import('./story'));
 
-let warmed = false;
-/** Fetch the story art chunk once, quietly (call after the first screen has settled, or when art is about to show). */
+/** Fetch the story art chunk quietly (call after the first screen has settled, or when art is about to show). */
 export function preloadStoryStickers(): void {
-  if (warmed) return;
-  warmed = true;
-  void load().catch(() => {
-    warmed = false;
-  });
+  void story.load();
 }
 
-/** StoryArt through the lazy chunk; an empty box of the same size holds its place while it loads. */
+/** StoryArt through the lazy chunk; an empty box of the same size holds its place while it loads (or if it can't). */
 export function LazyStoryArt(props: ComponentProps<typeof StoryArtType>) {
-  return (
-    <Suspense
-      fallback={<span className={props.className} style={{ display: 'inline-block', flexShrink: 0, width: props.size, height: props.size }} aria-hidden />}
-    >
-      <StoryArtLazy {...props} />
-    </Suspense>
-  );
+  const art = story.use();
+  if (!art) {
+    return <span className={props.className} style={{ display: 'inline-block', flexShrink: 0, width: props.size, height: props.size }} aria-hidden />;
+  }
+  return <art.StoryArt {...props} />;
 }
 
 /** A decorative toast icon (the size other sticker toasts use). */

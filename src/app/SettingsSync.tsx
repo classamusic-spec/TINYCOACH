@@ -1,6 +1,8 @@
 /**
  * Mirrors persisted settings onto <html> data-attributes and the sound
  * engine, so CSS variants (dark/hc/reduced) and audio react instantly.
+ * "Auto" theme and motion follow the OS live: switching Dark mode or Reduce motion in the system settings
+ * applies at once, without a reload.
  */
 import { useEffect, useState } from 'react';
 import { useSettings, prefersReducedMotion } from '@/stores/settingsStore';
@@ -8,18 +10,18 @@ import { sound } from '@/sound/soundEngine';
 import { SOUND_CATEGORIES } from '@/sound/soundEvents';
 import { dayPartForHour, localHour } from '@/utils/time';
 
-function useSystemDark() {
-  const [dark, setDark] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches,
-  );
+/** Whether an OS media query matches right now, kept live. */
+function useSystemPref(query: string): boolean {
+  const [on, setOn] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
   useEffect(() => {
-    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const mq = window.matchMedia?.(query);
     if (!mq) return;
-    const fn = () => setDark(mq.matches);
+    const fn = () => setOn(mq.matches);
+    fn();
     mq.addEventListener('change', fn);
     return () => mq.removeEventListener('change', fn);
-  }, []);
-  return dark;
+  }, [query]);
+  return on;
 }
 
 export function SettingsSync() {
@@ -29,7 +31,9 @@ export function SettingsSync() {
   const motion = useSettings((s) => s.motion);
   const soundPrefs = useSettings((s) => s.sound);
   const timeZone = useSettings((s) => s.timeZone);
-  const systemDark = useSystemDark();
+  const systemDark = useSystemPref('(prefers-color-scheme: dark)');
+  // Read by prefersReducedMotion('system') below; listed as a dependency so an OS change re-applies it.
+  const systemReduce = useSystemPref('(prefers-reduced-motion: reduce)');
 
   useEffect(() => {
     const root = document.documentElement;
@@ -40,7 +44,7 @@ export function SettingsSync() {
     root.style.setProperty('--tc-text-scale', String(textScale));
     const meta = document.querySelector('meta[name="theme-color"]');
     meta?.setAttribute('content', dark ? '#0e1913' : '#fff8ec');
-  }, [theme, highContrast, textScale, motion, systemDark]);
+  }, [theme, highContrast, textScale, motion, systemDark, systemReduce]);
 
   useEffect(() => {
     sound.setMuted(soundPrefs.muted);

@@ -2,7 +2,11 @@
  * Local data portability: export every Tiny Coach store (`tc.*` keys) as
  * JSON, replace them all from a backup, or erase them all. Nothing here
  * touches the network.
+ *
+ * Everything goes through the app's storage (`stores/safeStorage.ts`): this
+ * device's localStorage, or memory when the browser blocks site storage.
  */
+import { appStorage, MemoryStorage, pendingWriteKeys, readAppValue } from '@/stores/safeStorage';
 
 export const APP_STORAGE_PREFIX = 'tc.';
 
@@ -18,6 +22,18 @@ export const SAFETY_STORAGE_KEY = 'tc.safety.v1';
  */
 export const DEVICE_KEYS: readonly string[] = [SAFETY_STORAGE_KEY, 'tc.metrics.v1'];
 
+/**
+ * The garden itself: who the companion is and how it has grown. Every backup must hold them, and another tab
+ * removing one means the garden was erased (stores/crossTab.ts).
+ */
+export const GARDEN_KEYS: readonly string[] = ['tc.profile.v1', 'tc.progress.v1'];
+
+/**
+ * Written and removed at once by Delete all data and by a restore that landed: other tabs reload when they see
+ * it (stores/crossTab.ts), instead of treating any removed key as an erase. Never left behind.
+ */
+export const ERASE_SIGNAL_KEY = 'tc.erase-signal';
+
 export interface ExportPayload {
   app: 'tiny-coach';
   kind: 'full-local-export';
@@ -27,7 +43,7 @@ export interface ExportPayload {
   data: Record<string, unknown>;
 }
 
-export function listAppKeys(storage: Storage = localStorage): string[] {
+export function listAppKeys(storage: Storage = appStorage()): string[] {
   const keys: string[] = [];
   for (let i = 0; i < storage.length; i += 1) {
     const k = storage.key(i);
@@ -36,10 +52,17 @@ export function listAppKeys(storage: Storage = localStorage): string[] {
   return keys.sort();
 }
 
-export function buildExportPayload(storage: Storage = localStorage, now: Date = new Date()): ExportPayload {
+/**
+ * Everything to export. Without a `storage` it reads the app's own storage, including changes that are still
+ * waiting for room (storage full), so a backup saved then holds everything shown on screen.
+ */
+export function buildExportPayload(storage?: Storage, now: Date = new Date()): ExportPayload {
+  const source = storage ?? appStorage();
+  const keys = new Set(listAppKeys(source));
+  if (!storage) for (const k of pendingWriteKeys()) if (k.startsWith(APP_STORAGE_PREFIX)) keys.add(k);
   const data: Record<string, unknown> = {};
-  for (const key of listAppKeys(storage)) {
-    const raw = storage.getItem(key);
+  for (const key of [...keys].sort()) {
+    const raw = storage ? storage.getItem(key) : readAppValue(key);
     if (raw === null) continue;
     try {
       data[key] = JSON.parse(raw);
@@ -88,60 +111,86 @@ function sessionStore(): Storage | null {
   }
 }
 
+/** Tell other tabs the garden was erased or replaced (a write they see, removed at once). */
+function signalErase(storage: Storage): void {
+  try {
+    storage.setItem(ERASE_SIGNAL_KEY, String(Date.now()));
+    storage.removeItem(ERASE_SIGNAL_KEY);
+  } catch {
+    /* full or sealed: the removed garden keys still tell them */
+  }
+}
+
 /**
  * Erase every Tiny Coach key on this device (including Little Sprouts), in
  * localStorage and in this tab's sessionStorage (onboarding draft, gate lock,
- * splash flag), so nothing pre-fills the next onboarding.
+ * splash flag), so nothing pre-fills the next onboarding. Other tabs reload.
  */
-export function deleteAllLocalData(storage: Storage = localStorage, session: Storage | null = sessionStore()): number {
+export function deleteAllLocalData(storage: Storage = appStorage(), session: Storage | null = sessionStore()): number {
   let removed = 0;
   for (const s of session && session !== storage ? [storage, session] : [storage]) {
     const keys = listAppKeys(s);
     for (const k of keys) s.removeItem(k);
     removed += keys.length;
   }
+  signalErase(storage);
   return removed;
 }
 
 /**
  * Replace every Tiny Coach key with `entries` (already validated, see
  * `features/safety/backup.ts`). Session keys are cleared too; device records
- * (`DEVICE_KEYS`) keep this device's copy. If the browser runs out of room
- * part-way, the previous data is put back and the error is rethrown, so a
- * failed restore never leaves a half-written garden.
+ * (`DEVICE_KEYS`) keep this device's copy.
+ *
+ * Keys the backup doesn't have are removed first (making room), then the
+ * backup's keys are written over the old ones in place, so other tabs see
+ * each store change rather than an erase; once everything is in, they're told
+ * to reload. If the browser runs out of room part-way, the previous data is
+ * put back and the error is rethrown, so a failed restore never leaves a
+ * half-written garden (and never reloads other tabs).
+ *
+ * Throws a `SecurityError` when the browser blocks site storage: the restore
+ * would only live in memory, and the reload it needs would lose it.
  */
 export function replaceAllLocalData(
   entries: Record<string, string>,
-  storage: Storage = localStorage,
+  storage: Storage = appStorage(),
   session: Storage | null = sessionStore(),
 ): void {
+  if (storage instanceof MemoryStorage) {
+    throw new DOMException('This browser blocks site storage, so a backup can’t be kept here.', 'SecurityError');
+  }
   const isDevice = (k: string) => DEVICE_KEYS.includes(k);
-  const snapshot: [string, string][] = [];
+  const before = new Map<string, string>();
   for (const k of listAppKeys(storage)) {
     const v = storage.getItem(k);
-    if (v !== null && !isDevice(k)) snapshot.push([k, v]);
+    if (v !== null && !isDevice(k)) before.set(k, v);
   }
-  const clearGarden = () => {
-    for (const k of listAppKeys(storage)) if (!isDevice(k)) storage.removeItem(k);
-  };
-  clearGarden();
-  if (session && session !== storage) for (const k of listAppKeys(session)) session.removeItem(k);
+  const incoming = Object.entries(entries).filter(([k]) => k.startsWith(APP_STORAGE_PREFIX) && !isDevice(k) && k !== ERASE_SIGNAL_KEY);
+  const incomingKeys = new Set(incoming.map(([k]) => k));
   try {
-    for (const [k, v] of Object.entries(entries)) {
-      if (!k.startsWith(APP_STORAGE_PREFIX) || isDevice(k)) continue;
-      storage.setItem(k, v);
-    }
+    for (const k of before.keys()) if (!incomingKeys.has(k)) storage.removeItem(k);
+    for (const [k, v] of incoming) storage.setItem(k, v);
   } catch (err) {
-    clearGarden();
-    for (const [k, v] of snapshot) {
+    for (const k of incomingKeys) {
+      if (before.has(k)) continue;
       try {
-        storage.setItem(k, v);
+        storage.removeItem(k);
+      } catch {
+        /* it never got written */
+      }
+    }
+    for (const [k, v] of before) {
+      try {
+        if (storage.getItem(k) !== v) storage.setItem(k, v);
       } catch {
         /* best effort: it fitted a moment ago */
       }
     }
     throw err;
   }
+  if (session && session !== storage) for (const k of listAppKeys(session)) session.removeItem(k);
+  signalErase(storage);
 }
 
 /**

@@ -1,10 +1,12 @@
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { HabitSize } from '@/game/rules/economy';
 import type { DateKey } from '@/utils/time';
 import { addDays, weekdayOfKey } from '@/utils/time';
 import { uid } from '@/utils/id';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { bool, dayKey, dayList, dict, hhmm, id, int, isRecord, list, num, oneOf, rec, simpleSpec, str, strList, time } from '@/stores/shape';
 
 export type TimeOfDay = 'morning' | 'afternoon' | 'evening' | 'anytime';
 
@@ -57,11 +59,14 @@ export type HabitInput = Omit<Habit, 'id' | 'createdAt' | 'order' | 'archived' |
   steps?: string[] | HabitStep[];
 };
 
-export interface HabitState {
+export interface HabitData {
   habits: Habit[];
   completions: Record<string, Completion>;
   stepChecks: Record<string, string[]>;
   restDays: DateKey[];
+}
+
+export interface HabitState extends HabitData {
   addHabit: (input: HabitInput) => Habit;
   updateHabit: (id: string, patch: Partial<Omit<Habit, 'id' | 'createdAt'>>) => void;
   archiveHabit: (id: string) => void;
@@ -78,6 +83,79 @@ export const completionKey = (habitId: string, dateKey: DateKey) => `habit:${hab
 
 const normalizeSteps = (steps: HabitInput['steps']): HabitStep[] =>
   (steps ?? []).map((s) => (typeof s === 'string' ? { id: uid('step'), title: s } : s));
+
+/* ------------------------------------------------------------ saved shape */
+
+const CATEGORIES: readonly HabitCategory[] = ['hydration', 'organization', 'movement', 'mindfulness', 'household', 'learning', 'personal-care', 'other'];
+const SIZES: readonly HabitSize[] = ['tiny', 'small', 'big'];
+const PARTS: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
+const COMPLETION_KEY = /^habit:(.+):(\d{4}-\d{2}-\d{2})$/;
+
+function toSchedule(v: unknown): Schedule {
+  const s = rec(v);
+  if (s.kind === 'days') {
+    const days = [...new Set(list(s.days, (d) => (typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6 ? d : null)))].sort();
+    return days.length ? { kind: 'days', days } : { kind: 'daily' };
+  }
+  if (s.kind === 'weekly') return { kind: 'weekly', timesPerWeek: int(s.timesPerWeek, 3, 1, 7) };
+  return { kind: 'daily' };
+}
+
+function toStep(v: unknown, i: number): HabitStep | null {
+  if (typeof v === 'string') return v.trim() ? { id: `step_saved_${i}`, title: v.slice(0, 200) } : null;
+  if (!isRecord(v)) return null;
+  return { id: id(v.id) ?? `step_saved_${i}`, title: str(v.title, '', 200) };
+}
+
+/** A damaged habit keeps its id (completions and XP point at it) and gets defaults for what broke. */
+function toHabit(v: unknown, i: number): Habit | null {
+  if (!isRecord(v)) return null;
+  const title = str(v.title, '', 200);
+  const habit: Habit = {
+    id: id(v.id) ?? `habit_saved_${i}`,
+    title: title.trim() ? title : 'Tiny habit',
+    emoji: str(v.emoji, '🌱', 32) || '🌱',
+    category: oneOf(v.category, CATEGORIES, 'other'),
+    size: oneOf(v.size, SIZES, 'small'),
+    timeOfDay: oneOf(v.timeOfDay, PARTS, 'anytime'),
+    schedule: toSchedule(v.schedule),
+    steps: list(v.steps, toStep),
+    archived: bool(v.archived, false),
+    createdAt: time(v.createdAt, new Date().toISOString()),
+    order: num(v.order, i),
+  };
+  if (typeof v.lowEnergy === 'string') habit.lowEnergy = v.lowEnergy.slice(0, 200);
+  const reminder = hhmm(v.reminder, undefined);
+  if (reminder !== undefined) habit.reminder = reminder;
+  return habit;
+}
+
+function toCompletion(v: unknown, key: string): Completion | null {
+  const c = rec(v);
+  const m = COMPLETION_KEY.exec(key);
+  const habitId = id(c.habitId) ?? m?.[1] ?? null;
+  const day = dayKey(c.dateKey) ?? (m ? dayKey(m[2]) : null);
+  if (!habitId || !day) return null;
+  return { key, habitId, dateKey: day, at: time(c.at, ''), xp: num(c.xp, 0, 0), lowEnergy: bool(c.lowEnergy, false) };
+}
+
+/**
+ * Any saved habits → well-formed ones (data audit 2026-11-30: `habits: null`, a habit without `schedule` or
+ * `steps`, or `completions: null` showed the error card on every load).
+ */
+export function normalizeHabits(raw: unknown): HabitData {
+  const s = rec(raw);
+  const seen = new Set<string>();
+  const habits = list(s.habits, toHabit).filter((h) => (seen.has(h.id) ? false : (seen.add(h.id), true)));
+  return {
+    habits,
+    completions: dict(s.completions, toCompletion),
+    stepChecks: dict(s.stepChecks, (v) => (Array.isArray(v) ? strList(v) : null)),
+    restDays: dayList(s.restDays),
+  };
+}
+
+export const HABITS_PERSIST = simpleSpec('tc.habits.v1', 1, normalizeHabits);
 
 export const useHabits = create<HabitState>()(
   persist(
@@ -144,7 +222,13 @@ export const useHabits = create<HabitState>()(
 
       reset: () => set({ habits: [], completions: {}, stepChecks: {}, restDays: [] }),
     }),
-    { name: 'tc.habits.v1', version: 1, storage: createJSONStorage(() => localStorage) },
+    {
+      name: HABITS_PERSIST.name,
+      version: HABITS_PERSIST.version,
+      storage: safeJSONStorage(),
+      migrate: (persisted, version) => HABITS_PERSIST.migrate(persisted, version) as HabitState,
+      merge: (persisted, current) => ({ ...current, ...normalizeHabits(persisted) }),
+    },
   ),
 );
 

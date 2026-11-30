@@ -9,12 +9,31 @@
 
 export type DateKey = string; // YYYY-MM-DD
 
+/** This device's IANA time zone right now (read each time: a phone that travels changes it). */
 export function detectTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   } catch {
     return 'UTC';
   }
+}
+
+const validZones = new Map<string, boolean>();
+
+/** A time zone name this browser knows (e.g. "Asia/Tokyo"). */
+export function isValidTimeZone(zone: unknown): zone is string {
+  if (typeof zone !== 'string' || zone.length === 0 || zone.length > 64) return false;
+  let ok = validZones.get(zone);
+  if (ok === undefined) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone: zone });
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    validZones.set(zone, ok);
+  }
+  return ok;
 }
 
 interface ZonedParts {
@@ -75,17 +94,21 @@ export function zonedParts(date: Date, timeZone: string): ZonedParts {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** Local day key for `date` in `timeZone`, honoring the day-start offset. */
+/**
+ * Local day key for `date` in `timeZone`, honoring the day-start hour: the wall-clock hour in that zone decides, so
+ * "my day starts at 4" means 4:00 on the local clock on every day, DST changeovers included (subtracting fixed hours
+ * used to move the start to 5:00 or 3:00 on those days).
+ */
 export function dateKey(date: Date, timeZone: string, dayStartHour = 0): DateKey {
-  const shifted = new Date(date.getTime() - dayStartHour * 3_600_000);
-  const p = zonedParts(shifted, timeZone);
-  return `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+  const p = zonedParts(date, timeZone);
+  const key = `${p.year}-${pad(p.month)}-${pad(p.day)}`;
+  return p.hour < dayStartHour ? addDays(key, -1) : key;
 }
 
 /** Weekday (0 = Sunday) of the logical local day. */
 export function weekdayOf(date: Date, timeZone: string, dayStartHour = 0): number {
-  const shifted = new Date(date.getTime() - dayStartHour * 3_600_000);
-  return zonedParts(shifted, timeZone).weekday;
+  const p = zonedParts(date, timeZone);
+  return p.hour < dayStartHour ? (p.weekday + 6) % 7 : p.weekday;
 }
 
 /** Fractional local hour 0..24 — drives the world's time-of-day lighting. */

@@ -9,14 +9,18 @@
  *   Encoders compress when they can; the flag tells any decoder which it got.
  *
  * Everything is validated before it can touch storage: app id, version,
- * `tc.*` keys only, string values, a size cap. Problems become a friendly
- * message. Nothing here touches the network.
+ * `tc.*` keys only, string values, a size cap, the garden's core stores
+ * present, and (in the readers: `readBackupText`, `readBackupFile`,
+ * `decodeTransferCode`) every store trial-loaded the way the app will load it
+ * (data audit 2026-11-30). Problems become a friendly message. Nothing here
+ * touches the network.
  */
 import {
   APP_STORAGE_PREFIX,
   buildExportPayload,
   DEVICE_KEYS,
   EXPORT_VERSION,
+  GARDEN_KEYS,
   type ExportPayload,
 } from '@/features/settings/dataTools';
 
@@ -75,6 +79,9 @@ export function backupErrorMessage(err: unknown): string {
   if (err instanceof DOMException && err.name === 'QuotaExceededError') {
     return 'There isn’t enough room on this device for this backup.';
   }
+  if (err instanceof DOMException && err.name === 'SecurityError') {
+    return 'This browser isn’t letting Tiny Coach save anything right now, so a backup can’t be restored here.';
+  }
   return 'Something went wrong opening this backup. Nothing was changed.';
 }
 
@@ -112,10 +119,31 @@ export function validateBackupPayload(value: unknown): Backup {
     if (!DEVICE_KEYS.includes(key)) garden += 1;
   }
   if (garden === 0) throw new BackupError('empty');
+  // Without who the companion is and how it has grown, there's no garden to bring back.
+  for (const key of GARDEN_KEYS) if (!(key in entries)) throw new BackupError('damaged');
   return { exportedAt: new Date(exportedAt).toISOString(), version, entries, size };
 }
 
-/** Read a backup file's text (the Settings export). */
+/**
+ * Load every store in a backup the way the app will after the restore's reload (read, migrate, shape-check),
+ * before anything on this device is replaced: a store it couldn't use would otherwise crash or blank the restored
+ * garden. Device records are never restored, so they're skipped. The store descriptions load on demand (they
+ * include stores that lazy screens own).
+ */
+export async function trialLoadBackup(backup: Backup): Promise<Backup> {
+  const { trialLoad, TrialLoadError } = await import('@/stores/persistRegistry');
+  for (const [key, stored] of Object.entries(backup.entries)) {
+    if (DEVICE_KEYS.includes(key)) continue;
+    try {
+      trialLoad(key, stored);
+    } catch (err) {
+      throw new BackupError(err instanceof TrialLoadError ? err.problem : 'damaged');
+    }
+  }
+  return backup;
+}
+
+/** Read a backup file's text (the Settings export). `readBackupText` also trial-loads it. */
 export function parseBackupJson(text: string): Backup {
   if (text.length > MAX_INPUT_CHARS) throw new BackupError('too-big');
   let value: unknown;
@@ -205,8 +233,8 @@ export async function encodeTransferCode(payload: ExportPayload, opts: { compres
   return `${TRANSFER_PREFIX}j:${bytesToBase64Url(json)}`;
 }
 
-/** A transfer code for everything on this device. */
-export function createTransferCode(storage: Storage = localStorage, now: Date = new Date()): Promise<string> {
+/** A transfer code for everything on this device (`storage` for tests; the app's own storage by default). */
+export function createTransferCode(storage?: Storage, now: Date = new Date()): Promise<string> {
   return encodeTransferCode(buildExportPayload(storage, now));
 }
 
@@ -235,20 +263,34 @@ export async function decodeTransferCode(input: string): Promise<Backup> {
   } catch {
     throw new BackupError('damaged');
   }
-  return validateBackupPayload(value);
+  return trialLoadBackup(validateBackupPayload(value));
 }
 
-/** Whatever was pasted: a transfer code, or the text of a backup file. */
+/** Whatever was pasted: a transfer code, or the text of a backup file (validated and trial-loaded). */
 export function readBackupText(text: string): Promise<Backup> {
   const t = text.trim();
-  if (t.startsWith('{')) return Promise.resolve().then(() => parseBackupJson(t));
+  if (t.startsWith('{')) return Promise.resolve().then(() => trialLoadBackup(parseBackupJson(t)));
   return decodeTransferCode(t);
 }
 
-/** A file picked in "Restore from a backup". */
+/**
+ * A file picked in "Restore from a backup". A file that is neither a backup nor a saved transfer code just isn't a
+ * Tiny Coach backup (data audit 2026-11-30: a photo was "not a transfer code").
+ */
 export async function readBackupFile(file: Blob): Promise<Backup> {
   if (file.size > MAX_INPUT_CHARS) throw new BackupError('too-big');
-  return readBackupText(await file.text());
+  let text: string;
+  try {
+    text = await file.text();
+  } catch {
+    throw new BackupError('not-tiny-coach');
+  }
+  try {
+    return await readBackupText(text);
+  } catch (err) {
+    if (err instanceof BackupError && err.problem === 'not-a-code') throw new BackupError('not-tiny-coach');
+    throw err;
+  }
 }
 
 // ---------- a peek inside, for confirmations ----------

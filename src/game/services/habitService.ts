@@ -4,16 +4,26 @@ import { completionKey, useHabits, type TimeOfDay, isExpectedOn } from '@/stores
 import { grant, todayKey, ungrant, type GrantResult } from './progression';
 import type { DateKey } from '@/utils/time';
 import { useProgress } from '@/stores/progressStore';
+import { persistTogether } from '@/stores/safeStorage';
 
 export type CompleteResult =
   | { status: 'missing' }
   | { status: 'already' }
   | ({ status: 'completed'; xp: number; dew: number; routineBonus: boolean } & GrantResult);
 
+/**
+ * Check a habit off for today: the check, its XP and Dewdrops, the Sunbeam step and any routine bonus are saved
+ * together or not at all (`persistTogether`; a full storage never leaves a check without its XP), and a save that
+ * doesn't fit never stops the action part-way (data audit 2026-11-30).
+ */
 export function completeHabit(
   habitId: string,
-  { lowEnergy = false, now = new Date() }: { lowEnergy?: boolean; now?: Date } = {},
+  opts: { lowEnergy?: boolean; now?: Date } = {},
 ): CompleteResult {
+  return persistTogether(() => completeHabitNow(habitId, opts));
+}
+
+function completeHabitNow(habitId: string, { lowEnergy = false, now = new Date() }: { lowEnergy?: boolean; now?: Date }): CompleteResult {
   const hs = useHabits.getState();
   const habit = hs.habits.find((h) => h.id === habitId);
   if (!habit) return { status: 'missing' };
@@ -34,7 +44,12 @@ export function completeHabit(
   return { status: 'completed', xp, dew, routineBonus, ...res };
 }
 
-export function undoHabit(habitId: string, { now = new Date(), day }: { now?: Date; day?: DateKey } = {}): boolean {
+/** Undo a check (today's, or `day`'s): the check, its XP and its Sunbeam step go together. */
+export function undoHabit(habitId: string, opts: { now?: Date; day?: DateKey } = {}): boolean {
+  return persistTogether(() => undoHabitNow(habitId, opts));
+}
+
+function undoHabitNow(habitId: string, { now = new Date(), day }: { now?: Date; day?: DateKey }): boolean {
   const hs = useHabits.getState();
   const dk = day ?? todayKey(now);
   const key = completionKey(habitId, dk);

@@ -62,7 +62,7 @@ export async function shareOrCopy(text: string, title: string): Promise<ShareOut
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="mt-5">
-      <h3 className="mb-2 text-[0.75rem] font-extrabold tracking-[0.08em] text-[#8a6d2f] uppercase dark:text-[#e6c77a]">{title}</h3>
+      <h3 className="mb-2 text-[0.75rem] font-extrabold tracking-[0.08em] text-[#7d5f22] uppercase dark:text-[#e6c77a]">{title}</h3>
       {children}
     </section>
   );
@@ -139,7 +139,7 @@ export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: M
           <div className="grid size-32 place-items-center rounded-full bg-[radial-gradient(circle_at_50%_40%,#ffffff_0%,#fff1c9_70%,transparent_72%)] dark:bg-[radial-gradient(circle_at_50%_40%,#35503d_0%,#22362a_70%,transparent_72%)]">
             <StagePortrait stage={book.stage} size={112} title={`${petName} the ${form.name}`} />
           </div>
-          <p className="mt-1 text-[0.75rem] font-extrabold tracking-[0.08em] text-[#8a6d2f] uppercase dark:text-[#e6c77a]">{petName}’s memory book</p>
+          <p className="mt-1 text-[0.75rem] font-extrabold tracking-[0.08em] text-[#7d5f22] uppercase dark:text-[#e6c77a]">{petName}’s memory book</p>
           <h2 id="book-title" className="font-display text-[1.75rem] leading-tight font-semibold">
             {book.name} {book.year}
           </h2>

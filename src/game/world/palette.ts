@@ -109,19 +109,114 @@ export type EnvironmentId =
 
 /** Realm looks (src/game/world/realms.ts): colours sampled from each form's reference sheet. */
 const C = (hex: string) => new THREE.Color(hex);
-const REALM = {
-  blossom: {
-    top: C('#6fb6f2'), horizon: C('#ffe2a0'), below: C('#ffe9c8'), fog: C('#ffe7b4'), sun: C('#ffe3a0'),
-    hemiSky: C('#fff0c4'), hemiGround: C('#c8a040'), grass: C('#fff2b0'), cloud: C('#fffaf0'), cloudShade: C('#fbe3bc'), petLight: C('#fff0d0'),
+
+/** Palette colours a place may tint. */
+type Tintable = 'skyTop' | 'skyHorizon' | 'skyBelow' | 'fog' | 'sun' | 'hemiSky' | 'hemiGround' | 'cloud' | 'cloudShade' | 'petLight' | 'petAmbient' | 'grassTint';
+type Tint = Partial<Record<Tintable, THREE.Color>>;
+
+/** Lean each colour of `out` toward `to` by k (× that colour's weight, default 1). */
+function tint(out: Palette, to: Tint, k: number, weight?: Partial<Record<Tintable, number>>) {
+  if (k <= 0) return;
+  // (runs every frame: no per-call allocations)
+  for (const key in to) out[key as Tintable].lerp(to[key as Tintable]!, Math.min(1, k * (weight?.[key as Tintable] ?? 1)));
+}
+
+/**
+ * A place's own day and night. By day the hour's palette leans to `day` (strength `dayK`, fading out as night
+ * falls); by night it leans to `night` (0.8 × night). Day colours are never mixed into the night sky: a cream or
+ * pastel day look blended into navy reads as grey, not night (art audit 2026-11-30).
+ */
+function dayNight(
+  out: Palette,
+  look: {
+    day: Tint;
+    dayWeight?: Partial<Record<Tintable, number>>;
+    dayK: number;
+    low?: number;
+    lowSun?: Tint;
+    night: Tint;
+    dayFill?: number;
+    sunElevation?: number;
   },
+) {
+  const n = out.night;
+  // with the sun low (dawn, dusk) the hour's own colours show through more (`low` = how much of the day look
+  // stays), and `lowSun` (if any) takes over where day and dawn colours would mix to grey
+  const low = 1 - THREE.MathUtils.smoothstep(out.sunElevation, 8, 26);
+  const k = look.dayK * (1 - n) * THREE.MathUtils.lerp(1, look.low ?? 1, low);
+  tint(out, look.day, k, look.dayWeight);
+  // `dayFill` scales the hemisphere fill by day: below 1, shaded sides fall deeper under the same key light;
+  // `sunElevation` holds the sun lower by day (longer shadows) — never higher than the hour's own sun
+  if (look.dayFill !== undefined) out.hemiIntensity *= THREE.MathUtils.lerp(1, look.dayFill, k);
+  if (look.sunElevation !== undefined && out.sunElevation > look.sunElevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, look.sunElevation, k);
+  if (look.lowSun) tint(out, look.lowSun, 0.6 * low * (1 - n));
+  tint(out, look.night, 0.8 * n);
+}
+
+/**
+ * Honey bloom garden: golden hour all day. A blue zenith over a honey horizon, and below it a deeper amber haze
+ * (the reference sheet's warm aura) that the yellow Blossom stands out against; warm fog, creamy honey clouds.
+ * Night is its own: indigo over a plum horizon (not cream mixed into navy).
+ */
+const BLOSSOM = {
+  belowReach: 6.5,
+  belowCurve: 1.4,
+  dayK: 0.88,
+  low: 0.5,
+  // golden-hour light all day: a lower warm sun and less fill, with plum shade under things (the garden's blooms
+  // were all lit from every side and read flat)
+  dayFill: 0.72,
+  sunElevation: 34,
+  day: {
+    skyTop: C('#7cbcf0'), skyHorizon: C('#fbd06c'), skyBelow: C('#c8782a'), fog: C('#eeb058'), sun: C('#ffe3a0'),
+    hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff8ea'), cloudShade: C('#f4c48a'),
+    petLight: C('#fff0d0'),
+  } satisfies Tint,
+  dayWeight: { skyTop: 0.85, hemiGround: 0.9, grassTint: 0.7, petLight: 0.5 },
+  /** Dawn and dusk: a rosy apricot haze (amber over the dawn's lavender would mix to grey). */
+  lowSun: { skyBelow: C('#d68a74'), fog: C('#e8a486') } satisfies Tint,
+  night: {
+    skyTop: C('#1f1b4d'), skyHorizon: C('#6a4a72'), skyBelow: C('#4a3866'), fog: C('#3a2d5a'),
+    cloud: C('#7d6c9c'), cloudShade: C('#3e3263'), hemiGround: C('#2c2440'),
+  } satisfies Tint,
+};
+
+/** Prism isle: pastel periwinkle → blush by day; a periwinkle night with a lilac glow on the horizon. */
+const PRISM = {
+  dayK: 0.65,
+  day: {
+    skyTop: C('#a9b9ff'), skyHorizon: C('#ffdcea'), skyBelow: C('#fff0e2'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
+    hemiSky: C('#fff0fa'), hemiGround: C('#b8a0c8'), grassTint: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'),
+    petLight: C('#fff6fa'),
+  } satisfies Tint,
+  dayWeight: { hemiGround: 0.6, grassTint: 0.6, petLight: 0.4 },
+  night: {
+    skyTop: C('#232c6c'), skyHorizon: C('#7363a6'), skyBelow: C('#474384'), fog: C('#433f7e'),
+    cloud: C('#9693cc'), cloudShade: C('#4e4b8c'),
+  } satisfies Tint,
+};
+
+/** Rainy greenhouse: soft grey rain light by day; a slate-blue rainy night (not daylight grey). */
+const GREENHOUSE = {
+  dayK: 1,
+  day: { skyTop: C('#8ea3b4'), skyHorizon: C('#b9c7cf'), skyBelow: C('#b9c7cf'), fog: C('#b9c7cf'), cloud: C('#d9e1e8') } satisfies Tint,
+  dayWeight: { skyTop: 0.6, skyHorizon: 0.6, skyBelow: 0.5, fog: 0.6, cloud: 0.5 },
+  night: { skyTop: C('#141c30'), skyHorizon: C('#34405a'), skyBelow: C('#252e44'), fog: C('#2c3650'), cloud: C('#566079'), cloudShade: C('#2c3448') } satisfies Tint,
+};
+
+/** Magical woodland: a mint-green haze by day, deep teal at night. */
+const WOODLAND = {
+  dayK: 1,
+  day: { skyHorizon: C('#c8f0d8'), fog: C('#a8d8c0'), hemiGround: C('#3f7a5a'), grassTint: C('#bfe8d0') } satisfies Tint,
+  dayWeight: { skyHorizon: 0.35, fog: 0.4, hemiGround: 0.4, grassTint: 0.3 },
+  night: { skyHorizon: C('#2a4f66'), fog: C('#21404f'), hemiGround: C('#1f3a3c') } satisfies Tint,
+};
+
+const REALM = {
   starbloom: {
     top: C('#0a1238'), horizon: C('#3b3f9c'), below: C('#1a2058'), fog: C('#262c6e'), sun: C('#b8c8ff'),
     hemiSky: C('#6f7ae0'), hemiGround: C('#1a2a5a'), grass: C('#9fb8ff'), cloud: C('#3a4092'), cloudShade: C('#1a1f58'),
     petLight: C('#dfe4ff'), petAmb: C('#a8b0ff'),
-  },
-  prism: {
-    top: C('#a9b9ff'), horizon: C('#ffdcea'), below: C('#fff0e2'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
-    hemiSky: C('#fff0fa'), hemiGround: C('#b8a0c8'), grass: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'), petLight: C('#fff6fa'),
   },
 };
 
@@ -139,6 +234,11 @@ const WINTER = {
   cloudShade: C('#c8d3e4'),
   petAmb: C('#dfe6f2'),
 };
+/** A moonlit snowy night: a little lighter and bluer than a summer night, never grey. */
+const WINTER_NIGHT: Tint = {
+  skyTop: C('#18275a'), skyHorizon: C('#5d6aa6'), skyBelow: C('#36427a'), fog: C('#3f4c86'),
+  cloud: C('#8d96cc'), cloudShade: C('#4b5590'),
+};
 const tmpWinter = new THREE.Color();
 
 const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
@@ -155,18 +255,31 @@ export const SEASON_UNIFORMS = { uWinter: { value: 0 }, uFrost: { value: 0 } };
 export const NIGHT = { value: 0 };
 
 /**
+ * How the sky dome blends from the horizon into its below-horizon haze (sky.ts): `pow(clamp(-y · reach), curve)`.
+ * `paletteAt` writes it per place. On Home the camera looks down, so the sky behind the companion is 10–14° below
+ * the horizon: a place whose haze must frame the companion (Honey bloom's amber) reaches it sooner.
+ */
+export const SKY_SHAPE = { uBelowReach: { value: 2.2 }, uBelowCurve: { value: 0.7 } };
+const SKY_REACH_DEFAULT = 2.2;
+const SKY_CURVE_DEFAULT = 0.7;
+
+/**
  * Frosty winter tint over any place and hour; `k` (0..1) fades it in. Realms keep most of their own colours
- * (they get a lighter touch), and night stays night — only the snow's bounce-light lifts the ground a little.
+ * (they get a lighter touch, and keep their own sky and haze by day: Honey bloom's amber still frames the
+ * Blossom), and night stays night — the daylight tint fades out completely and a moonlit snowy night leans in
+ * (the pale winter sky mixed into navy read grey); only the snow's bounce-light lifts the ground a little.
  */
 export function applyWinter(out: Palette, k: number, env: string): Palette {
   if (k <= 0) return out;
   const realm = isRealm(env);
   const s = Math.min(1, k) * (realm ? 0.45 : 1);
-  const day = s * (1 - out.night * 0.7);
-  out.skyTop.lerp(WINTER.top, day * 0.45);
-  out.skyHorizon.lerp(WINTER.horizon, day * 0.6);
-  out.skyBelow.lerp(WINTER.below, day * 0.5);
-  out.fog.lerp(WINTER.fog, day * 0.55);
+  const day = s * (1 - out.night);
+  const sky = day * (realm ? 0.2 : 1);
+  out.skyTop.lerp(WINTER.top, sky * 0.45);
+  out.skyHorizon.lerp(WINTER.horizon, sky * 0.6);
+  out.skyBelow.lerp(WINTER.below, sky * 0.5);
+  out.fog.lerp(WINTER.fog, sky * 0.55);
+  tint(out, WINTER_NIGHT, s * out.night * 0.5);
   out.sun.lerp(WINTER.sun, day * 0.5);
   out.hemiSky.lerp(WINTER.hemiSky, day * 0.5);
   out.hemiGround.lerp(tmpWinter.copy(WINTER.hemiGround).lerp(WINTER.nightGround, out.night), s * 0.55);
@@ -212,30 +325,15 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
   mix(a.cloudShade, b.cloudShade, s, out.cloudShade);
   mix(a.grass, b.grass, s, out.grassTint);
 
+  SKY_SHAPE.uBelowReach.value = env === 'env-blossom' ? BLOSSOM.belowReach : SKY_REACH_DEFAULT;
+  SKY_SHAPE.uBelowCurve.value = env === 'env-blossom' ? BLOSSOM.belowCurve : SKY_CURVE_DEFAULT;
   if (env === 'env-greenhouse') {
-    // Soft rainy daylight: desaturated, cooler, gentler sun.
-    const grey = new THREE.Color('#b9c7cf');
-    out.skyTop.lerp(new THREE.Color('#8ea3b4'), 0.6);
-    out.skyHorizon.lerp(grey, 0.6);
-    out.skyBelow.lerp(grey, 0.5);
-    out.fog.lerp(grey, 0.6);
+    // Soft rainy daylight: desaturated, cooler, gentler sun; a slate rainy night.
+    dayNight(out, GREENHOUSE);
     out.sunIntensity *= 0.6;
-    out.cloud.lerp(new THREE.Color('#d9e1e8'), 0.5);
   } else if (env === 'env-blossom') {
-    // Honey bloom garden: golden hour all day, softening at night.
-    const r = REALM.blossom;
-    const k = 0.6 * (1 - out.night * 0.7);
-    out.skyTop.lerp(r.top, k * 0.5);
-    out.skyHorizon.lerp(r.horizon, k);
-    out.skyBelow.lerp(r.below, k);
-    out.fog.lerp(r.fog, k);
-    out.sun.lerp(r.sun, k);
-    out.hemiSky.lerp(r.hemiSky, k);
-    out.hemiGround.lerp(r.hemiGround, k * 0.5);
-    out.grassTint.lerp(r.grass, k * 0.7);
-    out.cloud.lerp(r.cloud, k);
-    out.cloudShade.lerp(r.cloudShade, k);
-    out.petLight.lerp(r.petLight, k * 0.5);
+    // Honey bloom garden: golden hour all day, its own plum-and-indigo night.
+    dayNight(out, BLOSSOM);
   } else if (env === 'env-starbloom') {
     // Starlight grove: a starry dusk that never quite ends (night stays under the nap threshold by day).
     const r = REALM.starbloom;
@@ -258,25 +356,10 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
     out.stars = Math.max(out.stars, 0.95);
     out.night = Math.max(out.night, 0.62);
   } else if (env === 'env-prism') {
-    // Prism isle: pastel periwinkle → blush sky, soft bright light.
-    const r = REALM.prism;
-    const k = 0.65 * (1 - out.night * 0.5);
-    out.skyTop.lerp(r.top, k);
-    out.skyHorizon.lerp(r.horizon, k);
-    out.skyBelow.lerp(r.below, k);
-    out.fog.lerp(r.fog, k);
-    out.sun.lerp(r.sun, k);
-    out.hemiSky.lerp(r.hemiSky, k);
-    out.hemiGround.lerp(r.hemiGround, k * 0.6);
-    out.grassTint.lerp(r.grass, k * 0.6);
-    out.cloud.lerp(r.cloud, k);
-    out.cloudShade.lerp(r.cloudShade, k);
-    out.petLight.lerp(r.petLight, k * 0.4);
+    // Prism isle: pastel periwinkle → blush sky, soft bright light; a periwinkle night.
+    dayNight(out, PRISM);
   } else if (env === 'env-woodland') {
-    out.skyHorizon.lerp(new THREE.Color('#c8f0d8'), 0.35);
-    out.fog.lerp(new THREE.Color('#a8d8c0'), 0.4);
-    out.hemiGround.lerp(new THREE.Color('#3f7a5a'), 0.4);
-    out.grassTint.lerp(new THREE.Color('#bfe8d0'), 0.3);
+    dayNight(out, WOODLAND);
   }
   const w = THREE.MathUtils.clamp(winter, 0, 1);
   SEASON_UNIFORMS.uWinter.value = w;

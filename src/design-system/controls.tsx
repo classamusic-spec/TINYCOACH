@@ -2,7 +2,7 @@
  * Small accessible controls: IconButton, Chip, Toggle, Slider, Segmented,
  * TextField, Pill. All meet the 44px adult touch-target minimum.
  */
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, useId, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from './haptics';
@@ -182,14 +182,43 @@ export function Segmented<T extends string>({
   onChange: (v: T) => void;
   label: string;
 }) {
+  // A radio group: one Tab stop (the chosen option), arrow keys move the choice and focus with it, Home/End jump
+  // to the ends, and the arrows wrap around (WAI-ARIA radio group pattern).
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const chosen = Math.max(0, options.findIndex((o) => o.value === value));
+  const choose = (i: number) => {
+    const n = (i + options.length) % options.length;
+    sound.play('ui_tap_soft');
+    onChange(options[n]!.value);
+    refs.current[n]?.focus();
+  };
   return (
     <div role="radiogroup" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 ring-1 ring-line">
-      {options.map((o) => (
+      {options.map((o, i) => (
         <button
           key={o.value}
+          ref={(el) => {
+            refs.current[i] = el;
+          }}
           type="button"
           role="radio"
           aria-checked={value === o.value}
+          tabIndex={i === chosen ? 0 : -1}
+          onKeyDown={(e) => {
+            const to =
+              e.key === 'ArrowRight' || e.key === 'ArrowDown'
+                ? i + 1
+                : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+                  ? i - 1
+                  : e.key === 'Home'
+                    ? 0
+                    : e.key === 'End'
+                      ? options.length - 1
+                      : null;
+            if (to === null) return;
+            e.preventDefault();
+            choose(to);
+          }}
           onClick={() => {
             sound.play('ui_tap_soft');
             onChange(o.value);

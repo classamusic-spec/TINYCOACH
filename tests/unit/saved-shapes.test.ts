@@ -1,0 +1,220 @@
+/**
+ * Data audit 2026-11-30 — damaged saves (bug 3) and every existing save still loading.
+ *
+ * The audit loaded the app with 27 wrong shapes; 13 showed the error card or a blank page on every reload. Each
+ * store now shape-checks what it loads (its `normalize…`, run by its persist `merge`). These tests load the same
+ * variants into the real stores, and load real saves captured from the app before the change (build 400cd95).
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import onboarded from './fixtures/saves/onboarded-400cd95.json';
+import demo from './fixtures/saves/demo-400cd95.json';
+import { knownStoreKeys, persistSpecFor } from '@/stores/persistRegistry';
+
+type Envelope = { state: Record<string, unknown> | null; version: number };
+type Save = Record<string, string>;
+
+function seed(save: Save, key?: string, mutate?: (state: Record<string, unknown>, envelope: Envelope) => void) {
+  localStorage.clear();
+  for (const [k, v] of Object.entries(save)) {
+    if (k === key && mutate) {
+      const env = JSON.parse(v) as Envelope;
+      mutate(env.state as Record<string, unknown>, env);
+      localStorage.setItem(k, JSON.stringify(env));
+    } else localStorage.setItem(k, v);
+  }
+  if (key && mutate && !(key in save)) {
+    const env: Envelope = { state: {}, version: 1 };
+    mutate(env.state as Record<string, unknown>, env);
+    localStorage.setItem(key, JSON.stringify(env));
+  }
+}
+
+async function loadStores() {
+  vi.resetModules();
+  return {
+    habits: (await import('@/stores/habitStore')).useHabits.getState(),
+    progress: (await import('@/stores/progressStore')).useProgress.getState(),
+    pet: (await import('@/stores/petStore')).usePet.getState(),
+    profile: (await import('@/stores/profileStore')).useProfile.getState(),
+    settings: (await import('@/stores/settingsStore')).useSettings.getState(),
+    memories: (await import('@/stores/memoryStore')).useMemories.getState(),
+    focus: (await import('@/stores/focusStore')).useFocus.getState(),
+    coach: (await import('@/stores/coachStore')).useCoach.getState(),
+    mood: (await import('@/stores/moodStore')).useMood.getState(),
+    visitors: (await import('@/stores/visitorStore')).useVisitors.getState(),
+    toddler: (await import('@/game/toddler/local-storage/toddlerStore')).useLittleSprouts.getState(),
+    bond: (await import('@/stores/bondStore')).useBond.getState(),
+    expeditions: (await import('@/stores/expeditionStore')).useExpeditions.getState(),
+    safety: (await import('@/features/safety/safetyStore')).useSafety.getState(),
+  };
+}
+
+type Stores = Awaited<ReturnType<typeof loadStores>>;
+
+/** What the screens that crashed read, checked the way they read it. */
+function expectWellFormed(s: Stores) {
+  expect(Array.isArray(s.habits.habits)).toBe(true);
+  for (const h of s.habits.habits) {
+    expect(typeof h.schedule.kind).toBe('string');
+    expect(Array.isArray(h.steps)).toBe(true);
+    expect(typeof h.title).toBe('string');
+  }
+  expect(typeof s.habits.completions).toBe('object');
+  expect(s.habits.completions).not.toBeNull();
+  expect(typeof s.progress.awards).toBe('object');
+  expect(s.progress.awards).not.toBeNull();
+  expect(typeof s.progress.sunbeam).toBe('object');
+  expect(s.progress.sunbeam).not.toBeNull();
+  expect(Array.isArray(s.progress.showedUpDays)).toBe(true);
+  expect(Array.isArray(s.pet.owned)).toBe(true);
+  expect(typeof s.profile.petName).toBe('string');
+  expect(typeof s.settings.sound.muted).toBe('boolean');
+  for (const v of Object.values(s.settings.sound.categories)) expect(Number.isFinite(v)).toBe(true);
+  expect(typeof s.settings.notifications.enabled).toBe('boolean');
+  expect(Array.isArray(s.memories.notes)).toBe(true);
+  expect(Array.isArray(s.memories.themes)).toBe(true);
+  expect(Array.isArray(s.focus.sessions)).toBe(true);
+  expect(Array.isArray(s.coach.messages)).toBe(true);
+  expect(Array.isArray(s.mood.entries)).toBe(true);
+  expect(typeof s.visitors.firstVisits).toBe('object');
+  expect(s.visitors.firstVisits).not.toBeNull();
+  expect(typeof s.toddler.session.active).toBe('boolean');
+  expect(Array.isArray(s.toddler.parent.enabledActivities)).toBe(true);
+  expect(typeof s.toddler.progress.lastWorld).toBe('string');
+  expect(Number.isFinite(s.bond.points)).toBe(true);
+}
+
+const VARIANTS: Record<string, [string, (s: Record<string, unknown>, e: Envelope) => void]> = {
+  'habits-null': ['tc.habits.v1', (s) => (s.habits = null)],
+  'habit-no-schedule': ['tc.habits.v1', (s) => delete (s.habits as Record<string, unknown>[])[0]!.schedule],
+  'habit-no-steps': ['tc.habits.v1', (s) => delete (s.habits as Record<string, unknown>[])[0]!.steps],
+  'completions-null': ['tc.habits.v1', (s) => (s.completions = null)],
+  'progress-awards-null': ['tc.progress.v1', (s) => (s.awards = null)],
+  'progress-sunbeam-null': ['tc.progress.v1', (s) => (s.sunbeam = null)],
+  'progress-showed-null': ['tc.progress.v1', (s) => (s.showedUpDays = null)],
+  'pet-owned-null': ['tc.pet.v1', (s) => (s.owned = null)],
+  'pet-env-unknown': ['tc.pet.v1', (s) => (s.environment = 'env-from-the-future')],
+  'profile-petname-null': ['tc.profile.v1', (s) => (s.petName = null)],
+  'profile-consents-null': ['tc.profile.v1', (s) => (s.consents = null)],
+  'settings-categories-partial': ['tc.settings.v1', (s) => (s.sound = { muted: false, master: 0.8, categories: { ui: 0.5 }, ambient: true, voice: false })],
+  'settings-sound-null': ['tc.settings.v1', (s) => (s.sound = null)],
+  'settings-notifications-null': ['tc.settings.v1', (s) => (s.notifications = null)],
+  'settings-tz-invalid': ['tc.settings.v1', (s) => (s.timeZone = 'Mars/Olympus_Mons')],
+  'memories-notes-string': ['tc.memories.v1', (s) => (s.notes = 'oops')],
+  'memories-themes-null': ['tc.memories.v1', (s) => ((s.themes = null), (s.notes = []))],
+  'focus-active-empty': ['tc.focus.v1', (s) => ((s.active = {}), (s.sessions = []))],
+  'focus-sessions-null': ['tc.focus.v1', (s) => (s.sessions = null)],
+  'expeditions-garbage': ['tc.expeditions.v1', (s) => Object.assign(s, { current: 'x', stories: [1, null, { id: 5 }], history: 'h', keepsakes: {}, tripsTaken: -4, tripsByWorld: [] })],
+  'toddler-session-null': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: null, progress: null, session: null })],
+  'toddler-parent-partial': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: { sessionLimitMin: 10 } })],
+  'bond-garbage': ['tc.bond.v1', (s) => Object.assign(s, { points: 'many', counts: null, milestones: 'x', tricks: 5 })],
+  'visitors-null': ['tc.visitors.v1', (s) => (s.firstVisits = null)],
+  'mood-entries-null': ['tc.mood.v1', (s) => (s.entries = null)],
+  'coach-messages-null': ['tc.coach.v1', (s) => ((s.messages = null), (s.sentAt = null))],
+  'safety-null': ['tc.safety.v1', (_s, e) => (e.state = null)],
+};
+
+beforeEach(() => localStorage.clear());
+
+describe('27 damaged shapes from the audit all load into well-formed stores (bug 3)', () => {
+  for (const [name, [key, mutate]] of Object.entries(VARIANTS)) {
+    it(name, async () => {
+      seed(demo as Save, key, mutate);
+      const stores = await loadStores();
+      expectWellFormed(stores);
+      // Untouched stores keep their data.
+      if (key !== 'tc.habits.v1') expect(stores.habits.habits.length).toBe(JSON.parse((demo as Save)['tc.habits.v1']!).state.habits.length);
+      if (key !== 'tc.profile.v1') expect(stores.profile.petName).toBe('Mallow');
+    });
+  }
+
+  it('keeps what it can: the good habits, notes and sessions next to a broken one', async () => {
+    seed(demo as Save, 'tc.habits.v1', (s) => {
+      const habits = s.habits as Record<string, unknown>[];
+      habits.push({ id: 'bad', title: 42 }, null as unknown as Record<string, unknown>, 'nope' as unknown as Record<string, unknown>);
+      delete habits[0]!.schedule;
+    });
+    const before = JSON.parse((demo as Save)['tc.habits.v1']!).state;
+    const { habits, profile } = await loadStores();
+    expect(habits.habits.map((h) => h.id)).toEqual([...before.habits.map((h: { id: string }) => h.id), 'bad']);
+    expect(habits.habits[0]!.schedule).toEqual({ kind: 'daily' });
+    expect(habits.habits.find((h) => h.id === 'bad')).toMatchObject({ title: 'Tiny habit', steps: [], schedule: { kind: 'daily' } });
+    expect(Object.keys(habits.completions)).toEqual(Object.keys(before.completions));
+    expect(profile.onboarded).toBe(true);
+  });
+
+  it('an onboarded profile whose name was lost is Mallow again (not a blank name)', async () => {
+    seed(onboarded as Save, 'tc.profile.v1', (s) => (s.petName = null));
+    expect((await loadStores()).profile.petName).toBe('Mallow');
+  });
+});
+
+describe('real saves from before this change still load, unchanged (build 400cd95)', () => {
+  it('a demo garden with one of everything', async () => {
+    seed(demo as Save);
+    const s = await loadStores();
+    const saved = (k: string) => JSON.parse((demo as Save)[k]!).state;
+    expect(s.habits.habits).toEqual(saved('tc.habits.v1').habits);
+    expect(s.habits.completions).toEqual(saved('tc.habits.v1').completions);
+    const progress = saved('tc.progress.v1');
+    for (const k of ['hatched', 'stage', 'xpTotal', 'dew', 'awards', 'claimedLevel', 'evolutionHistory', 'sunbeam', 'postcards', 'history', 'deckSeed', 'showedUpDays']) {
+      expect(s.progress[k as keyof typeof s.progress]).toEqual(progress[k]);
+    }
+    expect({ ...s.profile }).toMatchObject(saved('tc.profile.v1'));
+    expect({ ...s.pet }).toMatchObject(saved('tc.pet.v1'));
+    expect(s.mood.entries).toEqual(saved('tc.mood.v1').entries);
+    expect(s.coach.messages).toEqual(saved('tc.coach.v1').messages);
+    expect(s.memories.notes).toEqual(saved('tc.memories.v1').notes);
+    expect(s.focus.sessions).toEqual(saved('tc.focus.v1').sessions);
+    expect(s.visitors.firstVisits).toEqual(saved('tc.visitors.v1').firstVisits);
+    expect({ parent: s.toddler.parent, progress: s.toddler.progress, session: s.toddler.session }).toEqual(saved('tc.littleSprouts.v1'));
+    expect(s.bond.points).toBe(saved('tc.bond.v1').points);
+    expect({ ...s.safety }).toMatchObject(saved('tc.safety.v1'));
+    expect(s.settings.theme).toBe('dark');
+  });
+
+  it('an onboarded garden straight after the hatch', async () => {
+    seed(onboarded as Save);
+    const s = await loadStores();
+    const saved = (k: string) => JSON.parse((onboarded as Save)[k]!).state;
+    expect(s.habits.habits).toEqual(saved('tc.habits.v1').habits);
+    expect(s.progress).toMatchObject({ hatched: true, stage: 1, xpTotal: 5, dew: 1, showedUpDays: ['2026-11-30'] });
+    expect({ ...s.profile }).toMatchObject(saved('tc.profile.v1'));
+  });
+
+  it('every shape check gives back exactly what a well-formed save holds (and is stable)', () => {
+    for (const save of [demo, onboarded] as Save[]) {
+      for (const [key, raw] of Object.entries(save)) {
+        const spec = persistSpecFor(key);
+        if (!spec || key === 'tc.settings.v1') continue; // settings v1 → v2 is a real migration (time-zone.test.ts)
+        const env = JSON.parse(raw) as Envelope;
+        const once = spec.normalize(env.state);
+        expect(spec.normalize(JSON.parse(JSON.stringify(once)))).toEqual(once);
+        if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual(env.state);
+      }
+    }
+    expect(knownStoreKeys()).toEqual(
+      expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.littleSprouts.v1', 'tc.coach.v1', 'tc.support.v1']),
+    );
+  });
+});
+
+describe('sound volumes (bug 10)', () => {
+  it('a saved sound setting missing a category gets its default volume', async () => {
+    seed(onboarded as Save, 'tc.settings.v1', (s) => (s.sound = { muted: false, master: 0.8, categories: { ui: 0.5, pet: 0.9, reward: 0.9, ambient: 0.45, voice: 1, toddler: 0.6 }, ambient: true, voice: false }));
+    const { settings } = await loadStores();
+    const { DEFAULT_CATEGORY_VOLUME } = await import('@/sound/soundEngine');
+    expect(settings.sound.categories).toEqual({ ...DEFAULT_CATEGORY_VOLUME, ui: 0.5 });
+  });
+
+  it('the engine ignores volumes that are not numbers instead of throwing', async () => {
+    const { sound } = await import('@/sound/soundEngine');
+    const before = sound.getCategoryVolume('notification');
+    expect(() => sound.setCategoryVolume('notification', undefined as unknown as number)).not.toThrow();
+    expect(() => sound.setCategoryVolume('notification', Number.NaN)).not.toThrow();
+    expect(() => sound.setMasterVolume(Number.POSITIVE_INFINITY)).not.toThrow();
+    expect(sound.getCategoryVolume('notification')).toBe(before);
+    sound.setCategoryVolume('notification', 0.4);
+    expect(sound.getCategoryVolume('notification')).toBe(0.4);
+  });
+});

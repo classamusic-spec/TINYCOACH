@@ -5,6 +5,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLayer } from './layers';
+import { focusQuietly } from './focus';
 import { AnimatePresence, motion, useReducedMotion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { create } from 'zustand';
@@ -102,26 +103,33 @@ function useEscape(open: boolean, onClose: () => void) {
   useLayer(open, { onEscape: onClose, modal: true });
 }
 
-/** Focus the first sensible control when `open`; give focus back to where it was on close. */
+/**
+ * Focus the first sensible control when `open`; give focus back to where it was on close. The ring only shows when
+ * the person is using the keyboard (a card that opens by itself on launch would otherwise wear a heavy ring).
+ */
 export function useFocusFirst(open: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
+    const prev = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const t = window.setTimeout(() => {
-      // Prefer an explicit [data-autofocus]; otherwise the first control that isn't destructive, so
-      // pressing Enter on a confirm ("Delete forever"?) never destroys anything by accident.
+      // Prefer an explicit [data-autofocus]; otherwise the first enabled control that isn't destructive, so
+      // pressing Enter on a confirm ("Delete forever"?) never destroys anything by accident. Disabled controls can't
+      // take focus (a dialog whose first button was disabled opened with focus on <body>); the card itself is the
+      // last resort.
       const root = ref.current;
-      const focusable = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+      const focusable =
+        'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
       const el =
-        root?.querySelector<HTMLElement>('[data-autofocus]') ??
+        root?.querySelector<HTMLElement>('[data-autofocus]:not(:disabled)') ??
         [...(root?.querySelectorAll<HTMLElement>(focusable) ?? [])].find((n) => n.dataset.variant !== 'danger') ??
-        root?.querySelector<HTMLElement>(focusable);
-      el?.focus();
+        root?.querySelector<HTMLElement>(focusable) ??
+        root;
+      focusQuietly(el);
     }, 30);
     return () => {
       window.clearTimeout(t);
-      prev?.focus?.();
+      if (prev && prev !== document.body) focusQuietly(prev);
     };
   }, [open]);
   return ref;
@@ -179,8 +187,9 @@ export function Sheet({
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
+            tabIndex={-1}
             className={clsx(
-              'relative z-10 flex w-full max-w-lg flex-col rounded-t-[2rem] bg-surface pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)]',
+              'relative z-10 flex w-full max-w-lg flex-col rounded-t-[2rem] bg-surface pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none',
               tall ? 'max-h-[92dvh]' : 'max-h-[85dvh]',
             )}
             initial={reduce ? { opacity: 0 } : { y: '100%' }}
@@ -248,7 +257,10 @@ export function Dialog({
             role="alertdialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="card-soft relative z-10 w-full max-w-sm p-6"
+            tabIndex={-1}
+            // never taller than the screen: a tall card (landscape, larger text) scrolls inside instead of pushing its
+            // buttons out of reach
+            className="card-soft relative z-10 max-h-[calc(100dvh-2.5rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6 outline-none"
             initial={{ opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95 }}
@@ -305,40 +317,119 @@ export function toast(t: Omit<Toast, 'id'>): number {
   return useToasts.getState().push(t);
 }
 
+/**
+ * Where toasts gather (D-067). A screen with fixed chrome publishes a slot so toasts never cover it: Home on phones
+ * stacks them just under the HUD, left of the care dock (clear of the HUD, the dock, the companion's face and the
+ * next-step card); Home and Garden on wide screens keep them in the world area above the nav, clear of the side
+ * panel. With no slot they sit above the nav, as everywhere else.
+ */
+export interface ToastSlot {
+  /** The viewport edge the stack starts from, and its distance from that edge (px). */
+  edge: 'top' | 'bottom';
+  offset: number;
+  /** Insets from the viewport's left and right edges (px). */
+  left: number;
+  right: number;
+  /** Show only the newest toast (on the world screens a stack would reach the companion). */
+  single?: boolean;
+}
+
+interface ToastSlotState {
+  slot: ToastSlot | null;
+  /** Bottom edge (px from the viewport top) of the toasts showing in a top slot; null when none are. */
+  stackBottom: number | null;
+  setSlot: (slot: ToastSlot | null) => void;
+  setStackBottom: (bottom: number | null) => void;
+}
+
+const sameSlot = (a: ToastSlot | null, b: ToastSlot | null) =>
+  a === b ||
+  (!!a && !!b && a.edge === b.edge && a.offset === b.offset && a.left === b.left && a.right === b.right && !!a.single === !!b.single);
+
+export const useToastSlot = create<ToastSlotState>((set, get) => ({
+  slot: null,
+  stackBottom: null,
+  setSlot: (slot) => {
+    if (!sameSlot(get().slot, slot)) set({ slot });
+  },
+  setStackBottom: (stackBottom) => {
+    if (get().stackBottom !== stackBottom) set({ stackBottom });
+  },
+}));
+
 export function ToastViewport() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
+  const slot = useToastSlot((s) => s.slot);
+  const setStackBottom = useToastSlot((s) => s.setStackBottom);
+  const ref = useRef<HTMLDivElement>(null);
+  const top = slot?.edge === 'top';
+  const shown = slot?.single ? toasts.slice(-1) : toasts;
+  // A narrow slot (beside Home's care dock on a phone) gets a slimmer toast: no art, smaller type, a two-line message.
+  const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
+
+  // Tell the companion's thought bubble where a top stack ends, so it can sit just below it.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !top) {
+      setStackBottom(null);
+      return;
+    }
+    const measure = () => setStackBottom(el.childElementCount > 0 ? Math.round(el.getBoundingClientRect().bottom) : null);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      setStackBottom(null);
+    };
+  }, [top, slot, setStackBottom]);
+
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 z-[80] flex flex-col items-center gap-2 px-4"
-      style={{ bottom: 'calc(var(--nav-h) + var(--safe-bottom) + 12px)' }}
+      ref={ref}
+      className={clsx('pointer-events-none fixed z-[80] flex flex-col items-center gap-2', !slot && 'inset-x-0 px-4')}
+      style={
+        slot
+          ? { [slot.edge]: slot.offset, left: slot.left, right: slot.right }
+          : { bottom: 'calc(var(--nav-h) + var(--safe-bottom) + 12px)' }
+      }
       aria-live="polite"
       role="status"
     >
-      <AnimatePresence initial={false}>
-        {toasts.map((t) => (
+      <AnimatePresence initial={false} mode={slot?.single ? 'popLayout' : 'sync'}>
+        {shown.map((t) => (
           <motion.div
             key={t.id}
             layout
-            initial={{ opacity: 0, y: 24, scale: 0.94 }}
+            data-toast=""
+            initial={{ opacity: 0, y: top ? -16 : 24, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-            className="pointer-events-auto flex w-full max-w-md items-center gap-3 rounded-[1.4rem] bg-forest px-4 py-3 text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]"
+            className={clsx(
+              'pointer-events-auto flex w-full max-w-md items-center rounded-[1.4rem] bg-forest text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]',
+              narrow ? (t.actionLabel ? 'gap-2 py-1.5 pr-1.5 pl-4' : 'px-4 py-2') : 'gap-3 px-4 py-3',
+            )}
             // a tap on the message clears it (the action button keeps its own behaviour)
             onClick={(e) => {
               if (!(e.target as HTMLElement).closest('button')) dismiss(t.id);
             }}
           >
-            {t.icon && <span className="text-xl">{t.icon}</span>}
+            {t.icon && !narrow && <span className="text-xl">{t.icon}</span>}
             <div className="min-w-0 flex-1">
-              <p className="font-display font-semibold">{t.title}</p>
-              {t.body && <p className="text-sm text-cream/80">{t.body}</p>}
+              <p className={clsx('font-display font-semibold', narrow && 'text-[0.9rem] leading-snug')}>{t.title}</p>
+              {t.body && <p className={clsx('text-cream/80', narrow ? 'line-clamp-2 text-[0.8rem] leading-snug' : 'text-sm')}>{t.body}</p>}
             </div>
             {t.actionLabel && (
               <button
                 type="button"
-                className="min-h-11 rounded-full bg-cream/15 px-4 font-bold text-cream hover:bg-cream/25"
+                className={clsx(
+                  'shrink-0 rounded-full bg-cream/15 font-bold text-cream hover:bg-cream/25',
+                  // narrow: a slimmer pill, still a 44 px target (the ::before reaches into the toast's padding)
+                  narrow ? "relative h-9 px-3 before:absolute before:-inset-1 before:content-['']" : 'min-h-11 px-4',
+                )}
                 onClick={() => {
                   t.onAction?.();
                   dismiss(t.id);

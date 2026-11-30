@@ -8,6 +8,7 @@ import { MOOD_CHECKIN_DEW, MOOD_CHECKIN_XP } from '@/game/rules/economy';
 import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
 import { useMood, type MoodEntry, type MoodId } from '@/stores/moodStore';
+import { persistTogether } from '@/stores/safeStorage';
 import { uid } from '@/utils/id';
 import { grant, todayKey } from './progression';
 
@@ -27,7 +28,12 @@ export interface LogMoodResult {
   dew: number;
 }
 
-export function logMood({ mood, intensity = null, note = '', now = new Date() }: LogMoodInput): LogMoodResult {
+/** A check-in and its XP are saved together (`persistTogether`). */
+export function logMood(input: LogMoodInput): LogMoodResult {
+  return persistTogether(() => logMoodNow(input));
+}
+
+function logMoodNow({ mood, intensity = null, note = '', now = new Date() }: LogMoodInput): LogMoodResult {
   const dateKey = todayKey(now);
   const entry: MoodEntry = {
     id: uid('mood'),

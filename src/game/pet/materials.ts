@@ -230,10 +230,13 @@ void main() {
     base = mix(base, uBandColor, spots * 0.6);
   }
 
-  // Soft two-tone wrap lighting
+  // Soft two-tone wrap lighting. At night a pale form takes the moonlight's brightness but less of its blue tint
+  // (it washed the Sprout and Budling grey); dark forms (Starbloom) keep the full moonlit tint.
   float ndl = dot(N, L);
   float diff = smoothstep(-0.3, 0.6, ndl);
-  vec3 lit = base * uLightColor;
+  float paleBody = dot(uTop, vec3(0.2126, 0.7152, 0.0722));
+  vec3 lightC = mix(uLightColor, vec3(dot(uLightColor, vec3(0.2126, 0.7152, 0.0722))), uNight * 0.9 * paleBody);
+  vec3 lit = base * lightC;
   vec3 shade = base * uShade * uAmbient;
   vec3 col = mix(shade, lit, diff);
 
@@ -318,9 +321,10 @@ void main() {
     col = mix(col, uInnerRim * mix(vec3(1.0), uLightColor, 0.5), (1.0 - smoothstep(0.3 - aa, 0.3 + aa, facing)) * uInnerRimAmt);
   }
 
-  // Fresnel rim (back-lit glow), plus a cool moonlight rim at night so the form stays readable on dark grass
+  // Fresnel rim (back-lit glow), plus a cool moonlight rim at night so the form stays readable on dark grass —
+  // weaker on pale forms (their own light colour already reads; a strong cool rim washed them grey)
   col += uRimColor * fres * uRim * mix(1.0, 1.4, uNight);
-  col += vec3(0.62, 0.72, 1.0) * fres * 0.35 * uNight;
+  col += vec3(0.62, 0.72, 1.0) * fres * 0.35 * uNight * (1.0 - 0.6 * paleBody);
 
   // Crisp specular glint: small and sharp, on gems, crystals and leaves only. Bodies carry the oval gloss,
   // and the half-vector glint landed beside it as a second disc.

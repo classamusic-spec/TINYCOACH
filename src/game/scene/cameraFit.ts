@@ -13,6 +13,11 @@ export interface Band {
 
 /** Onboarding dolly (zoom-out factor on the shot's offset) at progress 0 (intro) … 1 (hatch): one steady push in. */
 export const ONBOARDING_ZOOM: readonly number[] = [2.1, 1.7, 1.5, 1.35, 0.95, 0.84];
+/**
+ * Wide screens end the push further out (art audit 2026-11-30: at 0.84 the desktop hatch close-up filled the foreground
+ * with a huge, cut-off lantern and flat grass blades).
+ */
+export const ONBOARDING_ZOOM_WIDE: readonly number[] = [2.1, 1.7, 1.5, 1.35, 1.05, 1.0];
 
 /** Piecewise-linear zoom factor for an onboarding progress (clamped to 0..1; knots evenly spaced). */
 export function onboardingZoom(progress: number, knots: readonly number[] = ONBOARDING_ZOOM): number {
@@ -80,4 +85,37 @@ export function clampPitch<T extends { x: number; y: number; z: number }>(offset
 /** Tilt the camera `deg` further down around its target (rotates the offset up, length kept). */
 export function tiltDown<T extends { x: number; y: number; z: number }>(offset: T, deg: number): T {
   return clampPitch(offset, pitchDeg(offset) + deg);
+}
+
+/**
+ * Home camera follow (2026-11-30): the framing's anchor trails the strolling companion. While it walks, the anchor
+ * only moves once the companion is more than `deadZone` (world units) away — small steps never pan — and then
+ * keeps it near the edge of that zone; once it has stood still for `settleAfter` seconds the anchor settles back
+ * toward it, slowly, stopping `settleSlack` short. Phones (portrait) follow closely: the view is ~2.7 units across.
+ * Wide screens have room for it to stroll across the frame, so the camera pans less and never fully re-centres
+ * (it would slide the island toward its rim). Pure (mutates and returns `anchor`), so the calm can be tested.
+ */
+export interface FollowTuning {
+  deadZone: number;
+  rate: number;
+  settleAfter: number;
+  settleRate: number;
+  settleSlack: number;
+}
+export const FOLLOW: FollowTuning = { deadZone: 0.15, rate: 5, settleAfter: 0.8, settleRate: 0.9, settleSlack: 0 };
+export const FOLLOW_WIDE: FollowTuning = { deadZone: 0.55, rate: 4, settleAfter: 0.8, settleRate: 0.7, settleSlack: 0.35 };
+
+export function followStep<T extends { x: number; z: number }>(anchor: T, petX: number, petZ: number, idle: number, dt: number, o: FollowTuning = FOLLOW): T {
+  const dx = petX - anchor.x;
+  const dz = petZ - anchor.z;
+  const d = Math.hypot(dx, dz);
+  let k = 0;
+  if (idle > o.settleAfter) {
+    if (d > o.settleSlack) k = ((1 - Math.exp(-dt * o.settleRate)) * (d - o.settleSlack)) / d;
+  } else if (d > o.deadZone) {
+    k = ((1 - Math.exp(-dt * o.rate)) * (d - o.deadZone)) / d;
+  }
+  anchor.x += dx * k;
+  anchor.z += dz * k;
+  return anchor;
 }

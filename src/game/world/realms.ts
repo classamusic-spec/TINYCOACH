@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { crystalGeometry, gemGeometry, puffyFlowerGeometry } from '@/game/pet/geometry';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
-import { canopy, WORLD_TIME } from './foliage';
+import { canopy, trunkGeometry, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { blocked, HOUSE, TREE_A, TREE_B } from './layout';
 import { seededRandom } from './noise';
@@ -517,9 +517,8 @@ function buildPrismRealm(): Realm {
 
   const gemTree = (x: number, z: number, s: number, seed: number) => {
     const g = on(new THREE.Group(), x, z);
-    const trunk = new THREE.CylinderGeometry(0.07, 0.13, 1.2, 9, 4);
-    trunk.translate(0, 0.6, 0);
-    g.add(mesh(trunk, birch));
+    // a slim rooted birch (the roots reach the old trunk's foot, 0.13, and no further: the walk map measures it)
+    g.add(mesh(trunkGeometry(1.2, 0.1, 0.068, 0, 0.13, 4, seed), birch));
     const crown = mesh(canopy(seed, 0.85, '#a8ecd4', '#3f8b93', 7), leafCanopy);
     crown.position.y = 1.5;
     g.add(crown);

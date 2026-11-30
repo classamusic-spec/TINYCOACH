@@ -1,15 +1,17 @@
 /**
- * World art polish: rules the island's look depends on (art audit 2026-11-29) — the lawn's lighting, winter's
- * resting meadow, dawn vs dusk, the realms' figure-ground, the visitors' spots, and the snow caps that must
- * keep fitting the reshaped roof and pines.
+ * World art polish: rules the island's look depends on (art audits 2026-11-29 and 2026-11-30) — the lawn's
+ * lighting, winter's resting meadow, dawn vs dusk, the realms' figure-ground and their own nights, the visitors'
+ * spots, the snow caps that must keep fitting the reshaped roof and pines, round canopies, rooted trunks, the kit
+ * lantern and mailbox (inside the walk map's footprints) and soft snow drifts.
  */
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createPalette, paletteAt, SEASON_UNIFORMS } from '@/game/world/palette';
+import { createPalette, paletteAt, SEASON_UNIFORMS, SKY_SHAPE } from '@/game/world/palette';
 import { buildGrass, buildTree, flowerRests, WINTER_KEEP, WINTER_REST } from '@/game/world/foliage';
-import { buildCottage } from '@/game/world/props';
-import { buildWinterDressing } from '@/game/world/atmosphere';
-import { CROWN_CLEAR_X, CRYSTAL_GLOW, CRYSTAL_VALUE, GIANT_BLOOMS, LOW_HEAD_Y, scaleValue, SIDE_X } from '@/game/world/realms';
+import { buildBench, buildCottage, buildLantern, buildMailbox } from '@/game/world/props';
+import { buildWinterDressing, DRIFTS, snowDrift } from '@/game/world/atmosphere';
+import { batchStatic } from '@/game/world/batch';
+import { buildRealms, CROWN_CLEAR_X, CRYSTAL_GLOW, CRYSTAL_VALUE, GIANT_BLOOMS, LOW_HEAD_Y, scaleValue, SIDE_X } from '@/game/world/realms';
 import { VISITOR_SPOTS } from '@/game/world/visitors';
 import { groundHeight } from '@/game/world/island';
 import { PATH, pathDistance, pathX } from '@/game/world/layout';
@@ -137,5 +139,194 @@ describe('world art', () => {
     const bare = count(buildWinterDressing({ crowns: [], pineTiers: [], roof: null, snowman }));
     const snowy = count(buildWinterDressing({ crowns: [], pineTiers: tiers, roof: null, snowman }));
     expect(snowy - bare).toBeGreaterThan(300);
+  });
+});
+
+// ------------------------------------------------------------------ art audit 2026-11-30
+
+/** WCAG relative luminance of a palette colour (THREE.Color is linear). */
+const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/** HSV saturation as an artist reads it (sRGB). */
+const sat = (c: THREE.Color) => {
+  const s = c.getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
+  const mx = Math.max(s.r, s.g, s.b);
+  return mx ? (mx - Math.min(s.r, s.g, s.b)) / mx : 0;
+};
+const contrast = (a: THREE.Color, b: THREE.Color) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+/** Like walkMeasure.ts: reach at body height (ground to 0.75) and the highest point, from every vertex. */
+function footprint(o: THREE.Object3D, ax: number, az: number) {
+  o.updateMatrixWorld(true);
+  const gy = groundHeight(ax, az);
+  const v = new THREE.Vector3();
+  let reach = 0;
+  let top = 0;
+  o.traverse((c) => {
+    const m = c as THREE.Mesh;
+    if (!m.isMesh) return;
+    const pos = m.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      top = Math.max(top, v.y - gy);
+      if (v.y - gy < 0.75) reach = Math.max(reach, Math.hypot(v.x - ax, v.z - az));
+    }
+  });
+  return { reach, top };
+}
+
+describe('world art (2026-11-30)', () => {
+  // jsdom has no 2D canvas: the lantern's glow sprite only needs a gradient-shaped stub
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  beforeAll(() => {
+    HTMLCanvasElement.prototype.getContext = (() => ({
+      createRadialGradient: () => ({ addColorStop: () => undefined }),
+      fillRect: () => undefined,
+    })) as unknown as typeof getContext;
+  });
+  afterAll(() => {
+    HTMLCanvasElement.prototype.getContext = getContext;
+  });
+
+  it('gives the Honey bloom garden a saturated honey sky the Blossom stands out against', () => {
+    const noon = paletteAt(12, 'env-blossom', createPalette());
+    expect(sat(noon.skyHorizon)).toBeGreaterThanOrEqual(0.3);
+    expect(sat(noon.skyBelow)).toBeGreaterThanOrEqual(0.3);
+    // Home looks down ~16°: behind the companion is the below-horizon haze, a deeper amber than its ears
+    const ear = new THREE.Color('#fbc624');
+    expect(contrast(ear, noon.skyBelow)).toBeGreaterThanOrEqual(1.6);
+    expect(lum(noon.skyBelow)).toBeLessThan(lum(ear));
+    // still warm honey, not a blue day
+    expect(noon.skyHorizon.r).toBeGreaterThan(noon.skyHorizon.b + 0.3);
+    expect(noon.skyBelow.r).toBeGreaterThan(noon.skyBelow.b + 0.2);
+    // winter frosts the garden, but the realm keeps its own sky
+    const snowy = paletteAt(12, 'env-blossom', createPalette(), 1);
+    expect(sat(snowy.skyHorizon)).toBeGreaterThanOrEqual(0.3);
+    expect(contrast(ear, snowy.skyBelow)).toBeGreaterThanOrEqual(1.6);
+    // the haze takes over sooner there; every other place keeps the old sky shape
+    expect(SKY_SHAPE.uBelowReach.value).toBeGreaterThan(5);
+    paletteAt(12, 'env-meadow', createPalette());
+    expect(SKY_SHAPE.uBelowReach.value).toBeCloseTo(2.2);
+    expect(SKY_SHAPE.uBelowCurve.value).toBeCloseTo(0.7);
+  });
+
+  it('keeps night dark and coloured in every place and season (no day cream, pastel, rain or snow grey in navy)', () => {
+    for (const env of ['env-meadow', 'env-moonlight', 'env-woodland', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) {
+      for (const winter of [0, 1]) {
+        const p = paletteAt(22.5, env, createPalette(), winter);
+        const where = `${env} winter ${winter}`;
+        expect(lum(p.skyHorizon), where).toBeLessThan(0.16);
+        expect(lum(p.fog), where).toBeLessThan(0.1);
+        expect(sat(p.skyHorizon), where).toBeGreaterThan(0.3);
+        expect(sat(p.skyBelow), where).toBeGreaterThan(0.3);
+      }
+    }
+    // and the Honey bloom garden's dawn and dusk stay coloured too
+    for (const h of [6.5, 18.5]) {
+      const p = paletteAt(h, 'env-blossom', createPalette());
+      expect(sat(p.skyHorizon), String(h)).toBeGreaterThan(0.3);
+      expect(sat(p.skyBelow), String(h)).toBeGreaterThan(0.2);
+    }
+  });
+
+  it('leaves every place’s daytime sky as it was', () => {
+    const noon = (env: string) => '#' + paletteAt(12, env, createPalette()).skyHorizon.getHexString();
+    expect(noon('env-meadow')).toBe('#c2e4fd');
+    expect(noon('env-prism')).toBe('#ecdff1');
+    expect(noon('env-greenhouse')).toBe('#bdd3e3');
+    expect(noon('env-woodland')).toBe('#c4e9f1');
+  });
+
+  it('rounds the tree crowns: fine lumps with short edges, buried triangles dropped, about the old cost', () => {
+    for (const [kind, seed, oldTris] of [['puff', 4, 2240], ['blossom', 9, 2560]] as const) {
+      const tree = buildTree(kind, seed, 1);
+      const crown = tree.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).vertexColors) as THREE.Mesh;
+      const g = crown.geometry;
+      const pos = g.getAttribute('position');
+      const idx = g.index!;
+      const a = new THREE.Vector3();
+      const b = new THREE.Vector3();
+      let longest = 0;
+      for (let t = 0; t < idx.count; t += 3) {
+        for (let e = 0; e < 3; e += 1) {
+          a.fromBufferAttribute(pos, idx.getX(t + e));
+          b.fromBufferAttribute(pos, idx.getX(t + ((e + 1) % 3)));
+          longest = Math.max(longest, a.distanceTo(b));
+        }
+      }
+      // detail 3 lumps had edges up to ~0.22 long (polygon silhouettes at 1× desktop)
+      expect(longest, kind).toBeLessThan(0.16);
+      expect(idx.count / 3, kind).toBeLessThan(oldTris * 1.25);
+    }
+  });
+
+  it('roots and tapers the trunks without widening any tree at body height', () => {
+    const trees: [THREE.Object3D, number, number, number][] = [];
+    const a = buildTree('puff', 4, 1.15);
+    a.position.set(-1.75, groundHeight(-1.75, -1.55), -1.55);
+    trees.push([a, -1.75, -1.55, 0.2159]);
+    const b = buildTree('blossom', 9, 0.95);
+    b.position.set(1.05, groundHeight(1.05, -2.45), -2.45);
+    trees.push([b, 1.05, -2.45, 0.2109]);
+    const prism = buildRealms().find((r) => r.id === 'env-prism')!.group.children[0]!;
+    trees.push([prism, prism.position.x, prism.position.z, 0.1495]);
+    for (const [tree, x, z, oldReach] of trees) {
+      expect(footprint(tree, x, z).reach).toBeLessThanOrEqual(oldReach + 1e-3);
+      const trunk = tree.children[0] as THREE.Mesh;
+      // never mistaken for a pine tier (cones) or a crown (vertex colours) by the winter dressing
+      expect(trunk.geometry.type).not.toBe('ConeGeometry');
+      expect((trunk.material as THREE.MeshStandardMaterial).vertexColors).toBe(false);
+      // the foot flares well past the shaft
+      const pos = trunk.geometry.getAttribute('position');
+      let foot = 0;
+      let shaft = Infinity;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i += 1) {
+        v.fromBufferAttribute(pos, i);
+        if (v.y < 0.01) foot = Math.max(foot, Math.hypot(v.x, v.z));
+        if (Math.abs(v.y - 0.36) < 0.03) shaft = Math.min(shaft, Math.hypot(v.x, v.z));
+      }
+      expect(foot / shaft).toBeGreaterThan(1.25);
+    }
+  });
+
+  it('keeps the lantern and the mailbox inside the walk map’s footprints, as one kit draw', () => {
+    const lantern = buildLantern(0.78, 2.35);
+    lantern.group.rotation.y = Math.PI;
+    const l = footprint(lantern.group, 0.78, 2.35);
+    expect(l.reach).toBeLessThanOrEqual(0.27);
+    expect(l.top).toBeLessThanOrEqual(0.815);
+    const mailbox = buildMailbox(1.25, 1.75);
+    const m = footprint(mailbox, 1.25, 1.75);
+    expect(m.reach).toBeLessThanOrEqual(0.17);
+    expect(m.top).toBeLessThanOrEqual(0.64);
+    // only the glowing glass keeps its own material; everything else is the kit look, so batching folds the
+    // lantern, the mailbox and the bench into one draw (the old lantern alone was three: wood, iron, glass)
+    const root = new THREE.Group();
+    root.add(lantern.group, mailbox, buildBench(-1.05, -2.15, 0.5));
+    batchStatic(root, new Set([lantern.pane]));
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+    });
+    expect(meshes).toHaveLength(2);
+    expect(meshes.filter((x) => x.material === lantern.pane)).toHaveLength(1);
+  });
+
+  it('lays soft snow drifts that follow the lawn and tuck their rims under it', () => {
+    DRIFTS.forEach(([x, z, r], i) => {
+      const pos = snowDrift(x, z, r, i).getAttribute('position');
+      let crest = 0;
+      let reach = 0;
+      let buried = 0;
+      for (let k = 0; k < pos.count; k += 1) {
+        const h = pos.getY(k) - groundHeight(pos.getX(k), pos.getZ(k));
+        crest = Math.max(crest, h);
+        reach = Math.max(reach, Math.hypot(pos.getX(k) - x, pos.getZ(k) - z));
+        if (h < -0.005) buried += 1;
+      }
+      expect(crest, `drift ${i}`).toBeGreaterThan(r * 0.25); // a mound, not a flat disc
+      expect(reach, `drift ${i}`).toBeLessThanOrEqual(r * 1.12); // inside the old drift's outline
+      expect(buried, `drift ${i}`).toBeGreaterThan(20); // the whole rim (every face touching it) sits under the lawn
+    });
   });
 });

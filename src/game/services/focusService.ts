@@ -2,6 +2,11 @@
  * Focus sessions: start / pause / resume / complete / end early / breaks.
  * Rewards go through `grant` with key `focus:<sessionId>`, so a session can
  * never pay twice, and `focusXp()` enforces per-session and daily caps.
+ *
+ * A session belongs to the moment it ended: a timer that ran out while Focus
+ * wasn't open is dated when it ran out (start + time paused + its length), not
+ * when Focus is next opened, and `settleFocus()` completes it at app start
+ * (data audit 2026-11-30). A break never replaces a running focus session.
  */
 import { gameEvents } from '@/game/core/events';
 import { FOCUS_MIN_MINUTES_FOR_REWARD, focusXp, focusDew } from '@/game/rules/economy';
@@ -9,6 +14,7 @@ import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
 import { useFocus, type ActiveFocus, type FocusSession } from '@/stores/focusStore';
 import { useProgress } from '@/stores/progressStore';
+import { persistTogether } from '@/stores/safeStorage';
 import { uid } from '@/utils/id';
 import { grant, todayKey } from './progression';
 
@@ -23,6 +29,17 @@ export function elapsedMs(a: ActiveFocus, now: number = Date.now()): number {
 
 export function remainingMs(a: ActiveFocus, now: number = Date.now()): number {
   return Math.max(0, a.plannedMs - elapsedMs(a, now));
+}
+
+/** When the timer runs out by itself: start + time paused + its length. A paused timer never runs out (null). */
+export function naturalEnd(a: ActiveFocus): number | null {
+  return a.pausedAt === null ? a.startedAt + a.pausedTotalMs + a.plannedMs : null;
+}
+
+/** The timer has run out (it isn't paused and its time is up). */
+export function hasRunOut(a: ActiveFocus, now: number = Date.now()): boolean {
+  const end = naturalEnd(a);
+  return end !== null && now >= end;
 }
 
 export function startFocus(task: string, minutes: number, now: number = Date.now()): ActiveFocus {
@@ -44,7 +61,17 @@ export function startFocus(task: string, minutes: number, now: number = Date.now
   return active;
 }
 
-export function startBreak(minutes: number, now: number = Date.now()): ActiveFocus {
+/**
+ * Start a break. Returns null — and changes nothing — while a focus session is still running: a break never throws
+ * one away (data audit 2026-11-30: the Coach's "Start a 5-minute break" did). End it first with
+ * `finishFocusEarly()` (its minutes count). A focus session whose time already ran out is credited first.
+ */
+export function startBreak(minutes: number, now: number = Date.now()): ActiveFocus | null {
+  const current = useFocus.getState().active;
+  if (current?.kind === 'focus') {
+    if (!hasRunOut(current, now)) return null;
+    settleFocus(now);
+  }
   const mins = Math.max(1, Math.min(MAX_BREAK_MINUTES, Math.round(minutes)));
   const active: ActiveFocus = {
     id: uid('break'),
@@ -93,52 +120,86 @@ export function finishBreak(): void {
  * Complete (timer reached zero) or end early. Ending early still counts the
  * minutes actually focused — progress over perfection — once they pass the
  * minimum. Returns the recorded session, or null if nothing was recorded.
+ *
+ * A session whose time already ran out is dated when it ran out, whenever this
+ * is called (an "early" end after that is simply a completed session).
+ * `quiet` skips the sound and the companion's celebration (settling at start).
  */
 export function completeFocus(
-  { now = Date.now(), early = false }: { now?: number; early?: boolean } = {},
+  { now = Date.now(), early = false, quiet = false }: { now?: number; early?: boolean; quiet?: boolean } = {},
 ): FocusSession | null {
-  const store = useFocus.getState();
-  const a = store.active;
-  if (!a || a.kind !== 'focus') return null;
-  const existing = store.sessions.find((s) => s.id === a.id);
-  if (existing) {
+  return persistTogether(() => {
+    const store = useFocus.getState();
+    const a = store.active;
+    if (!a || a.kind !== 'focus') return null;
+    const existing = store.sessions.find((s) => s.id === a.id);
+    if (existing) {
+      store.setActive(null);
+      return existing;
+    }
+    const end = naturalEnd(a);
+    const ranOut = end !== null && now >= end;
+    const endedEarly = early && !ranOut;
+    const endedAt = end !== null && ranOut ? end : now;
+    const focused = endedEarly ? elapsedMs(a, now) : a.plannedMs;
+    const focusedMinutes = Math.floor(focused / 60_000);
+    const plannedMinutes = Math.round(a.plannedMs / 60_000);
+    if (endedEarly && focusedMinutes < FOCUS_MIN_MINUTES_FOR_REWARD) {
+      store.setActive(null);
+      if (!quiet) sound.play('ui_back_soft');
+      return null;
+    }
+    // The day it ended counts (caps, the Sunbeam ray, the day you showed up), not the day Focus was reopened.
+    const dateKey = todayKey(new Date(endedAt));
+    const progress = useProgress.getState();
+    const already = progress.xpEarnedToday(dateKey, 'focus');
+    const xp = focusXp(focusedMinutes, already);
+    const dew = xp > 0 ? focusDew(focusedMinutes, progress.dewEarnedToday(dateKey, 'focus')) : 0;
+    // Focus adds at most one ray to the day's Sunbeam, however many sessions you run.
+    const focusRayToday = (progress.sunbeam[dateKey]?.keys ?? []).some((k) => k.startsWith('focus:'));
+    if (xp > 0 || dew > 0) grant(`focus:${a.id}`, { xp, dew, reason: 'focus', dateKey, sunbeam: !focusRayToday });
+    const session: FocusSession = {
+      id: a.id,
+      task: a.task,
+      plannedMinutes,
+      focusedMinutes,
+      startedAt: new Date(a.startedAt).toISOString(),
+      endedAt: new Date(endedAt).toISOString(),
+      status: endedEarly ? 'ended-early' : 'completed',
+      xp,
+      dew,
+      dateKey,
+    };
+    store.addSession(session);
     store.setActive(null);
-    return existing;
-  }
-  const focused = early ? elapsedMs(a, now) : a.plannedMs;
-  const focusedMinutes = Math.floor(focused / 60_000);
-  const plannedMinutes = Math.round(a.plannedMs / 60_000);
-  if (early && focusedMinutes < FOCUS_MIN_MINUTES_FOR_REWARD) {
-    store.setActive(null);
-    sound.play('ui_back_soft');
+    if (!quiet) sound.play('focus_complete');
+    gameEvents.emit('focus:completed', { minutes: focusedMinutes, xp });
+    if (!quiet) useStage.getState().trigger('celebrate');
+    return session;
+  });
+}
+
+/**
+ * End the running focus session now and keep its minutes (the Coach's "take a break", the Focus screen's "I'm
+ * done"): credited by the time actually focused, under the usual per-session and daily caps. Returns the recorded
+ * session, or null when no focus session was running or it was too short to count (it ends either way).
+ */
+export function finishFocusEarly(now: number = Date.now()): FocusSession | null {
+  return completeFocus({ now, early: true });
+}
+
+/**
+ * A timer that ran out while Focus wasn't open (app start, back into view): a focus session is credited to the
+ * moment it ended, quietly; a break that ended is simply over. Returns the recorded session, if any.
+ */
+export function settleFocus(now: number = Date.now()): FocusSession | null {
+  const a = useFocus.getState().active;
+  if (!a || !hasRunOut(a, now)) return null;
+  if (a.kind === 'break') {
+    useFocus.getState().setActive(null);
     return null;
   }
-  const dateKey = todayKey(new Date(now));
-  const progress = useProgress.getState();
-  const already = progress.xpEarnedToday(dateKey, 'focus');
-  const xp = focusXp(focusedMinutes, already);
-  const dew = xp > 0 ? focusDew(focusedMinutes, progress.dewEarnedToday(dateKey, 'focus')) : 0;
-  // Focus adds at most one ray to the day's Sunbeam, however many sessions you run.
-  const focusRayToday = (progress.sunbeam[dateKey]?.keys ?? []).some((k) => k.startsWith('focus:'));
-  if (xp > 0 || dew > 0) grant(`focus:${a.id}`, { xp, dew, reason: 'focus', dateKey, sunbeam: !focusRayToday });
-  const session: FocusSession = {
-    id: a.id,
-    task: a.task,
-    plannedMinutes,
-    focusedMinutes,
-    startedAt: new Date(a.startedAt).toISOString(),
-    endedAt: new Date(now).toISOString(),
-    status: early ? 'ended-early' : 'completed',
-    xp,
-    dew,
-    dateKey,
-  };
-  store.addSession(session);
-  store.setActive(null);
-  sound.play('focus_complete');
-  gameEvents.emit('focus:completed', { minutes: focusedMinutes, xp });
-  useStage.getState().trigger('celebrate');
-  return session;
+  return completeFocus({ now, quiet: true });
 }
 
 export function focusMinutesToday(dateKey: string = todayKey()): number {

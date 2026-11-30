@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { motion } from 'motion/react';
 import clsx from 'clsx';
@@ -8,10 +8,10 @@ import { Button, Dialog, ProgressRing, Segmented, SunbeamIcon, Toggle, toast } f
 import { useHabits, TIME_OF_DAY_LABEL, TIME_OF_DAY_ORDER, type Habit } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
-import { todayKey } from '@/game/services/progression';
 import { HABIT_XP } from '@/game/rules/economy';
 import { sunbeamGoalToday } from '@/game/services/progression';
-import { prettyDate } from '@/utils/time';
+import { dateKey, prettyDayKey, type DateKey } from '@/utils/time';
+import { useNow } from '@/features/home/useToday';
 import { sound } from '@/sound/soundEngine';
 import { HabitRow, HabitTile } from './HabitRow';
 import { HabitDetailSheet, scheduleLabel } from './HabitDetailSheet';
@@ -22,17 +22,42 @@ import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 
 type Tab = 'today' | 'all' | 'archived';
 
+/**
+ * Today's logical day (time zone + "My day starts at"), kept current while the screen stays open: Home's 30-second
+ * tick (useNow), and at once when the app comes back into view (a phone that slept through midnight). The rows,
+ * the date and the detail sheet all follow it, so after midnight the list is today's, not yesterday's.
+ */
+function useLiveDay(): DateKey {
+  useNow();
+  const [, recheck] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== 'hidden') recheck();
+    };
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('pageshow', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('pageshow', onShow);
+      window.removeEventListener('focus', onShow);
+    };
+  }, []);
+  const timeZone = useSettings((s) => s.timeZone);
+  const dayStartHour = useSettings((s) => s.dayStartHour);
+  return dateKey(new Date(), timeZone, dayStartHour);
+}
+
 export default function HabitsScreen() {
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('today');
   const [detailId, setDetailId] = useState<string | null>(null);
-  const timeZone = useSettings((s) => s.timeZone);
-  const day = todayKey();
+  const day = useLiveDay();
 
   return (
     <Page
       title="Habits"
-      subtitle={prettyDate(new Date(), timeZone)}
+      subtitle={prettyDayKey(day)}
       actions={
         <Button size="sm" icon={<Plus size={18} />} onClick={() => navigate('/habits/new')} sfx="ui_tap_confirm">
           New habit

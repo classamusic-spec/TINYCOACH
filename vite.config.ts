@@ -76,7 +76,8 @@ export default defineConfig({
         // The launch screen matches the splash's day sky (it hands straight over to it).
         background_color: '#b9e2fb',
         display: 'standalone',
-        orientation: 'portrait',
+        // Tablets, desktop windows and landscape phones all have layouts; locking to portrait broke them.
+        orientation: 'any',
         start_url: '/',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },

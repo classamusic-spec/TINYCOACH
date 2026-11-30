@@ -2,8 +2,11 @@
  * App-wide celebration layer: evolution cinematic UI (charge caption +
  * reveal card), level-up banner, and Sunbeam postcards. Driven purely by
  * store state and gameEvents — no business rules live here.
+ *
+ * The mood screen is never covered: a postcard or level-up that arrives there waits (the postcard until Home),
+ * so a low check-in's response and helpline note stay readable (bond.ts makes the same promise).
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
@@ -21,7 +24,8 @@ import { useHabits } from '@/stores/habitStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { tripStatusForSunbeam } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
-import { Button, DewdropIcon, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
+import { Button, DewdropIcon, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
+import { useCinematicFallback } from '@/app/worldStatus';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt, preloadStickers } from '@/design-system/stickers/lazy';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
@@ -29,6 +33,17 @@ import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
 import { PackingCard, reactIfAwake, useReduceMotion } from './ExpeditionCard';
 
+/** Where focus was when an evolution began (#root goes inert under it): it goes back there afterwards. */
+let focusBeforeEvolution: HTMLElement | null = null;
+
+/**
+ * The evolution cinematic's UI: the "… is growing…" caption, the swap flash and the reveal card. It is one modal
+ * layer for the whole cinematic (layers.ts): it renders in a portal and the app behind it (#root) is inert, so
+ * nothing hidden under it (the Today sheet fades out, it isn't removed) can be reached with Tab or Enter. The
+ * reveal takes focus on "Wonderful!", and Escape accepts it the same way. Leaving Home mid-cinematic (browser or
+ * Android Back) ends it cleanly and keeps `pendingEvolution`, so it plays again when Home is back. A preview started
+ * elsewhere (the Studio) ends the same way off its screen, and its "Wonderful!" never changes progress.
+ */
 function EvolutionOverlay() {
   const cinematic = useStage((s) => s.cinematic);
   const endCinematic = useStage((s) => s.endCinematic);
@@ -37,17 +52,91 @@ function EvolutionOverlay() {
   // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
   const petScreen = useStage((s) => s.petScreen);
   const reduce = useReduceMotion();
+  const { pathname } = useLocation();
+  const wonderful = useRef<HTMLButtonElement>(null);
+  const evolve = cinematic?.kind === 'evolve' ? cinematic : null;
+  const evolving = !!evolve;
+  const reveal = evolve?.phase === 'reveal';
   // The place badge on the reveal is drawn art in its own chunk: fetch it while the companion is still growing.
-  const evolving = cinematic?.kind === 'evolve';
   useEffect(() => {
     if (evolving) preloadStoryStickers();
   }, [evolving]);
-  if (!cinematic || cinematic.kind !== 'evolve') return null;
-  const from = stageDef(cinematic.from);
-  const to = stageDef(cinematic.to);
-  const reveal = cinematic.phase === 'reveal';
+
+  // Without a 3D world (no WebGL, its code failed to load) nothing steps the phases: the reveal comes on a timer.
+  useCinematicFallback('evolve');
+
+  // The screen the cinematic began on (Home for a real evolution; the Studio's "Evolve preview" too). Off it the
+  // world is paused, so a cinematic left running would never finish (and the tab bar hides while one is set):
+  // leaving it (browser or Android Back) ends the cinematic. pendingEvolution stays, so CelebrationLayer starts a
+  // real evolution again once Home is visible.
+  const startedOn = useRef<string | null>(null);
+  const here = useRef(pathname);
+  here.current = pathname;
+  const startedAt = evolve?.startedAt ?? null;
+  useEffect(() => {
+    startedOn.current = startedAt === null ? null : here.current;
+  }, [startedAt]);
+  useEffect(() => {
+    if (!evolving || startedOn.current === null || pathname === startedOn.current) return;
+    sound.stop('evolution_charge');
+    endCinematic();
+  }, [evolving, pathname, endCinematic]);
+
+  const accept = () => {
+    const c = useStage.getState().cinematic;
+    if (c?.kind !== 'evolve' || c.phase !== 'reveal') return; // a second press (or Escape) after the first
+    if (startedOn.current !== '/') {
+      // A preview (Studio, QA hooks): show the moment, never touch the garden's progress.
+      endCinematic();
+      return;
+    }
+    const to = stageDef(c.to);
+    const world = worldForStage(to.index);
+    const grown = completeEvolution();
+    endCinematic();
+    gameEvents.emit('evolution:complete', { stage: to.index });
+    haptic('success');
+    if (grown !== null && world) {
+      // the companion moves into the place made for its new form (switch back any time in Garden → Places)
+      usePet.getState().grant(world.id);
+      usePet.getState().setEnvironment(world.id);
+      toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
+    } else {
+      toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
+    }
+  };
+
+  // Declared before the focus effect below, so #root is live again by the time focus goes back into it.
+  useLayer(evolving, {
+    modal: true,
+    // Escape on the reveal is "Wonderful!"; during the charge it does nothing (and never reaches a layer below).
+    onEscape: () => {
+      if (useStage.getState().cinematic?.phase === 'reveal') {
+        sound.play('ui_tap_confirm');
+        accept();
+      }
+    },
+  });
+  useEffect(() => {
+    if (!evolving) return;
+    return () => {
+      const el = focusBeforeEvolution;
+      focusBeforeEvolution = null;
+      if (el?.isConnected && !el.closest('[inert]')) focusQuietly(el);
+    };
+  }, [evolving]);
+  // The reveal takes focus as it slides in (a ring only for keyboard people).
+  useEffect(() => {
+    if (!reveal) return;
+    const t = window.setTimeout(() => focusQuietly(wonderful.current), 300);
+    return () => window.clearTimeout(t);
+  }, [reveal]);
+
+  if (!evolve || typeof document === 'undefined') return null;
+  const from = stageDef(evolve.from);
+  const to = stageDef(evolve.to);
   const world = worldForStage(to.index);
-  return (
+  return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[75]">
       <AnimatePresence>
         {!reveal && (
@@ -58,12 +147,12 @@ function EvolutionOverlay() {
             exit={{ opacity: 0 }}
             className="absolute inset-x-0 top-[calc(var(--safe-top)+28px)] flex justify-center"
           >
-            <p className="flex items-center gap-2 rounded-full bg-black/25 px-5 py-2 font-display text-lg font-semibold text-white backdrop-blur-md">
-              <Sparkles size={18} /> {petName} is growing…
+            <p role="status" className="flex items-center gap-2 rounded-full bg-black/25 px-5 py-2 font-display text-lg font-semibold text-white backdrop-blur-md">
+              <Sparkles size={18} aria-hidden /> {petName} is growing…
             </p>
           </motion.div>
         )}
-        {cinematic.phase === 'swap' && (
+        {evolve.phase === 'swap' && (
           <motion.div
             key="flash"
             className="absolute inset-0"
@@ -119,33 +208,14 @@ function EvolutionOverlay() {
                 <StoryArt sticker={world.sticker} size={26} className="-my-1 shrink-0" /> A new place opens: {world.name}
               </p>
             )}
-            <Button
-              size="lg"
-              variant="sun"
-              block
-              className="relative mt-5"
-              sfx="ui_tap_confirm"
-              onClick={() => {
-                const grown = completeEvolution();
-                endCinematic();
-                gameEvents.emit('evolution:complete', { stage: to.index });
-                haptic('success');
-                if (grown !== null && world) {
-                  // the companion moves into the place made for its new form (switch back any time in Garden → Places)
-                  usePet.getState().grant(world.id);
-                  usePet.getState().setEnvironment(world.id);
-                  toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
-                } else {
-                  toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
-                }
-              }}
-            >
+            <Button ref={wonderful} size="lg" variant="sun" block className="relative mt-5" sfx="ui_tap_confirm" onClick={accept}>
               Wonderful!
             </Button>
           </motion.section>
         )}
       </AnimatePresence>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -154,10 +224,12 @@ function LevelBanner() {
   const [queue, setQueue] = useState<number[]>([]);
   const cinematic = useStage((s) => s.cinematic);
   const pending = useProgress((s) => s.pendingEvolution);
+  const onMood = useLocation().pathname.startsWith('/mood');
   useEffect(() => gameEvents.on('level:up', ({ level: l }) => setQueue((q) => [...q, l])), []);
-  // Show queued level-ups one at a time, never on top of an evolution or right before one starts.
+  // Show queued level-ups one at a time, never on top of an evolution or right before one starts, and never over
+  // the mood screen (they wait until you leave it).
   useEffect(() => {
-    if (level !== null || queue.length === 0 || cinematic || pending !== null) return;
+    if (level !== null || queue.length === 0 || cinematic || pending !== null || onMood) return;
     const t = window.setTimeout(() => {
       const l = queue[queue.length - 1]!;
       setQueue([]);
@@ -172,7 +244,7 @@ function LevelBanner() {
       window.setTimeout(() => setLevel(null), 2700);
     }, 900);
     return () => window.clearTimeout(t);
-  }, [level, queue, cinematic, pending]);
+  }, [level, queue, cinematic, pending, onMood]);
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+118px)] z-[72] flex justify-center lg:top-[calc(var(--safe-top)+12px)]">
       <AnimatePresence>
@@ -198,13 +270,34 @@ function LevelBanner() {
  * The Sunbeam moment. When the day's trip packed (Little Expeditions), a happy packing card: the postcard rides
  * in the bag and the return card on Home reveals it after time away. When no trip could pack (one is already
  * packed or away), the postcard itself shows right away, so a card is never held back.
+ *
+ * Except on the mood screen: a card that arrives there (a check-in can be the step that fills the Sunbeam) waits
+ * for Home, so it never covers the check-in's response or its helpline note.
  */
+type Arrival = { card: Postcard; day: string; mode: 'packing' | 'postcard'; world: string; forHome?: boolean };
+
 function PostcardModal() {
-  const [arrival, setArrival] = useState<{ card: Postcard; day: string; mode: 'packing' | 'postcard'; world: string } | null>(null);
-  // One card at a time: an arrival waits for any open dialog (the week card, a story, welcome back…) to close.
+  const [arrival, setArrival] = useState<Arrival | null>(null);
+  // A card that arrives mid-evolution waits for the cinematic to finish, and never shows in child mode.
+  const cinematic = useStage((s) => s.cinematic);
+  const { pathname } = useLocation();
+  const childMode = pathname.startsWith('/little-sprouts');
+  const onMood = pathname.startsWith('/mood');
+  // Seen on the mood screen: from now on this card waits for Home.
+  useEffect(() => {
+    if (arrival && onMood && !arrival.forHome) setArrival({ ...arrival, forHome: true });
+  }, [arrival, onMood]);
+  // Back on Home after waiting: if the trip has already come home meanwhile, its return card shows the postcard.
+  const atHome = pathname === '/';
+  useEffect(() => {
+    if (arrival?.forHome && atHome && arrival.mode === 'packing' && tripStatusForSunbeam(arrival.day) === 'home') setArrival(null);
+  }, [arrival, atHome]);
+  const placeOk = !childMode && !onMood && (!arrival?.forHome || atHome);
+  const eligible = !!arrival && !cinematic && placeOk;
+  // One card at a time: an eligible arrival waits for any open dialog (the week card, a story, welcome back…).
   const [turn, setTurn] = useState(false);
   useEffect(() => {
-    if (!arrival) {
+    if (!eligible) {
       setTurn(false);
       return;
     }
@@ -217,12 +310,8 @@ function PostcardModal() {
     if (check()) return;
     const id = window.setInterval(() => check() && window.clearInterval(id), 200);
     return () => window.clearInterval(id);
-  }, [arrival, turn]);
-  // A card that arrives mid-evolution waits for the cinematic to finish, and never shows in child mode.
-  const cinematic = useStage((s) => s.cinematic);
-  const { pathname } = useLocation();
-  const childMode = pathname.startsWith('/little-sprouts');
-  const card = cinematic || !turn || childMode ? null : (arrival?.card ?? null);
+  }, [eligible, turn]);
+  const card = eligible && turn ? (arrival?.card ?? null) : null;
   useLayer(!!card, { onEscape: () => setArrival(null) });
   const day = arrival?.day ?? '';
   const packing = arrival?.mode === 'packing';
@@ -377,6 +466,9 @@ export function CelebrationLayer() {
       haptic('medium');
       // The step that triggered this is now part of the story: no Undo offers mid-evolution.
       useToasts.getState().clear();
+      // The app behind goes inert for the cinematic; focus comes back here afterwards (EvolutionOverlay).
+      const active = document.activeElement;
+      focusBeforeEvolution = active instanceof HTMLElement && active !== document.body ? active : null;
       startCinematic('evolve', stage, pending);
     }, 150);
     return () => window.clearInterval(id);

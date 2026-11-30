@@ -6,10 +6,11 @@ import { CheckButton } from './CheckButton';
 import { toggleHabitToday, toggleStepToday } from './habitActions';
 import { CATEGORY_META } from './catalog';
 import type { TodayEntry } from './habitInsights';
-import { HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
+import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
 import { useHabits } from '@/stores/habitStore';
 import type { DateKey } from '@/utils/time';
 import { Badge } from '@/features/settings/chrome';
+import { RewardChips } from '@/features/home/TodayBits';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 
 /** A habit's drawn icon on its category-tinted tile (decorative: the title beside it carries the meaning). */
@@ -47,6 +48,8 @@ export function HabitRow({
   const hasSteps = habit.steps.length > 0;
   const stepsDone = habit.steps.filter((s) => checked.includes(s.id)).length;
   const xp = completion ? completion.xp : HABIT_XP[habit.size];
+  // (a tiny-version step earns the tiny amount of Dewdrops too — habitService)
+  const dew = completion?.lowEnergy ? HABIT_DEW.tiny : HABIT_DEW[habit.size];
 
   return (
     <motion.li
@@ -74,8 +77,9 @@ export function HabitRow({
             >
               {habit.title}
             </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
-              <span className="tabular font-bold text-[#4c8a2f] dark:text-lime">+{xp} XP</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-soft">
+              {/* the same XP + Dewdrop chips as Home's rows */}
+              <RewardChips xp={xp} dew={dew} done={done} />
               {completion?.lowEnergy && <Badge tone="lavender">tiny version</Badge>}
               {hasSteps && (
                 <span className="tabular">
@@ -104,7 +108,7 @@ export function HabitRow({
         <CheckButton
           done={done}
           label={done ? `Uncheck ${habit.title}` : `Complete ${habit.title}`}
-          onToggle={() => toggleHabitToday(habit, done)}
+          onToggle={() => toggleHabitToday(habit, done, { day })}
         />
       </div>
 
@@ -117,7 +121,7 @@ export function HabitRow({
           >
             <Feather size={14} className="shrink-0" />
             <span>
-              Tiny version: {habit.lowEnergy} <span className="whitespace-nowrap text-[#4c8a2f] dark:text-lime">+{LOW_ENERGY_XP} XP</span>
+              Tiny version: {habit.lowEnergy} <span className="whitespace-nowrap text-[#3a7327] dark:text-lime">+{LOW_ENERGY_XP} XP</span>
             </span>
           </button>
         </div>

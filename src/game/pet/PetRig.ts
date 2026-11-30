@@ -43,6 +43,8 @@ import {
 } from './geometry';
 import { createSparkleField, type SparkleField } from './sparkles';
 import { buildHat, STAGE_SCALE as HAT_SCALE } from './hats';
+import { gaitFor, HOP, SKIP, type GaitKind } from './gait';
+import type { Activity } from '@/game/world/walkMap';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
 export type EyeState = 'open' | 'happy' | 'closed' | 'wide' | 'half';
@@ -88,7 +90,8 @@ interface Appendage {
 
 interface ActionDef {
   duration: number;
-  apply: (k: number, s: number, p: Pose) => void;
+  /** k = progress 0..1, s = seconds in, d = this play's length (held activities last as long as the visit). */
+  apply: (k: number, s: number, p: Pose, d: number) => void;
   events?: [number, string][];
 }
 
@@ -473,6 +476,204 @@ const ACTIONS: Record<CoreClip, ActionDef> = {
 /** Every one-shot clip, bond tricks included (the Studio previews them all). */
 export const ACTION_NAMES = Object.keys(ACTIONS) as CoreClip[];
 
+/** Ease in over the first `a` seconds of a held clip and out over its last `a` (s = seconds in, d = its length). */
+const held = (s: number, d: number, a = 0.6) => easeInOut(clamp01(s / a)) * (1 - easeInOut(clamp01((s - (d - a)) / a)));
+
+/**
+ * Activities on a stroll (wander.ts): small, quiet clips (no sounds) in the same pose vocabulary, so every form does
+ * them in its own shape. Kept apart from the bond tricks — the sideways "flower sniff" trick stays a milestone
+ * unlock; a stroll's `smell` bends forward to the flowers in front instead. `hold` clips last as long as the visit.
+ */
+const ACTIVITIES: Record<Activity, ActionDef & { hold?: boolean }> = {
+  /** Bend to the flowers in front, two little sniffs, a happy sigh. */
+  smell: {
+    duration: 3.0,
+    apply: (k, s, p) => {
+      const bend = easeInOut(seg(k, 0, 0.22)) * (1 - easeInOut(seg(k, 0.8, 1)));
+      p.tiltX += 0.3 * bend;
+      p.lookY -= 0.7 * bend;
+      p.armFwd += 0.25 * bend;
+      p.sy *= 1 - 0.04 * bend;
+      const sniff = k > 0.25 && k < 0.6 ? Math.max(0, Math.sin(((k - 0.25) / 0.35) * Math.PI * 4)) : 0;
+      p.sy *= 1 + 0.035 * sniff;
+      if (k < 0.22) {
+        p.mouth = 'smile';
+      } else if (k < 0.62) {
+        p.eyes = 'closed';
+        p.mouth = 'o';
+        p.mouthScale = 0.45 + 0.2 * sniff;
+      } else {
+        p.eyes = 'happy';
+        p.blush = 1;
+        p.perk += 0.6 * bend;
+        p.glow += 0.08 * bend;
+        p.tiltZ += 0.05 * Math.sin(s * 5) * bend;
+      }
+    },
+  },
+  /** Lean over the water, wide-eyed at the ripples, then delighted. */
+  peek: {
+    duration: 3.2,
+    events: [[0.42, 'ripple']],
+    apply: (k, s, p) => {
+      const lean = easeInOut(seg(k, 0, 0.2)) * (1 - easeInOut(seg(k, 0.82, 1)));
+      p.tiltX += 0.26 * lean;
+      p.lookY -= 0.8 * lean;
+      p.sy *= 1 - 0.03 * lean;
+      p.armFwd += 0.3 * lean;
+      p.armL += 0.15 * lean;
+      p.armR += 0.15 * lean;
+      p.hop += 0.012 * Math.max(0, Math.sin(s * 6)) * lean;
+      if (k < 0.45) {
+        p.eyes = 'wide';
+        p.mouth = 'o';
+        p.mouthScale = 0.6;
+      } else {
+        p.eyes = 'happy';
+        p.mouth = 'open';
+        p.mouthScale = 0.7;
+        p.blush = 1;
+        p.perk += 0.4 * lean;
+      }
+    },
+  },
+  /** Gaze up at the sky (the stars at night) for a while, a slow drift of the eyes, a tiny twinkle. */
+  sky: {
+    duration: 5,
+    hold: true,
+    events: [[0.45, 'twinkle']],
+    apply: (_k, s, p, d) => {
+      const up = held(s, d, 0.7);
+      p.tiltX -= 0.2 * up;
+      p.lookY += 0.85 * up;
+      p.lookX += 0.25 * Math.sin(s * 0.6) * up;
+      p.sy *= 1 + 0.015 * up;
+      p.eyes = up > 0.5 && Math.sin(s * 0.9) > 0.55 ? 'wide' : 'open';
+      p.mouth = up > 0.5 ? 'small' : 'smile';
+      p.blush = Math.max(p.blush, 0.9 * up);
+      p.perk += 0.3 * up;
+    },
+  },
+  /** Settle down for a sit, content, swaying a little. */
+  sit: {
+    duration: 6,
+    hold: true,
+    apply: (_k, s, p, d) => {
+      const down = held(s, d, 0.5);
+      p.sy *= 1 - 0.1 * down;
+      p.armL -= 0.25 * down;
+      p.armR -= 0.25 * down;
+      p.armFwd += 0.15 * down;
+      p.tiltZ += 0.03 * Math.sin(s * 1.1) * down;
+      p.perk -= 0.2 * down;
+      p.eyes = down > 0.6 ? (s % 6 < 2.5 ? 'happy' : 'half') : 'open';
+      p.mouth = 'smile';
+      p.blush = Math.max(p.blush, down);
+    },
+  },
+  /** A big stretch: arms up, up on tiptoes, a wiggle, settle (no yawn). */
+  stretch: {
+    duration: 2.6,
+    apply: (k, s, p) => {
+      const st = Math.sin(Math.PI * seg(k, 0.05, 0.75));
+      p.sy *= 1 + 0.12 * st;
+      p.armL += 1.7 * st;
+      p.armR += 1.7 * st;
+      p.tiltX -= 0.08 * st;
+      p.perk += 0.5 * st;
+      p.eyes = k < 0.75 ? 'closed' : 'happy';
+      p.mouth = k < 0.75 ? 'o' : 'smile';
+      p.mouthScale = 0.6 + 0.5 * st;
+      if (k > 0.75) p.tiltZ += 0.08 * Math.sin(s * 16) * (1 - k) * 4;
+    },
+  },
+  /** Say hello to a visitor: a happy bounce, a wave, a few hearts. */
+  greet: {
+    duration: 2.6,
+    events: [[0.35, 'greet-hearts']],
+    apply: (k, s, p) => {
+      const h = hop(seg(k, 0, 0.3), 0.08);
+      p.hop += h.y;
+      p.sy *= h.sy;
+      const up = easeInOut(seg(k, 0.25, 0.4)) * (1 - easeInOut(seg(k, 0.85, 1)));
+      p.armR += (1.9 + 0.35 * Math.sin(s * 14)) * up;
+      p.tiltZ -= 0.06 * up;
+      p.eyes = 'happy';
+      p.mouth = 'open';
+      p.mouthScale = 0.8;
+      p.blush = 1;
+      p.perk += 0.4;
+    },
+  },
+  /** Look up at something lovely (a crystal, a gem, the mailbox's flag), wide-eyed, then delighted. */
+  admire: {
+    duration: 2.8,
+    events: [[0.55, 'twinkle']],
+    apply: (k, _s, p) => {
+      const look = easeInOut(seg(k, 0, 0.2)) * (1 - easeInOut(seg(k, 0.85, 1)));
+      p.lookY += 0.55 * look;
+      p.tiltX -= 0.1 * look;
+      p.perk += 0.5 * look;
+      p.glow += 0.08 * look;
+      if (k < 0.5) {
+        p.eyes = 'wide';
+        p.mouth = 'o';
+        p.mouthScale = 0.6;
+      } else {
+        p.eyes = 'happy';
+        p.mouth = 'open';
+        p.mouthScale = 0.7;
+        p.blush = 1;
+        p.armL += 0.4 * look;
+        p.armR += 0.4 * look;
+      }
+    },
+  },
+  /** Two little taps on the door, a curious tilt, a happy hop. */
+  knock: {
+    duration: 2.6,
+    events: [
+      [0.16, 'knock'],
+      [0.34, 'knock-2'],
+    ],
+    apply: (k, s, p) => {
+      const tap = Math.sin(Math.PI * seg(k, 0.1, 0.22)) + Math.sin(Math.PI * seg(k, 0.28, 0.4));
+      p.tiltX += 0.12 * tap;
+      p.armFwd += 0.7 * tap;
+      p.armR += 0.4 * tap;
+      const tilt = easeInOut(seg(k, 0.45, 0.6)) * (1 - easeInOut(seg(k, 0.85, 1)));
+      p.tiltZ += 0.18 * tilt;
+      p.lookX += 0.4 * tilt;
+      if (k > 0.45 && k < 0.78) {
+        p.eyes = 'wide';
+        p.mouth = 'o';
+        p.mouthScale = 0.6;
+      } else if (k >= 0.78) {
+        p.eyes = 'happy';
+        p.blush = 1;
+      }
+      const h = hop(seg(k, 0.8, 1), 0.07);
+      p.hop += h.y;
+      p.sy *= h.sy;
+      void s;
+    },
+  },
+  /** A gentle look around. */
+  look: {
+    duration: 2.2,
+    apply: (k, _s, p) => {
+      const t = easeInOut(seg(k, 0, 0.2)) * (1 - easeInOut(seg(k, 0.85, 1)));
+      p.lookX += Math.sin(k * Math.PI * 2) * 0.8 * t;
+      p.lookY += 0.15 * t;
+      p.tiltZ += 0.08 * Math.sin(k * Math.PI * 2) * t;
+      p.mouth = 'small';
+    },
+  },
+};
+
+/** Activity clips the Studio can preview. */
+export const ACTIVITY_NAMES = Object.keys(ACTIVITIES) as Activity[];
+
 interface FaceSpec {
   /** Eye centre height (local, on the body surface). */
   y: number;
@@ -542,10 +743,39 @@ const HAT_INK = 0.7;
 
 
 /** Hat placement for crowned forms: offset from the head-top anchor, tilt (x forward, z sideways), scale. */
-const HAT_JAUNTY: Record<number, { x: number; y: number; z: number; rx: number; rz: number; s: number }> = {
+const HAT_JAUNTY: Record<number, HatSeat> = {
   3: { x: 0.27, y: -0.15, z: 0.17, rx: 0.2, rz: -0.55, s: 1.15 },
   4: { x: 0.17, y: -0.08, z: 0.06, rx: 0.22, rz: -0.42, s: 1.3 },
   5: { x: 0.18, y: -0.08, z: 0.04, rx: 0.22, rz: -0.42, s: 1.3 },
+};
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+/** The contact shadow is a plane laid flat (−90° about x). */
+const SHADOW_FLAT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+
+interface HatSeat {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry?: number;
+  rz: number;
+  s: number;
+}
+
+/**
+ * Hats with a seat of their own on crowned forms (art audit 2026-11-30): the little crown sat sunk into the Blossom's
+ * temple (raised, brought forward, tilted less), and the ribbon bow was buried under the Prism's gems (it now clips
+ * to the side of the head, below the crown, like a hair bow).
+ */
+const raise = (j: HatSeat): HatSeat => ({ ...j, y: j.y + 0.07, z: j.z + 0.05, rz: -0.35 });
+const HAT_SEATS: Partial<Record<string, Partial<Record<number, HatSeat>>>> = {
+  'hat-crown': { 3: raise(HAT_JAUNTY[3]!), 4: raise(HAT_JAUNTY[4]!), 5: raise(HAT_JAUNTY[5]!) },
+  'hat-bow': {
+    3: { x: -0.4, y: -0.3, z: 0.12, rx: 0.1, ry: -0.45, rz: 0.5, s: 1.05 },
+    4: { x: -0.42, y: -0.26, z: 0.02, rx: 0.1, ry: -0.45, rz: 0.5, s: 1.1 },
+    5: { x: -0.44, y: -0.26, z: 0.0, rx: 0.1, ry: -0.45, rz: 0.5, s: 1.1 },
+  },
 };
 
 /** Contact shadow texture is shared across rigs. */
@@ -595,7 +825,7 @@ export class PetRig {
   private hatId: string | null = null;
 
   private base: BaseState = 'idle';
-  private action: { def: ActionDef; name: string; start: number; fired: Set<string> } | null = null;
+  private action: { def: ActionDef; name: string; start: number; fired: Set<string>; duration: number } | null = null;
   private time = 0;
   private nextBlink = 2;
   private blinkT = -1;
@@ -617,6 +847,25 @@ export class PetRig {
   private auraScale = 1;
   /** Fraction of the form shown by a crossfade dissolve (1 = whole). */
   private shown = 1;
+  /** Facing on the island (radians about +y; 0 faces +z, the Home camera). The wander brain turns it. */
+  private heading = 0;
+  private headingPrev = 0;
+  /** Locomotion from the wander brain: gait engaged (walking or stepping round), its phase, pace, turn rate. */
+  private loco = { stepping: false, moving: false, phase: 0, pace: 0, turnRate: 0 };
+  /** Smoothed: gait engagement, hover (floaters), pace and its lagged copy (the lean into starts and stops). */
+  private gaitAmt = 0;
+  private hover = 0;
+  private paceNow = 0;
+  private paceSlow = 0;
+  private bank = 0;
+  /** How much the pointer steers the gaze (0 while walking or busy with an activity), smoothed. */
+  private lookWeight = 1;
+  private lookW = 1;
+  /** May the rig play its own idle bits (look around, a hop…)? Off while strolling. */
+  private chatter = true;
+  /** Ground under the companion (the contact shadow lies on it). */
+  private groundN = new THREE.Vector3(0, 1, 0);
+  private shadowYawQ = new THREE.Quaternion();
 
   constructor(stage: number) {
     this.stage = stage;
@@ -1342,10 +1591,11 @@ export class PetRig {
     const spec: ChibiSpec = { rx: 0.54, ryTop: 0.824, ryBot: 0.7, neckY: 0.85, neckR: 0.68, hipR: 0.62, hipY: 0.45, baseY: 0 };
     const rx = spec.rx;
     const gold = '#c69713';
-    // sheet 3: a dark green line (~4% of the head) inside an equally bold gold one
+    // sheet 3: a dark green line (~3.5% of the head) inside an equally bold gold one (art audit 2026-11-30: at 0.03
+    // the dark line measured 2.5% of the head's width)
     const ink: [string, number][] = [
-      ['#134939', 0.03],
-      [gold, 0.07],
+      ['#134939', 0.042],
+      [gold, 0.084],
     ];
     this.chibi(
       spec,
@@ -1569,7 +1819,7 @@ export class PetRig {
     if (!id || this.stage === 0) return;
     // Crowned forms (blooms, crystals, gems on top): wear the hat bigger and at a jaunty tilt on the front
     // of the head, in front of the crown, instead of buried in it.
-    const jaunty = HAT_JAUNTY[this.stage];
+    const jaunty: HatSeat | undefined = HAT_SEATS[id]?.[this.stage] ?? HAT_JAUNTY[this.stage];
     // Ink like every body part (same hull path), a little lighter than the form's own line, in hat units.
     const hatScale = (HAT_SCALE[this.stage] ?? 1) * (jaunty?.s ?? 1);
     const hat = buildHat(id, this.stage, (mesh, color, weight) => {
@@ -1580,7 +1830,7 @@ export class PetRig {
     if (!hat) return;
     if (jaunty) {
       hat.position.copy(this.headTop).add(new THREE.Vector3(jaunty.x, jaunty.y, jaunty.z));
-      hat.rotation.set(jaunty.rx, 0, jaunty.rz);
+      hat.rotation.set(jaunty.rx, jaunty.ry ?? 0, jaunty.rz);
       hat.scale.multiplyScalar(jaunty.s);
     } else {
       // keep the hat's own seat (a beanie sits a touch lower, the bow on the front-left of the head)
@@ -1631,8 +1881,59 @@ export class PetRig {
     const def = ACTIONS[name as keyof typeof ACTIONS];
     if (!def) return false;
     if (this.base === 'sleep' && name !== 'wake') return false;
-    this.action = { def, name, start: this.time, fired: new Set() };
+    this.action = { def, name, start: this.time, fired: new Set(), duration: def.duration };
     return true;
+  }
+
+  /** A stroll's activity (wander.ts); held ones (`sky`, `sit`) last `hold` seconds. Never while asleep. */
+  playActivity(name: Activity, hold = 0): boolean {
+    const def = ACTIVITIES[name];
+    if (!def || this.base !== 'idle') return false;
+    const duration = def.hold && hold > 0 ? Math.max(1.6, hold) : def.duration;
+    this.action = { def, name, start: this.time, fired: new Set(), duration };
+    return true;
+  }
+
+  /** Name of the clip playing (QA / diagnostics), or null. */
+  get clip(): string | null {
+    return this.action?.name ?? null;
+  }
+
+  /** Facing on the island (radians about +y; 0 faces +z). */
+  setHeading(h: number): void {
+    this.heading = h;
+  }
+
+  getHeading(): number {
+    return this.heading;
+  }
+
+  /**
+   * Locomotion input (wander.ts): `stepping` while walking or turning on the spot, the gait `phase` in steps (the
+   * brain moves the root with the same profile, so feet never slide), `pace` 0..1, `turnRate` rad/s.
+   */
+  setLocomotion(stepping: boolean, moving: boolean, phase: number, pace: number, turnRate: number): void {
+    const l = this.loco;
+    l.stepping = stepping;
+    l.moving = moving;
+    l.phase = phase;
+    l.pace = pace;
+    l.turnRate = turnRate;
+  }
+
+  /** How much the pointer may steer the gaze (0..1). */
+  setLookWeight(w: number): void {
+    this.lookWeight = clamp01(w);
+  }
+
+  /** Allow the rig's own idle bits (look around, a hop, a curious tilt). */
+  setChatter(on: boolean): void {
+    this.chatter = on;
+  }
+
+  /** Ground normal under the companion (unit, y up): the contact shadow lies flat on slopes. */
+  setGroundNormal(x: number, y: number, z: number): void {
+    this.groundN.set(x, y, z).normalize();
   }
 
   get busy(): boolean {
@@ -1760,20 +2061,24 @@ export class PetRig {
       p.armR += 0.1 * Math.sin(t * 1.7 + 1.3) * calm;
     }
 
+    // Getting about the island (wander.ts): the form's own gait, blended in and out
+    this.applyGait(p, t, step);
+
     // Action clip
+    if (!this.chatter) this.nextIdle = Math.max(this.nextIdle, t + 4);
     if (this.action) {
       const a = this.action;
       const s = t - a.start;
-      const k = Math.min(1, s / a.def.duration);
+      const k = Math.min(1, s / a.duration);
       for (const [at, name] of a.def.events ?? []) {
         if (k >= at && !a.fired.has(name)) {
           a.fired.add(name);
           this.onEvent?.(name, this);
         }
       }
-      a.def.apply(k, s, p);
+      a.def.apply(k, s, p, a.duration);
       if (k >= 1) this.action = null;
-    } else if (this.base === 'idle' && t > this.nextIdle && !this.reducedMotion) {
+    } else if (this.base === 'idle' && t > this.nextIdle && !this.reducedMotion && this.chatter) {
       this.nextIdle = t + 7 + Math.random() * 8;
       const pick = Math.random();
       if (pick < 0.35) this.lookTarget.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.3) * 0.8);
@@ -1819,10 +2124,11 @@ export class PetRig {
       }
     }
 
-    // Look-at smoothing
+    // Look-at smoothing (the pointer only steers the gaze while it isn't walking or busy with something)
     const lt = this.lookTarget;
-    this.look.x += (lt.x + p.lookX - this.look.x) * Math.min(1, step * 6);
-    this.look.y += (lt.y + p.lookY - this.look.y) * Math.min(1, step * 6);
+    this.lookW += (this.lookWeight - this.lookW) * Math.min(1, step * 4);
+    this.look.x += (lt.x * this.lookW + p.lookX - this.look.x) * Math.min(1, step * 6);
+    this.look.y += (lt.y * this.lookW + p.lookY - this.look.y) * Math.min(1, step * 6);
     if (this.base !== 'idle') this.look.multiplyScalar(0.9);
 
     // Apply transforms
@@ -1830,7 +2136,7 @@ export class PetRig {
     this.hopGroup.position.set(p.offsetX, p.hop + p.float, 0);
     this.squashGroup.scale.set(sx * p.sx * p.swell, p.sy * p.swell, sx * p.sx * p.swell);
     this.bodyGroup.rotation.set(p.tiltX - this.look.y * 0.08, 0, p.tiltZ);
-    this.yawGroup.rotation.y = p.yaw + this.look.x * 0.28;
+    this.yawGroup.rotation.y = this.heading + p.yaw + this.look.x * 0.28;
     // The face follows the gaze by turning around the head's axis (decals stay on the curved skin);
     // sliding it sideways pushed blush and eye arcs into the head at three-quarter angles.
     this.faceGroup.rotation.set(-this.look.y * 0.04, this.look.x * 0.055, 0);
@@ -1886,7 +2192,11 @@ export class PetRig {
     const aHop = (vHop - this.prev.vHop) / step;
     const vTilt = (p.tiltZ - this.prev.tilt) / step;
     const aTilt = (vTilt - this.prev.vTilt) / step;
-    const vYaw = (p.yaw - this.prev.yaw) / step;
+    // (turning on the island swings the leaves too)
+    const dHeading = this.heading - this.headingPrev;
+    const turned = dHeading - Math.round(dHeading / TAU) * TAU;
+    this.headingPrev = this.heading;
+    const vYaw = (p.yaw - this.prev.yaw + turned) / step;
     this.prev.hop = p.hop + p.float;
     this.prev.vHop = vHop;
     this.prev.tilt = p.tiltZ;
@@ -1918,13 +2228,120 @@ export class PetRig {
     }
     this.sparkles?.update(t, (0.6 + p.glow * 0.8) * this.shown);
 
-    // Contact shadow follows the hop
+    // Contact shadow follows the hop, turns with the body and lies flat on the slope under it
     const lift = p.hop + p.float;
     const ss = Math.max(0.45, 1 - lift * 0.9);
     const base = 0.25 + this.footprint;
     this.shadow.scale.set(base * ss, base * 0.82 * ss, 1);
-    this.shadow.position.x = p.offsetX;
+    const yaw = this.yawGroup.rotation.y;
+    this.shadow.position.set(p.offsetX * Math.cos(yaw), 0.006, -p.offsetX * Math.sin(yaw));
+    this.shadowYawQ.setFromAxisAngle(Y_AXIS, yaw).multiply(SHADOW_FLAT);
+    this.shadow.quaternion.setFromUnitVectors(Y_AXIS, this.groundN).multiply(this.shadowYawQ);
     (this.shadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.25, 1 - lift * 1.2) * this.shown;
+  }
+
+  /**
+   * The form's gait, from the wander brain's phase (gait.ts): Sprout hops, Budling waddles, Blossom skips, Starbloom
+   * drifts low, Prism glides. Blended by how engaged the gait is, with a lean into starts and stops. Stepping on the
+   * spot (turning) uses the same steps a little smaller.
+   */
+  private applyGait(p: Pose, t: number, step: number): void {
+    const l = this.loco;
+    const kind: GaitKind = gaitFor(this.stage).kind;
+    const on = l.stepping && this.base === 'idle' && kind !== 'still';
+    // engage briskly, let go a touch slower (a hop in flight still lands)
+    this.gaitAmt += ((on ? 1 : 0) - this.gaitAmt) * Math.min(1, step * (on ? 10 : 6));
+    this.paceNow += ((on && l.moving ? l.pace : 0) - this.paceNow) * Math.min(1, step * 8);
+    this.paceSlow += (this.paceNow - this.paceSlow) * Math.min(1, step * 2.2);
+    this.bank += (l.turnRate - this.bank) * Math.min(1, step * 5);
+    const floater = kind === 'drift' || kind === 'glide';
+    // floaters lift off gently while they travel (and settle back down)
+    const hoverTarget = floater && on ? (kind === 'drift' ? 0.12 : 0.08) : 0;
+    this.hover += (hoverTarget - this.hover) * Math.min(1, step * 2.5);
+    const w = this.gaitAmt;
+    if (w < 1e-3 && this.hover < 1e-3 && Math.abs(this.paceSlow) < 1e-3) return;
+    const calm = this.reducedMotion ? 0 : 1;
+    // lean forward while walking, more while getting going, back a little while stopping
+    const lean = 0.05 * this.paceNow + 0.14 * (this.paceNow - this.paceSlow);
+    p.tiltX += lean * calm;
+    const phi = l.phase;
+    const s = phi - Math.floor(phi);
+    const amp = w * (l.moving ? 1 : 0.7) * calm;
+    const rock = Math.sin(Math.PI * phi); // + on even steps, − on odd: rolls onto the planted foot
+    switch (kind) {
+      case 'hop': {
+        let y = 0;
+        let sy = 1;
+        if (s < HOP.air0) {
+          sy = 1 - 0.14 * Math.sin((s / HOP.air0) * (Math.PI / 2));
+          p.tiltX += 0.05 * amp;
+        } else if (s < HOP.air1) {
+          const f = (s - HOP.air0) / (HOP.air1 - HOP.air0);
+          y = 0.12 * 4 * f * (1 - f) * (l.moving ? 1 : 0.6);
+          sy = 1 + 0.1 * (1 - 2 * f);
+          p.tiltX += 0.1 * Math.sin(Math.PI * f) * amp;
+        } else if (s < HOP.land1) {
+          sy = 1 - 0.16 * Math.sin(((s - HOP.air1) / (HOP.land1 - HOP.air1)) * Math.PI);
+        }
+        p.hop += y * amp;
+        p.sy *= 1 + (sy - 1) * amp;
+        p.perk += 0.15 * amp;
+        break;
+      }
+      case 'waddle': {
+        p.tiltZ += 0.11 * rock * amp;
+        p.yaw += 0.07 * rock * amp;
+        p.hop += 0.026 * Math.sin(Math.PI * s) * amp;
+        p.sy *= 1 - 0.035 * Math.cos(2 * Math.PI * s) * amp;
+        p.armL += 0.22 * Math.max(0, rock) * amp;
+        p.armR += 0.22 * Math.max(0, -rock) * amp;
+        p.offsetX += 0.012 * rock * amp;
+        break;
+      }
+      case 'skip': {
+        let y = 0;
+        let sy = 1;
+        if (s < SKIP.air0) {
+          sy = 1 - 0.08 * Math.sin((s / SKIP.air0) * (Math.PI / 2));
+        } else if (s < SKIP.air1) {
+          const f = (s - SKIP.air0) / (SKIP.air1 - SKIP.air0);
+          y = 0.07 * 4 * f * (1 - f) * (l.moving ? 1 : 0.6);
+          sy = 1 + 0.06 * (1 - 2 * f);
+        } else {
+          sy = 1 - 0.08 * Math.sin(((s - SKIP.air1) / (1 - SKIP.air1)) * Math.PI);
+        }
+        p.hop += y * amp;
+        p.sy *= 1 + (sy - 1) * amp;
+        p.tiltZ += 0.07 * rock * amp;
+        p.yaw += 0.05 * rock * amp;
+        p.armL += (0.1 + 0.45 * Math.max(0, rock)) * amp;
+        p.armR += (0.1 + 0.45 * Math.max(0, -rock)) * amp;
+        p.perk += 0.2 * amp;
+        break;
+      }
+      case 'drift': {
+        const bob = Math.sin(t * TAU * 0.8);
+        p.float += this.hover + 0.025 * bob * w * calm;
+        p.tiltX += 0.06 * this.paceNow * calm;
+        p.tiltZ += (0.04 * Math.sin(t * TAU * 0.4) * w - 0.12 * this.bank) * calm;
+        p.armFwd -= 0.25 * w * calm;
+        p.armL += 0.15 * w * calm;
+        p.armR += 0.15 * w * calm;
+        p.sy *= 1 + 0.015 * bob * w * calm;
+        break;
+      }
+      case 'glide': {
+        p.float += this.hover + 0.012 * Math.sin(t * TAU * 0.6) * w * calm;
+        p.tiltX += 0.04 * this.paceNow * calm;
+        p.tiltZ -= 0.15 * this.bank * calm;
+        p.armL += 0.25 * w * calm;
+        p.armR += 0.25 * w * calm;
+        p.perk += 0.1 * w;
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   kickAppendages(strength: number): void {

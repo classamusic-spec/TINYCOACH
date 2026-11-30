@@ -1,5 +1,43 @@
 # Changelog
 
+## Unreleased — Mallow strolls; a full debug and art pass (2026-11-30)
+- **Mallow gets around.** It strolls its island on its own: to the pond's bank, the flowers, down the path, to the
+  cottage door, this week's flower bed, the mailbox and the bench, and over to say hello to whoever is visiting. It is
+  home most of the time and never in a hurry. Each form moves its own way (Sprout hops, Budling waddles, Blossom skips,
+  Starbloom drifts, Prism Guardian glides; the seed stays put). At a spot it smells the flowers, peeks into the pond,
+  looks at the sky, sits, stretches, knocks or waves, and sometimes turns to look at you. Tap it or care for it
+  mid-stroll and it stops, turns to you and does it right there. It walks home before a nap or focus and floats home to
+  evolve. The Home camera follows gently. Visitors get about a little too (the bunny hops, the snail creeps, the frog
+  hops between lily pads, the owl watches Mallow go by), and they hop back when Mallow says hello. With reduced motion,
+  everyone stays home and still.
+- **Tapping Mallow works.** A page layer had been swallowing every tap on the companion.
+- **Companion art:** pale forms keep their colour at night; Blossom's glow is softer at night; the little crown and
+  the ribbon bow sit properly on crowned forms (the crown is much cheaper to draw); phone evolutions no longer open on
+  the island's underside; desktop onboarding close-ups are calmer; Starbloom's inner outline matches its sheet.
+- **World art:** the Honey bloom garden glows honey-gold by day and has a real night; Prism isle, the greenhouse, the
+  woodland and every winter night are night-coloured instead of grey; rounder tree crowns and rooted trunks; a rounder
+  lantern and mailbox; soft snow drifts; 3 fewer draw calls.
+- **Screens:** one green call to action that reads at AA (high contrast included); toasts and the welcome-back gift
+  never cover the next step, the HUD, the care dock or the Today panel; the HUD keeps the name and form on one line;
+  empty Home and the Garden sheet fit small phones; dialogs scroll on short and landscape screens; check rings, small
+  text and labels over the world pass contrast; quieter focus on cards that open by themselves; "tiny version"
+  everywhere; keyboard focus never hides behind the nav; arrow keys work in segmented controls.
+- **Fixes from a full bug audit (40 of 43):**
+  - Replay welcome is a read-only look back and can no longer lock anyone out or wipe their garden; the demo is only
+    offered when there's no garden.
+  - Back during an evolution no longer gets stuck (it plays again on Home), and the reveal is a real dialog.
+  - Without WebGL, on a slow network, with blocked or full storage, or if a download fails, the app still opens and
+    works on a calm sky; old tabs heal themselves after an update; the error card can save a backup or start over.
+  - Damaged saves and backups no longer crash the app; a restore is checked before it replaces anything.
+  - The time zone follows your device (a settings change used to pin it); "My day starts at" holds on DST days.
+  - Daily users no longer see "A fresh start?"; Back on the fresh-start card keeps its gift.
+  - Focus sessions count on the day they ended; a Coach break never cancels a running session.
+  - The Habits tab rolls over at midnight; double taps can't complete two habits; Home shows "nothing due today"
+    instead of "plant your first habit" on a day off; edited steps count correctly; the low-mood helpline is never
+    covered; the parent gate works in landscape; Coach ideas rotate and never duplicate a habit.
+  - Not yet: two tabs saving at the very same instant, feedback for a slow tab switch, and a deprecation warning from
+    the 3D library.
+
 ## Unreleased — Drawn art replaces the last emoji (2026-11-30)
 - **Habit icons:** every icon a habit can carry is now a drawn sticker in the house style. That covers the picker's
   60, the templates, the categories, the coach's suggestions, the breakdown ladder and the part-of-day marks. People

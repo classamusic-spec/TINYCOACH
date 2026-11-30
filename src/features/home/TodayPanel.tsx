@@ -3,14 +3,18 @@
  * greeting + "+" → the companion's suggestion → Sunbeam trail → routines
  * (open steps first; finished ones sink to the bottom) → gentle extras.
  */
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import clsx from 'clsx';
 import { sunbeamGoalToday } from '@/game/services/progression';
 import { motion, useReducedMotion } from 'motion/react';
 import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
-import { Button } from '@/design-system';
+import { Button, buttonClassName, ctaGreen, haptic } from '@/design-system';
+import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
+import { sound } from '@/sound/soundEngine';
 import { useProgress } from '@/stores/progressStore';
-import { useHabits, TIME_OF_DAY_LABEL } from '@/stores/habitStore';
+import { useHabits, TIME_OF_DAY_LABEL, type Habit } from '@/stores/habitStore';
 import { greetingForHour, prettyDayKey } from '@/utils/time';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
@@ -25,8 +29,17 @@ import { WeekStrip } from './WeekStrip';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
+/** How long a just-finished suggestion stays (checked, inert) before the next one appears. */
+const SUGGESTION_HOLD_MS = 600;
+
+const tapFeedback = () => {
+  sound.play('ui_tap_soft');
+  haptic('light');
+};
+
 export function TodayPanel() {
   const today = useToday();
+  const desktop = useIsDesktop();
   const sunbeam = useProgress((s) => s.sunbeam[today.day]);
   const stage = useProgress((s) => s.stage);
   const toggleRestDay = useHabits((s) => s.toggleRestDay);
@@ -37,14 +50,36 @@ export function TodayPanel() {
   const worldHour = useStage((s) => s.renderedHour);
   const reduce = useReducedMotion();
   const rec = today.recommended;
+  const hasHabits = useHabits((s) => s.habits.some((h) => !h.archived));
+  // A tap on the suggestion's check (or its tiny version) keeps that card, checked and inert, for a moment before
+  // the next suggestion slides in: a quick second tap (~120 ms) used to complete the next habit under the finger.
+  const [held, setHeld] = useState<Habit | null>(null);
+  const holding = useRef(false); // (two taps inside one frame both see the old state)
+  useEffect(() => {
+    if (!held) return;
+    const t = window.setTimeout(() => {
+      holding.current = false;
+      setHeld(null);
+    }, SUGGESTION_HOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [held]);
+  const finish = (habit: Habit, el: HTMLElement, lowEnergy = false) => {
+    if (holding.current) return;
+    holding.current = true;
+    setHeld(habit);
+    complete(habit, el, lowEnergy);
+  };
+  const card = held ?? rec;
 
   return (
     <div className="flex flex-col gap-3.5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          {/* The greeting is never cut short: when it and the week strip don't fit side by side (a long name, the
+              night greeting on a small phone), the strip moves onto its own line below it. */}
+          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
             {/* desktop shows the greeting in the HUD card already */}
-            <p className="min-w-0 truncate text-[0.82rem] font-extrabold text-ink-soft lg:hidden">
+            <p className="min-w-0 text-[0.82rem] font-extrabold break-words text-ink-soft lg:hidden">
               {greetingForHour(worldHour ?? today.hour)}
               {name ? `, ${name}` : ''}
             </p>
@@ -63,11 +98,18 @@ export function TodayPanel() {
         <Link
           to="/habits/new"
           aria-label="Add a tiny habit"
-          className="grid size-12 shrink-0 place-items-center rounded-full bg-[linear-gradient(180deg,#8fd16a,#5fb04a)] text-white shadow-[0_6px_14px_-6px_rgba(63,122,42,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.45)_inset] transition active:scale-90"
+          className={clsx(
+            'grid size-12 shrink-0 place-items-center rounded-full shadow-[0_6px_14px_-6px_rgba(37,106,60,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.4)_inset] transition active:scale-90',
+            ctaGreen,
+          )}
         >
           <Plus size={24} strokeWidth={3} />
         </Link>
       </header>
+
+      {/* One-time notes that belong above today's steps (WelcomeBack's gift card) render here, in the sheet's flow,
+          so they never cover the next step or sit under the nav. Empty (and hidden) otherwise. */}
+      <div id="tc-today-notice" className="empty:hidden" />
 
       {today.isRestDay && (
         <div className="flex items-center gap-3 rounded-[1.35rem] bg-lavender/60 p-4 dark:bg-[#2a2c4a]">
@@ -79,16 +121,35 @@ export function TodayPanel() {
         </div>
       )}
 
-      {today.total === 0 ? (
-        <div className="card-soft flex flex-col items-center gap-3 p-6 text-center">
-          <StagePortrait stage={Math.max(1, stage)} size={84} />
-          <p className="font-display text-xl font-semibold text-ink">Plant your first tiny habit</p>
-          <p className="max-w-xs text-ink-soft">Something small enough that you could do it on a sleepy day.</p>
-          <Link to="/habits/new">
-            <Button icon={<Plus size={20} />}>Add a tiny habit</Button>
+      {today.total === 0 && hasHabits ? (
+        // Habits exist, just none due today (a weekday habit on a weekend, every weekly goal met): a calm note,
+        // never the first-habit card.
+        <div className="card-soft flex items-center gap-3 p-4">
+          <StagePortrait stage={Math.max(1, stage)} size={48} />
+          <div className="min-w-0">
+            <p className="font-display text-lg leading-snug font-semibold text-ink">Nothing due today</p>
+            <p className="mt-0.5 text-sm text-ink-soft">Your habits are resting until their next day. Rest counts too.</p>
+          </div>
+        </div>
+      ) : today.total === 0 ? (
+        // Phones: a compact card, so "Add a tiny habit" sits above the nav in the resting sheet (even at 375×667).
+        <div className="card-soft flex flex-col gap-3 p-4 lg:items-center lg:p-6 lg:text-center">
+          <div className="flex items-center gap-3 lg:flex-col">
+            <StagePortrait stage={Math.max(1, stage)} size={desktop ? 84 : 56} />
+            <div className="min-w-0">
+              <p className="font-display text-lg leading-snug font-semibold text-ink lg:text-xl">Plant your first tiny habit</p>
+              <p className="mt-0.5 text-sm text-ink-soft lg:mx-auto lg:mt-3 lg:max-w-xs lg:text-base">
+                Something small enough that you could do it on a sleepy day.
+              </p>
+            </div>
+          </div>
+          {/* a link styled as a button (one Tab stop; a <button> inside an <a> was two) */}
+          <Link to="/habits/new" onClick={tapFeedback} className={clsx(buttonClassName('primary', 'md', true), 'lg:w-auto')}>
+            <Plus size={20} aria-hidden />
+            Add a tiny habit
           </Link>
         </div>
-      ) : today.allDone ? (
+      ) : today.allDone && !held ? (
         <motion.div
           initial={reduce ? false : { scale: 0.96, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
@@ -103,58 +164,68 @@ export function TodayPanel() {
           </div>
         </motion.div>
       ) : (
-        rec &&
-        !today.isRestDay && (
+        card &&
+        (held || !today.isRestDay) && (
           <section
             id="tc-next-step"
             aria-label="Your next tiny step"
+            // the just-finished card is inert while it waits, so a second quick tap can't reach the next habit
+            inert={held ? true : undefined}
             className="relative overflow-hidden rounded-[1.6rem] bg-[linear-gradient(160deg,#ecf8dc,#d5efb9)] p-3.5 shadow-[0_16px_34px_-22px_rgba(47,94,42,0.7),0_1px_0_rgba(255,255,255,0.8)_inset] ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:shadow-none dark:ring-[#335239]"
           >
             <span
               aria-hidden
               className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-white/40 blur-2xl dark:bg-lime/10"
             />
-            <div className="relative flex items-center gap-2">
-              <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-white/85 ring-1 ring-white dark:bg-white/10 dark:ring-white/10">
-                <StagePortrait stage={Math.max(1, stage)} size={30} />
-              </span>
-              <p className="text-[0.8rem] font-extrabold text-[#447334] dark:text-lime">{petName} suggests</p>
-              <span className="ml-auto rounded-full bg-white/70 px-2.5 py-1 text-[0.7rem] leading-none font-extrabold text-[#447334] dark:bg-white/10 dark:text-lime">
-                {TIME_OF_DAY_LABEL[rec.timeOfDay]}
-              </span>
-            </div>
-            <div className="relative mt-2.5 flex items-center gap-3">
-              <span
-                className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] bg-white/75 shadow-[0_6px_14px_-10px_rgba(47,94,42,0.8)] dark:bg-white/10"
-                aria-hidden
-              >
-                <HabitIcon emoji={rec.emoji} size={44} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-[1.16rem] leading-snug font-semibold text-ink">{rec.title}</p>
-                <RewardChips className="mt-1.5" xp={HABIT_XP[rec.size]} dew={HABIT_DEW[rec.size]} />
-              </div>
-              <BigCheck
-                done={false}
-                size={54}
-                label={`Complete ${rec.title}`}
-                className="bg-white shadow-[0_8px_20px_-10px_rgba(47,94,42,0.8)] dark:bg-[#2f5238] dark:text-lime dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)]"
-                onClick={(e) => complete(rec, e.currentTarget)}
-              />
-            </div>
-            {rec.lowEnergy && (
-              <button
-                type="button"
-                onClick={(e) => complete(rec, e.currentTarget, true)}
-                className="relative mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-2xl bg-white/60 px-3 py-1.5 text-left text-[0.82rem] font-bold text-ink-soft transition hover:bg-white/80 active:scale-[0.98] dark:bg-white/5 dark:hover:bg-white/10"
-              >
-                <BatteryLow size={18} className="shrink-0" />
-                <span className="flex-1">
-                  Low energy? <span className="text-ink">{rec.lowEnergy}</span> counts too.
+            <motion.div
+              key={card.id}
+              className="relative"
+              initial={reduce || held ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
+              <div className="flex items-center gap-2">
+                <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-white/85 ring-1 ring-white dark:bg-white/10 dark:ring-white/10">
+                  <StagePortrait stage={Math.max(1, stage)} size={30} />
                 </span>
-                <ChevronRight size={18} />
-              </button>
-            )}
+                <p className="text-[0.8rem] font-extrabold text-[#447334] dark:text-lime">{petName} suggests</p>
+                <span className="ml-auto rounded-full bg-white/70 px-2.5 py-1 text-[0.7rem] leading-none font-extrabold text-[#447334] dark:bg-white/10 dark:text-lime">
+                  {TIME_OF_DAY_LABEL[card.timeOfDay]}
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center gap-3">
+                <span
+                  className="grid size-14 shrink-0 place-items-center rounded-[1.15rem] bg-white/75 shadow-[0_6px_14px_-10px_rgba(47,94,42,0.8)] dark:bg-white/10"
+                  aria-hidden
+                >
+                  <HabitIcon emoji={card.emoji} size={44} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[1.16rem] leading-snug font-semibold text-ink">{card.title}</p>
+                  <RewardChips className="mt-1.5" xp={HABIT_XP[card.size]} dew={HABIT_DEW[card.size]} done={!!held} />
+                </div>
+                <BigCheck
+                  done={!!held}
+                  size={54}
+                  label={`Complete ${card.title}`}
+                  className="bg-white shadow-[0_8px_20px_-10px_rgba(47,94,42,0.8)] dark:bg-[#2f5238] dark:text-lime dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  onClick={(e) => finish(card, e.currentTarget)}
+                />
+              </div>
+              {card.lowEnergy && (
+                <button
+                  type="button"
+                  onClick={(e) => finish(card, e.currentTarget, true)}
+                  className="mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-2xl bg-white/60 px-3 py-1.5 text-left text-[0.82rem] font-bold text-ink-soft transition hover:bg-white/80 active:scale-[0.98] dark:bg-white/5 dark:hover:bg-white/10"
+                >
+                  <BatteryLow size={18} className="shrink-0" />
+                  <span className="flex-1">
+                    Low energy? Tiny version: <span className="text-ink">{card.lowEnergy}</span>
+                  </span>
+                  <ChevronRight size={18} />
+                </button>
+              )}
+            </motion.div>
           </section>
         )
       )}
@@ -177,7 +248,7 @@ export function TodayPanel() {
               <span
                 className={
                   g.done === g.items.length
-                    ? 'tabular rounded-full bg-[#dff0c9] px-2.5 py-1 text-xs font-extrabold text-[#3f7a2a] dark:bg-[#2c4a33] dark:text-lime'
+                    ? 'tabular rounded-full bg-[#dff0c9] px-2.5 py-1 text-xs font-extrabold text-[#3a7327] dark:bg-[#2c4a33] dark:text-lime'
                     : 'tabular rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft dark:bg-surface-3'
                 }
               >

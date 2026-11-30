@@ -4,6 +4,7 @@
  * Sunbeam postcards, and achievements.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { Check, Lock, Sparkles } from 'lucide-react';
 import { useStage, useStageView } from '@/game/scene/stageStore';
@@ -12,7 +13,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useHabits } from '@/stores/habitStore';
 import { STAGES } from '@/game/rules/evolution';
 import { POSTCARD_SETS, postcardById, postcardSet, setProgress, withoutRiding, type Postcard } from '@/game/rules/postcards';
-import { Button, Dialog, DewdropIcon, Segmented, haptic, toast } from '@/design-system';
+import { Button, Dialog, DewdropIcon, Segmented, haptic, toast, useToastSlot } from '@/design-system';
 import { ACHIEVEMENT_STICKERS, ITEM_STICKERS, PostageStamp, PostcardFront, StampArt, type AchievementSticker } from '@/design-system/stickers';
 import { StoryArt } from '@/design-system/stickers/story';
 import { sound } from '@/sound/soundEngine';
@@ -28,6 +29,7 @@ import { KeepsakeShelf } from './KeepsakeShelf';
 import { VisitorBook } from './VisitorBook';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
+const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
 
 /** A catalog item's drawn sticker (hats and places); decorative, the item's name carries the meaning. */
 function ItemArt({ item, size, className }: { item: CatalogItem; size: number; className?: string }) {
@@ -39,6 +41,9 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
   // Seasonal items rest out of season (owned ones stay wearable): a gentle label, no price, no countdown.
   const season = useSeason();
   const resting = !owned && !onShelf(item, season) ? restingLabel(item) : null;
+  // Locked and resting cards still answer a tap (they explain themselves), so only the art is quieted; the name and
+  // label keep full contrast (the whole card at 60% opacity was 2.4:1).
+  const quiet = locked || !!resting;
   return (
     <button
       type="button"
@@ -46,14 +51,13 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
       aria-pressed={equipped}
       className={clsx(
         'relative flex min-h-36 flex-col items-center justify-between gap-1 rounded-[1.4rem] p-3 text-center ring-2 transition active:scale-[0.97]',
-        equipped ? 'bg-mint/70 ring-primary dark:bg-[#22382a]' : 'bg-surface ring-line',
-        (locked || resting) && 'opacity-60',
+        equipped ? 'bg-mint/70 ring-primary dark:bg-[#22382a]' : quiet ? 'bg-surface-2 ring-line' : 'bg-surface ring-line',
       )}
     >
-      <ItemArt item={item} size={56} className="mt-0.5 shrink-0" />
+      <ItemArt item={item} size={56} className={clsx('mt-0.5 shrink-0', quiet && 'opacity-55 grayscale-[60%]')} />
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
       {resting ? (
-        <span className="flex items-center gap-1 rounded-full bg-surface-2 py-1 pr-2.5 pl-1 text-xs font-extrabold text-ink-soft">
+        <span className="flex items-center gap-1 rounded-full bg-surface py-1 pr-2.5 pl-1 text-xs font-extrabold text-ink-soft">
           <StoryArt sticker="snowflake" size={16} className="-my-1 shrink-0" /> {resting}
         </span>
       ) : equipped ? (
@@ -63,7 +67,7 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
       ) : owned ? (
         <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">Owned</span>
       ) : locked ? (
-        <span className="flex items-center gap-1 rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">
+        <span className="flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-extrabold text-ink-soft">
           <Lock size={12} /> {STAGES[item.minStage ?? 0]?.name}
         </span>
       ) : (
@@ -223,7 +227,19 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
 export default function GardenScreen() {
   useStageView('garden');
   const desktop = useIsDesktop();
-  const [tab, setTab] = useState<Tab>('shop');
+  // The section lives in the URL (?tab=keepsakes), so coming back from Memories (or a reload) reopens it.
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = TABS.find((t) => t === params.get('tab')) ?? 'shop';
+  const setTab = (t: Tab) =>
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (t === 'shop') next.delete('tab');
+        else next.set('tab', t);
+        return next;
+      },
+      { replace: true },
+    );
   const listRef = useRef<HTMLDivElement>(null);
   const [confirm, setConfirm] = useState<CatalogItem | null>(null);
   const [preview, setPreview] = useState<number | null>(null);
@@ -240,11 +256,35 @@ export default function GardenScreen() {
   const completions = useHabits((s) => Object.keys(s.completions).length);
   const setOverride = useStage((s) => s.setOverride);
   const trigger = useStage((s) => s.trigger);
+  // Phones: the menu sheet rests low enough to show the companion and lifts by its handle (tap or drag).
+  const [expanded, setExpanded] = useState(false);
+  const drag = useRef<{ y: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     setOverride(preview !== null ? { stage: preview } : null);
+    // a form preview is for looking at the companion: lower the sheet out of the way
+    if (preview !== null) setExpanded(false);
   }, [preview, setOverride]);
   useEffect(() => () => setOverride(null), [setOverride]);
+
+  // Wide screens: toasts stay in the world area above the nav, clear of the menu panel (D-067).
+  const setToastSlot = useToastSlot((s) => s.setSlot);
+  useEffect(() => {
+    if (!desktop) {
+      setToastSlot(null);
+      return;
+    }
+    const publish = () => {
+      const navTop = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect().top ?? window.innerHeight - 94;
+      setToastSlot({ edge: 'bottom', offset: Math.round(window.innerHeight - navTop + 12), left: 16, right: 470 + 16, single: true });
+    };
+    publish();
+    window.addEventListener('resize', publish);
+    return () => {
+      window.removeEventListener('resize', publish);
+      setToastSlot(null);
+    };
+  }, [desktop, setToastSlot]);
 
   const hats = CATALOG.filter((i) => i.kind === 'hat');
   const places = CATALOG.filter((i) => i.kind === 'environment');
@@ -332,10 +372,45 @@ export default function GardenScreen() {
         aria-label="Garden menu"
         className={clsx(
           'pointer-events-auto absolute flex flex-col bg-surface/95 shadow-[0_-18px_50px_-24px_rgba(20,40,30,0.45)] ring-1 ring-line backdrop-blur-xl',
-          desktop ? 'top-4 right-4 bottom-4 w-[440px] rounded-[2rem]' : 'inset-x-0 bottom-0 top-[52dvh] rounded-t-[2rem]',
+          desktop
+            ? 'top-4 right-4 bottom-4 w-[440px] rounded-[2rem]'
+            : // Phones rest the sheet at 40% (520 px tall at most), so a short phone still shows a full row of cards
+              // with the companion above; the handle lifts it to just under the header.
+              clsx(
+                'inset-x-0 bottom-0 rounded-t-[2rem] transition-[top] duration-300 ease-out',
+                expanded ? 'top-[calc(var(--safe-top)+80px)]' : 'top-[max(40dvh,calc(100dvh-520px))]',
+              ),
         )}
       >
-        <div className="px-4 pt-4 lg:px-5">
+        {!desktop && (
+          <button
+            type="button"
+            className="mx-auto -my-2 flex h-11 w-28 shrink-0 cursor-grab touch-none items-center justify-center"
+            aria-label={expanded ? 'Collapse the garden menu' : 'Expand the garden menu'}
+            aria-expanded={expanded}
+            onClick={() => {
+              if (!drag.current?.moved) setExpanded((v) => !v);
+            }}
+            onPointerDown={(e) => {
+              drag.current = { y: e.clientY, moved: false };
+              (e.target as HTMLElement).setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (!drag.current) return;
+              const dy = e.clientY - drag.current.y;
+              if (Math.abs(dy) > 24) {
+                drag.current.moved = true;
+                setExpanded(dy < 0);
+              }
+            }}
+            onPointerUp={() => {
+              window.setTimeout(() => (drag.current = null), 0);
+            }}
+          >
+            <span className="h-1.5 w-11 rounded-full bg-ink-faint/45" />
+          </button>
+        )}
+        <div className="px-4 pt-4 max-lg:pt-1 lg:px-5">
           <Segmented
             label="Garden section"
             value={tab}
@@ -352,7 +427,7 @@ export default function GardenScreen() {
             ]}
           />
         </div>
-        <div ref={listRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] lg:px-5 lg:pb-6">
+        <div ref={listRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(var(--nav-h)+var(--safe-bottom)+24px)] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+24px)] lg:px-5 lg:pb-6 lg:[scroll-padding-bottom:16px]">
           {tab === 'shop' && (
             <>
               <p className="mb-3 text-sm font-semibold text-ink-soft">Accessories are just for fun — nothing here changes how Tiny Coach works.</p>

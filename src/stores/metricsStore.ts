@@ -7,9 +7,11 @@
  * `game/services/loopMetrics.ts`; the studio's Loop health tab reads it. See docs/legal/data-retention.md.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import type { DateKey } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { simpleSpec } from '@/stores/shape';
 
 export const METRICS_STORE_KEY = 'tc.metrics.v1';
 
@@ -154,6 +156,8 @@ export function normalizeLedger(raw: unknown): MetricsLedger {
   };
 }
 
+export const METRICS_PERSIST = simpleSpec(METRICS_STORE_KEY, 1, normalizeLedger);
+
 export const useMetrics = create<MetricsState>()(
   persist(
     (set, get) => ({
@@ -171,8 +175,9 @@ export const useMetrics = create<MetricsState>()(
     {
       name: METRICS_STORE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: safeJSONStorage(),
       partialize: (s) => ({ install: s.install, days: s.days, milestones: s.milestones }),
+      migrate: (persisted, version) => METRICS_PERSIST.migrate(persisted, version),
       merge: (persisted, current) => ({ ...current, ...normalizeLedger(persisted) }),
     },
   ),

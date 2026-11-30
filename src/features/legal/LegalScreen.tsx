@@ -39,7 +39,7 @@ export default function LegalScreen() {
           </>
         ) : (
           <>
-            <TopBar onBack={goBack} title="Privacy & legal" />
+            <TopBar onBack={goBack} title={<h1 className="truncate">Privacy & legal</h1>} />
             <section className="card-soft mt-3 p-5">
               <div className="mb-3 flex items-start gap-3">
                 <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-surface-2 text-forest dark:text-lime">

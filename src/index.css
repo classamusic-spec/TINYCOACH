@@ -70,7 +70,8 @@
   --tc-on-primary: #ffffff;
   --tc-focus: #2f7a4a;
   --tc-shadow: 36 75 58;
-  --tc-glass: rgba(255, 253, 248, 0.72);
+  /* 0.9: text on glass stays ≥ 4.5:1 over the darkest night and the brightest noon world (D-067; was 0.72) */
+  --tc-glass: rgba(255, 253, 248, 0.9);
   --tc-glass-line: rgba(255, 255, 255, 0.65);
   --tc-text-scale: 1;
   --safe-top: env(safe-area-inset-top, 0px);
@@ -95,7 +96,7 @@
   --tc-on-primary: #0e1913;
   --tc-focus: #a7e7b0;
   --tc-shadow: 0 0 0;
-  --tc-glass: rgba(22, 36, 28, 0.72);
+  --tc-glass: rgba(22, 36, 28, 0.9);
   --tc-glass-line: rgba(255, 255, 255, 0.1);
   color-scheme: dark;
 }
@@ -129,6 +130,8 @@
     font-size: calc(100% * var(--tc-text-scale));
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
+    /* Tab never parks focus behind the docked nav (phones) or the floating dock (desktop): WCAG 2.4.11 */
+    scroll-padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 24px);
   }
 
   body {
@@ -158,6 +161,11 @@
   :focus-visible {
     outline: 3px solid var(--tc-focus);
     outline-offset: 3px;
+  }
+
+  /* Focus moved in by a card that opened by itself, before any key press (design-system/focus.ts). */
+  [data-quiet-focus]:focus-visible {
+    outline-color: transparent;
   }
 
   ::selection {

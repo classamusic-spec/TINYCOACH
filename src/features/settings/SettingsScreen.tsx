@@ -384,9 +384,10 @@ export default function SettingsScreen() {
             <Button
               block
               onClick={() => {
-                useProfile.setState({ onboarded: false });
+                // A read-only look back (OnboardingFlow's replay): you stay onboarded the whole time, so nothing can
+                // lock you out or change your garden, and the tour ends back on Home.
                 setConfirm(null);
-                navigate('/welcome');
+                navigate('/welcome?replay=1');
               }}
             >
               Replay welcome

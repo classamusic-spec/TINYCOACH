@@ -522,8 +522,8 @@ function snowman(): THREE.BufferGeometry {
   return mergeGeometries(parts)!;
 }
 
-/** Soft drifts of settled snow on the lawn (kept off the path, the pond, the week bed and visitors' spots). */
-const DRIFTS: [number, number, number][] = [
+/** Soft drifts of settled snow on the lawn (kept off the path, the pond, the week bed and visitors' spots): x, z, r. */
+export const DRIFTS: readonly (readonly [number, number, number])[] = [
   [-0.62, 0.72, 0.2],
   [0.42, -0.98, 0.17],
   [-1.6, 0.08, 0.24],
@@ -535,23 +535,81 @@ const DRIFTS: [number, number, number][] = [
   [-0.3, -2.3, 0.25],
 ];
 
-function drifts(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  DRIFTS.forEach(([x, z, r], i) => {
-    const g = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, 0, Math.PI / 2);
-    const p = g.getAttribute('position');
-    for (let k = 0; k < p.count; k += 1) {
-      const px = p.getX(k);
-      const pz = p.getZ(k);
-      const lump = 1 + (noise3(px * 2.2 + i, 0, pz * 2.2 - i, 33) - 0.5) * 0.5;
-      p.setXYZ(k, px * r * (1 + (noise3(pz * 3, i, px * 3, 5) - 0.5) * 0.35), p.getY(k) * r * 0.28 * lump, pz * r * 0.8);
+/** Drift mesh resolution: rings out from the crest, steps around. */
+const DRIFT_RINGS = 6;
+const DRIFT_AROUND = 20;
+const DRIFT_RIM = new THREE.Color('#dce8f4');
+
+/**
+ * One drift: a low mound that follows the lawn and feathers into it. Its height falls to nothing at a wobbly
+ * outline with a flat tangent there, and the rim sits just under the ground, so there is no hard white edge (the
+ * old drifts were flattened half-spheres: flat white discs with a rim). A main mound and two smaller humps make it
+ * lumpy, the crest leans downwind, the shaded slopes and the thin rim take a cool blue tint. Within the old drift's
+ * outline (≤ 1.1 r × 0.9 r).
+ */
+export function snowDrift(x: number, z: number, r: number, i: number): THREE.BufferGeometry {
+  const rand = seededRandom(700 + i);
+  const yaw = i * 1.3;
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const H = r * 0.4;
+  // two smaller humps off to either side
+  const hx = (rand() - 0.5) * 0.9;
+  const hz = (rand() - 0.5) * 0.6;
+  const kx = -hx * 0.8 + (rand() - 0.5) * 0.3;
+  const kz = -hz * 0.8 + (rand() - 0.5) * 0.3;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const c = new THREE.Color();
+  for (let k = 0; k <= DRIFT_RINGS; k += 1) {
+    const rho = k / DRIFT_RINGS;
+    const steps = k === 0 ? 1 : DRIFT_AROUND;
+    for (let j = 0; j < steps; j += 1) {
+      const a = (j / DRIFT_AROUND) * Math.PI * 2;
+      const edge = 1 + 0.1 * (noise3(Math.cos(a) * 1.3 + i * 3.1, 0, Math.sin(a) * 1.3, 61) - 0.5) * 2;
+      const u = Math.cos(a) * rho * edge; // in drift radii
+      const v = Math.sin(a) * rho * edge * 0.82;
+      const main = Math.pow(Math.max(0, 1 - rho * rho), 1.6);
+      const d2 = ((u - hx) ** 2 + (v - hz) ** 2) / 0.3;
+      const e2 = ((u - kx) ** 2 + (v - kz) ** 2) / 0.22;
+      const hump = (0.5 * Math.pow(Math.max(0, 1 - d2), 2) + 0.32 * Math.pow(Math.max(0, 1 - e2), 2)) * main;
+      const lump = 1 + (noise3(u * 2.4 + i, 0, v * 2.4 - i, 33) - 0.5) * 0.45;
+      const lean = 1 + 0.22 * u; // the crest leans downwind
+      const h = H * (main * lump * lean + hump);
+      const wx = x + (u * cy - v * sy) * r;
+      const wz = z + (u * sy + v * cy) * r;
+      pos.push(wx, groundHeight(wx, wz) + h - 0.012, wz);
+      c.copy(SNOW).lerp(DRIFT_RIM, THREE.MathUtils.smoothstep(rho, 0.55, 1) * 0.75);
+      col.push(c.r, c.g, c.b);
     }
-    g.rotateY(i * 1.3);
-    g.computeVertexNormals();
-    g.translate(x, groundHeight(x, z) - 0.012, z);
-    parts.push(snowPaint(g, snowTone));
-  });
-  return mergeGeometries(parts)!;
+  }
+  const idx: number[] = [];
+  for (let j = 0; j < DRIFT_AROUND; j += 1) idx.push(0, 1 + ((j + 1) % DRIFT_AROUND), 1 + j);
+  for (let k = 1; k < DRIFT_RINGS; k += 1) {
+    const a0 = 1 + (k - 1) * DRIFT_AROUND;
+    const b0 = 1 + k * DRIFT_AROUND;
+    for (let j = 0; j < DRIFT_AROUND; j += 1) {
+      const j1 = (j + 1) % DRIFT_AROUND;
+      idx.push(a0 + j, a0 + j1, b0 + j1, a0 + j, b0 + j1, b0 + j);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  // the shaded slopes darken a touch (like the caps), the thin rim stays cool
+  const n = g.getAttribute('normal');
+  const cc = g.getAttribute('color');
+  for (let k = 0; k < cc.count; k += 1) {
+    c.fromBufferAttribute(cc as THREE.BufferAttribute, k).lerp(SNOW_SHADE, (1 - THREE.MathUtils.smoothstep(n.getY(k), 0.6, 0.97)) * 0.65);
+    cc.setXYZ(k, c.r, c.g, c.b);
+  }
+  return g.toNonIndexed();
+}
+
+function drifts(): THREE.BufferGeometry {
+  return mergeGeometries(DRIFTS.map(([x, z, r], i) => snowDrift(x, z, r, i)))!;
 }
 
 /**

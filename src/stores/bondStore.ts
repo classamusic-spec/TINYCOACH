@@ -4,10 +4,12 @@
  * wrote) merges by "larger wins", so reading storage back can never shrink the bond either.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { emptyBond, mergeBond, recordCare, type BondSnapshot, type BondStep } from '@/game/rules/bond';
 import type { CareAction } from '@/game/rules/care';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
+import { simpleSpec } from '@/stores/shape';
 
 export const BOND_STORE_KEY = 'tc.bond.v1';
 
@@ -21,6 +23,9 @@ export interface BondState extends BondSnapshot {
 export function bondSnapshot(s: BondSnapshot): BondSnapshot {
   return { points: s.points, counts: s.counts, lastAt: s.lastAt, milestones: s.milestones, tricks: s.tricks, favorite: s.favorite };
 }
+
+/** Any saved bond → a well-formed one (rules/bond.ts `mergeBond` already ignores anything it can't use). */
+export const BOND_PERSIST = simpleSpec(BOND_STORE_KEY, 1, (raw: unknown): BondSnapshot => mergeBond(emptyBond(), raw));
 
 export const useBond = create<BondState>()(
   persist(
@@ -36,8 +41,9 @@ export const useBond = create<BondState>()(
     {
       name: BOND_STORE_KEY,
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: safeJSONStorage(),
       partialize: (s) => bondSnapshot(s),
+      migrate: (persisted, version) => BOND_PERSIST.migrate(persisted, version),
       merge: (persisted, current) => ({ ...current, ...mergeBond(bondSnapshot(current), persisted) }),
     },
   ),

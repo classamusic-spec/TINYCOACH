@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { sound } from '@/sound/soundEngine';
 import type { SoundEventKey } from '@/sound/soundEvents';
 import { haptic } from './haptics';
+import { ctaGreen } from './cta';
 
 export type ButtonVariant = 'primary' | 'sun' | 'secondary' | 'ghost' | 'soft' | 'danger' | 'cosmic';
 export type ButtonSize = 'sm' | 'md' | 'lg' | 'xl';
@@ -18,9 +19,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  // Deeper greens so the white label reads: about 3.8:1 mid-button (was 2.8:1 with #6fc06a → #3f9a55).
-  primary:
-    'btn-candy text-white bg-[linear-gradient(180deg,#5aab62_0%,#2f7a45_100%)] [--btn-lip:#215a33] hc:bg-primary-strong',
+  // The shared green CTA (cta.ts, D-067): the white label reads at ≥ 4.5:1 (D-063's #5aab62 → #2f7a45 was ≈3.6:1).
+  primary: `btn-candy ${ctaGreen}`,
   sun: 'btn-candy text-[#4a3205] bg-[linear-gradient(180deg,#ffe07a_0%,#f5b829_100%)] [--btn-lip:#c48a12]',
   cosmic: 'btn-candy text-white bg-[linear-gradient(180deg,#5a7be6_0%,#2a3f94_100%)] [--btn-lip:#1b2a66]',
   secondary:

@@ -6,10 +6,13 @@ import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { useHabits, type Habit } from '@/stores/habitStore';
 import type { DateKey } from '@/utils/time';
 
-/** Check / uncheck a habit for today with the full feedback stack. */
-export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?: boolean } = {}): void {
+/**
+ * Check / uncheck a habit for today with the full feedback stack. `day` is the day the row shows: unchecking
+ * undoes that day's step even if the day has just rolled over (like the toast's Undo), so a tap never misses.
+ */
+export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?: boolean; day?: DateKey } = {}): void {
   if (done) {
-    if (undoHabit(habit.id)) {
+    if (undoHabit(habit.id, { day: opts.day })) {
       sound.play('habit_undo');
       haptic('light');
     }

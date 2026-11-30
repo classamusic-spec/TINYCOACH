@@ -40,7 +40,7 @@ export const FAQ: FaqItem[] = [
     id: 'habits-add',
     category: 'Habits & routines',
     q: 'How do I add or edit a habit?',
-    a: 'Open Habits and tap “New habit”, or tap any habit to edit it. You can set the time of day, schedule, size, a low-energy alternative, and tiny steps.',
+    a: 'Open Habits and tap “New habit”, or tap any habit to edit it. You can set the time of day, schedule, size, a tiny version for low-energy days, and tiny steps.',
     tags: ['add', 'create', 'edit', 'habit'],
   },
   {
@@ -53,9 +53,9 @@ export const FAQ: FaqItem[] = [
   {
     id: 'habits-low-energy',
     category: 'Habits & routines',
-    q: 'What is a low-energy alternative?',
-    a: 'Some days are heavy. Each habit can have a smaller version (like “take one sip” instead of “drink a glass of water”). It still counts for the day, for the tiny amount of XP.',
-    tags: ['low energy', 'tired', 'alternative', 'easier'],
+    q: 'What is a tiny version?',
+    a: 'Some days are heavy. Each habit can have a tiny version for low-energy days (like “take one sip” instead of “drink a glass of water”). It still counts for the day, for the tiny amount of XP.',
+    tags: ['tiny version', 'low energy', 'tired', 'alternative', 'easier'],
   },
   {
     id: 'habits-missed',

@@ -219,7 +219,7 @@ export default function HabitEditorScreen() {
         {!editing && (
           <section aria-label="Habit ideas">
             <p className="mb-2 px-1 text-sm font-extrabold tracking-wide text-ink-soft uppercase">Start from an idea</p>
-            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 no-scrollbar">
+            <div className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pb-1 no-scrollbar">
               {HABIT_TEMPLATES.map((t) => (
                 <button
                   key={t.id}
@@ -283,7 +283,7 @@ export default function HabitEditorScreen() {
               >
                 <span className="font-display text-lg font-semibold text-ink">{SIZE_META[size].label}</span>
                 <span className="text-xs text-ink-soft">{SIZE_META[size].hint}</span>
-                <span className="mt-1 text-sm font-extrabold whitespace-nowrap text-[#4c8a2f] tabular dark:text-lime">
+                <span className="mt-1 text-sm font-extrabold whitespace-nowrap text-[#3a7327] tabular dark:text-lime">
                   +{HABIT_XP[size]} XP
                 </span>
                 <span className="inline-flex items-center gap-0.5 text-xs font-bold text-ink-soft tabular">
@@ -379,7 +379,7 @@ export default function HabitEditorScreen() {
 
         <section className="card-soft p-5">
           <TextField
-            label="Low-energy version (optional)"
+            label="Tiny version (optional)"
             placeholder="e.g. Take one sip"
             value={form.lowEnergy}
             maxLength={80}
@@ -404,11 +404,11 @@ export default function HabitEditorScreen() {
                     onChange={(e) =>
                       set({ steps: form.steps.map((x) => (x.id === s.id ? { ...x, title: e.target.value.slice(0, 60) } : x)) })
                     }
-                    className="min-h-11 min-w-0 flex-1 bg-transparent text-ink outline-none"
+                    className="min-h-11 min-w-0 flex-1 rounded-xl bg-transparent px-1.5 text-ink outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   />
                   <button
                     type="button"
-                    aria-label="Move step up"
+                    aria-label={`Move step ${i + 1} up`}
                     disabled={i === 0}
                     onClick={() => moveStep(i, -1)}
                     className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-surface-3 disabled:opacity-25"
@@ -417,7 +417,7 @@ export default function HabitEditorScreen() {
                   </button>
                   <button
                     type="button"
-                    aria-label="Move step down"
+                    aria-label={`Move step ${i + 1} down`}
                     disabled={i === form.steps.length - 1}
                     onClick={() => moveStep(i, 1)}
                     className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-surface-3 disabled:opacity-25"
@@ -426,7 +426,7 @@ export default function HabitEditorScreen() {
                   </button>
                   <button
                     type="button"
-                    aria-label="Remove step"
+                    aria-label={`Remove step ${i + 1}`}
                     onClick={() => {
                       set({ steps: form.steps.filter((x) => x.id !== s.id) });
                       sound.play('ui_toggle_off');
@@ -463,8 +463,8 @@ export default function HabitEditorScreen() {
         </section>
 
         <section className="card-soft p-5">
-          <label className="flex items-center justify-between gap-3">
-            <span>
+          <label className="flex flex-wrap items-center justify-between gap-3">
+            <span className="min-w-0 flex-1 basis-48">
               <span className="flex items-center gap-2 text-lg font-semibold text-ink">
                 <Bell size={18} /> Reminder time
               </span>

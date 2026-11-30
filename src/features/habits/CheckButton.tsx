@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
+import { ctaGreen } from '@/design-system/cta';
 
 const BURST = Array.from({ length: 8 }, (_, i) => (i / 8) * Math.PI * 2);
 const BURST_COLORS = ['#ffd23f', '#7bc043', '#f4a3a8', '#a9d8f5'];
@@ -24,10 +25,8 @@ export function CheckButton({
 }) {
   const reduce = useReducedMotion();
   const [burstKey, setBurstKey] = useState(0);
-  const fill =
-    tone === 'honey'
-      ? 'linear-gradient(180deg,#ffe27e 0%,#f5b829 100%)'
-      : 'linear-gradient(180deg,#8fd46e 0%,#4c9a5e 100%)';
+  // Leaf checks wear the shared green CTA fill (the white tick reads at ≥ 4.5:1 on it); honey keeps its own.
+  const honeyFill = 'linear-gradient(180deg,#ffe27e 0%,#f5b829 100%)';
   return (
     <button
       type="button"
@@ -38,23 +37,25 @@ export function CheckButton({
         if (!done) setBurstKey((k) => k + 1);
         onToggle();
       }}
-      className="relative grid shrink-0 place-items-center rounded-full transition active:scale-90"
+      // the tick takes the CTA's foreground colour (white; the strong fill's own colour in high contrast)
+      className="relative grid shrink-0 place-items-center rounded-full text-white transition active:scale-90 hc:text-on-primary"
       style={{ width: Math.max(44, size), height: Math.max(44, size) }}
     >
       <span
         className={clsx(
           'absolute inset-0 rounded-full transition-all duration-300',
           done
-            ? 'shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_6px_14px_-6px_rgba(47,122,74,0.9)]'
-            : 'bg-surface ring-[3px] ring-[rgba(38,53,45,0.16)] ring-inset dark:ring-white/20',
+            ? clsx('shadow-[0_1px_0_rgba(255,255,255,0.6)_inset,0_6px_14px_-6px_rgba(47,122,74,0.9)]', tone !== 'honey' && ctaGreen)
+            : // the empty ring is ≥ 3:1 against the card in every theme (WCAG 1.4.11; it was 1.3:1)
+              'bg-surface ring-[3px] ring-ink-faint/80 ring-inset',
         )}
-        style={done ? { background: fill } : undefined}
+        style={done && tone === 'honey' ? { background: honeyFill } : undefined}
       />
       <svg viewBox="0 0 24 24" width={size * 0.5} height={size * 0.5} className="relative" aria-hidden>
         <motion.path
           d="M5 12.5l4.2 4.2L19 7"
           fill="none"
-          stroke={done ? '#fff' : 'rgba(38,53,45,0.18)'}
+          stroke={done ? 'currentColor' : 'rgba(38,53,45,0.18)'}
           strokeWidth={3.2}
           strokeLinecap="round"
           strokeLinejoin="round"

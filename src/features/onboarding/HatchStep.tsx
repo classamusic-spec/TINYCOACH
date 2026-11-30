@@ -6,6 +6,7 @@
  * - "Tap instead" counts a breath per tap (screen readers, switch access, anyone who can't hold). Tapping the
  *   seed itself also counts (the 3D side handles that tap).
  * Then the charge card ("Here it comes…") and, once the new Sprout faces the camera, the reveal card.
+ * A companion that already hatched (a replay, an older save) gets HomeAgainPane instead: nothing hatches twice.
  */
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { motion, useMotionValue, useTransform, type MotionValue } from 'motion/react';
@@ -277,6 +278,27 @@ export function RevealPane({ petName, person, onGrow }: { petName: string; perso
       <p className="mt-3 text-ink-soft">A jelly-soft Sprout with two brave leaves. Every tiny step helps {petName} grow.</p>
       <Button block size="lg" variant="sun" className="mt-5" onClick={onGrow} sfx="ui_tap_confirm">
         Let’s grow together
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * The hatch step for someone whose companion hatched long ago (Settings → Replay welcome, or an older save that
+ * came back to onboarding): no breaths and no second hatch, just the way back to the garden as it was.
+ */
+export function HomeAgainPane({ petName, onDone }: { petName: string; onDone: () => void }) {
+  return (
+    <div className="text-center">
+      <p className="flex items-center justify-center gap-2 text-xs font-extrabold tracking-widest text-ink-faint uppercase">
+        <Sparkles size={14} aria-hidden /> Already hatched
+      </p>
+      <StepTitle className="break-words">{petName} is waiting for you</StepTitle>
+      <p className="mt-2 text-ink-soft">
+        {petName} hatched a while ago, so there’s no seed to hatch this time. Your habits and progress are just as you left them.
+      </p>
+      <Button block size="lg" className="mt-5" onClick={onDone} sfx="ui_tap_confirm">
+        Back to my garden
       </Button>
     </div>
   );

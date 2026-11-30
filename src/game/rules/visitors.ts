@@ -40,7 +40,7 @@ export const VISITORS: readonly VisitorDef[] = [
     emoji: '🐌',
     sticker: 'snail',
     needs: 1,
-    condition: 'Always welcome on slow days: comes by when you’ve done a low-energy version in the last 7 days, and whenever no one else is visiting.',
+    condition: 'Always welcome on slow days: comes by when you’ve done a tiny version in the last 7 days, and whenever no one else is visiting.',
   },
 ];
 

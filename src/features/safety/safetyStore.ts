@@ -5,9 +5,10 @@
  * device, not the garden, so a restore keeps this device's copy.
  */
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import { SAFETY_STORAGE_KEY } from '@/features/settings/dataTools';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { safeJSONStorage } from '@/stores/safeStorage';
 
 export interface SafetyRecord {
   /** navigator.storage.persist() was asked once, after onboarding. */
@@ -43,7 +44,8 @@ export const useSafety = create<SafetyState>()(
       ...defaults(),
       patch: (p) => set(p),
     }),
-    { name: SAFETY_STORAGE_KEY, version: 1, storage: createJSONStorage(() => localStorage) },
+    // Saves through stores/safeStorage.ts like every store: blocked or full storage never breaks the app.
+    { name: SAFETY_STORAGE_KEY, version: 1, storage: safeJSONStorage() },
   ),
 );
 

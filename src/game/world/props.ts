@@ -1,11 +1,12 @@
 /**
  * Island prop kit: lily pond with an animated water shader (it freezes over in winter), stepping stones,
- * lanterns that glow at night, a picket fence, a round cottage (bellied plaster wall on a stone footing,
- * three rows of scalloped shingles, a plank door, a cross-barred window with a flower box, a brick chimney),
- * a rural mailbox with a flag, a slatted bench, and the care-action watering can.
+ * a round glass lantern that glows at night, a picket fence, a round cottage (bellied plaster wall on a stone
+ * footing, three rows of scalloped shingles, a plank door, a cross-barred window with a flower box, a brick
+ * chimney), a rounded rural mailbox with a flag, a slatted bench, and the care-action watering can.
  *
- * The cottage, mailbox and bench are vertex-coloured "kit" pieces: each shares one material look, so static
- * batching folds them into a single draw (the cottage: one kit draw + its glowing window).
+ * The cottage, lantern, mailbox and bench are vertex-coloured "kit" pieces in the vinyl-toy style (rounded,
+ * bevelled, smooth-shaded): each shares one material look, so static batching folds them into a single draw (the
+ * cottage: one kit draw + its glowing window; the lantern: the kit draw + its glowing glass).
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -175,44 +176,75 @@ export interface Lantern {
   pane: THREE.MeshStandardMaterial;
 }
 
-/** Hexagonal glass lantern on a curled iron arm. */
+/** A smooth lathe from [radius, y] pairs (bottom → top). */
+const lathe = (pts: readonly (readonly [number, number])[], segments: number) =>
+  new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segments);
+
+/** A tube along points (smooth Catmull-Rom). */
+const tube = (pts: readonly (readonly [number, number, number])[], radius: number, tubular: number, radial: number) =>
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), tubular, radius, radial);
+
+const LANTERN_WOOD = '#8a5a36';
+const LANTERN_IRON = '#33574a';
+const KIT_GOLD = '#ffd23f';
+
+/**
+ * A garden lantern in the vinyl-toy kit: a turned wooden post on a rounded plinth, a chunky iron shepherd's crook
+ * with a little scroll, and a round glass lantern (a barrel of glowing glass in a six-bar cage, a domed roof with a
+ * rolled lip, gold finial and drop). Everything but the glass is vertex-coloured kit, so static batching folds it
+ * into the kit draw (the bushes', the bench's, the mailbox's); the glass keeps its own glowing material (the
+ * director brightens it at night) and the glow sprite. Footprint as before: the crook reaches 0.18 out, the roof's
+ * lip 0.085 past that (the walk map's 0.27), and nothing stands taller than 0.81.
+ */
 export function buildLantern(x: number, z: number): Lantern {
   if (!glowTex) glowTex = radialTexture('rgba(255,214,140,0.95)', 'rgba(255,190,110,0)');
   const g = new THREE.Group();
-  const wood = std('#8a5a36', 0.9);
-  const iron = std('#2f4a3e', 0.55, { metalness: 0.3 });
-  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.042, 0.78, 10), wood);
-  post.position.y = 0.39;
-  post.castShadow = true;
-  const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.05, 10), wood);
-  foot.position.y = 0.025;
-  const curl = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.74, 0),
-    new THREE.Vector3(0.06, 0.8, 0),
-    new THREE.Vector3(0.15, 0.79, 0),
-    new THREE.Vector3(0.18, 0.75, 0),
-  ]);
-  const arm = new THREE.Mesh(new THREE.TubeGeometry(curl, 16, 0.012, 6), iron);
+  const parts: THREE.BufferGeometry[] = [];
+  const foot = new THREE.Color('#744a2b');
+  const wood = new THREE.Color(LANTERN_WOOD);
+  const c = new THREE.Color();
+  // turned post: a rounded plinth, a gently tapering shaft, a collar and a domed cap (the plinth is darker)
+  const post = lathe(
+    [
+      [0, -0.012], [0.079, -0.012], [0.082, 0.008], [0.072, 0.027], [0.05, 0.042], [0.04, 0.058],
+      [0.036, 0.3], [0.03, 0.66], [0.031, 0.7], [0.038, 0.706], [0.039, 0.724], [0.03, 0.732],
+      [0.026, 0.752], [0.016, 0.773], [0, 0.779],
+    ],
+    10,
+  );
+  parts.push(paint(post, (p) => c.copy(foot).lerp(wood, THREE.MathUtils.smoothstep(p.y, 0.03, 0.06))));
+  // the crook out to the lantern, and a scroll bracing it
   const hx = 0.18;
-  const pane = std('#ffe9b8', 0.35, { emissive: '#ffbe5c', emissiveIntensity: 0.4 });
-  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.12, 6), pane);
-  glass.position.set(hx, 0.6, 0);
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.02, 6), iron);
-  base.position.set(hx, 0.535, 0);
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.075, 6), iron);
-  roof.position.set(hx, 0.7, 0);
-  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), iron);
-  finial.position.set(hx, 0.745, 0);
-  const bars: THREE.BufferGeometry[] = [];
+  parts.push(paint(tube([[0, 0.722, 0], [0.012, 0.77, 0], [0.05, 0.795, 0], [0.11, 0.799, 0], [0.16, 0.792, 0], [hx, 0.781, 0]], 0.0115, 16, 6), LANTERN_IRON));
+  parts.push(paint(tube([[0.02, 0.64, 0], [0.05, 0.665, 0], [0.074, 0.705, 0], [0.072, 0.738, 0], [0.056, 0.75, 0], [0.044, 0.738, 0], [0.05, 0.726, 0]], 0.0055, 12, 4), LANTERN_IRON));
+  // hanging ring, roof, rims, cage, bottom dish
+  parts.push(paint(new THREE.TorusGeometry(0.011, 0.0035, 4, 8).translate(hx, 0.774, 0), LANTERN_IRON));
+  parts.push(paint(new THREE.SphereGeometry(0.015, 8, 6).translate(hx, 0.752, 0), KIT_GOLD));
+  const roof = lathe(
+    [[0.047, 0.656], [0.079, 0.66], [0.0855, 0.665], [0.084, 0.672], [0.07, 0.682], [0.052, 0.697], [0.034, 0.711], [0.019, 0.724], [0.009, 0.732], [0.009, 0.742], [0, 0.744]],
+    12,
+  );
+  parts.push(paint(roof.translate(hx, 0, 0), LANTERN_IRON));
+  for (const [y, r] of [[0.651, 0.05], [0.551, 0.05]] as const) parts.push(paint(new THREE.TorusGeometry(r, 0.0075, 4, 16).rotateX(Math.PI / 2).translate(hx, y, 0), LANTERN_IRON));
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    bars.push(new THREE.CylinderGeometry(0.006, 0.006, 0.13, 4).translate(hx + Math.cos(a) * 0.057, 0.6, Math.sin(a) * 0.057));
+    const ring = (r: number, y: number) => [hx + Math.cos(a) * r, y, Math.sin(a) * r] as const;
+    parts.push(paint(tube([ring(0.049, 0.552), ring(0.0565, 0.572), ring(0.0605, 0.6), ring(0.0565, 0.628), ring(0.049, 0.65)], 0.0052, 5, 4), LANTERN_IRON));
   }
-  const frame = new THREE.Mesh(mergeGeometries(bars)!, iron);
+  const dish = lathe([[0, 0.509], [0.014, 0.511], [0.032, 0.518], [0.047, 0.528], [0.056, 0.539], [0.057, 0.547], [0.048, 0.554], [0, 0.554]], 12);
+  parts.push(paint(dish.translate(hx, 0, 0), LANTERN_IRON));
+  parts.push(paint(new THREE.SphereGeometry(0.012, 8, 5).translate(hx, 0.5, 0), KIT_GOLD));
+  const kit = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
+  kit.castShadow = true;
+  kit.name = 'lantern';
+  // the glowing glass: a little barrel
+  const pane = std('#ffe9b8', 0.35, { emissive: '#ffbe5c', emissiveIntensity: 0.4 });
+  const glass = new THREE.Mesh(lathe([[0, 0.549], [0.045, 0.551], [0.052, 0.566], [0.056, 0.6], [0.052, 0.634], [0.045, 0.649], [0, 0.651]], 12), pane);
+  glass.position.x = hx;
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
-  glow.position.copy(glass.position);
+  glow.position.set(hx, 0.6, 0);
   glow.scale.setScalar(0.42);
-  g.add(post, foot, arm, glass, base, roof, finial, frame, glow);
+  g.add(kit, glass, glow);
   g.position.set(x, groundHeight(x, z), z);
   return { group: g, glow, pane };
 }
@@ -537,32 +569,73 @@ export function buildCottage(): Cottage {
   return { group: g, window: windowMat, chimneyTop };
 }
 
-/** A rural mailbox: a round-topped box on a post, a little door with a knob, and a flag up on the side. */
+/** A soft extrusion: a generous rounded bevel all round, smooth-shaded (ExtrudeGeometry alone shades flat). */
+function softExtrude(shape: THREE.Shape, depth: number, bevel: number, thickness = bevel, segments = 4, curves = 6): THREE.BufferGeometry {
+  const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelThickness: thickness, bevelSize: bevel, bevelSegments: segments, curveSegments: curves });
+  g.deleteAttribute('uv');
+  return smoothByPosition(g);
+}
+
+/** An arch (flat bottom with rounded corners, straight sides, a round top): half-width w, side height h, corner rc. */
+function archShape(w: number, h: number, rc: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(-w + rc, 0);
+  s.lineTo(w - rc, 0);
+  s.quadraticCurveTo(w, 0, w, rc);
+  s.lineTo(w, h);
+  s.absarc(0, h, w, 0, Math.PI, false);
+  s.lineTo(-w, rc);
+  s.quadraticCurveTo(-w, 0, -w + rc, 0);
+  return s;
+}
+
+/** A rounded rectangle centred on the origin. */
+function roundRect(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = w / 2;
+  const y = h / 2;
+  s.moveTo(-x + r, -y);
+  s.lineTo(x - r, -y);
+  s.quadraticCurveTo(x, -y, x, -y + r);
+  s.lineTo(x, y - r);
+  s.quadraticCurveTo(x, y, x - r, y);
+  s.lineTo(-x + r, y);
+  s.quadraticCurveTo(-x, y, -x, y - r);
+  s.lineTo(-x, -y + r);
+  s.quadraticCurveTo(-x, -y, -x + r, -y);
+  return s;
+}
+
+/**
+ * A rural mailbox in the vinyl-toy kit: a chunky coral "loaf" (round top, rounded bottom corners, a soft bevel all
+ * round) on a rounded post with a flared foot, a domed door with a gold knob on the front (+x, the walk map's door
+ * side), and a raised flag with a rounded pennant. One kit draw. Footprint as before: within 0.17 of the post and
+ * no taller than 0.64.
+ */
 export function buildMailbox(x: number, z: number) {
   const parts: THREE.BufferGeometry[] = [];
-  parts.push(paint(rbox(0.055, 0.46, 0.055, 0.012).translate(0, 0.23, 0), '#8a5a36'));
-  parts.push(paint(rbox(0.2, 0.028, 0.085, 0.01).translate(0, 0.452, 0), '#76492b'));
-  const w = 0.06;
-  const d = (pad: number) => {
-    const s = new THREE.Shape();
-    s.moveTo(-w - pad, 0);
-    s.lineTo(w + pad, 0);
-    s.lineTo(w + pad, 0.06);
-    s.absarc(0, 0.06, w + pad, 0, Math.PI, false);
-    s.lineTo(-w - pad, 0);
-    return s;
-  };
-  const box = new THREE.ExtrudeGeometry(d(0), { depth: 0.25, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelSegments: 2, curveSegments: 8 });
-  box.translate(0, 0, -0.125).rotateY(Math.PI / 2).translate(0, 0.468, 0);
-  parts.push(paint(box, '#ef7f6f'));
-  const door = new THREE.ExtrudeGeometry(d(0.004), { depth: 0.01, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1, curveSegments: 8 });
-  door.rotateY(Math.PI / 2).translate(0.137, 0.468, 0);
+  const dark = '#76492b';
+  parts.push(paint(lathe([[0, -0.02], [0.056, -0.02], [0.054, -0.002], [0.045, 0.014], [0.034, 0.028], [0.029, 0.04]], 10), dark));
+  parts.push(paint(rbox(0.052, 0.44, 0.052, 0.018).translate(0, 0.235, 0), '#8a5a36'));
+  parts.push(paint(rbox(0.18, 0.024, 0.078, 0.01).translate(0, 0.456, 0), dark));
+  // the body: an arch extruded along x, bottom resting on the bracket at 0.468
+  const w = 0.047;
+  const bevel = 0.02;
+  const body = softExtrude(archShape(w, 0.05, 0.016), 0.2, bevel, 0.022, 4, 6);
+  body.translate(0, 0, -0.1).rotateY(Math.PI / 2).translate(0, 0.468 + bevel, 0);
+  parts.push(paint(body, '#ef7f6f'));
+  // a domed door on the front face (x = 0.122), and its knob
+  const door = softExtrude(archShape(0.03, 0.036, 0.01), 0.004, 0.006, 0.006, 2, 4);
+  door.rotateY(Math.PI / 2).translate(0.127, 0.468 + bevel + 0.012, 0);
   parts.push(paint(door, '#d9604f'));
-  parts.push(paint(new THREE.SphereGeometry(0.012, 8, 6).translate(0.155, 0.53, 0), '#ffd23f'));
-  // the flag, raised: an arm on a pivot with a rounded pennant
-  parts.push(paint(rbox(0.014, 0.15, 0.01, 0.005).translate(-0.04, 0.565, w + 0.022), '#ffd23f'));
-  parts.push(paint(rbox(0.075, 0.048, 0.01, 0.01).translate(-0.006, 0.615, w + 0.022), '#ffd23f'));
-  parts.push(paint(new THREE.CylinderGeometry(0.012, 0.012, 0.016, 10).rotateX(Math.PI / 2).translate(-0.04, 0.5, w + 0.016), '#c9a53a'));
+  parts.push(paint(new THREE.SphereGeometry(0.013, 10, 6).translate(0.148, 0.536, 0), KIT_GOLD));
+  // the flag, raised: a pivot button, a rounded arm and a rounded pennant on the +z side
+  const side = w + bevel;
+  parts.push(paint(new THREE.SphereGeometry(0.017, 10, 6).scale(1, 1, 0.55).translate(-0.035, 0.53, side + 0.006), '#c9a53a'));
+  parts.push(paint(rbox(0.017, 0.11, 0.011, 0.0055).translate(-0.035, 0.578, side + 0.012), KIT_GOLD));
+  const pennant = softExtrude(roundRect(0.068, 0.04, 0.013), 0.003, 0.004, 0.003, 2, 3);
+  pennant.translate(-0.004, 0.612, side + 0.009);
+  parts.push(paint(pennant, KIT_GOLD));
   const mesh = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
   mesh.castShadow = true;
   mesh.position.set(x, groundHeight(x, z), z);

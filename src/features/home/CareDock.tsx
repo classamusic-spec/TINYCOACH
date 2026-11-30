@@ -118,7 +118,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
                 </span>
               )}
             </span>
-            <span className="rounded-full bg-white/75 px-2 py-0.5 text-[0.68rem] font-extrabold text-ink-soft dark:bg-[#16241c]/85 dark:text-cream [@media(max-height:760px)]:sr-only">
+            <span className="rounded-full bg-white/75 px-2 py-0.5 text-[0.72rem] font-extrabold text-ink dark:bg-[#16241c]/85 [@media(max-height:760px)]:sr-only">
               {isWake ? 'Wake' : label}
             </span>
           </button>

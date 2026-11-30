@@ -11,9 +11,9 @@
  */
 import type { StorySticker } from '@/design-system/stickers/story';
 import type { PetAction } from '@/game/core/events';
-import { CARE, careAvailable, type CareAction } from './care';
+import { CARE, CARE_ACTIONS, careAvailable, type CareAction } from './care';
 
-export const CARE_ACTIONS: readonly CareAction[] = ['water', 'sunlight', 'play', 'tuck', 'pat'];
+export { CARE_ACTIONS };
 
 /** One-shot clips bond unlocks (PetRig ACTIONS). `adore` is the favorite-care reaction; the rest are idle tricks. */
 export const BOND_TRICKS = ['adore', 'twirl', 'peekaboo', 'sniff', 'bow'] as const;

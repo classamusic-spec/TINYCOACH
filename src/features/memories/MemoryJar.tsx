@@ -29,14 +29,14 @@ export function MemoryPaper({ note, tilt = 0, onRemove, className }: { note: Mem
       )}
       style={tilt ? { transform: `rotate(${tilt}deg)` } : undefined}
     >
-      <p className="pr-9 text-[0.72rem] font-extrabold tracking-wide text-[#9a7a35] uppercase dark:text-[#e6c77a]">{date}</p>
+      <p className="pr-9 text-[0.72rem] font-extrabold tracking-wide text-[#7d5f22] uppercase dark:text-[#e6c77a]">{date}</p>
       <p className="mt-0.5 pr-6 leading-snug font-semibold break-words">{note.text}</p>
       {onRemove && (
         <button
           type="button"
           onClick={onRemove}
           aria-label={`Remove the paper from ${date}`}
-          className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-full text-[#9a7a35] hover:bg-black/5 dark:text-[#e6c77a] dark:hover:bg-white/10"
+          className="absolute top-0.5 right-0.5 grid size-11 place-items-center rounded-full text-[#7d5f22] hover:bg-black/5 dark:text-[#e6c77a] dark:hover:bg-white/10"
         >
           <X size={16} strokeWidth={2.6} />
         </button>

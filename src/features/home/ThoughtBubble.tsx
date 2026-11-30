@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
 import { useStage } from '@/game/scene/stageStore';
+import { useToastSlot } from '@/design-system';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
 import { useHabits } from '@/stores/habitStore';
@@ -30,7 +31,9 @@ function lineContext(hour: number, greeting = false): LineContext {
 interface LineState {
   text: string | null;
   id: number;
-  say: (text: string, ms?: number) => void;
+  /** An idle thought (the every-half-minute chatter) rather than a reply to something the person did. */
+  ambient: boolean;
+  say: (text: string, ms?: number, ambient?: boolean) => void;
 }
 
 let hideTimer: number | undefined;
@@ -38,9 +41,10 @@ let hideTimer: number | undefined;
 export const usePetLineStore = create<LineState>((set, get) => ({
   text: null,
   id: 0,
-  say: (text, ms = 4200) => {
+  ambient: false,
+  say: (text, ms = 4200, ambient = false) => {
     window.clearTimeout(hideTimer);
-    set({ text, id: get().id + 1 });
+    set({ text, id: get().id + 1, ambient });
     hideTimer = window.setTimeout(() => set({ text: null }), ms);
   },
 }));
@@ -52,6 +56,7 @@ export function usePetLine() {
 export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: boolean; hidden?: boolean }) {
   const text = usePetLineStore((s) => s.text);
   const id = usePetLineStore((s) => s.id);
+  const ambient = usePetLineStore((s) => s.ambient);
   const say = usePetLineStore((s) => s.say);
   const pos = useStage((s) => s.petScreen);
   const cinematic = useStage((s) => s.cinematic);
@@ -59,10 +64,10 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said.
   useEffect(() => {
     const first = window.setTimeout(() => {
-      if (!asleep) say(idleLine(lineContext(hour, true)));
+      if (!asleep) say(idleLine(lineContext(hour, true)), undefined, true);
     }, 2500);
     const t = window.setInterval(() => {
-      if (!asleep && document.visibilityState === 'visible') say(idleLine(lineContext(hour)));
+      if (!asleep && document.visibilityState === 'visible') say(idleLine(lineContext(hour)), undefined, true);
     }, 32_000);
     return () => {
       window.clearTimeout(first);
@@ -70,14 +75,18 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
     };
   }, [hour, asleep, say]);
 
-  const short = typeof window !== 'undefined' && window.innerWidth < 640 && window.innerHeight < 720;
+  // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line).
+  const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && window.innerHeight < 720) || window.innerHeight < 500);
   const show = !!text && !hidden && !cinematic && pos.visible && !asleep && !short;
   const band = useStage((s) => s.band);
+  // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
+  const toastBottom = useToastSlot((s) => s.stackBottom);
   const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
   // Phones: centered in the free gap between the HUD and the companion's head.
   const topAnchored = narrow && !!band;
   const x = narrow ? Math.min(0.7, Math.max(0.3, pos.x - 0.06)) : Math.max(0.2, pos.x - 0.15);
   const y = topAnchored ? band!.top + 0.005 : Math.max(0.24, pos.y - 0.2);
+  const top = topAnchored && toastBottom !== null ? `max(${(y * 100).toFixed(2)}%, ${toastBottom + 8}px)` : `${y * 100}%`;
   // Phones: keep the bubble in the open space left of the care dock (larger text widens the dock).
   const dockLeft =
     topAnchored && typeof document !== 'undefined'
@@ -85,17 +94,22 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       : 0;
   const phoneBox = topAnchored ? { left: 16, maxWidth: Math.max(150, Math.min(260, dockLeft - 28)) } : null;
   return (
-    <div className="pointer-events-none fixed inset-0 z-20" aria-live="polite">
+    <div className="pointer-events-none fixed inset-0 z-20">
+      {/* Screen readers hear the lines a tap, a step or a return brought on, never the idle chatter every half minute. */}
+      <p className="sr-only" aria-live="polite">
+        {text && !ambient ? text : ''}
+      </p>
       <AnimatePresence>
         {show && (
           <motion.div
             key={id}
+            aria-hidden
             initial={{ opacity: 0, scale: 0.6, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.85, y: -6 }}
             transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-            className={topAnchored ? 'absolute' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
-            style={phoneBox ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top: `${y * 100}%` } : { left: `${x * 100}%`, top: `${y * 100}%` }}
+            className={topAnchored ? 'absolute transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
+            style={phoneBox ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top } : { left: `${x * 100}%`, top: `${y * 100}%` }}
           >
             <div className="relative rounded-[1.25rem] bg-white/92 px-4 py-2.5 text-[0.95rem] font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream">
               {text}
