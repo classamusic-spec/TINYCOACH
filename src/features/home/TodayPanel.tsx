@@ -26,6 +26,7 @@ import { ALL_DONE } from './petLines';
 import { StagePortrait } from './StagePortrait';
 import { ReminderNudge } from './ReminderNudge';
 import { WeekStrip } from './WeekStrip';
+import { StorageNotice } from '@/features/safety/StorageNotice';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -109,6 +110,7 @@ export function TodayPanel() {
 
       {/* One-time notes that belong above today's steps (WelcomeBack's gift card) render here, in the sheet's flow,
           so they never cover the next step or sit under the nav. Empty (and hidden) otherwise. */}
+      <StorageNotice />
       <div id="tc-today-notice" className="empty:hidden" />
 
       {today.isRestDay && (

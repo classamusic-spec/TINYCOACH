@@ -15,6 +15,7 @@ import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { useToday } from './useToday';
 import { useCompleteHabit } from './HabitRow';
 import { RewardChips, SunbeamTrail } from './TodayBits';
+import { StorageNotice } from '@/features/safety/StorageNotice';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 
@@ -37,6 +38,7 @@ export function SimplifiedToday() {
         </span>
       </header>
       {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
+      <StorageNotice />
       <div id="tc-today-notice" className="empty:hidden" />
       <AnimatePresence mode="wait">
         {current ? (

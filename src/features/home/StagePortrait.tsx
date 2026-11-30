@@ -182,14 +182,27 @@ function Gem({ h, r, top, bottom, ink, id }: { h: number; r: number; top: string
  * The Sprout's face (ref 1) for a head of radius `s` whose widest line is at `cy`: round eyes
  * with one sparkle upper-left, a shallow smile and pink blush (same numbers as the 3D rig).
  */
-function SproutFace({ cx, cy, s, ink = '#0d150b', sparkle = true, blush = '#ffb2a8' }: { cx: number; cy: number; s: number; ink?: string; sparkle?: boolean; blush?: string }) {
+function SproutFace({ cx, cy, s, ink = '#0d150b', sparkle = true, blush = '#ffb2a8', sleeping = false }: { cx: number; cy: number; s: number; ink?: string; sparkle?: boolean; blush?: string; sleeping?: boolean }) {
   const ey = cy - 0.045 * s;
   return (
     <>
       {[-1, 1].map((sd) => (
         <g key={sd}>
-          <ellipse cx={cx + sd * 0.371 * s} cy={ey} rx={0.113 * s} ry={0.1226 * s} fill={ink} />
-          {sparkle && <circle cx={cx + sd * 0.371 * s - 0.029 * s} cy={ey - 0.048 * s} r={0.042 * s} fill="#fff" />}
+          {sleeping ? (
+            // closed, sleepy eyes: a soft downward arc where each eye was
+            <path
+              d={`M${cx + sd * 0.371 * s - 0.11 * s} ${ey} Q${cx + sd * 0.371 * s} ${ey + 0.1 * s} ${cx + sd * 0.371 * s + 0.11 * s} ${ey}`}
+              stroke={ink}
+              strokeWidth={0.06 * s}
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : (
+            <>
+              <ellipse cx={cx + sd * 0.371 * s} cy={ey} rx={0.113 * s} ry={0.1226 * s} fill={ink} />
+              {sparkle && <circle cx={cx + sd * 0.371 * s - 0.029 * s} cy={ey - 0.048 * s} r={0.042 * s} fill="#fff" />}
+            </>
+          )}
           <ellipse cx={cx + sd * 0.561 * s} cy={cy + 0.113 * s} rx={0.103 * s} ry={0.071 * s} fill={blush} />
         </g>
       ))}
@@ -204,7 +217,8 @@ function SproutFace({ cx, cy, s, ink = '#0d150b', sparkle = true, blush = '#ffb2
   );
 }
 
-export function StagePortrait({ stage, size = 48, title }: { stage: number; size?: number; title?: string }) {
+/** `sleeping` closes the eyes (the seed's are always closed), for the 2D companion asleep on the sky (D-082). */
+export function StagePortrait({ stage, size = 48, title, sleeping = false }: { stage: number; size?: number; title?: string; sleeping?: boolean }) {
   const uid = useId().replace(/:/g, '');
   const g = (n: string) => `${n}-${uid}`;
   // Dark mode only: a cream rim min(3, size/16) px wide around the silhouette (viewBox units = px × 100 / size).
@@ -292,7 +306,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
           <ellipse cx={50} cy={64} rx={31} ry={28.4} fill={`url(#${g('jelly')})`} stroke="#28552c" strokeWidth={3.4} />
           <path d="M22 74 A30 26 0 0 0 78 74 A34 18 0 0 1 22 74 Z" fill="#a6cd7a" opacity={0.6} />
           <ellipse cx={37} cy={48} rx={8.4} ry={4.2} transform="rotate(-32 37 48)" fill="#fff" opacity={0.9} />
-          <SproutFace cx={50} cy={64} s={31} />
+          <SproutFace cx={50} cy={64} s={31} sleeping={sleeping} />
         </g>
       )}
 
@@ -307,7 +321,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
           <Arms cx={50} cy={58} s={25} fill="#addf64" ink="#1f4a2e" sw={2.4} />
           <path d={chibiPath(50, 58, 25, 0.8)} fill="#b2e268" stroke="#1f4a2e" strokeWidth={2.6} strokeLinejoin="round" />
           <ellipse cx={35} cy={47.5} rx={3.8} ry={2.2} transform="rotate(-35 35 47.5)" fill="#fff" opacity={0.75} />
-          <SproutFace cx={50} cy={58} s={25} />
+          <SproutFace cx={50} cy={58} s={25} sleeping={sleeping} />
         </g>
       )}
 
@@ -331,9 +345,13 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
             <Arms cx={50} cy={61} s={22} fill="#fdcb2a" ink="#cf8f09" sw={2.4} />
             <path d={chibiPath(50, 61, 22, 0.84)} fill="#fdcc2c" stroke="#cf8f09" strokeWidth={2.6} strokeLinejoin="round" />
             <Bloom cx={50} cy={33.5} r={10.8} petal="#fff6dc" ink="#c98c21" center="#ffd63c" sw={1.3} />
-            {[-1, 1].map((sd) => (
-              <ellipse key={sd} cx={50 + sd * 7.6} cy={59.6} rx={3.1} ry={3.85} fill="#76490e" />
-            ))}
+            {[-1, 1].map((sd) =>
+              sleeping ? (
+                <path key={sd} d={`M${50 + sd * 7.6 - 3.2} 59.6 Q${50 + sd * 7.6} 62.8 ${50 + sd * 7.6 + 3.2} 59.6`} stroke="#76490e" strokeWidth={1.7} strokeLinecap="round" fill="none" />
+              ) : (
+                <ellipse key={sd} cx={50 + sd * 7.6} cy={59.6} rx={3.1} ry={3.85} fill="#76490e" />
+              ),
+            )}
             <path d="M46.3 62.9 Q50 66.4 53.7 62.9" stroke="#76490e" strokeWidth={1.6} strokeLinecap="round" fill="none" />
           </g>
           <Star4 x={88} y={46} s={4.2} fill="#ffe27a" />
@@ -375,7 +393,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
           ].map(([x, y, s]) => (
             <Star4 key={`${x}-${y}`} x={x} y={y} s={s} fill="#dff4ff" />
           ))}
-          <SproutFace cx={50} cy={59} s={24} ink="#ffffff" sparkle={false} blush="#ff9fcf" />
+          <SproutFace cx={50} cy={59} s={24} ink="#ffffff" sparkle={false} blush="#ff9fcf" sleeping={sleeping} />
         </g>
       )}
 
@@ -406,7 +424,7 @@ export function StagePortrait({ stage, size = 48, title }: { stage: number; size
           <Star4 x={68} y={48} s={2.4} />
           <Star4 x={40} y={74} s={1.8} />
           <Star4 x={62} y={76} s={1.6} />
-          <SproutFace cx={50} cy={60} s={23} />
+          <SproutFace cx={50} cy={60} s={23} sleeping={sleeping} />
         </g>
       )}
     </svg>

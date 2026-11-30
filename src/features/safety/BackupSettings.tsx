@@ -17,6 +17,7 @@ import { lastBackupLabel } from './logic';
 import { checkPersistence, saveBackupFile, useInstallPath } from './platform';
 import { formatBackupDate, restoreBackup } from './restore';
 import { useSafety, useSafetyUi } from './safetyStore';
+import { StorageNotice } from './StorageNotice';
 
 /** The browser's current answer (falls back to what we recorded after onboarding). */
 function useProtected(): boolean {
@@ -54,6 +55,7 @@ export function BackupRows() {
 
   return (
     <>
+      <StorageNotice dismissible={false} className="mb-2" />
       <p
         className={clsx(
           'mb-2 flex items-center gap-2 rounded-2xl px-3 py-2.5 text-sm font-bold',

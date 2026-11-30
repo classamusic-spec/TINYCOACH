@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A storage note, and Mallow without WebGL (2026-11-30)
+- **When saving doesn't work, Tiny Coach says so, calmly.** If the browser blocks saving, a note at the top of Today
+  explains that the garden lasts until the tab closes and offers to save a backup file. If the device is out of
+  space, it says the latest steps are safe for now and offers "Try again"; the note goes away by itself once
+  everything is saved. Settings shows the same note above the backup options.
+- **Mallow without WebGL.** On a device that can't draw the 3D world, Mallow still stands on the sky as a drawn
+  sticker of its current form, where the 3D companion would be. It breathes, closes its eyes and dozes when asleep,
+  glows through an evolution and appears in its new form at the reveal. Tap it to pat it or wake it. Thought bubbles sit beside it.
+
 ## Unreleased — Mallow strolls; a full debug and art pass (2026-11-30)
 - **Mallow gets around.** It strolls its island on its own: to the pond's bank, the flowers, down the path, to the
   cottage door, this week's flower bed, the mailbox and the bench, and over to say hello to whoever is visiting. It is

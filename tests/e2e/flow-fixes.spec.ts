@@ -251,6 +251,11 @@ test('without the 3D world (its chunk fails, or no WebGL) screens work over a st
   await page.goto('/');
   await expect(page.getByRole('main', { name: 'Home' })).toBeVisible();
   await expect(page.getByTestId('world-sky')).toHaveAttribute('data-world', 'failed', { timeout: 20_000 });
+  // The companion still stands there, in 2D, and a tap is still a pat (D-082).
+  const sky = page.getByTestId('sky-companion');
+  await expect(sky).toBeVisible();
+  await expect(sky).toHaveAttribute('data-stage', /[1-5]/);
+  await sky.click();
   await page.getByRole('link', { name: 'Habits', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Habits' })).toBeVisible();
 
@@ -271,6 +276,7 @@ test('without the 3D world (its chunk fails, or no WebGL) screens work over a st
   await expect(p2.getByRole('heading', { name: /evolved into/ })).toBeVisible({ timeout: 20_000 });
   await p2.getByRole('button', { name: 'Wonderful!' }).click();
   await expect(p2.getByRole('link', { name: 'Habits', exact: true })).toBeVisible();
+  await expect(p2.getByTestId('sky-companion')).toHaveAttribute('data-stage', '2'); // the new form, in 2D
   await ctx.close();
 });
 

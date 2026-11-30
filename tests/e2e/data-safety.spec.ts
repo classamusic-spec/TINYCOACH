@@ -148,6 +148,41 @@ test('full storage: a habit check finishes, nothing is half-saved, and it all la
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.progress.v1')!).state.xpTotal)).toBeGreaterThan(5);
 });
 
+test('full storage: a calm note on Home, and "Try again" saves once there is room', async ({ page }) => {
+  const errors = errorsOf(page);
+  await seedGarden(page);
+  await page.goto('/');
+  const check = page.getByRole('button', { name: 'Complete Drink a glass of water' }).first();
+  await expect(check).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('storage-notice')).toHaveCount(0);
+  await page.evaluate(() => {
+    let lo = 0;
+    let hi = 12_000_000;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi + 1) / 2);
+      try {
+        localStorage.setItem('e2e-junk', 'x'.repeat(mid));
+        lo = mid;
+      } catch {
+        hi = mid - 1;
+      }
+    }
+    localStorage.setItem('e2e-junk', 'x'.repeat(Math.max(0, lo - 40)));
+  });
+  await check.click();
+  const note = page.getByTestId('storage-notice');
+  await expect(note).toHaveAttribute('data-status', 'full');
+  await expect(note).toContainText('Out of space on this device');
+  await note.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Still no room')).toBeVisible();
+  await page.evaluate(() => localStorage.removeItem('e2e-junk'));
+  await note.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('All saved')).toBeVisible();
+  await expect(page.getByTestId('storage-notice')).toHaveCount(0);
+  expect(await savedHabitChecks(page)).toBe(1);
+  expect(errors).toEqual([]);
+});
+
 test('damaged saves never show the error card or a blank page', async ({ page }) => {
   const errors = errorsOf(page);
   await seedGarden(page, 'shapes');
