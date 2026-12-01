@@ -307,6 +307,8 @@ const SEASON_DAY: Record<'spring' | 'summer' | 'autumn', { tint: Tint; weight: P
   },
 };
 
+const GARDEN_SEASONS = ['spring', 'summer', 'autumn'] as const;
+
 /**
  * Spring, summer and autumn over any garden place and hour (realms keep their own look: they never get here).
  * By day the season's light leans in by its weight; by night only a light touch of its own night (0.35 × night).
@@ -314,7 +316,7 @@ const SEASON_DAY: Record<'spring' | 'summer' | 'autumn', { tint: Tint; weight: P
 export function applySeasons(out: Palette, w: SeasonWeights, env: string): Palette {
   if (isRealm(env)) return out;
   const n = out.night;
-  for (const key of ['spring', 'summer', 'autumn'] as const) {
+  for (const key of GARDEN_SEASONS) {
     const k = Math.min(1, w[key]);
     if (k <= 0) continue;
     const look = SEASON_DAY[key];

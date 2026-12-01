@@ -577,6 +577,8 @@ function dressingMaterial(): THREE.MeshStandardMaterial {
 /** Where the season's fall comes from (summer has none: its fireflies are the motes). */
 const FALL_OF: Partial<Record<Season, FallKind>> = { winter: 'snow', spring: 'petal', autumn: 'leaf' };
 const SEASON_OF_FALL: Record<FallKind, Season> = { snow: 'winter', petal: 'spring', leaf: 'autumn' };
+const FALL_SEASONS: readonly Season[] = ['winter', 'spring', 'autumn'];
+const ALL_SEASONS: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 /** The atmosphere's side of the seasons (atmosphere.ts). */
 export interface FallTarget {
@@ -655,7 +657,7 @@ export class SeasonalWorld {
    */
   update(dt: number, season: Season | null, opts: { reduced: boolean; fall: boolean; atmosphere: FallTarget }): SeasonWeights {
     const w = this.weights;
-    for (const s of ['spring', 'summer', 'autumn', 'winter'] as const) {
+    for (const s of ALL_SEASONS) {
       const on = s === season ? 1 : 0;
       w[s] = this.first ? on : THREE.MathUtils.clamp(w[s] + (on ? dt : -dt) / 1.6, 0, 1);
     }
@@ -668,8 +670,13 @@ export class SeasonalWorld {
     // the fall: the kind showing fades out before another fades in
     const cur = w[SEASON_OF_FALL[this.fallKind]];
     if (cur <= 0.01) {
-      const next = (Object.keys(FALL_OF) as Season[]).filter((s) => w[s] > 0.01).sort((a, b) => w[b] - w[a])[0];
-      if (next) this.fallKind = FALL_OF[next]!;
+      let best = 0.01;
+      for (const s of FALL_SEASONS) {
+        if (w[s] > best) {
+          best = w[s];
+          this.fallKind = FALL_OF[s]!;
+        }
+      }
     }
     // (realms keep their own look: only winter's snow falls there)
     const allowed = opts.fall && (!this.scene.realm || this.fallKind === 'snow');

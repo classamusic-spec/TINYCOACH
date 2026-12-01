@@ -363,17 +363,29 @@ export interface GroveTarget {
 }
 
 export function buildGrove(): Grove {
+  let lastTrees: readonly GroveTree[] | null = null;
+  let lastSeason: Season | null | undefined;
   let key = '';
   let geo: THREE.BufferGeometry | null = null;
   /** Years already on the island (a tree that appears later was just planted). null until the first look. */
   let known: Set<number> | null = null;
+  // (reused: this runs every frame and must not allocate when nothing changed)
+  const result: { geo: THREE.BufferGeometry | null; changed: boolean; born: THREE.Vector3 | null } = { geo: null, changed: false, born: null };
   return {
     set: (trees, season) => {
+      result.changed = false;
+      result.born = null;
+      // the list is memoised upstream (WorldCanvas), so the same array means the same trees
+      if (trees === lastTrees && season === lastSeason) {
+        result.geo = geo;
+        return result;
+      }
+      lastTrees = trees;
+      lastSeason = season;
       const k = `${season}|${trees.map((t) => `${t.spot}:${t.step}:${t.ribbons}:${t.year}`).join(',')}`;
-      let changed = false;
       if (k !== key) {
         key = k;
-        changed = true;
+        result.changed = true;
         const parts = trees
           .filter((t) => t.spot < GROVE.length)
           .map((t) => {
@@ -395,11 +407,12 @@ export function buildGrove(): Grove {
           geo.computeBoundingSphere();
         }
       }
-      let born: GroveTree | undefined;
-      if (known) born = trees.find((t) => !known!.has(t.year));
+      const born = known ? trees.find((t) => !known!.has(t.year)) : undefined;
       known = new Set(trees.map((t) => t.year));
       const spot = born ? GROVE[born.spot] : undefined;
-      return { geo, changed, born: spot ? new THREE.Vector3(spot.x, groundHeight(spot.x, spot.z) + 0.12, spot.z) : null };
+      result.geo = geo;
+      result.born = spot ? new THREE.Vector3(spot.x, groundHeight(spot.x, spot.z) + 0.12, spot.z) : null;
+      return result;
     },
   };
 }
@@ -439,13 +452,16 @@ export class DatedMoments {
     this.group.add(this.lanterns.mesh, this.lanterns.glow);
   }
 
+  /** Step `v` toward `to` by `step` (snaps on the first frame). */
+  private ease(v: number, to: number, step: number): number {
+    if (this.first) return to;
+    return to > v ? Math.min(to, v + step) : Math.max(to, v - step);
+  }
+
   /** `grove`: whether this place shows the cottage pad's trees (not Starlight grove or Prism isle). */
   update(dt: number, input: DatedInput, o: { night: number; reduced: boolean; season: Season | null; grove: boolean }): THREE.Vector3 | null {
-    const lantern = input.solstice ? 1 : 0;
-    const moon = input.fullMoon ? 1 : 0;
-    const ease = (v: number, to: number, secs: number) => (this.first ? to : THREE.MathUtils.clamp(v + (to > v ? dt : -dt) / secs, Math.min(v, to), Math.max(v, to)));
-    this.lanternK = ease(this.lanternK, lantern, 2);
-    this.moon = ease(this.moon, moon, 2);
+    this.lanternK = this.ease(this.lanternK, input.solstice ? 1 : 0, dt / 2);
+    this.moon = this.ease(this.moon, input.fullMoon ? 1 : 0, dt / 2);
     this.first = false;
     // lit from dusk (night ≈ 0.15) to full night
     this.lanterns.set(this.lanternK * THREE.MathUtils.smoothstep(o.night, 0.12, 0.55), o.reduced);
