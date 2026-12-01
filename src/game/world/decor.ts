@@ -27,6 +27,7 @@ import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
 import { batchStatic } from './batch';
 import { WIND, WORLD_TIME, smoothByPosition } from './foliage';
 import { groundHeight } from './island';
+import { NIGHT } from './palette';
 import { BENCH, COTTAGE_YAW, HOUSE, LANTERN } from './layout';
 import { seededRandom } from './noise';
 import {
@@ -47,7 +48,7 @@ import {
   type CottagePaint,
   type Lantern,
 } from './props';
-import { cottageShown, type Activity, type Obstacle } from './walkMap';
+import { cottageShown, type DecorSpot, type Obstacle } from './walkMap';
 
 // ------------------------------------------------------------------ spots and looks
 
@@ -103,6 +104,12 @@ const part = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation | ((p:
 /** A painted part that sways above `base` (amount grows with height: `k` per unit). */
 const leafy = (geo: THREE.BufferGeometry, color: THREE.ColorRepresentation, base: number, k: number, phase: number) =>
   swayed(paint(geo, color), (p) => (p.y - base) * k, phase);
+
+/** Marks a part that keeps a soft glow of its own colour at night (the mushroom lamp's spots, the star lamp's moon). */
+function glowing(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(1), 1));
+  return g;
+}
 
 /** Ensure a geometry carries a sway attribute (pieces taken from the props kit). */
 function still(g: THREE.BufferGeometry): THREE.BufferGeometry {
@@ -337,7 +344,7 @@ function mushroomLamp(): Lamp {
     const s = 0.024 - t * 0.008;
     // (flat against the dome: the thin axis turned along the cap's normal there)
     const normal = new THREE.Vector3((Math.cos(a) * r) / capR ** 2, (y - capY) / capH ** 2, (Math.sin(a) * r) / capR ** 2);
-    kit.push(part(blob(s, 1, 1, 0.35).lookAt(normal).translate(Math.cos(a) * r, y + 0.002, Math.sin(a) * r), '#fff8ec'));
+    kit.push(glowing(part(blob(s, 1, 1, 0.35).lookAt(normal).translate(Math.cos(a) * r, y + 0.002, Math.sin(a) * r), '#fff8ec')));
   }
   // two baby mushrooms
   for (const [x, z, s] of [[0.13, 0.08, 1], [-0.11, 0.12, 0.8]] as const) {
@@ -382,7 +389,7 @@ function starLamp(): Lamp {
   const moon = new THREE.Shape();
   moon.absarc(0, 0, 0.05, 0.6, Math.PI * 2 - 0.6, false);
   moon.absarc(0.022, 0, 0.04, Math.PI * 2 - 0.9, 0.9, true);
-  kit.push(part(softExtrude(moon, 0.008, 0.006, 0.006, 2, 8).translate(0, 0, -0.007).rotateY(Math.PI).translate(0.115, 0.6, 0.0), '#fff1c4'));
+  kit.push(glowing(part(softExtrude(moon, 0.008, 0.006, 0.006, 2, 8).translate(0, 0, -0.007).rotateY(Math.PI).translate(0.115, 0.6, 0.0), '#fff1c4')));
   const star = softExtrude(starShape(0.115, 0.052), 0.02, 0.014, 0.012, 3, 4);
   star.translate(0, 0, -0.01);
   // (the group turns by π: build it facing −z so it faces the path and the camera)
@@ -815,16 +822,24 @@ function decorMaterial(): THREE.MeshStandardMaterial {
     shader.uniforms.uTime = WORLD_TIME;
     shader.uniforms.uWind = WIND;
     shader.uniforms.uSway = SWAY;
+    shader.uniforms.uNight = NIGHT;
     shader.vertexShader =
-      'attribute vec2 aSway;\nuniform float uTime;\nuniform float uWind;\nuniform float uSway;\n' +
+      'attribute vec2 aSway;\nattribute float aGlow;\nvarying float vTcGlow;\nuniform float uTime;\nuniform float uWind;\nuniform float uSway;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+         vTcGlow = aGlow;
          float tcGust = 0.6 + 0.4 * sin(uTime * 0.6 + aSway.y * 0.3);
          float tcAmp = aSway.x * tcGust * uWind * uSway;
          transformed.x += sin(uTime * 1.7 + aSway.y) * tcAmp;
          transformed.z += cos(uTime * 1.3 + aSway.y) * tcAmp * 0.6;`,
       );
+    // (marked parts keep a soft glow of their own colour once the lanterns light up)
+    shader.fragmentShader = 'varying float vTcGlow;\nuniform float uNight;\n' + shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       totalEmissiveRadiance += vColor.rgb * vTcGlow * smoothstep(0.15, 0.7, uNight) * 0.55;`,
+    );
   };
   mat.customProgramCacheKey = () => 'decor-sway';
   return mat;
@@ -832,33 +847,26 @@ function decorMaterial(): THREE.MeshStandardMaterial {
 
 // ------------------------------------------------------------------ walk map, framing, grass
 
-export interface DecorSpotDef {
-  id: string;
-  x: number;
-  z: number;
-  /** Reach of the piece (the companion stands just outside it). */
-  r: number;
-  activity: Activity;
-  weight: number;
-}
-
 export interface DecorWalk {
   obstacles: Obstacle[];
-  spots: DecorSpotDef[];
+  spots: DecorSpot[];
 }
 
-/** The placed pieces' footprints and the spots they add for this place (pure: the walk map and the tests use it). */
+/**
+ * The placed pieces' footprints and the visits they add (pure: the director's walk map and the tests use it). The
+ * companion may go and admire the birdbath; the bed and the blanket lie past the front cap, so they are footprints only.
+ */
 export function decorWalk(placedIds: readonly string[], env: string): DecorWalk {
   const obstacles: Obstacle[] = [];
-  const spots: DecorSpotDef[] = [];
+  const spots: DecorSpot[] = [];
   const bench = inSlot(placedIds, 'bench') ?? 'bench-classic';
   // (a taller bench only matters for the line of sight; its footprint is the bench's)
   if ((BENCH_TOP[bench] ?? 0.44) > 0.45) obstacles.push({ tag: 'decor-bench', x: BENCH.x, z: BENCH.z, r: 0.35, rTop: 0, top: BENCH_TOP[bench]! });
   const bed = inSlot(placedIds, 'bed');
   if (bed && BED_FOOT[bed]) {
     const [r, top] = BED_FOOT[bed];
+    // (the bed and the blanket lie past the walk map's front cap, where the companion never goes: footprints only)
     obstacles.push({ tag: 'decor-bed', x: DECOR_SPOTS.bed.x, z: DECOR_SPOTS.bed.z, r, rTop: 0, top });
-    spots.push({ id: 'flower-bed', x: DECOR_SPOTS.bed.x, z: DECOR_SPOTS.bed.z, r, activity: 'smell', weight: 0.9 });
   }
   if (placedIds.includes('decor-birdbath')) {
     obstacles.push({ tag: 'decor-birdbath', x: DECOR_SPOTS.birdbath.x, z: DECOR_SPOTS.birdbath.z, r: 0.2, rTop: 0, top: 0.42 });
@@ -866,7 +874,6 @@ export function decorWalk(placedIds: readonly string[], env: string): DecorWalk 
   }
   if (placedIds.includes('decor-blanket')) {
     obstacles.push({ tag: 'decor-blanket', x: DECOR_SPOTS.blanket.x, z: DECOR_SPOTS.blanket.z, r: 0.36, rTop: 0, top: 0.13 });
-    spots.push({ id: 'picnic', x: DECOR_SPOTS.blanket.x, z: DECOR_SPOTS.blanket.z, r: 0.36, activity: 'sit', weight: 0.9 });
   }
   void env;
   return { obstacles, spots };
@@ -1091,10 +1098,11 @@ export class DecorLayer {
   }
 }
 
-/** The merged mesh keeps position, normal, colour and sway only. */
+/** The merged mesh keeps position, normal, colour, sway and the night-glow mark only. */
 function onlyKitAttributes(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'aSway') g.deleteAttribute(name);
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'aSway' && name !== 'aGlow') g.deleteAttribute(name);
   if (!g.getAttribute('aSway')) swayed(g);
+  if (!g.getAttribute('aGlow')) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
   return g;
 }
 
