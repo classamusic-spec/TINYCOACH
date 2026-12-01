@@ -860,3 +860,14 @@ describe('trip copy', () => {
   });
 });
 
+
+/* ------------------------------------------------------------ Studio → Health */
+
+describe('Studio → Health: trip days', () => {
+  it('counts the step days in the window that packed a bag', async () => {
+    const { tripDays } = await import('@/features/studio/tripHealth');
+    expect(tripDays([], [], DAY)).toEqual({ stepDays: 0, withBag: 0, share: null });
+    const r = tripDays(['2026-02-01', '2026-03-08', '2026-03-09', DAY], ['2026-03-08', DAY, '2026-03-11'], DAY);
+    expect(r).toEqual({ stepDays: 3, withBag: 2, share: 2 / 3 }); // Feb 1 is outside the 28 days
+  });
+});

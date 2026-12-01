@@ -64,7 +64,8 @@ async function seedGarden(page: Page, damage: 'none' | 'shapes' = 'none') {
         claimedLevel: 1,
         pendingEvolution: null,
         evolutionHistory: [{ stage: 1, at, xp: 0 }],
-        // The hatch ray is on today's Sunbeam; a goal of 4 keeps one step from filling it (no packing card).
+        // The hatch ray is on today's Sunbeam; a goal of 4 keeps one step from filling it (the packing card has no
+        // postcard).
         sunbeam: damaged ? null : { [today]: { keys: ['hatch:first-step'], claimed: false, goal: 4 } },
         postcards: [],
         history: [],
@@ -170,6 +171,11 @@ test('full storage: a calm note on Home, and "Try again" saves once there is roo
     localStorage.setItem('e2e-junk', 'x'.repeat(Math.max(0, lo - 40)));
   });
   await check.click();
+  // The day's first step packs Mallow's bag (trips batch): its card comes up over Home first.
+  const packing = page.getByRole('dialog', { name: /packed a little bag/ });
+  await expect(packing).toBeVisible({ timeout: 10_000 });
+  await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
+  await expect(packing).toHaveCount(0);
   const note = page.getByTestId('storage-notice');
   await expect(note).toHaveAttribute('data-status', 'full');
   await expect(note).toContainText('Out of space on this device');

@@ -94,11 +94,12 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   // Hatching was the first tiny step: +5 XP before any habit.
   expect(await readXp(page)).toBe(5);
   await habit.click();
-  // Hatching was step one of two, so this first real habit fills the Sunbeam: Mochi packs a little bag for a
-  // trip (its postcard comes home with the story next time).
+  // The first step after the hatch packs a little bag for a trip, and says when Mochi is back (trips batch). Hatching
+  // was step one of two, so it also fills the Sunbeam: the postcard rides in the bag, home with the story.
   const packing = page.getByRole('dialog', { name: 'Mochi packed a little bag!' });
   await expect(packing).toBeVisible({ timeout: 10_000 });
-  await expect(packing).toContainText('Come back later to hear about the trip.');
+  await expect(packing).toContainText(/Back (by lunchtime|this afternoon|this evening|by morning) with a story for you\./);
+  await expect(packing).toContainText('There’s a postcard in the bag, just for you.');
   await shot(page, '05-packing');
   await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
   await expect(packing).toHaveCount(0);

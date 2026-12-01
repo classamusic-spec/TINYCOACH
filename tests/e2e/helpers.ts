@@ -35,8 +35,11 @@ export async function skipTour(page: Page) {
   await expect(tour).toHaveCount(0);
 }
 
-/** Walk the whole first-run tour. */
-export async function finishTour(page: Page) {
+/**
+ * Walk the whole first-run tour. In the evening (or the bedtime window) it ends with one more tip, a tuck-in for a
+ * dream (trips batch): `night: 'tuck'` takes it, otherwise "Not tonight" closes the tour there.
+ */
+export async function finishTour(page: Page, { night = 'later' }: { night?: 'tuck' | 'later' } = {}) {
   const tour = page.getByRole('dialog');
   await expect(tour).toBeVisible({ timeout: 15_000 });
   await expect(tour).toContainText('One tiny step at a time');
@@ -44,6 +47,12 @@ export async function finishTour(page: Page) {
   await expect(tour).toContainText('Care, whenever you like');
   await tour.getByRole('button', { name: 'Next' }).click();
   await expect(tour).toContainText('Fill today’s Sunbeam');
-  await tour.getByRole('button', { name: 'Got it' }).click();
+  const last = tour.getByRole('button', { name: /^(Got it|Next)$/ });
+  const evening = (await last.textContent())?.trim() === 'Next';
+  await last.click();
+  if (evening) {
+    await expect(tour).toContainText('It’s late');
+    await tour.getByRole('button', { name: night === 'tuck' ? /^Tuck .+ in$/ : 'Not tonight' }).click();
+  }
   await expect(tour).toHaveCount(0);
 }

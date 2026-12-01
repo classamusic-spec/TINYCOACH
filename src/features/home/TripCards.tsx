@@ -51,7 +51,7 @@ function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean;
       >
         <StoryArt sticker="backpack" size={116} className="block [@media(max-height:700px)]:size-[88px]" />
         {envelope && (
-          <StoryArt sticker="envelope-heart" size={58} className="absolute -top-3 -right-7 rotate-12 [@media(max-height:700px)]:size-[46px]" />
+          <StoryArt sticker="envelope-heart" size={58} className="absolute top-7 -left-12 -rotate-12 [@media(max-height:700px)]:top-5 [@media(max-height:700px)]:-left-9 [@media(max-height:700px)]:size-[46px]" />
         )}
       </span>
       {postcard && (
