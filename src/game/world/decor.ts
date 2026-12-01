@@ -430,10 +430,7 @@ function flower(out: THREE.BufferGeometry[], x: number, z: number, h: number, r:
 function wildflowerPatch(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const rand = seededRandom(57);
-  const green = C('#6fbb52');
-  const deep = C('#5aa845');
-  const c = new THREE.Color();
-  out.push(swayed(mound(BED_RX * 1.05, BED_RZ * 1.05, 0.035, (p) => c.copy(green).lerp(deep, Math.max(0, Math.sin(p.x * 31 + p.z * 17) * 0.5)))));
+  // (no soil: they grow straight out of the lawn, with a few taller tufts among them)
   const kinds: [string, string, number][] = [
     ['#fffaf0', '#ffd23f', 5],
     ['#7aa6f2', '#f4f0ff', 6],
@@ -450,11 +447,12 @@ function wildflowerPatch(): THREE.BufferGeometry[] {
     flower(out, x, z, 0.09 + rand() * 0.1, 0.026 + rand() * 0.01, p, ctr, rand, n);
   }
   // grassy tufts
-  for (let i = 0; i < 6; i += 1) {
-    const a = (i / 6) * Math.PI * 2 + rand();
-    const x = Math.cos(a) * BED_RX * 0.95;
-    const z = Math.sin(a) * BED_RZ * 0.95;
-    out.push(leafy(new THREE.ConeGeometry(0.02, 0.1, 5).translate(x, 0.05, z), '#6cbf52', 0, 0.08, a));
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2 + rand();
+    const r = 0.5 + rand() * 0.45;
+    const x = Math.cos(a) * BED_RX * r;
+    const z = Math.sin(a) * BED_RZ * r;
+    out.push(leafy(new THREE.ConeGeometry(0.018, 0.13, 5).translate(x, 0.065, z), i % 2 ? '#78c656' : '#5fae4e', 0, 0.08, a));
   }
   return out;
 }
@@ -911,7 +909,10 @@ const FRAMING: Record<string, { at: [number, number, number]; from: [number, num
   lantern: { at: [LANTERN.x + 0.05, 0.4, LANTERN.z], from: [0.8, 1.75, 3.5] },
   bed: { at: [DECOR_SPOTS.bed.x - 0.1, 0.12, DECOR_SPOTS.bed.z - 0.15], from: [0.3, 2.5, 3.0] },
   paint: { at: [HOUSE.x - 0.2, 0.62, HOUSE.z + 0.25], from: [-0.4, 1.7, 5.2] },
-  cottage: { at: [HOUSE.x - 0.25, 0.5, HOUSE.z + 0.35], from: [0.15, 1.3, 3.7] },
+  // (centred on the window: the chime hangs left of it, the bunting above)
+  cottage: { at: [HOUSE.x - 0.05, 0.52, HOUSE.z + 0.5], from: [0.1, 1.3, 3.7] },
+  // the frame gallery, right of the window, seen square-on
+  frames: { at: [HOUSE.x + 0.33, 0.42, HOUSE.z + 0.42], from: [2.0, 1.25, 3.0] },
   birdbath: { at: [DECOR_SPOTS.birdbath.x, 0.28, DECOR_SPOTS.birdbath.z], from: [0.6, 1.6, 3.8] },
   blanket: { at: [DECOR_SPOTS.blanket.x + 0.1, 0.08, DECOR_SPOTS.blanket.z - 0.15], from: [0.1, 2.5, 3.0] },
 };
@@ -921,7 +922,8 @@ export function framingFor(slot: string): string | null {
   if (slot === 'bench' || slot === 'lantern' || slot === 'bed' || slot === 'paint') return slot;
   if (slot === 'decor-birdbath') return 'birdbath';
   if (slot === 'decor-blanket') return 'blanket';
-  if (slot === 'decor-chime' || slot === 'decor-bunting' || slot.startsWith('frame-')) return 'cottage';
+  if (slot.startsWith('frame-')) return 'frames';
+  if (slot === 'decor-chime' || slot === 'decor-bunting') return 'cottage';
   return null;
 }
 
