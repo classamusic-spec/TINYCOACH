@@ -164,7 +164,7 @@ describe('wander brain', () => {
         expect(strolls, env).toBeGreaterThan(5);
       }
     }
-  });
+  }, 30_000); // A heavy simulation (~3.6 s on a quiet machine): its own limit, so a busy machine doesn't fail it.
 
   it('is mostly home, strolls at a calm 0.3–0.6 units a second, rests 10–28 s and stays 4–9 s', () => {
     for (let stage = 1; stage <= 5; stage += 1) {
