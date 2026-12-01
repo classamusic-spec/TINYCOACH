@@ -647,3 +647,23 @@ describe('the Garden shelf (screen)', () => {
     cleanup();
   });
 });
+
+describe('Settings → "Seasons on the island"', () => {
+  it('is on by default and turns the island’s seasons off (and back on)', async () => {
+    const { createElement } = await import('react');
+    const { cleanup, fireEvent, render, screen } = await import('@testing-library/react');
+    const { MemoryRouter } = await import('react-router');
+    const { default: SettingsScreen } = await import('@/features/settings/SettingsScreen');
+    useSeasons.getState().reset();
+    render(createElement(MemoryRouter, null, createElement(SettingsScreen)));
+    const toggle = screen.getByRole('switch', { name: /Seasons on the island/ });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(toggle);
+    expect(useSeasons.getState().island).toBe(false);
+    expect(islandSeason('autumn', useSeasons.getState().island, null)).toBeNull();
+    expect(screen.getByRole('switch', { name: /Seasons on the island/ })).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(screen.getByRole('switch', { name: /Seasons on the island/ }));
+    expect(useSeasons.getState().island).toBe(true);
+    cleanup();
+  });
+});
