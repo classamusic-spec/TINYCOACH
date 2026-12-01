@@ -60,19 +60,23 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
     useVisitors.getState().markGreeted(id);
     gameEvents.emit('moment:shown', { kind: 'first-time' });
   }
-  h.usePetLineStore.getState().say(copy.line);
+  // A short phone has room under the HUD for the toast or the speech chip, not both: the line follows the toast.
+  const short = window.innerHeight < 500 || (window.innerWidth < 640 && window.innerHeight < 720);
+  window.setTimeout(() => h.usePetLineStore.getState().say(copy.line), short ? TOAST_MS + 200 : 0);
   if (awake()) h.useStage.getState().trigger('curious');
   sound.play('ambient_soft_chime');
   h.toast({
     icon: h.storyIcon(v.sticker),
     iconOnNarrow: true,
     title: copy.title,
-    body: 'Say hi in the Visitor book.',
-    actionLabel: 'Visitor book',
+    body: 'In the Visitor book',
+    actionLabel: 'Say hi',
     onAction: () => openVisitorBook(navigate),
-    durationMs: 6500,
+    durationMs: TOAST_MS,
   });
 }
+
+const TOAST_MS = 6000;
 
 /** Hash of a day key: which days get a "they're back" line (about one in three). */
 const dayRoll = (day: string) => [...day].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);

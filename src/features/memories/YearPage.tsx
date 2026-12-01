@@ -84,7 +84,7 @@ export function YearPage() {
   }, [today, evolutionHistory, timeZone, dayStartHour, showedUpDays, allPostcards, riding, finds, told, notes, favorite, firstVisits, flowers]);
 
   const most = Math.max(1, ...year.months.map((m) => m.days));
-  const multiYear = new Set(year.months.map((m) => m.year)).size > 1;
+  const multiYear = year.from.slice(0, 4) !== year.to.slice(0, 4);
   const tiles = (
     [
       ['envelope-heart', year.postcards, 'postcard', 'postcards'],
@@ -147,7 +147,9 @@ export function YearPage() {
               <li key={`${f.stage}-${f.day}`} className="flex items-center gap-3 rounded-2xl bg-white/65 px-3 py-2 dark:bg-white/5">
                 <StagePortrait stage={f.stage} size={40} />
                 <span className="min-w-0 flex-1 font-bold">{f.hatched ? `Hatched as a ${f.name}` : `Grew into a ${f.name}`}</span>
-                <span className="shrink-0 text-sm font-semibold opacity-75">{noteDate(f.day, { month: 'short', day: 'numeric' })}</span>
+                <span className="shrink-0 text-sm font-semibold opacity-75">
+                  {noteDate(f.day, multiYear ? { month: 'short', day: 'numeric', year: 'numeric' } : { month: 'short', day: 'numeric' })}
+                </span>
               </li>
             ))}
           </ul>

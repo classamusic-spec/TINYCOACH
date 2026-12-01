@@ -79,7 +79,7 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
         {set ? (
           <PostcardFront set={set.id} stamp={set.stamp} tint="#fff8ec" stampSize={64} className="h-32 rounded-2xl" />
         ) : (
-          <div className="grid h-32 grid-cols-3 place-items-center gap-1 rounded-2xl bg-[linear-gradient(160deg,#fff7e3,#fbe6c4)] p-2 ring-1 ring-[#efdcb0] dark:bg-[linear-gradient(160deg,#2c3a2e,#22302a)] dark:ring-[#3c4e3f]">
+          <div className="grid h-32 grid-cols-3 place-items-center gap-1 rounded-2xl bg-[linear-gradient(160deg,#fff7e3,#fbe6c4)] p-2 pr-14 ring-1 ring-[#efdcb0] dark:bg-[linear-gradient(160deg,#2c3a2e,#22302a)] dark:ring-[#3c4e3f]">
             {(lead === 'album' ? POSTCARD_SETS.map((s) => s.stamp) : KEEPSAKES.slice(0, 6).map((k) => k.sticker)).map((stamp, i) => (
               <StampArt key={`${stamp}-${i}`} stamp={stamp} size={38} />
             ))}

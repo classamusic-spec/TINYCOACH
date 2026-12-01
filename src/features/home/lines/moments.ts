@@ -18,13 +18,13 @@ export const MORNING_LINES: readonly string[] = [
 
 /** A visitor's first arrival: the companion's line, and the toast's title. */
 export const VISITOR_FIRST: Readonly<Record<VisitorId, { line: string; title: string }>> = {
-  frog: { line: 'A frog hopped by! It likes your water days.', title: 'A frog came to visit' },
-  owl: { line: 'An owl is perched nearby. It likes your focus time.', title: 'An owl came to visit' },
-  hedgehog: { line: 'A hedgehog curled up for a nap. It loves a rest day.', title: 'A hedgehog came to visit' },
-  songbird: { line: 'A songbird came to sing. It likes your check-ins.', title: 'A songbird came to visit' },
-  bunny: { line: 'A bunny bounded by! It likes it when you move.', title: 'A bunny came to visit' },
-  ladybug: { line: 'A ladybug landed on a daisy. It likes your tidy days.', title: 'A ladybug came to visit' },
-  snail: { line: 'A snail came by. Slow days suit it just fine.', title: 'A snail came to visit' },
+  frog: { line: 'A frog hopped by! It likes your water days.', title: 'A frog came by' },
+  owl: { line: 'An owl is perched nearby. It likes your focus time.', title: 'An owl came by' },
+  hedgehog: { line: 'A hedgehog curled up for a nap. It loves a rest day.', title: 'A hedgehog came by' },
+  songbird: { line: 'A songbird came to sing. It likes your check-ins.', title: 'A songbird came by' },
+  bunny: { line: 'A bunny bounded by! It likes it when you move.', title: 'A bunny came by' },
+  ladybug: { line: 'A ladybug landed on a daisy. It likes your tidy days.', title: 'A ladybug came by' },
+  snail: { line: 'A snail came by. Slow days suit it just fine.', title: 'A snail came by' },
 };
 
 /** Now and then, when a visitor already met is around again (at most one a day, on some days). */

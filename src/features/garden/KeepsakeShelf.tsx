@@ -85,9 +85,8 @@ export function KeepsakeShelf({ className }: { className?: string }) {
       <section aria-labelledby="ks-shelf-title">
         <div className="mb-1 flex items-baseline justify-between gap-2">
           <h2 id="ks-shelf-title" className="font-display text-lg font-semibold text-ink">
-            {COPY.shelfTitle}
+            {COPY.shelfTitle} {owned === KEEPSAKES.length && <CompleteMark label="Full shelf" />}
           </h2>
-          {owned === KEEPSAKES.length && <CompleteMark label="Full shelf" />}
           <span className="text-sm font-bold text-ink-soft tabular-nums">
             <span aria-hidden>{COPY.shelfCount(owned, KEEPSAKES.length)}</span>
             <span className="sr-only">

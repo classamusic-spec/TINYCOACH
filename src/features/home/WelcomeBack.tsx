@@ -130,8 +130,7 @@ export function WelcomeBack() {
         </span>
       )}
       <p>
-        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book (it’s in Garden → Keepsakes)' : ''}. How would you
-        like to begin?
+        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book' : ''}. How would you like to begin?
       </p>
       <div className="mt-4 flex clear-both flex-col gap-2">
         <Button block icon={<Sprout size={18} />} onClick={() => close()}>
