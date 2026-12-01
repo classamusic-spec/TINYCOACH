@@ -911,8 +911,8 @@ const FRAMING: Record<string, { at: [number, number, number]; from: [number, num
   paint: { at: [HOUSE.x - 0.2, 0.62, HOUSE.z + 0.25], from: [-0.4, 1.7, 5.2] },
   // (centred on the window: the chime hangs left of it, the bunting above)
   cottage: { at: [HOUSE.x - 0.05, 0.52, HOUSE.z + 0.5], from: [0.1, 1.3, 3.7] },
-  // the frame gallery, right of the window, seen square-on
-  frames: { at: [HOUSE.x + 0.33, 0.42, HOUSE.z + 0.42], from: [2.0, 1.25, 3.0] },
+  // the frame gallery, right of the window (from the front-right, over the bush by the fence)
+  frames: { at: [HOUSE.x + 0.33, 0.42, HOUSE.z + 0.42], from: [1.2, 1.4, 3.3] },
   birdbath: { at: [DECOR_SPOTS.birdbath.x, 0.28, DECOR_SPOTS.birdbath.z], from: [0.6, 1.6, 3.8] },
   blanket: { at: [DECOR_SPOTS.blanket.x + 0.1, 0.08, DECOR_SPOTS.blanket.z - 0.15], from: [0.1, 2.5, 3.0] },
 };
@@ -1096,7 +1096,14 @@ export class DecorLayer {
 
   /** QA diagnostics. */
   info() {
-    return { placed: [...(this.lastPlaced ?? NOTHING)], shown: [...this.shown], tris: Math.round(this.tris), lamp: this.glass.geometry.getAttribute('position')?.count ?? 0 };
+    return {
+      placed: [...(this.lastPlaced ?? NOTHING)],
+      shown: [...this.shown],
+      tris: Math.round(this.tris),
+      lamp: this.glass.geometry.getAttribute('position')?.count ?? 0,
+      /** Flowers, flags and chimes sway (0 under reduced motion). */
+      sway: SWAY.value,
+    };
   }
 }
 

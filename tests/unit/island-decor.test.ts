@@ -392,6 +392,11 @@ describe('island decor in 3D', () => {
     for (const id of ['decor-chime', 'decor-bunting', 'paint-rose', 'frame-meadow']) expect(shown).not.toContain(id);
     for (const id of ['bench-swing', 'lantern-star', 'bed-herb', 'decor-birdbath', 'decor-blanket']) expect(shown).toContain(id);
     expect(underPiece('decor-blanket', DECOR_SPOTS.blanket.x, DECOR_SPOTS.blanket.z)).toBe(true);
+    // flowers, flags and chimes hold still under reduced motion
+    layer.set(ALL_PLACED, 'env-meadow', true);
+    expect(layer.info().sway).toBe(0);
+    layer.set(ALL_PLACED, 'env-meadow', false);
+    expect(layer.info().sway).toBe(1);
   });
 
   it('frames a slot for the Garden camera, and nothing for an unknown one', () => {
