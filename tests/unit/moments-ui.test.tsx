@@ -376,4 +376,16 @@ describe('in Garden and Memories', () => {
     expect(screen.getByText('A slow walk by the pond.')).toBeTruthy();
     expect(screen.getByRole('list', { name: 'Days you showed up, by month' }).textContent).not.toMatch(/\b0 days\b/);
   });
+
+  it('Our year after a year: "Our first year", dated by that year and counting only its days', async () => {
+    const { YearPage } = await import('@/features/memories/YearPage');
+    hatch(400);
+    const today = todayKey();
+    useProgress.setState((s) => ({ ...s, showedUpDays: [addDays(today, -400), addDays(today, -200), addDays(today, -10)] }));
+    home(createElement(YearPage));
+    expect(screen.getByRole('heading', { name: 'Our first year' })).toBeTruthy();
+    expect(screen.getByText('November 4, 2025 – November 3, 2026')).toBeTruthy();
+    expect(screen.queryByText(/days together/)).toBeNull();
+    expect(screen.getByText(/You showed up on 2 days/)).toBeTruthy();
+  });
 });

@@ -21,7 +21,7 @@ import { useSettings } from '@/stores/settingsStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { dateKey } from '@/utils/time';
 import { MemoryPaper } from './MemoryJar';
-import { yearSummary } from './year';
+import { YEAR_DAYS, yearSummary } from './year';
 
 const CARE_ART: Record<CareAction, StorySticker> = { water: 'watering-can', sunlight: 'sun', play: 'balloon', tuck: 'moon', pat: 'hearts' };
 
@@ -94,7 +94,13 @@ export function YearPage() {
       ['bunny', year.visitors, 'visitor met', 'visitors met'],
     ] as const
   ).filter(([, n]) => n > 0);
-  const since = noteDate(year.from, { month: 'long', day: 'numeric', year: 'numeric' });
+  const long = { month: 'long', day: 'numeric', year: 'numeric' } as const;
+  const since = noteDate(year.from, long);
+  // The first year, once it's whole, is dated by its own days (the page is about that year, not the days since).
+  const span =
+    year.daysTogether >= YEAR_DAYS
+      ? `${since} – ${noteDate(year.to, long)}`
+      : `Since ${since} · ${year.daysTogether} ${year.daysTogether === 1 ? 'day' : 'days'} together`;
 
   return (
     <article
@@ -109,9 +115,7 @@ export function YearPage() {
         <h2 id="year-title" className="font-display text-[1.75rem] leading-tight font-semibold">
           {year.title}
         </h2>
-        <p className="mt-1 text-sm font-bold opacity-80">
-          Since {since} · {year.daysTogether} {year.daysTogether === 1 ? 'day' : 'days'} together
-        </p>
+        <p className="mt-1 text-sm font-bold opacity-80">{span}</p>
         {year.showedUp > 0 && (
           <p className="mt-3 max-w-[22rem] font-display text-[1.2rem] leading-snug font-semibold text-balance">
             You showed up on {year.showedUp} {year.showedUp === 1 ? 'day' : 'days'}. Every one of them counted.
