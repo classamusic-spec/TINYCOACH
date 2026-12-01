@@ -181,8 +181,9 @@ export function ExpeditionCard() {
   if (typeof document === 'undefined') return null;
   const open = !!waiting && openId === waiting.id && !cinematic;
   const close = () => setOpenId(null);
-  // The mailbox notice: a story that waits (not one about to open by itself), never during the tour or a cinematic.
-  const notice = !!waiting && !open && !byItself && onboarded && tutorialDone && !cinematic && slot;
+  // The mailbox notice: a story that waits (not one about to open by itself), never during the tour or a cinematic. It
+  // stays put under an open story, so "Read later" hands focus back to its "Read it".
+  const notice = !!waiting && !byItself && onboarded && tutorialDone && !cinematic && slot;
   return (
     <>
       {createPortal(

@@ -515,5 +515,13 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
 
   // This page load is an open: a bag left packed by an earlier session has set off; anything due is home.
   write((d, c) => (opts.visible() ? comeHome(departLeftover(d), c) : departLeftover(d)));
+
+  if (import.meta.env.DEV) {
+    // Dev-only QA (never in production builds): bring the bag (or dream) home now, as if RETURN_AFTER_MS had passed.
+    (window as unknown as Record<string, unknown>).__TC_TRIPS__ = {
+      home: () => write((d, c) => comeHome(departLeftover(d), { ...c, now: c.now + RETURN_AFTER_MS, today: addDays(c.today, 1), hour: 9 })),
+      state: () => useExpeditions.getState(),
+    };
+  }
   return rt.uninstall;
 }

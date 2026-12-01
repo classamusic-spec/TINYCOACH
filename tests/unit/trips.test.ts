@@ -583,7 +583,6 @@ describe('the mailbox', () => {
       fireEvent.click(within(notice).getByRole('button', { name: 'Read it' }));
     });
     const again = screen.getByRole('dialog', { name: 'Mallow is home!' });
-    expect(screen.queryByTestId('mailbox-notice')).toBeNull();
     expect(within(again).getByText('Page 1 of 4')).toBeInTheDocument(); // three panels and the postcard
     for (let i = 0; i < 4; i += 1) {
       act(() => {
