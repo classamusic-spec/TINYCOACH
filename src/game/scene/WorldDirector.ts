@@ -15,12 +15,13 @@ import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildBench, buildCottage, buildFence, buildLantern, buildMailbox, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
+import { buildCottage, buildFence, buildMailbox, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
-import { BENCH, BUSHES, LANTERN, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+import { BUSHES, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
 import { buildRealms, type Realm } from '@/game/world/realms';
@@ -79,6 +80,8 @@ export interface DirectorInput {
   wander?: 'on' | 'off' | null;
   /** Another form is being previewed (Garden): the companion stays home. */
   preview?: boolean;
+  /** Island decor: the placed pieces, and the slot the Garden's Island shelf is looking at (world/decor.ts). */
+  decor?: DecorInput;
 }
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
@@ -207,6 +210,8 @@ export class WorldDirector {
   readonly visitors: VisitorLayer;
   /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
   private winter: WinterDressing;
+  /** Island decor: the bench and lantern slots, the flower bed, the extras, the cottage's paint and frames. */
+  private decor: DecorLayer;
   private winterK = -1;
   private grassMat: THREE.MeshStandardMaterial;
   private groundMat: THREE.MeshStandardMaterial | null = null;
@@ -340,12 +345,13 @@ export class WorldDirector {
     this.cottage = cottage.group;
     cottage.group.userData.dynamic = true; // batched separately so places can swap it
     this.root.add(cottage.group);
-    this.root.add(buildMailbox(MAILBOX.x, MAILBOX.z), buildBench(BENCH.x, BENCH.z, BENCH.rot));
-    // One lantern on the right of the path (the owner asked for the left one by the pond to go).
-    const lantern = buildLantern(LANTERN.x, LANTERN.z);
-    lantern.group.rotation.y = Math.PI;
-    this.lanterns.push(lantern);
-    this.root.add(lantern.group);
+    this.root.add(buildMailbox(MAILBOX.x, MAILBOX.z));
+    // Island decor (world/decor.ts): the bench and the one lantern on the right of the path (garden bench and glass
+    // lantern unless another style is placed), the flower bed and the extras, merged into one mesh of their own; it
+    // also repaints the cottage and hangs framed sets on it. The lantern's glass and glow keep their night glow here.
+    this.decor = new DecorLayer(this.cottage, this.cottageWindow, grass);
+    this.lanterns.push(this.decor.lamp);
+    this.root.add(this.decor.group);
 
     // Environment-specific dressing (places.ts): woodland pines + toadstools, moonlit toadstools, the greenhouse
     const places = buildPlaces();
@@ -635,6 +641,9 @@ export class WorldDirector {
     this.activeRealm?.update(t, pal.night);
     this.night = pal.night;
 
+    // ---- island decor for this place (rebuilt only when the placed pieces or the place change)
+    this.decor.set(input.decor?.placed, input.environment, input.reduced);
+
     // ---- garden visitors (who is here shapes the walk map) and the companion's strolls around the island.
     // Visitors never come while the seed is still waiting to hatch.
     this.visitors.set(input.view !== 'onboarding' && this.pet.stage > 0 ? (input.visitors ?? NO_VISITORS) : NO_VISITORS);
@@ -724,13 +733,13 @@ export class WorldDirector {
     let blooms = 0;
     for (const d of week) if (d) blooms += 1;
     const stage = this.pet.stage;
-    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}`;
+    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}`;
     if (key !== this.walkKey) {
       this.walkKey = key;
       const g = gaitFor(stage);
       this.wander.setStage(stage);
       const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
-      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown }));
+      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env) }));
     }
     const P = this.pet.root.position;
     const c = this.wantCtx;
@@ -800,6 +809,11 @@ export class WorldDirector {
       }
     }
     return { left: +x0.toFixed(4), right: +x1.toFixed(4), top: +y0.toFixed(4), bottom: +y1.toFixed(4) };
+  }
+
+  /** QA / diagnostics: the island decor standing in this place. */
+  decorInfo() {
+    return this.decor.info();
   }
 
   /** QA / diagnostics: what the companion is up to on its stroll. */
@@ -1237,6 +1251,8 @@ export class WorldDirector {
     } else if (input.view === 'garden') {
       fx = portrait ? 0.5 : 0.36;
       fy = portrait ? 0.3 : 0.48;
+      // Island decor: the shelf's slot fills the frame (world/decor.ts)
+      this.decor.frame(input.decor?.focus, target, offset, fit);
     } else if (input.view === 'studio') {
       fy = portrait ? 0.3 : 0.36;
     }

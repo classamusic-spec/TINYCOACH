@@ -10,7 +10,9 @@ import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import clsx from 'clsx';
 import { WorldDirector, type DirectorInput } from './WorldDirector';
+import type { DecorInput } from '@/game/world/decor';
 import { useStage, type StageView } from './stageStore';
+import { useDecorFocus } from './decorFocus';
 import { useSettings, prefersReducedMotion, type GraphicsQuality } from '@/stores/settingsStore';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
@@ -112,6 +114,9 @@ function parseWeek(v: string): boolean[] {
   return Array.from({ length: 7 }, (_, i) => i < n);
 }
 
+/** Island decor for the director: the saved pieces (or QA's), and the slot the Garden's Island shelf looks at. */
+const decorInput: DecorInput = { placed: [], focus: null };
+
 /** QA overrides (window.__THREE_GAME_TEST_HOOKS__.setState). */
 const testState: {
   hour?: number;
@@ -123,6 +128,9 @@ const testState: {
   week?: boolean[];
   visitors?: VisitorId[];
   wander?: 'on' | 'off';
+  /** Island decor shown instead of the saved pieces (QA `decor=`). */
+  decor?: string[];
+  decorFocus?: string | null;
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -227,6 +235,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** Where a visitor is right now (world x/z) — QA for the visitors' little outings. */
       visitorAt: (id: VisitorId) => director.visitors.where(id),
+      /** Island decor: the placed pieces and what stands in this place (world/decor.ts). */
+      get decor() {
+        return { ...director.decorInfo(), focus: lastInput.current?.decor?.focus ?? null };
+      },
       /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
       get world() {
         const i = lastInput.current;
@@ -262,8 +274,17 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
+       * Island decor: "decor=bench-swing,lantern-star,bed-tulip,paint-sage,decor-birdbath,frame-meadow" (commas or `+`;
+       * "none" = nothing placed, "auto" = the saved pieces), "decorFocus=bench|lantern|bed|paint|decor-birdbath|none".
        */
       setState: (spec: string) => {
+        // (the decor list may use commas, so it is read before the rest is split)
+        const decor = /(?:^|;)\s*decor\s*=\s*([^;]*)/.exec(spec);
+        if (decor) {
+          const v = decor[1]!.trim();
+          testState.decor = !v || v === 'auto' ? undefined : v === 'none' ? [] : v.split(/[,+\s]+/).filter(Boolean);
+          spec = spec.replace(decor[0], '');
+        }
         for (const part of spec.split(/[;,]/)) {
           const [k, v] = part.split('=').map((x) => x?.trim());
           if (!k) continue;
@@ -279,6 +300,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
           if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
           if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
+          if (k === 'decorFocus') testState.decorFocus = !v || v === 'auto' ? undefined : v === 'none' ? null : v;
           if (k === 'walkTo' && v) director.wander.walkTo(v);
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
@@ -356,7 +378,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       roam: useProfile.getState().tutorialDone,
       wander: testState.wander ?? null,
       preview: override.stage !== undefined,
+      decor: decorInput,
     };
+    // (one reused object: no allocation per frame)
+    decorInput.placed = testState.decor ?? pet.decor;
+    decorInput.focus = testState.decorFocus !== undefined ? testState.decorFocus : useDecorFocus.getState().focus;
     lastInput.current = input;
     // First visits for the Visitor book: once a visitor has actually been on the island (home / garden).
     const seen = input.visitors!;

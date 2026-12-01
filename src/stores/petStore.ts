@@ -3,7 +3,8 @@ import { persist } from 'zustand/middleware';
 import { applyCare, CARE_ACTIONS, decayedJoy, JOY_FLOOR, type CareAction } from '@/game/rules/care';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { bool, dict, id, int, num, rec, simpleSpec, strList } from '@/stores/shape';
+import { bool, dict, id, int, num, rec, strList, type PersistSpec } from '@/stores/shape';
+import { migrateDecorV1, normalizeDecor, placeDecor, removeDecor, isPlaced } from '@/game/rules/decor';
 
 export interface PetData {
   joy: number;
@@ -17,6 +18,7 @@ export interface PetData {
   owned: string[];
   equippedHat: string | null;
   environment: string;
+  /** Island decor on the island, at most one piece per slot (game/rules/decor.ts; v2 — v1 held 'decor-lanterns'). */
   decor: string[];
 }
 
@@ -27,6 +29,11 @@ export interface PetState extends PetData {
   grant: (itemId: string) => void;
   equipHat: (itemId: string | null) => void;
   setEnvironment: (envId: string) => void;
+  /** Put an island piece in its slot (whatever was there goes back on the shelf); a slot's default clears it. */
+  placeDecor: (itemId: string) => void;
+  /** Take an island piece off (its slot shows its free default, or plain lawn). */
+  removeDecor: (itemId: string) => void;
+  /** Place it, or take it off if it is already on the island. */
   toggleDecor: (itemId: string) => void;
   reset: () => void;
 }
@@ -38,10 +45,10 @@ const defaults = (): PetData => ({
   careCount: 0,
   asleep: false,
   wokeAt: 0,
-  owned: ['env-meadow', 'decor-lanterns'],
+  owned: ['env-meadow'],
   equippedHat: null as string | null,
   environment: 'env-meadow',
-  decor: ['decor-lanterns'],
+  decor: [] as string[],
 });
 
 /** Any saved companion care state → a well-formed one (data audit 2026-11-30: `owned: null` crashed Garden). */
@@ -58,11 +65,24 @@ export function normalizePet(raw: unknown): PetData {
     owned: Array.isArray(s.owned) ? strList(s.owned) : d.owned,
     equippedHat: id(s.equippedHat),
     environment: id(s.environment) ?? d.environment,
-    decor: Array.isArray(s.decor) ? strList(s.decor) : d.decor,
+    decor: normalizeDecor(s.decor),
   };
 }
 
-export const PET_PERSIST = simpleSpec('tc.pet.v1', 1, normalizePet);
+/**
+ * v2 (island decor): `decor` lists the pieces placed on the island. v1 saves held 'decor-lanterns' there (the
+ * lanterns that were always on), which is now the lantern slot's free default, so it leaves the list; `owned` is
+ * kept as it was.
+ */
+export const PET_PERSIST: PersistSpec<PetData> = {
+  name: 'tc.pet.v1',
+  version: 2,
+  normalize: normalizePet,
+  migrate: (state, version) => {
+    const s = normalizePet(state);
+    return version < 2 ? { ...s, decor: migrateDecorV1(rec(state).decor) } : s;
+  },
+};
 
 export const usePet = create<PetState>()(
   persist(
@@ -88,8 +108,9 @@ export const usePet = create<PetState>()(
       grant: (itemId) => set((s) => (s.owned.includes(itemId) ? s : { owned: [...s.owned, itemId] })),
       equipHat: (itemId) => set({ equippedHat: itemId }),
       setEnvironment: (envId) => set({ environment: envId }),
-      toggleDecor: (itemId) =>
-        set((s) => ({ decor: s.decor.includes(itemId) ? s.decor.filter((d) => d !== itemId) : [...s.decor, itemId] })),
+      placeDecor: (itemId) => set((s) => ({ decor: placeDecor(s.decor, itemId) })),
+      removeDecor: (itemId) => set((s) => ({ decor: removeDecor(s.decor, itemId) })),
+      toggleDecor: (itemId) => set((s) => ({ decor: isPlaced(s.decor, itemId) ? removeDecor(s.decor, itemId) : placeDecor(s.decor, itemId) })),
       reset: () => set(defaults()),
     }),
     {
