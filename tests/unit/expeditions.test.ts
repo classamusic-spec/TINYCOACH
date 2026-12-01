@@ -70,6 +70,14 @@ vi.mock('motion/react', async (importOriginal) => {
   return { ...actual, AnimatePresence: ({ children }: { children?: ReactNode }) => children };
 });
 
+/** Past a card's arrival delay, then let its lazily fetched chunk (TripCards) land and render. */
+async function advanceAndSettle(ms: number) {
+  act(() => vi.advanceTimersByTime(ms));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
 const HOUR = 3_600_000;
 const SLEEP = { bedtimeHour: 22, wakeHour: 7 };
 
@@ -635,11 +643,11 @@ describe('cards', () => {
     return useProgress.getState().postcards.at(-1)!;
   };
 
-  it('the day’s first step packs the bag: the packing card (its postcard rides along), and Escape closes it', () => {
+  it('the day’s first step packs the bag: the packing card (its postcard rides along), and Escape closes it', async () => {
     render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     const postcard = firstStep();
     expect(useExpeditions.getState().current?.postcardId).toBe(postcard.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const dialog = screen.getByRole('dialog', { name: 'Mallow packed a little bag!' });
     expect(dialog).toHaveTextContent('Back this afternoon with a story for you.'); // 09:00 + 4 h
     expect(dialog).toHaveTextContent('There’s a postcard in the bag, just for you.');
@@ -655,11 +663,11 @@ describe('cards', () => {
     expect(screen.queryByRole('dialog', { name: 'Mallow packed a little bag!' })).toBeNull();
   });
 
-  it('the packing card waits for an evolution cinematic to finish', () => {
+  it('the packing card waits for an evolution cinematic to finish', async () => {
     render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => useStage.setState({ cinematic: { kind: 'evolve', from: 1, to: 2, startedAt: 0, phase: 'charging' } }));
     firstStep();
-    act(() => vi.advanceTimersByTime(3000));
+    await advanceAndSettle(3000);
     expect(screen.queryByRole('dialog', { name: 'Mallow packed a little bag!' })).toBeNull();
     act(() => useStage.setState({ cinematic: null }));
     const button = screen.getByRole('button', { name: 'Have a lovely trip' });
@@ -670,12 +678,12 @@ describe('cards', () => {
     expect(screen.queryByRole('button', { name: 'Have a lovely trip' })).toBeNull();
   });
 
-  it('when a trip or dream is already away, the postcard shows right away (never held back)', () => {
+  it('when a trip or dream is already away, the postcard shows right away (never held back)', async () => {
     clock = new Date('2026-03-10T21:00:00Z');
     gameEvents.emit('care:done', { action: 'tuck', rewarded: true }); // a dream is away
     render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const dialog = screen.getByRole('dialog', { name: 'Acorn hat' });
     expect(within(dialog).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
     expect(useExpeditions.getState().current?.kind).toBe('dream');

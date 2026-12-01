@@ -8,8 +8,8 @@
  *   the postcard the trip carried (if its Sunbeam filled), then the keepsake when there is one. "Read later" keeps
  *   it waiting; Escape or ✕ close it (told: it stays on the keepsake shelf). Never over an evolution, the first-run
  *   tour or another dialog. Mounted once in HomeScreen; renders through portals so it sits above the tab bar.
- * - `PackingCard` / `RideAlongCard` — the day's first step packed a bag; a full Sunbeam's postcard rides along
- *   (CelebrationLayer → PostcardModal). The first packing card ever offers a calendar hello (`ReminderOffer`).
+ * - The trip moments (a packed bag, the postcard riding along, the classic postcard) live in TripCards.tsx, a small
+ *   lazy chunk that CelebrationLayer → PostcardModal shows.
  *
  * Presentation only: no rules live here. Never shown in Little Sprouts.
  */
@@ -29,12 +29,11 @@ import {
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
-import { CalendarHeart, X } from 'lucide-react';
-import { Button, DewdropIcon, focusQuietly, haptic, toast, useLayer } from '@/design-system';
+import { X } from 'lucide-react';
+import { Button, focusQuietly, haptic, toast, useLayer } from '@/design-system';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import type { StorySticker } from '@/design-system/stickers/story';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
-import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { UiArt } from '@/design-system/stickers/ui';
 import { itemById } from '@/features/garden/catalog';
 import { companionAsleep } from '@/game/rules/care';
@@ -102,192 +101,6 @@ export function reactIfAwake(action: 'happy' | 'wave'): void {
   const now = Date.now();
   const s = useSettings.getState();
   if (!companionAsleep(usePet.getState(), s, localHour(new Date(now), s.timeZone), now)) useStage.getState().trigger(action);
-}
-
-/* ------------------------------------------------------------- packing card */
-
-/** The tinted picture at the top of the packing and ride-along cards: the bag (and the postcard), on its way. */
-function TripArt({ world, postcard, envelope }: { world: string; postcard: boolean; envelope?: boolean }) {
-  const place = placeOf(world);
-  return (
-    <div
-      className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36', LOOK_BG)}
-      style={lookStyle(normalizeWorld(world))}
-    >
-      <StoryArt sticker="sparkles" size={30} className="absolute top-4 left-6 opacity-90" />
-      <StoryArt sticker="sparkles" size={22} className="absolute right-9 bottom-12 opacity-80" />
-      <span
-        className="relative block drop-shadow-[0_12px_12px_rgba(0,0,0,0.18)] motion-safe:animate-[tc-float_3.2s_ease-in-out_infinite] reduced:animate-none"
-        aria-hidden
-      >
-        <StoryArt sticker="backpack" size={116} className="block [@media(max-height:700px)]:size-[88px]" />
-        {envelope && (
-          <StoryArt sticker="envelope-heart" size={58} className="absolute -top-3 -right-7 rotate-12 [@media(max-height:700px)]:size-[46px]" />
-        )}
-      </span>
-      {postcard && (
-        <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/85 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#a87a0a] uppercase">
-          {COPY.postcardStamp}
-        </span>
-      )}
-      <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream">
-        <StoryArt sticker={place.sticker} size={24} className="-my-1 shrink-0" />
-        <span className="truncate">{COPY.packDestination(place.name)}</span>
-      </span>
-    </div>
-  );
-}
-
-const cardMotion = (reduce: boolean) => ({
-  initial: reduce ? { opacity: 0 } : { opacity: 0, rotate: -6, y: 80, scale: 0.9 },
-  animate: reduce ? { opacity: 1 } : { opacity: 1, rotate: -1.5, y: 0, scale: 1 },
-  exit: reduce ? { opacity: 0 } : { opacity: 0, rotate: 5, y: 40 },
-  transition: reduce ? { duration: 0.18 } : { type: 'spring' as const, stiffness: 200, damping: 20 },
-});
-
-/**
- * The day's first step: the companion packs a little bag for a trip around its world, and says truthfully when it
- * will be back (`back`). When that same step filled the Sunbeam, its postcard rides in the bag (revealed by the
- * return card) and the Sunbeam's Dewdrops show. Render inside PostcardModal's dialog (it supplies `pc-title`/`pc-text`).
- */
-export function PackingCard({
-  name,
-  world,
-  dew,
-  reduce,
-  postcard,
-  back,
-  offer,
-  onClose,
-}: {
-  name: string;
-  world: string;
-  dew: number;
-  reduce: boolean;
-  /** Today's Sunbeam is full and its postcard rides along. */
-  postcard: boolean;
-  /** When the bag is back, in words (TRIP_COPY.packReturn). */
-  back: string;
-  /** The first packing card ever: a hello from the companion tomorrow (calendar reminder). */
-  offer?: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <motion.div {...cardMotion(reduce)} className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
-      <TripArt world={world} postcard={postcard} />
-      <div className="px-2 pt-3 pb-1">
-        <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{postcard ? COPY.packKicker : TRIP.packStepKicker}</p>
-        <h2 id="pc-title" className="mt-1 font-display text-2xl leading-tight font-semibold text-ink">
-          {COPY.packTitle(name)}
-        </h2>
-        <p id="pc-text" className="mt-1 font-semibold text-ink-soft">
-          {back}
-        </p>
-        {postcard && (
-          <p className="mt-2 flex items-start gap-1.5 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">
-            <StoryArt sticker="envelope-heart" size={24} className="-mt-0.5 shrink-0" />
-            <span>{COPY.packPostcardHint}</span>
-          </p>
-        )}
-        {offer && <ReminderOffer name={name} />}
-        <div className={clsx('mt-3 flex items-center gap-3', postcard ? 'justify-between' : 'justify-end')}>
-          {postcard && (
-            <span className="flex items-center gap-1 font-display font-semibold text-ink">
-              +{dew} <DewdropIcon size={18} />
-              <span className="sr-only">Dewdrops</span>
-            </span>
-          )}
-          <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
-            {COPY.packButton}
-          </Button>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-/**
- * A later step filled the Sunbeam while today's bag is packed or away: its postcard rides along, still a surprise
- * until the story is told. Render inside PostcardModal's dialog (it supplies `pc-title`/`pc-text`).
- */
-export function RideAlongCard({
-  name,
-  world,
-  dew,
-  reduce,
-  back,
-  onClose,
-}: {
-  name: string;
-  world: string;
-  dew: number;
-  reduce: boolean;
-  back: string;
-  onClose: () => void;
-}) {
-  return (
-    <motion.div {...cardMotion(reduce)} className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
-      <TripArt world={world} postcard envelope />
-      <div className="px-2 pt-3 pb-1">
-        <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{TRIP.rideKicker}</p>
-        <h2 id="pc-title" className="mt-1 font-display text-2xl leading-tight font-semibold text-ink">
-          {TRIP.rideTitle}
-        </h2>
-        <p id="pc-text" className="mt-1 font-semibold text-ink-soft">
-          {TRIP.rideBody(name)}
-        </p>
-        <p className="mt-1.5 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">{back}</p>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1 font-display font-semibold text-ink">
-            +{dew} <DewdropIcon size={18} />
-            <span className="sr-only">Dewdrops</span>
-          </span>
-          <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
-            {TRIP.rideButton}
-          </Button>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-/** The calendar flow (D-050), fetched when the offer is taken (it may already be loaded with the Today sheet). */
-const calendarModule = lazyModule(() => import('@/features/settings/CalendarReminder'));
-
-/**
- * The first packing card's offer: a hello from the companion tomorrow, through the person's own calendar
- * (`CalendarReminder`, its own default time). There is no "Not now": closing the card skips it, and the Today
- * reminder card (and Settings) keep the offer for later.
- */
-function ReminderOffer({ name }: { name: string }) {
-  const [open, setOpen] = useState(false);
-  const time = useSettings((s) => s.notifications.reminderTime ?? '09:00');
-  const calendar = calendarModule.use();
-  const box = useRef<HTMLDivElement>(null);
-  // Taking the offer moves focus to the time picker (the button that was pressed is gone).
-  useEffect(() => {
-    if (open && calendar) focusQuietly(box.current?.querySelector<HTMLElement>('select'), { preventScroll: false });
-  }, [open, calendar]);
-  return (
-    <div className="mt-3 rounded-2xl bg-surface-2 p-2.5 hc:ring-1 hc:ring-ink" data-testid="trip-reminder-offer">
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f3ff] text-[#3b6fb6] dark:bg-[#22324a] dark:text-[#a9c8f5]" aria-hidden>
-          <CalendarHeart size={20} />
-        </span>
-        <p className="min-w-0 flex-1 text-sm leading-snug font-bold text-ink">{TRIP.offer(name, time < '12:00')}</p>
-        {!open && (
-          <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-            {TRIP.offerButton}
-          </Button>
-        )}
-      </div>
-      {open && (
-        <div ref={box} className="mt-2.5 [&_#calendar-reminder]:bg-surface [&_#calendar-reminder]:p-2.5">
-          {calendar ? <calendar.CalendarReminder /> : <div className="min-h-44 rounded-2xl bg-surface" aria-busy="true" />}
-        </div>
-      )}
-    </div>
-  );
 }
 
 /* -------------------------------------------------------------- return card */

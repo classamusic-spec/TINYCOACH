@@ -66,6 +66,14 @@ vi.mock('motion/react', async (importOriginal) => {
   return { ...actual, AnimatePresence: ({ children }: { children?: ReactNode }) => children };
 });
 
+/** Past a card's arrival delay, then let its lazily fetched chunk (TripCards) land and render. */
+async function advanceAndSettle(ms: number) {
+  act(() => vi.advanceTimersByTime(ms));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
 const SLEEP = { bedtimeHour: 22, wakeHour: 7 };
 const DAY = '2026-03-10';
 
@@ -414,11 +422,11 @@ describe('cards', () => {
       completeHabit(id, { now: clock });
     });
 
-  it('a partial day: the packing card says when Mallow is back, with no postcard and no Dewdrops yet', () => {
+  it('a partial day: the packing card says when Mallow is back, with no postcard and no Dewdrops yet', async () => {
     celebrations();
     const [a, b, c] = addHabits(3);
     step(a!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const dialog = screen.getByRole('dialog', { name: 'Mallow packed a little bag!' });
     expect(dialog).toHaveTextContent('Your first tiny step today');
     expect(dialog).toHaveTextContent('Back this afternoon with a story for you.');
@@ -431,10 +439,10 @@ describe('cards', () => {
     });
     // The later steps: no second packing card; the one that fills the Sunbeam brings the ride-along card.
     step(b!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     expect(screen.queryByRole('dialog')).toBeNull();
     step(c!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const ride = screen.getByRole('dialog', { name: 'A postcard rides along' });
     expect(ride).toHaveTextContent('Today’s Sunbeam is full!');
     expect(ride).toHaveTextContent('Mallow tucked it in the little bag. It comes home with the story.');
@@ -447,11 +455,11 @@ describe('cards', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('today’s bag already home: the full Sunbeam shows the classic postcard card', () => {
+  it('today’s bag already home: the full Sunbeam shows the classic postcard card', async () => {
     celebrations();
     const [a, b] = addHabits(2);
     step(a!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Have a lovely trip' }));
     });
@@ -459,7 +467,7 @@ describe('cards', () => {
     act(() => useExpeditions.getState().apply((d) => comeHome(depart(d, at(`${DAY}T09:10:00Z`)), at(`${DAY}T14:30:00Z`))));
     clock = new Date(`${DAY}T14:30:00Z`);
     step(b!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const postcard = POSTCARDS.find((p) => p.id === useProgress.getState().postcards.at(-1)!.id)!;
     const card = screen.getByRole('dialog', { name: postcard.title });
     expect(within(card).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();
@@ -482,7 +490,7 @@ describe('cards', () => {
     celebrations();
     const [a] = addHabits(2);
     step(a!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     const dialog = screen.getByRole('dialog', { name: 'Mallow packed a little bag!' });
     const offer = within(dialog).getByTestId('trip-reminder-offer');
     expect(offer).toHaveTextContent('Want a hello from Mallow tomorrow morning?');
@@ -507,23 +515,23 @@ describe('cards', () => {
     expect(useSettings.getState().notifications.calendarNudgeDismissed).toBeUndefined(); // closing just skips
   });
 
-  it('no reminder offer once one was added, after the Today nudge was dismissed, or on later trips', () => {
+  it('no reminder offer once one was added, after the Today nudge was dismissed, or on later trips', async () => {
     useSettings.getState().setNotifications({ calendarNudgeDismissed: true });
     celebrations();
     const [a] = addHabits(2);
     step(a!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     expect(screen.queryByTestId('trip-reminder-offer')).toBeNull();
   });
 
-  it('at night the bag is back by morning; a tuck-in while it’s packed says its story comes in the morning', () => {
+  it('at night the bag is back by morning; a tuck-in while it’s packed says its story comes in the morning', async () => {
     clock = new Date(`${DAY}T21:00:00Z`);
     vi.setSystemTime(clock);
     useExpeditions.getState().apply((d) => ({ ...d, tripsTaken: 3 }));
     celebrations();
     const [a] = addHabits(2);
     step(a!.id);
-    act(() => vi.advanceTimersByTime(2400));
+    await advanceAndSettle(2400);
     expect(screen.getByRole('dialog', { name: 'Mallow packed a little bag!' })).toHaveTextContent('Back by morning with a story for you.');
     expect(screen.queryByTestId('trip-reminder-offer')).toBeNull(); // trip 4
   });

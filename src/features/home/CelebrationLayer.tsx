@@ -29,13 +29,19 @@ import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { localHour } from '@/utils/time';
 import { Button, DewdropIcon, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
 import { useCinematicFallback } from '@/app/worldStatus';
-import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt, preloadStickers } from '@/design-system/stickers/lazy';
+import { preloadStickers } from '@/design-system/stickers/lazy';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
-import { PackingCard, reactIfAwake, RideAlongCard, useReduceMotion } from './ExpeditionCard';
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+import { CalendarReminder } from '@/features/settings/CalendarReminder';
+import { LOOK_BG, lookStyle, placeOf, reactIfAwake, useReduceMotion } from './ExpeditionCard';
+import { EXPEDITION_COPY, normalizeWorld } from '@/game/rules/expeditionStories';
 import { TRIP_COPY as TRIP } from './lines/trips';
+
+/** The trip moment cards (TripCards.tsx), in their own small chunk: fetched once the app has settled or a card is due. */
+const tripCards = lazyModule(() => import('./TripCards'));
 
 /** Where focus was when an evolution began (#root goes inert under it): it goes back there afterwards. */
 let focusBeforeEvolution: HTMLElement | null = null;
@@ -291,6 +297,13 @@ type Arrival =
 /** Let the step's orbs land and the Sunbeam fill before a card comes up. */
 const ARRIVAL_DELAY_MS = 2400;
 
+/** A postcard's set badge ("Garden friends · 3/9"). */
+function setBadge(card: Postcard, collected: readonly { id: string }[]) {
+  const set = postcardSet(card.set);
+  const progress = setProgress(collected.map((p) => p.id)).find((p) => p.id === card.set);
+  return set && progress ? { label: set.label, stamp: set.stamp, owned: progress.owned, total: progress.total } : null;
+}
+
 function PostcardModal() {
   const [queue, setQueue] = useState<Arrival[]>([]);
   const arrival = queue[0] ?? null;
@@ -314,8 +327,32 @@ function PostcardModal() {
   useEffect(() => {
     if (stale) setQueue((q) => q.slice(1));
   }, [stale]);
+  // The cards' chunk: fetched once the first screen has settled, or as soon as a card is due. If it can't load, the
+  // moments pass quietly (the bag is packed and the postcard is in the album either way).
+  const [cards, setCards] = useState(tripCards.get);
+  const [cardsFailed, setCardsFailed] = useState(false);
+  const due = queue.length > 0;
+  useEffect(() => {
+    if (cards) return;
+    let live = true;
+    const fetchCards = () =>
+      void tripCards.load().then((m) => {
+        if (!live) return;
+        if (m) setCards(m);
+        else setCardsFailed(true);
+      });
+    if (due) fetchCards();
+    const t = window.setTimeout(fetchCards, 5000);
+    return () => {
+      live = false;
+      window.clearTimeout(t);
+    };
+  }, [cards, due]);
+  useEffect(() => {
+    if (cardsFailed && due) setQueue([]);
+  }, [cardsFailed, due]);
   const placeOk = !childMode && !onMood && (!arrival?.forHome || atHome);
-  const eligible = !!arrival && !stale && !cinematic && placeOk;
+  const eligible = !!arrival && !stale && !cinematic && placeOk && !!cards;
   // One card at a time: an eligible arrival waits for any open dialog (the week card, a story, welcome back…).
   const [turn, setTurn] = useState(false);
   useEffect(() => {
@@ -358,9 +395,6 @@ function PostcardModal() {
     return n;
   });
   const collected = useProgress((s) => s.postcards);
-  const card = shown?.mode === 'postcard' ? shown.card : null;
-  const set = card ? postcardSet(card.set) : undefined;
-  const progress = card ? setProgress(collected.map((p) => p.id)).find((p) => p.id === card.set) : undefined;
   useEffect(() => {
     const later = (fn: () => void) =>
       window.setTimeout(() => {
@@ -411,6 +445,7 @@ function PostcardModal() {
   // When the bag is back, in words: from when it set off (or now, if it's still packed).
   const back = trip ? TRIP.packReturn(returnBand(localHour(new Date(trip.departedAt ?? Date.now()), timeZone))) : '';
   const world = trip?.world ?? usePet.getState().environment;
+  const kit = { StoryArt, copy: EXPEDITION_COPY, place: { ...placeOf(world), lookClass: LOOK_BG, look: lookStyle(normalizeWorld(world)) } };
   // Portaled: while it's open the app behind it is inert (layers.ts), so the card itself must live outside #root.
   return createPortal(
     <AnimatePresence>
@@ -427,24 +462,24 @@ function PostcardModal() {
         >
           <div className="relative grid min-h-full place-items-center p-6">
             <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
-            {shown.mode === 'packing' ? (
-              <PackingCard
+            {cards && shown.mode === 'packing' ? (
+              <cards.PackingCard
+                kit={kit}
                 name={rawName || 'Mallow'}
-                world={world}
                 dew={SUNBEAM_DEW}
                 reduce={reduce}
                 postcard={rides}
                 back={back}
-                offer={trip?.tripNumber === 1 && (offerFor === shown.tripId || offerLive)}
+                calendar={trip?.tripNumber === 1 && (offerFor === shown.tripId || offerLive) ? <CalendarReminder /> : null}
                 onClose={() => {
                   close();
                   reactIfAwake('wave');
                 }}
               />
-            ) : shown.mode === 'ride' ? (
-              <RideAlongCard
+            ) : cards && shown.mode === 'ride' ? (
+              <cards.RideAlongCard
+                kit={kit}
                 name={rawName || 'Mallow'}
-                world={world}
                 dew={SUNBEAM_DEW}
                 reduce={reduce}
                 back={back}
@@ -454,60 +489,17 @@ function PostcardModal() {
                 }}
               />
             ) : (
-              card && (
-            <motion.div
-              initial={reduce ? { opacity: 0 } : { opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
-              animate={reduce ? { opacity: 1 } : { opacity: 1, rotate: -2, y: 0, scale: 1 }}
-              exit={reduce ? { opacity: 0 } : { opacity: 0, rotate: 6, y: 40 }}
-              transition={reduce ? { duration: 0.18 } : { type: 'spring', stiffness: 200, damping: 20 }}
-              className="relative w-full max-w-sm rounded-[1.4rem] p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)]"
-              style={{ background: '#fffaf0' }}
-            >
-              <PostcardFront
-                set={card.set}
-                stamp={card.stamp}
-                tint={card.tint}
-                stampSize={96}
-                className="h-48 rounded-[1rem] [@media(max-height:700px)]:h-36"
-                stampClassName="[@media(max-height:700px)]:scale-75"
-              >
-                <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#b8860b] uppercase">
-                  Sunbeam post
-                </span>
-                {set && progress && (
-                  <span className="absolute bottom-3 left-3 flex items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.75rem] font-extrabold text-[#5d5040] shadow-[0_2px_8px_-3px_rgba(60,40,10,0.35)]">
-                    <StampArt stamp={set.stamp} size={20} className="-my-1 shrink-0" />
-                    <span aria-hidden>
-                      {set.label} · {progress.owned}/{progress.total}
-                    </span>
-                    <span className="sr-only">
-                      {set.label}: {progress.owned} of {progress.total} found
-                    </span>
-                  </span>
-                )}
-              </PostcardFront>
-              <div className="px-2 pt-3 pb-1 text-[#3b3226]">
-                <p className="text-xs font-extrabold tracking-widest text-[#b0946a] uppercase">Today’s Sunbeam is full!</p>
-                <h2 id="pc-title" className="mt-1 font-display text-2xl font-semibold">
-                  {card.title}
-                </h2>
-                <p id="pc-text" className="mt-1 font-semibold text-[#5d5040]">
-                  {card.text}
-                </p>
-                <p id="pc-note" className="mt-2 text-[0.92rem] font-bold text-[#5f7035]">
-                  <span className="font-extrabold">P.S.</span> {postcardNote(steps, card.set)}
-                </p>
-                <p className="mt-1.5 text-right font-display text-[#8a7a60]">— {petName}</p>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <span className="flex items-center gap-1 font-display font-semibold">
-                    +{SUNBEAM_DEW} <DewdropIcon size={18} />
-                  </span>
-                  <Button size="md" onClick={close} sfx="ui_tap_confirm" autoFocus>
-                    Keep it
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
+              cards &&
+              shown.mode === 'postcard' && (
+                <cards.PostcardCard
+                  card={shown.card}
+                  set={setBadge(shown.card, collected)}
+                  note={postcardNote(steps, shown.card.set)}
+                  petName={petName}
+                  dew={SUNBEAM_DEW}
+                  reduce={reduce}
+                  onClose={close}
+                />
               )
             )}
           </div>
