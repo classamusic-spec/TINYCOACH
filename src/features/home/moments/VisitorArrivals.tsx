@@ -60,9 +60,19 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
     useVisitors.getState().markGreeted(id);
     gameEvents.emit('moment:shown', { kind: 'first-time' });
   }
-  // A short phone has room under the HUD for the toast or the speech chip, not both: the line follows the toast.
+  // A short phone has room under the HUD for the toast or the speech chip, not both: the line follows the toast. If
+  // another moment's line is showing by then (a season arriving, say), it waits for that line to end instead of
+  // cutting it off.
   const short = window.innerHeight < 500 || (window.innerWidth < 640 && window.innerHeight < 720);
-  window.setTimeout(() => h.usePetLineStore.getState().say(copy.line), short ? TOAST_MS + 200 : 0);
+  const sayWhenFree = (tries = 0) => {
+    const line = h.usePetLineStore.getState();
+    if (line.text && !line.ambient && tries < 60) {
+      window.setTimeout(() => sayWhenFree(tries + 1), 250);
+      return;
+    }
+    line.say(copy.line);
+  };
+  window.setTimeout(sayWhenFree, short ? TOAST_MS + 200 : 0);
   if (awake()) h.useStage.getState().trigger('curious');
   sound.play('ambient_soft_chime');
   h.toast({
