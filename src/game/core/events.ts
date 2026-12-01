@@ -35,7 +35,8 @@ export interface GameEventMap {
   'evolution:ready': { from: number; to: number };
   'evolution:complete': { stage: number };
   'hatch:complete': Record<string, never>;
-  'sunbeam:progress': { count: number; goal: number };
+  /** A Sunbeam step was added or undone (D-048's "showed up" signal); `dateKey` is the step's day. */
+  'sunbeam:progress': { count: number; goal: number; dateKey: string };
   'sunbeam:full': { dateKey: string; postcardId: string };
   'care:done': { action: CareAction; rewarded: boolean };
   'pet:react': { action: PetAction };

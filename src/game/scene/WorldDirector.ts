@@ -15,7 +15,9 @@ import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildBench, buildCottage, buildFence, buildLantern, buildMailbox, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
+import { buildBench, buildCottage, buildFence, buildLantern, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
+// trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
+import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
@@ -79,6 +81,8 @@ export interface DirectorInput {
   wander?: 'on' | 'off' | null;
   /** Another form is being previewed (Garden): the companion stays home. */
   preview?: boolean;
+  /** Trips: a story waits in the mailbox, so the island mailbox's flag stands up (world/mailboxFlag.ts). */
+  mailboxFlag?: boolean;
 }
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
@@ -180,6 +184,8 @@ export class WorldDirector {
   readonly pet: PetRig;
   readonly vfx = new VfxSystem();
   readonly hitTarget: THREE.Mesh;
+  /** Trips: the island mailbox (its flag, a wiggle, and a tap target the canvas registers). */
+  readonly mailbox: MailboxFlag = buildMailboxFlag3D(MAILBOX.x, MAILBOX.z);
   onEvent: ((e: DirectorEvent) => void) | null = null;
 
   private palette: Palette = createPalette();
@@ -340,7 +346,8 @@ export class WorldDirector {
     this.cottage = cottage.group;
     cottage.group.userData.dynamic = true; // batched separately so places can swap it
     this.root.add(cottage.group);
-    this.root.add(buildMailbox(MAILBOX.x, MAILBOX.z), buildBench(BENCH.x, BENCH.z, BENCH.rot));
+    // (the mailbox is its own small group, outside the batches, so its flag can move: trips)
+    this.root.add(this.mailbox.group, buildBench(BENCH.x, BENCH.z, BENCH.rot));
     // One lantern on the right of the path (the owner asked for the left one by the pond to go).
     const lantern = buildLantern(LANTERN.x, LANTERN.z);
     lantern.group.rotation.y = Math.PI;
@@ -697,6 +704,8 @@ export class WorldDirector {
       this.vfx.burst('petal', pos.clone().add(new THREE.Vector3(0, 0.15, 0)), { count: 3, color: ['#ffb3c7', '#fff4e0'], speed: 0.8, size: 0.07, life: 1.2 });
     }
     this.flowers.update(dt);
+    // trips: the mailbox flag stands up while a story waits
+    this.mailbox.update(dt, !!input.mailboxFlag, input.reduced);
     // "Week in bloom": a day's flower grows in when the director first sees it (instant on first sight and
     // with reduced motion); a new week quietly returns every spot to soil.
     const sprouted = this.bed.set(input.week ?? NO_WEEK, !this.bedSeen || input.reduced);

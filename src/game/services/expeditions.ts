@@ -3,22 +3,32 @@
  *
  * State machine (one expedition at a time; nothing ever expires or is taken away):
  *
- *   (free) ──'sunbeam:full'──▶ PACKED ──app hidden / page hidden / Home left──▶ AWAY
+ *   (free) ──the day's first step──▶ PACKED ──app hidden / page hidden / Home left──▶ AWAY
+ *   PACKED ──the day's only step undone──▶ (free)   (quietly un-packed; once it has set off nothing is taken back)
  *   (free) ──tuck-in at night──────────────────────────────────────────────────▶ AWAY (a dream sets off at once)
- *   AWAY ──next open: 4+ hours later or a new day (a dream also waits for morning)──▶ HOME (story waiting)
+ *   AWAY ──next open: 4+ hours later or a new day (a dream also waits for morning)──▶ HOME (waiting in the mailbox)
+ *   HOME ──"Read later"──▶ HOME (still waiting; it stops opening by itself)
  *   HOME ──story told (finished or closed)──▶ TOLD (kept in history)
  *
- * - While a trip or dream is PACKED or AWAY, nothing new starts. The Sunbeam postcard is never held back:
- *   when no trip could pack, the classic postcard card shows it right away (see CelebrationLayer).
+ * - A step is D-048's "showed up" signal: any Sunbeam step (habits, tiny versions, check-ins, a focus ray), never the
+ *   hatch's own ray — on the hatch day the first step after the hatch packs the bag.
+ * - A full Sunbeam no longer packs anything: its postcard rides along in today's packed or away bag (revealed when
+ *   the story is told). When today's bag is already home or none could pack, the classic postcard card shows it
+ *   right away (CelebrationLayer), so a card is never held back.
+ * - While a trip or dream is PACKED or AWAY, nothing new starts. Waiting stories live in the mailbox (`stories`),
+ *   never in the `current` slot, so they never stop tomorrow's bag from packing.
+ * - The first AUTO_OPEN_STORIES told stories open by themselves; after that a story waits in the mailbox (a Today
+ *   notice, the island mailbox's raised flag) until it's read.
  * - The companion is always home when the app opens: AWAY has no visible state, penalty or countdown.
  * - A trip packed in an earlier page session (the app closed without a hidden event) counts as having set off
- *   when it was packed. A packed trip follows the companion to a new world (an evolution's new home).
+ *   when it was packed; so does a bag still packed from an earlier day (the app stayed open across midnight). A
+ *   packed trip follows the companion to a new world (an evolution's new home).
  * - Keepsakes ride home with every KEEPSAKE_EVERY-th trip and land on the shelf the moment the trip is home.
  * - Little Sprouts: nothing is read from or written to this store while a child session is active or on
  *   /little-sprouts.
  *
- * Top: pure transitions (tests/unit/expeditions.test.ts). Bottom: `installExpeditions()`, called once from
- * main.tsx. Listeners only move the state machine; the cards in features/home present it.
+ * Top: pure transitions (tests/unit/expeditions.test.ts, tests/unit/trips.test.ts). Bottom: `installExpeditions()`,
+ * called once from main.tsx. Listeners only move the state machine; the cards in features/home present it.
  */
 import { gameEvents } from '@/game/core/events';
 import { isBedtime } from '@/game/rules/care';
@@ -31,8 +41,10 @@ import {
   tripStoryFor,
   type ExpeditionStory,
 } from '@/game/rules/expeditionStories';
+import { create } from 'zustand';
 import { useStage } from '@/game/scene/stageStore';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
+import { usePresence } from '@/game/services/presence';
 import { todayKey } from '@/game/services/progression';
 import {
   HISTORY_LIMIT,
@@ -41,6 +53,7 @@ import {
   type ExpeditionData,
 } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
+import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { addDays, localHour, type DateKey } from '@/utils/time';
 
@@ -54,6 +67,10 @@ export const NIGHT_FROM_HOUR = 18;
 export const MORNING_FROM_HOUR = 5;
 /** Leaving Home counts once the app has been off Home this long (route changes pass through 'hidden'). */
 export const LEAVE_HOME_SETTLE_MS = 400;
+/** The hatch's own Sunbeam ray (OnboardingFlow): a head start that never packs a bag by itself. */
+export const HATCH_STEP_KEY = 'hatch:first-step';
+/** The first this many told stories open by themselves; after that a story waits in the mailbox. */
+export const AUTO_OPEN_STORIES = 7;
 
 /* ------------------------------------------------------------------ pure core */
 
@@ -95,17 +112,28 @@ export const canStart = (d: ExpeditionData): boolean => d.current === null;
 const everyExpedition = (d: ExpeditionData): Expedition[] => [...(d.current ? [d.current] : []), ...d.stories, ...d.history];
 
 export interface TripInput {
-  postcardId: string;
-  /** The Sunbeam day. */
+  /** The postcard riding along: null until the day's Sunbeam fills (`attachPostcard`). */
+  postcardId?: string | null;
+  /** The step's day. */
   dateKey: DateKey;
   /** The companion's world (environment id) right now. */
   world: string;
 }
 
-/** A full Sunbeam packs a little bag — unless a trip or dream is already packed or away (one at a time). */
+/** Steps that pack a day's bag: every Sunbeam step of the day except the hatch's head start. */
+export function tripSteps(keys: readonly string[]): number {
+  let n = 0;
+  for (const k of keys) if (k !== HATCH_STEP_KEY) n += 1;
+  return n;
+}
+
+/**
+ * The day's first step packs a little bag — unless a trip or dream is already packed or away (one at a time). A
+ * story waiting in the mailbox never blocks it.
+ */
 export function packTrip(d: ExpeditionData, input: TripInput, now: number): ExpeditionData {
   if (!canStart(d)) return d;
-  // One trip per Sunbeam day, however often the event is heard.
+  // One trip per day, however often a step is heard.
   if (everyExpedition(d).some((e) => e.kind === 'trip' && e.dateKey === input.dateKey)) return d;
   const world = normalizeWorld(input.world);
   const tripNumber = d.tripsTaken + 1;
@@ -117,7 +145,7 @@ export function packTrip(d: ExpeditionData, input: TripInput, now: number): Expe
     kind: 'trip',
     world,
     storyId: story.id,
-    postcardId: input.postcardId,
+    postcardId: input.postcardId ?? null,
     keepsakeId,
     tripNumber,
     dateKey: input.dateKey,
@@ -128,6 +156,38 @@ export function packTrip(d: ExpeditionData, input: TripInput, now: number): Expe
     toldAt: null,
   };
   return { ...d, current, tripsTaken: tripNumber, tripsByWorld: { ...d.tripsByWorld, [world]: earlierThere + 1 } };
+}
+
+/**
+ * The day's only step was undone before its bag set off: the bag quietly un-packs (its trip number and story go
+ * back, so the next step packs the very same bag). Once it has set off, nothing is taken back.
+ */
+export function unpackTrip(d: ExpeditionData, dateKey: DateKey): ExpeditionData {
+  const c = d.current;
+  if (!c || c.kind !== 'trip' || c.dateKey !== dateKey || c.departedAt !== null) return d;
+  const tripsByWorld = { ...d.tripsByWorld };
+  const left = (tripsByWorld[c.world] ?? 1) - 1;
+  if (left > 0) tripsByWorld[c.world] = left;
+  else delete tripsByWorld[c.world];
+  const tripsTaken = c.tripNumber !== null && c.tripNumber === d.tripsTaken ? d.tripsTaken - 1 : d.tripsTaken;
+  return { ...d, current: null, tripsTaken, tripsByWorld };
+}
+
+/**
+ * A full Sunbeam: its postcard rides along in that day's packed or away bag (to be revealed with the story). No bag
+ * for the day, or one that already carries a postcard (saves made before v2): nothing changes, and the classic
+ * postcard card shows it instead.
+ */
+export function attachPostcard(d: ExpeditionData, dateKey: DateKey, postcardId: string): ExpeditionData {
+  const c = d.current;
+  if (!c || c.kind !== 'trip' || c.dateKey !== dateKey || c.postcardId !== null) return d;
+  return { ...d, current: { ...c, postcardId } };
+}
+
+/** Is this postcard riding in that day's packed or away bag? (Then the bag reveals it, not the classic card.) */
+export function postcardRides(d: Pick<ExpeditionData, 'current'>, dateKey: DateKey, postcardId: string): boolean {
+  const c = d.current;
+  return !!c && c.kind === 'trip' && c.dateKey === dateKey && c.postcardId === postcardId;
 }
 
 /**
@@ -189,6 +249,16 @@ export function departLeftover(d: ExpeditionData): ExpeditionData {
 }
 
 /**
+ * A bag still packed from an earlier day (the app stayed open on Home across midnight, so it never saw a hidden
+ * event): it set off when it packed, so a new day brings it home and today's bag can pack.
+ */
+export function settleStaleTrip(d: ExpeditionData, clock: Pick<Clock, 'today'>): ExpeditionData {
+  const c = d.current;
+  if (!c || c.departedAt !== null || c.dateKey === clock.today) return d;
+  return departLeftover(d);
+}
+
+/**
  * Is it home on an open at `clock`? 4+ hours after it set off, or any other day (a clock that jumped far
  * backwards counts too, so nothing can get stuck). A dream also waits for the morning.
  */
@@ -214,6 +284,28 @@ export function comeHome(d: ExpeditionData, clock: Clock): ExpeditionData {
   return { ...d, current: null, stories: [...d.stories, home], keepsakes };
 }
 
+/** "Read later": the story stays in the mailbox, not told, and stops opening by itself. Nothing else changes. */
+export function readLater(d: ExpeditionData, id: string, now: number): ExpeditionData {
+  const i = d.stories.findIndex((s) => s.id === id);
+  if (i < 0 || d.stories[i]!.readLaterAt) return d;
+  const stories = d.stories.slice();
+  stories[i] = { ...stories[i]!, readLaterAt: now };
+  return { ...d, stories };
+}
+
+/**
+ * A story opens by itself (a calm moment on Home) only among the first AUTO_OPEN_STORIES told, and never after
+ * "Read later"; every other story waits in the mailbox until it's asked for.
+ */
+export function opensByItself(d: Pick<ExpeditionData, 'history'>, e: Pick<Expedition, 'readLaterAt'>): boolean {
+  return !e.readLaterAt && d.history.length < AUTO_OPEN_STORIES;
+}
+
+/** A story told before (every story of its world has been told once): its card shrinks to one short page. */
+export function isRepeat(d: Pick<ExpeditionData, 'storiesSeen'>, e: Pick<Expedition, 'storyId'>): boolean {
+  return d.storiesSeen.includes(e.storyId);
+}
+
 /** The story was told (finished or closed): it moves to history and its story id is remembered. */
 export function tellStory(d: ExpeditionData, id: string, now: number): ExpeditionData {
   const e = d.stories.find((s) => s.id === id);
@@ -232,7 +324,22 @@ export function storyFor(e: Pick<Expedition, 'kind' | 'world' | 'storyId'>): Exp
   return storyById(e.storyId) ?? (e.kind === 'dream' ? dreamStoryFor(0) : tripStoryFor(normalizeWorld(e.world), 0));
 }
 
-/** Where the trip for a Sunbeam day is: 'packed' (packed or away), 'home' (back, told or not), or null (none). */
+/**
+ * When a bag that sets off at local hour `hour` is home on a later visit: RETURN_AFTER_MS later, or on the next
+ * day (so a bag packed in the evening or the small hours is home by morning). The packing card says it in words.
+ */
+export type ReturnBand = 'lunch' | 'afternoon' | 'evening' | 'morning';
+
+export function returnBand(hour: number): ReturnBand {
+  if (hour < MORNING_FROM_HOUR) return 'morning';
+  const back = hour + RETURN_AFTER_MS / 3_600_000;
+  if (back <= 12) return 'lunch';
+  if (back <= 17) return 'afternoon';
+  if (back <= 21) return 'evening';
+  return 'morning';
+}
+
+/** Where the trip for a day is: 'packed' (packed or away), 'home' (back, told or not), or null (none). */
 export function sunbeamTripStatus(d: ExpeditionData, dateKey: DateKey): 'packed' | 'home' | null {
   if (d.current?.kind === 'trip' && d.current.dateKey === dateKey) return 'packed';
   if ([...d.stories, ...d.history].some((e) => e.kind === 'trip' && e.dateKey === dateKey)) return 'home';
@@ -253,6 +360,26 @@ export function finishStory(id: string, now: number = Date.now()): void {
   } catch (err) {
     if (import.meta.env.DEV) console.warn('[expeditions] could not save the told story', err);
   }
+}
+
+/** "Read later" on a story card: it stays in the mailbox. */
+export function readStoryLater(id: string, now: number = Date.now()): void {
+  try {
+    useExpeditions.getState().apply((d) => readLater(d, id, now));
+  } catch (err) {
+    if (import.meta.env.DEV) console.warn('[expeditions] could not save "read later"', err);
+  }
+}
+
+/** A request for the waiting story (session only): the Today notice's "Read it" or a tap on the island's mailbox. */
+export const useStoryRequest = create<{ id: string | null; n: number }>(() => ({ id: null, n: 0 }));
+
+/** Open the oldest story in the mailbox. False when nothing is waiting (the 3D mailbox just wiggles). */
+export function openMailbox(): boolean {
+  const waiting = useExpeditions.getState().stories[0];
+  if (!waiting || littleSproutsActive(window.location.pathname)) return false;
+  useStoryRequest.setState((s) => ({ id: waiting.id, n: s.n + 1 }));
+  return true;
 }
 
 /* ------------------------------------------------------- listeners (runtime) */
@@ -312,19 +439,43 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
       if (import.meta.env.DEV) console.warn('[expeditions] update skipped', err);
     }
   };
-  const open = () => write(comeHome);
+  const open = () => write((d, c) => comeHome(settleStaleTrip(d, c), c));
   const leave = () => write(depart);
+  // A bag un-packed by an undo remembers the postcard it carried, so the same day's next step packs it again with
+  // the postcard still riding along (this session only; otherwise the postcard simply waits in the album).
+  let unpacked: { dateKey: DateKey; postcardId: string } | null = null;
 
   offs.push(
-    gameEvents.on('sunbeam:full', ({ dateKey, postcardId }) =>
-      write((d, c) => packTrip(d, { postcardId, dateKey, world: usePet.getState().environment }, c.now)),
+    // A step was added or undone (D-048's signal, read from the day's Sunbeam ledger): the day's first step packs
+    // its bag (anything due comes home first); undoing the day's only step before it sets off un-packs it.
+    gameEvents.on('sunbeam:progress', ({ dateKey }) =>
+      write((d, c) => {
+        if (dateKey !== c.today) return d;
+        const steps = tripSteps(useProgress.getState().sunbeam[dateKey]?.keys ?? []);
+        if (steps === 0) {
+          const riding = d.current?.kind === 'trip' && d.current.dateKey === dateKey ? d.current.postcardId : null;
+          const next = unpackTrip(d, dateKey);
+          if (next !== d && riding) unpacked = { dateKey, postcardId: riding };
+          return next;
+        }
+        const postcardId = unpacked?.dateKey === dateKey ? unpacked.postcardId : null;
+        const next = packTrip(comeHome(settleStaleTrip(d, c), c), { dateKey, world: usePet.getState().environment, postcardId }, c.now);
+        if (next.current?.dateKey === dateKey && next.current !== d.current) unpacked = null;
+        return next;
+      }),
     ),
+    // A full Sunbeam: its postcard rides along in today's bag when there is one (else the classic card shows it).
+    gameEvents.on('sunbeam:full', ({ dateKey, postcardId }) => write((d) => attachPostcard(d, dateKey, postcardId))),
     gameEvents.on('care:done', ({ action }) => {
       if (action === 'tuck') write((d, c) => startDream(d, usePet.getState().environment, c));
     }),
     // A new world before the bag sets off (an evolution's new home): the trip goes there.
     usePet.subscribe((s, prev) => {
       if (s.environment !== prev.environment) write((d) => retargetTrip(d, s.environment));
+    }),
+    // A new day while the app is open (lifecycle.ts): a bag left packed across midnight comes home.
+    usePresence.subscribe((s, prev) => {
+      if (s.wake !== prev.wake && opts.visible()) open();
     }),
   );
 

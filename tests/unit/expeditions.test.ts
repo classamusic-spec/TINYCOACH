@@ -2,6 +2,8 @@
  * Little Expeditions — time away brings a gift, never a loss.
  * State machine (pack → away → home → told), return thresholds (4h / new day), dreams vs trips, one at a time,
  * nothing expires, a keepsake every third trip, persistence, Little Sprouts, copy, and the three UI pieces.
+ * (The trips batch — a bag on any step day, the postcard riding along, the mailbox, Read later, repeats, the night
+ * start — is covered in tests/unit/trips.test.ts.)
  */
 import { createElement, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -167,7 +169,8 @@ describe('expedition stories — content', () => {
 /* ------------------------------------------------------------------- copy */
 
 describe('copy check', () => {
-  // No guilt, no loss, no streaks, no urgency — ever. ("Come back later" is the gentle packing line.)
+  // No guilt, no loss, no streaks, no urgency — ever. (The packing card says when the companion is back instead of
+  // "Come back later": tests/unit/trips.test.ts checks those lines.)
   const BANNED = [
     'miss',
     'fail',
@@ -211,10 +214,10 @@ describe('copy check', () => {
     expect(everything.filter((l) => LOSS.test(l))).toEqual([]);
   });
 
-  it('uses the exact packing card lines', () => {
+  it('uses the exact packing card lines, and never a vague "come back later"', () => {
     expect(EXPEDITION_COPY.packTitle('Mallow')).toBe('Mallow packed a little bag!');
-    expect(EXPEDITION_COPY.packBody).toBe('Come back later to hear about the trip.');
     expect(EXPEDITION_COPY.packButton).toBe('Have a lovely trip');
+    expect(everything.filter((l) => /come back later/i.test(l))).toEqual([]);
   });
 });
 
@@ -459,7 +462,7 @@ describe('listeners (installExpeditions)', () => {
     vi.useRealTimers();
   });
 
-  it('a real full Sunbeam packs a trip for the current world with that day’s postcard', () => {
+  it('a real day: the first step packs a trip for the current world, and the full Sunbeam’s postcard rides along', () => {
     install();
     usePet.getState().setEnvironment('env-moonlight');
     fillSunbeam();
@@ -549,9 +552,16 @@ describe('listeners (installExpeditions)', () => {
     expect(x().stories[0]).toMatchObject({ postcardId: 'pc-acorn' });
   });
 
+  /** A step heard for today (the listener reads the day's Sunbeam ledger). */
+  const step = (key = 'habit:x:2026-03-10') => {
+    useProgress.getState().addSunbeamStep('2026-03-10', key, 3);
+    gameEvents.emit('sunbeam:progress', { count: 1, goal: 3, dateKey: '2026-03-10' });
+  };
+
   it('records nothing in Little Sprouts (session flag or route)', () => {
     install();
     useLittleSprouts.getState().startSession();
+    step();
     gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' });
     clock = new Date('2026-03-10T22:30:00Z');
     gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
@@ -562,14 +572,16 @@ describe('listeners (installExpeditions)', () => {
     useLittleSprouts.getState().endSession();
 
     path = '/little-sprouts/garden';
-    gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' });
+    step('habit:y:2026-03-10');
     gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
     expect(x().current).toBeNull();
     expect(stored()).toBeNull();
 
     // A trip that is away stays away while a child plays (no departures, no returns recorded).
     path = '/';
-    gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' });
+    clock = new Date('2026-03-10T09:00:00Z');
+    step('habit:z:2026-03-10');
+    expect(x().current?.kind).toBe('trip');
     setVisible(false);
     const away = stored();
     path = '/little-sprouts';
@@ -584,7 +596,7 @@ describe('listeners (installExpeditions)', () => {
     expect(installExpeditions()).toBe(uninstall);
     uninstall!();
     uninstall = null;
-    gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' });
+    step();
     expect(x().current).toBeNull();
   });
 });
@@ -613,16 +625,27 @@ describe('cards', () => {
   const BANNED_VISIBLE = /\b(miss|missed|fail|failed|streak|lost|sad|lonely|alone|hurry|sorry)\b/i;
   const visibleText = () => document.body.textContent ?? '';
 
-  it('the full Sunbeam shows the packing card (not the postcard), and Escape closes it', () => {
+  /** Today's first (and only planned) step: it packs the bag and fills the Sunbeam at once. */
+  const firstStep = () => {
+    useProgress.getState().hatch();
+    const [h] = addHabits(1);
+    act(() => {
+      completeHabit(h!.id, { now: clock });
+    });
+    return useProgress.getState().postcards.at(-1)!;
+  };
+
+  it('the day’s first step packs the bag: the packing card (its postcard rides along), and Escape closes it', () => {
     render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
-    act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
-    expect(useExpeditions.getState().current?.postcardId).toBe('pc-acorn');
+    const postcard = firstStep();
+    expect(useExpeditions.getState().current?.postcardId).toBe(postcard.id);
     act(() => vi.advanceTimersByTime(2400));
     const dialog = screen.getByRole('dialog', { name: 'Mallow packed a little bag!' });
-    expect(dialog).toHaveTextContent('Come back later to hear about the trip.');
+    expect(dialog).toHaveTextContent('Back this afternoon with a story for you.'); // 09:00 + 4 h
+    expect(dialog).toHaveTextContent('There’s a postcard in the bag, just for you.');
     expect(within(dialog).getByRole('button', { name: 'Have a lovely trip' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Keep it' })).toBeNull();
-    expect(dialog).not.toHaveTextContent('Acorn hat'); // the postcard stays in the bag until the trip is home
+    expect(dialog).not.toHaveTextContent(POSTCARDS.find((p) => p.id === postcard.id)!.title); // still in the bag
     expect(dialog.className).toContain('z-[85]'); // above the step's toasts
     expect(BANNED_VISIBLE.test(visibleText())).toBe(false);
     act(() => {
@@ -635,7 +658,7 @@ describe('cards', () => {
   it('the packing card waits for an evolution cinematic to finish', () => {
     render(createElement(MemoryRouter, null, createElement(CelebrationLayer)));
     act(() => useStage.setState({ cinematic: { kind: 'evolve', from: 1, to: 2, startedAt: 0, phase: 'charging' } }));
-    act(() => gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' }));
+    firstStep();
     act(() => vi.advanceTimersByTime(3000));
     expect(screen.queryByRole('dialog', { name: 'Mallow packed a little bag!' })).toBeNull();
     act(() => useStage.setState({ cinematic: null }));

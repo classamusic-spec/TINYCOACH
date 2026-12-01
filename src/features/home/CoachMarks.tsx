@@ -6,6 +6,11 @@
  *   phones the target first scrolls to the top of the Today sheet to make room.
  * Skippable at any point, shown once (profile.tutorialDone), paused during cinematics, instant under reduced
  * motion. Adult Home only — the Little Sprouts app never mounts it.
+ *
+ * Night start (trips batch): someone who finishes onboarding in the evening (from NIGHT_FROM_HOUR, or inside the
+ * bedtime window) gets one more tip at the end — tuck the companion in for a dream to tell in the morning — with
+ * a button that does the tuck-in (a dream starts: one at a time, so only while nothing is packed or away). A
+ * skipped tour gets the same hint as the companion's own line.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,14 +19,39 @@ import clsx from 'clsx';
 import { Button, focusQuietly, modalLayerOpen, useLayer } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
+import { usePet } from '@/stores/petStore';
+import { useExpeditions } from '@/stores/expeditionStore';
 import { useStage } from '@/game/scene/stageStore';
+import { gameEvents } from '@/game/core/events';
+import { canStart, isNight } from '@/game/services/expeditions';
 import { sound } from '@/sound/soundEngine';
+import { localHour } from '@/utils/time';
 import { usePetLineStore } from './ThoughtBubble';
+import { TRIP_COPY as TRIP } from './lines/trips';
 
 interface Mark {
   target: string;
   title: string;
   body: (pet: string) => string;
+  /** The night-start tip: its button tucks the companion in. */
+  night?: boolean;
+}
+
+/** The last tip for a night start: a tuck-in tonight brings a dream story in the morning. */
+const NIGHT_MARK: Mark = { target: 'tc-care-dock', title: TRIP.nightTitle, body: TRIP.nightBody, night: true };
+
+/** Evening or the bedtime window, and nothing packed or away (so a tuck-in really starts a dream). */
+function nightStart(): boolean {
+  const s = useSettings.getState();
+  return isNight(localHour(new Date(), s.timeZone), s) && canStart(useExpeditions.getState());
+}
+
+/** The care dock's tuck-in (CareDock `act('tuck')`), from the night tip's button: a dream sets off (expeditions.ts). */
+function tuckIn() {
+  const { rewarded } = usePet.getState().care('tuck');
+  useStage.getState().trigger('yawn');
+  sound.play('pet_sleep');
+  gameEvents.emit('care:done', { action: 'tuck', rewarded });
 }
 
 const MARKS: Mark[] = [
@@ -103,7 +133,7 @@ export function CoachMarks() {
       if (!found.length) return;
       // The tour takes over from here: let the hello bubble go so the scrim never cuts it in half.
       usePetLineStore.setState({ text: null });
-      setMarks(found);
+      setMarks(nightStart() && document.getElementById(NIGHT_MARK.target) ? [...found, NIGHT_MARK] : found);
     };
     const schedule = (delay: number) => {
       if (scheduled) return;
@@ -127,6 +157,12 @@ export function CoachMarks() {
   const close = () => {
     setProfile({ tutorialDone: true });
     document.getElementById('tc-today-scroll')?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    // Skipped before the night tip: the companion says it itself (its bubble shows when there's room and it's awake).
+    if (marks && marks[i]?.night !== true && marks.some((m) => m.night)) {
+      window.setTimeout(() => {
+        if (nightStart()) usePetLineStore.getState().say(TRIP.nightLine, 6000);
+      }, 900);
+    }
   };
   // Escape closes the tour, and the app behind it is inert while it's up (one layer at a time).
   useLayer(open, { onEscape: close });
@@ -232,6 +268,10 @@ export function CoachMarks() {
     if (!marks || i >= marks.length - 1) close();
     else setI(i + 1);
   };
+  const tuck = () => {
+    close();
+    if (nightStart()) tuckIn();
+  };
 
   if (!open || !mark || !marks) return null;
 
@@ -295,11 +335,17 @@ export function CoachMarks() {
         </p>
         <div className={clsx('flex items-center justify-between gap-2', compact ? 'mt-2' : 'mt-3')}>
           <button type="button" onClick={close} className="min-h-11 rounded-full px-3 text-sm font-bold text-ink-soft hover:bg-surface-2 hover:text-ink">
-            Skip tour
+            {mark.night ? TRIP.nightLater : 'Skip tour'}
           </button>
-          <Button ref={nextRef} size="md" onClick={advance}>
-            {last ? 'Got it' : 'Next'}
-          </Button>
+          {mark.night ? (
+            <Button ref={nextRef} size="md" onClick={tuck}>
+              {TRIP.nightTuck(petName)}
+            </Button>
+          ) : (
+            <Button ref={nextRef} size="md" onClick={advance}>
+              {last ? 'Got it' : 'Next'}
+            </Button>
+          )}
         </div>
       </motion.div>
     </div>,

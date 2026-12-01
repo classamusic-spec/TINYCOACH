@@ -24,6 +24,9 @@ import { pickVisitors, VISITOR_IDS, type VisitorId } from '@/game/rules/visitors
 import { weekBloom } from '@/game/world/weeklyBed';
 import { seasonFor, setSeasonOverride, useSeasonOverride, type Season } from '@/game/world/seasons';
 import { gameEvents, type PetAction } from '@/game/core/events';
+// trips: a story waiting in the mailbox raises the island mailbox's flag; a tap on it opens the story
+import { useExpeditions } from '@/stores/expeditionStore';
+import { openMailbox } from '@/game/services/expeditions';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
@@ -123,6 +126,8 @@ const testState: {
   week?: boolean[];
   visitors?: VisitorId[];
   wander?: 'on' | 'off';
+  /** Trips: the mailbox flag forced up or down. */
+  mailbox?: boolean;
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -227,6 +232,12 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** Where a visitor is right now (world x/z) — QA for the visitors' little outings. */
       visitorAt: (id: VisitorId) => director.visitors.where(id),
+      /** Trips: the mailbox flag (up while a story waits) and where the mailbox is on screen (0..1, y down). */
+      get mailbox() {
+        const m = director.mailbox;
+        const v = m.hit.getWorldPosition(new THREE.Vector3()).project(camera);
+        return { up: m.state.up, angle: Number(m.state.angle.toFixed(3)), screen: { x: (v.x + 1) / 2, y: (1 - v.y) / 2, z: v.z } };
+      },
       /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
       get world() {
         const i = lastInput.current;
@@ -255,6 +266,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         director.wander.seed(Number(n) || 1);
         return true;
       },
+      /** Trips: the same as a tap on the island mailbox (opens a waiting story, or wiggles). */
+      tapMailbox: () => tapMailbox(),
       /**
        * e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0"
        * World features: "season=winter|none|auto" (also drives the shop's winter shelf), "bed=1010100|3|auto",
@@ -262,6 +275,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
+       * Trips: "mailbox=up|down|auto" (the mailbox flag).
        */
       setState: (spec: string) => {
         for (const part of spec.split(/[;,]/)) {
@@ -280,6 +294,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
           if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
           if (k === 'walkTo' && v) director.wander.walkTo(v);
+          if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -356,6 +371,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       roam: useProfile.getState().tutorialDone,
       wander: testState.wander ?? null,
       preview: override.stage !== undefined,
+      // trips: a story waiting in the mailbox
+      mailboxFlag: testState.mailbox ?? useExpeditions.getState().stories.length > 0,
     };
     lastInput.current = input;
     // First visits for the Visitor book: once a visitor has actually been on the island (home / garden).
@@ -419,7 +436,26 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     haptic('light');
   };
 
-  return <primitive object={director.hitTarget} onPointerDown={onTap} />;
+  // trips: a tap on the island mailbox on Home opens a waiting story; with nothing waiting it just wiggles.
+  function tapMailbox(): boolean {
+    const st = useStage.getState();
+    if (st.view !== 'home' || st.cinematic) return false;
+    haptic('light');
+    if (openMailbox()) return true;
+    director.mailbox.wiggle(prefersReducedMotion(useSettings.getState().motion));
+    return false;
+  }
+  const onMailboxTap = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    tapMailbox();
+  };
+
+  return (
+    <>
+      <primitive object={director.hitTarget} onPointerDown={onTap} />
+      <primitive object={director.mailbox.hit} onPointerDown={onMailboxTap} />
+    </>
+  );
 }
 
 export default function WorldCanvas() {

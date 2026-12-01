@@ -1,8 +1,8 @@
 /**
  * Little Expeditions — the stories your companion brings home.
  *
- * - A full Sunbeam packs a little bag for a trip around the current world; the trip's story arrives on a
- *   later visit together with that day's postcard (and, every KEEPSAKE_EVERY-th trip, a keepsake).
+ * - The day's first tiny step packs a little bag for a trip around the current world; the trip's story arrives on a
+ *   later visit, with that day's postcard when its Sunbeam filled (and, every KEEPSAKE_EVERY-th trip, a keepsake).
  * - A tuck-in at night starts a dream; the next morning brings a dream story (no postcard).
  *
  * Fixed value only: no rarity, no odds, nothing random. Stories rotate in a fixed order per world, keepsakes
@@ -485,10 +485,9 @@ export function fillName(text: string, name: string): string {
  * name; `place` is a world's display name from the garden catalog (e.g. "Sunny meadow").
  */
 export const EXPEDITION_COPY = {
-  // The packing card (the moment the Sunbeam fills).
+  // The packing card (the day's first step; its return time and the other trip moments: features/home/lines/trips.ts).
   packKicker: 'Today’s Sunbeam is full!',
   packTitle: (name: string) => `${name} packed a little bag!`,
-  packBody: 'Come back later to hear about the trip.',
   packDestination: (place: string) => `Off to the ${place}`,
   packPostcardHint: 'There’s a postcard in the bag, just for you.',
   packButton: 'Have a lovely trip',
@@ -516,7 +515,7 @@ export const EXPEDITION_COPY = {
   shelfTitle: 'Keepsake shelf',
   shelfCount: (owned: number, total: number) => `${owned} of ${total}`,
   shelfIntro: (name: string) => `Every third trip, ${name} brings home a little keepsake.`,
-  shelfEmpty: (name: string) => `Fill a Sunbeam and ${name} packs a little bag for a trip.`,
+  shelfEmpty: (name: string) => `Take a tiny step and ${name} packs a little bag for a trip.`,
   shelfUnfound: 'Still out there',
   shelfUnfoundHint: 'On a future trip',
   shelfCopies: (n: number) => `×${n}`,
@@ -534,5 +533,5 @@ export const EXPEDITION_COPY = {
   showFewer: 'Show fewer',
   packedNote: (name: string, place: string) => `${name}’s bag is packed for the ${place}. It sets off when you step away.`,
   awayNote: (name: string) => `${name} has a story brewing. It’ll be ready on a later visit.`,
-  waitingNote: (name: string) => `${name} has a story to tell you on Home.`,
+  waitingNote: (name: string) => `${name} has a story for you in the mailbox on Home.`,
 } as const;
