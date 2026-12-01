@@ -24,7 +24,10 @@ import {
   type StripLevel,
 } from '@/game/services/loopMetrics';
 import { useMetrics, type FirstStepBucket, type MetricsLedger } from '@/stores/metricsStore';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { useProgress } from '@/stores/progressStore';
 import { diffDays } from '@/utils/time';
+import { tripDays } from './tripHealth';
 
 const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
 const dec = (v: number | null) => (v === null ? '—' : v.toFixed(1));
@@ -139,6 +142,15 @@ export function LoopHealthPanel() {
   const today = todayKey();
   const h = useMemo(() => computeLoopHealth(ledger, today), [ledger, today]);
   const strip = useMemo(() => activityStrip(ledger, today), [ledger, today]);
+  // Trips: every step day should pack a bag (one at a time: a dream or an earlier bag out is the only gap).
+  const showedUp = useProgress((s) => s.showedUpDays);
+  const current = useExpeditions((s) => s.current);
+  const waiting = useExpeditions((s) => s.stories);
+  const told = useExpeditions((s) => s.history);
+  const trips = useMemo(() => {
+    const days = [current, ...waiting, ...told].flatMap((e) => (e && e.kind === 'trip' ? [e.dateKey] : []));
+    return tripDays(showedUp, days, today, WINDOW_DAYS);
+  }, [showedUp, current, waiting, told, today]);
   const [status, setStatus] = useState<'idle' | 'copied' | 'copy-failed' | 'reset'>('idle');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -220,7 +232,18 @@ export function LoopHealthPanel() {
               </Badge>
             )
           }
-          hint={`of active days · target ${Math.round(low * 100)}–${Math.round(high * 100)}%`}
+          hint={`of active days · target ${Math.round(low * 100)}–${Math.round(high * 100)}% · its postcard rides along`}
+        />
+        <Stat
+          label="Trip days"
+          value={
+            <>
+              {trips.withBag}
+              <span className="text-base text-ink-soft">/{trips.stepDays}</span>
+            </>
+          }
+          badge={trips.share !== null && trips.share < 0.9 && <Badge tone="watch">look closer</Badge>}
+          hint={`step days that packed a bag · ${waiting.length} in the mailbox`}
         />
         <Stat
           label="Steps / active day"

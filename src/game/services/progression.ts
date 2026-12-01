@@ -71,7 +71,7 @@ export function grant(key: string, input: GrantInput): GrantResult {
       sunbeamCount = sb.count;
       sunbeamFull = sb.becameFull;
       postcardId = sb.postcardId;
-      gameEvents.emit('sunbeam:progress', { count: sb.count, goal: sb.goal });
+      gameEvents.emit('sunbeam:progress', { count: sb.count, goal: sb.goal, dateKey: input.dateKey });
       if (sb.becameFull && sb.postcardId) {
         gameEvents.emit('sunbeam:full', { dateKey: input.dateKey, postcardId: sb.postcardId });
       }
@@ -97,7 +97,7 @@ export function ungrant(key: string, day: DateKey): boolean {
     const sb = useProgress.getState().sunbeam[day];
     // Undoing the only step of a day means you didn't show up that day after all.
     if (!sb || sb.keys.length === 0) useProgress.getState().unmarkShowedUp(day);
-    gameEvents.emit('sunbeam:progress', { count: sb?.keys.length ?? 0, goal: sunbeamGoalToday(day) });
+    gameEvents.emit('sunbeam:progress', { count: sb?.keys.length ?? 0, goal: sunbeamGoalToday(day), dateKey: day });
     gameEvents.emit('xp:changed', {
       delta: -(award?.amount ?? 0),
       total: useProgress.getState().xpTotal,

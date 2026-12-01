@@ -378,7 +378,7 @@ describe('the evolution cinematic', () => {
 });
 
 describe('the mood screen is never covered', () => {
-  it('a postcard or level-up that arrives on /mood waits (the postcard until Home)', () => {
+  it('a postcard or level-up that arrives on /mood waits (the postcard until Home)', async () => {
     fakeClock();
     render(
       <MemoryRouter initialEntries={['/mood']}>
@@ -398,6 +398,10 @@ describe('the mood screen is never covered', () => {
     act(() => vi.advanceTimersByTime(1500));
     expect(screen.queryByRole('dialog')).toBeNull();
     act(() => go('/'));
+    // (the trip cards ride in their own small chunk: let it land)
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     act(() => vi.advanceTimersByTime(500));
     expect(screen.getByRole('dialog', { name: POSTCARDS[0]!.title })).toBeInTheDocument();
   });

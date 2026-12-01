@@ -606,13 +606,17 @@ function roundRect(w: number, h: number, r: number): THREE.Shape {
   return s;
 }
 
+/** The mailbox flag's pivot on the mailbox (local: +x is the door, +z the flag's side): `buildMailboxFlag` turns about it. */
+export const MAILBOX_FLAG_PIVOT = { x: -0.035, y: 0.53, z: 0.047 + 0.02 + 0.006 } as const;
+
 /**
  * A rural mailbox in the vinyl-toy kit: a chunky coral "loaf" (round top, rounded bottom corners, a soft bevel all
  * round) on a rounded post with a flared foot, a domed door with a gold knob on the front (+x, the walk map's door
  * side), and a raised flag with a rounded pennant. One kit draw. Footprint as before: within 0.17 of the post and
- * no taller than 0.64.
+ * no taller than 0.64. `flag: false` leaves the flag off (only its pivot button stays) for a moving one
+ * (`buildMailboxFlag`, world/mailboxFlag.ts).
  */
-export function buildMailbox(x: number, z: number) {
+export function buildMailbox(x: number, z: number, { flag = true }: { flag?: boolean } = {}) {
   const parts: THREE.BufferGeometry[] = [];
   const dark = '#76492b';
   parts.push(paint(lathe([[0, -0.02], [0.056, -0.02], [0.054, -0.002], [0.045, 0.014], [0.034, 0.028], [0.029, 0.04]], 10), dark));
@@ -631,11 +635,9 @@ export function buildMailbox(x: number, z: number) {
   parts.push(paint(new THREE.SphereGeometry(0.013, 10, 6).translate(0.148, 0.536, 0), KIT_GOLD));
   // the flag, raised: a pivot button, a rounded arm and a rounded pennant on the +z side
   const side = w + bevel;
-  parts.push(paint(new THREE.SphereGeometry(0.017, 10, 6).scale(1, 1, 0.55).translate(-0.035, 0.53, side + 0.006), '#c9a53a'));
-  parts.push(paint(rbox(0.017, 0.11, 0.011, 0.0055).translate(-0.035, 0.578, side + 0.012), KIT_GOLD));
-  const pennant = softExtrude(roundRect(0.068, 0.04, 0.013), 0.003, 0.004, 0.003, 2, 3);
-  pennant.translate(-0.004, 0.612, side + 0.009);
-  parts.push(paint(pennant, KIT_GOLD));
+  const P = MAILBOX_FLAG_PIVOT;
+  parts.push(paint(new THREE.SphereGeometry(0.017, 10, 6).scale(1, 1, 0.55).translate(P.x, P.y, side + 0.006), '#c9a53a'));
+  if (flag) parts.push(buildMailboxFlag().translate(P.x, P.y, P.z));
   const mesh = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
   mesh.castShadow = true;
   mesh.position.set(x, groundHeight(x, z), z);
@@ -644,6 +646,20 @@ export function buildMailbox(x: number, z: number) {
   const g = new THREE.Group();
   g.add(mesh);
   return g;
+}
+
+/**
+ * The mailbox flag alone (a kit-painted geometry, raised): the rounded arm and pennant, with its pivot at the origin
+ * so it can turn about z (down = −π/2, flat along the box toward its door). Same shapes and colours as the baked flag.
+ */
+export function buildMailboxFlag(): THREE.BufferGeometry {
+  const parts = [paint(rbox(0.017, 0.11, 0.011, 0.0055).translate(0, 0.048, 0.006), KIT_GOLD)];
+  const pennant = softExtrude(roundRect(0.068, 0.04, 0.013), 0.003, 0.004, 0.003, 2, 3);
+  pennant.translate(0.031, 0.082, 0.003);
+  parts.push(paint(pennant, KIT_GOLD));
+  const geo = mergeGeometries(parts)!;
+  for (const g of parts) g.dispose();
+  return geo;
 }
 
 /** A garden bench: three rounded seat slats, a two-slat backrest, rounded legs and a stretcher. */

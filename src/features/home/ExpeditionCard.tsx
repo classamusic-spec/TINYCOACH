@@ -1,11 +1,15 @@
 /**
  * Little Expeditions on Home (state machine: `src/game/services/expeditions.ts`).
  *
- * - `ExpeditionCard` — the return card. When a trip or dream is home, a calm moment on Home brings a 3-panel
- *   story (Next / Back, swipe, ← →), then the Sunbeam postcard the trip carried, then the keepsake when there is
- *   one. Never over an evolution, the first-run tour or another dialog; Escape or ✕ close it (the story stays on
- *   the keepsake shelf). Mounted once in HomeScreen; renders through a portal so it sits above the tab bar.
- * - `PackingCard` — the "packed a little bag" note the Sunbeam moment shows (CelebrationLayer → PostcardModal).
+ * - `ExpeditionCard` — the return card and the mailbox. When a trip or dream is home, its story waits in the
+ *   mailbox. The first AUTO_OPEN_STORIES told stories open by themselves in a calm moment on Home; after that a
+ *   Today notice ("Read it", portalled into `#tc-today-notice`) and the island mailbox's raised flag (WorldCanvas)
+ *   open it. A story is a 3-panel story (Next / Back, swipe, ← →) — one short page when it was told before — then
+ *   the postcard the trip carried (if its Sunbeam filled), then the keepsake when there is one. "Read later" keeps
+ *   it waiting; Escape or ✕ close it (told: it stays on the keepsake shelf). Never over an evolution, the first-run
+ *   tour or another dialog. Mounted once in HomeScreen; renders through portals so it sits above the tab bar.
+ * - The trip moments (a packed bag, the postcard riding along, the classic postcard) live in TripCards.tsx, a small
+ *   lazy chunk that CelebrationLayer → PostcardModal shows.
  *
  * Presentation only: no rules live here. Never shown in Little Sprouts.
  */
@@ -13,6 +17,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,10 +30,11 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { X } from 'lucide-react';
-import { Button, DewdropIcon, focusQuietly, haptic, toast, useLayer } from '@/design-system';
+import { Button, focusQuietly, haptic, toast, useLayer } from '@/design-system';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import type { StorySticker } from '@/design-system/stickers/story';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
+import { UiArt } from '@/design-system/stickers/ui';
 import { itemById } from '@/features/garden/catalog';
 import { companionAsleep } from '@/game/rules/care';
 import {
@@ -40,15 +46,17 @@ import {
 } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
 import { useStage } from '@/game/scene/stageStore';
-import { finishStory, storyFor } from '@/game/services/expeditions';
+import { finishStory, isNight, isRepeat, opensByItself, readStoryLater, storyFor, openMailbox, useStoryRequest } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
+import { gameEvents } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
 import { localHour } from '@/utils/time';
+import { TRIP_COPY as TRIP } from './lines/trips';
 
 /* ------------------------------------------------------------- shared looks */
 
@@ -95,95 +103,39 @@ export function reactIfAwake(action: 'happy' | 'wave'): void {
   if (!companionAsleep(usePet.getState(), s, localHour(new Date(now), s.timeZone), now)) useStage.getState().trigger(action);
 }
 
-/* ------------------------------------------------------------- packing card */
-
-/**
- * The Sunbeam moment: the companion packs a little bag for a trip around its world. The postcard rides in the
- * bag and is revealed by the return card. Render inside PostcardModal's dialog (it supplies `pc-title`/`pc-text`).
- */
-export function PackingCard({
-  name,
-  world,
-  dew,
-  reduce,
-  onClose,
-}: {
-  name: string;
-  world: string;
-  dew: number;
-  reduce: boolean;
-  onClose: () => void;
-}) {
-  const place = placeOf(world);
-  return (
-    <motion.div
-      initial={reduce ? { opacity: 0 } : { opacity: 0, rotate: -6, y: 80, scale: 0.9 }}
-      animate={reduce ? { opacity: 1 } : { opacity: 1, rotate: -1.5, y: 0, scale: 1 }}
-      exit={reduce ? { opacity: 0 } : { opacity: 0, rotate: 5, y: 40 }}
-      transition={reduce ? { duration: 0.18 } : { type: 'spring', stiffness: 200, damping: 20 }}
-      className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line"
-    >
-      <div
-        className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36', LOOK_BG)}
-        style={lookStyle(normalizeWorld(world))}
-      >
-        <StoryArt sticker="sparkles" size={30} className="absolute top-4 left-6 opacity-90" />
-        <StoryArt sticker="sparkles" size={22} className="absolute right-9 bottom-12 opacity-80" />
-        <span
-          className="block drop-shadow-[0_12px_12px_rgba(0,0,0,0.18)] motion-safe:animate-[tc-float_3.2s_ease-in-out_infinite] reduced:animate-none"
-          aria-hidden
-        >
-          <StoryArt sticker="backpack" size={116} className="block [@media(max-height:700px)]:size-[88px]" />
-        </span>
-        <span className="absolute top-3 right-3 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/85 px-2 py-1 text-[0.65rem] font-extrabold tracking-widest text-[#a87a0a] uppercase">
-          {COPY.postcardStamp}
-        </span>
-        <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream">
-          <StoryArt sticker={place.sticker} size={24} className="-my-1 shrink-0" />
-          <span className="truncate">{COPY.packDestination(place.name)}</span>
-        </span>
-      </div>
-      <div className="px-2 pt-3 pb-1">
-        <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{COPY.packKicker}</p>
-        <h2 id="pc-title" className="mt-1 font-display text-2xl leading-tight font-semibold text-ink">
-          {COPY.packTitle(name)}
-        </h2>
-        <p id="pc-text" className="mt-1 font-semibold text-ink-soft">
-          {COPY.packBody}
-        </p>
-        <p className="mt-2 flex items-start gap-1.5 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">
-          <StoryArt sticker="envelope-heart" size={24} className="-mt-0.5 shrink-0" />
-          <span>{COPY.packPostcardHint}</span>
-        </p>
-        <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1 font-display font-semibold text-ink">
-            +{dew} <DewdropIcon size={18} />
-            <span className="sr-only">Dewdrops</span>
-          </span>
-          <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
-            {COPY.packButton}
-          </Button>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
 /* -------------------------------------------------------------- return card */
 
-/** Calm time on Home (no dialog, no cinematic, app visible) before a story appears. */
+/** Calm time on Home (no dialog, no cinematic, app visible) before a story opens by itself. */
 export const SHOW_AFTER_MS = 900;
 const SWIPE_MIN_PX = 44;
 
-type Step = { kind: 'panel'; panel: 0 | 1 | 2 } | { kind: 'postcard' } | { kind: 'keepsake' };
+type Step = { kind: 'panel'; panel: 0 | 1 | 2 } | { kind: 'repeat' } | { kind: 'postcard' } | { kind: 'keepsake' };
+
+/** The Today sheet's slot for one-time notes (TodayPanel and SimplifiedToday both render it). */
+function useTodayNoticeSlot(): HTMLElement | null {
+  const experience = useSettings((s) => s.experience);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // (looked up after each commit: the slot is a sibling's child, and switching the Today view replaces it)
+  useLayoutEffect(() => {
+    const el = document.getElementById('tc-today-notice');
+    if (el !== slot) setSlot(el);
+  });
+  void experience;
+  return slot;
+}
 
 export function ExpeditionCard() {
   const waiting = useExpeditions((s) => s.stories[0] ?? null);
+  const inMailbox = useExpeditions((s) => s.stories.length);
+  const byItself = useExpeditions((s) => (s.stories[0] ? opensByItself(s, s.stories[0]) : false));
   const onboarded = useProfile((s) => s.onboarded);
   const tutorialDone = useProfile((s) => s.tutorialDone);
   const cinematic = useStage((s) => s.cinematic);
   const pendingEvolution = useProgress((s) => s.pendingEvolution);
-  const [shownId, setShownId] = useState<string | null>(null);
+  const request = useStoryRequest();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const slot = useTodayNoticeSlot();
+  const name = usePetName();
   useDreamToast();
 
   const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null;
@@ -197,8 +149,9 @@ export function ExpeditionCard() {
     const t = window.setTimeout(preloadStoryStickers, 4000);
     return () => window.clearTimeout(t);
   }, [waitingId]);
+  // The first week of stories opens by itself, in a calm moment.
   useEffect(() => {
-    if (!ready || waitingId === null || shownId === waitingId) return;
+    if (!ready || !byItself || waitingId === null || openId !== null) return;
     // Wait for a calm moment: nothing modal on screen (welcome back, install sheet, a postcard…), app in view.
     let calmSince = 0;
     const id = window.setInterval(() => {
@@ -214,22 +167,69 @@ export function ExpeditionCard() {
       calmSince ||= now;
       if (now - calmSince < SHOW_AFTER_MS) return;
       window.clearInterval(id);
-      setShownId(waitingId);
+      setOpenId(waitingId);
     }, 150);
     return () => window.clearInterval(id);
-  }, [ready, waitingId, shownId]);
+  }, [ready, byItself, waitingId, openId]);
+  // Asked for (the Today notice, the island's mailbox): it opens now.
+  useEffect(() => {
+    if (request.n === 0 || request.id === null) return;
+    useStoryRequest.setState({ id: null });
+    if (request.id === waitingId && !cinematic && !littleSproutsActive(window.location.pathname)) setOpenId(request.id);
+  }, [request, waitingId, cinematic]);
 
   if (typeof document === 'undefined') return null;
-  const open = !!waiting && shownId === waiting.id && !cinematic;
-  return createPortal(
-    <AnimatePresence>
-      {open && waiting && <ReturnStory key={waiting.id} expedition={waiting} onDone={() => finishStory(waiting.id)} />}
-    </AnimatePresence>,
-    document.body,
+  const open = !!waiting && openId === waiting.id && !cinematic;
+  const close = () => setOpenId(null);
+  // The mailbox notice: a story that waits (not one about to open by itself), never during the tour or a cinematic. It
+  // stays put under an open story, so "Read later" hands focus back to its "Read it".
+  const notice = !!waiting && !byItself && onboarded && tutorialDone && !cinematic && slot;
+  return (
+    <>
+      {createPortal(
+        <AnimatePresence>
+          {open && waiting && (
+            <ReturnStory
+              key={waiting.id}
+              expedition={waiting}
+              onDone={() => {
+                close();
+                finishStory(waiting.id);
+              }}
+              onLater={() => {
+                close();
+                readStoryLater(waiting.id);
+              }}
+            />
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
+      {notice && createPortal(<MailboxNotice name={name} count={inMailbox} />, slot)}
+    </>
   );
 }
 
-function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: () => void }) {
+/** "Mallow’s home — there’s a story in the mailbox": the Today sheet's quiet way in once stories wait. */
+function MailboxNotice({ name, count }: { name: string; count: number }) {
+  return (
+    <div
+      className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3 not-first:mt-2 not-last:mb-2"
+      role="status"
+      data-testid="mailbox-notice"
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#ffe9e3] dark:bg-[#3d2a26]" aria-hidden>
+        <UiArt name="mailbox" size={30} />
+      </span>
+      <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">{TRIP.mailbox(name, count)}</p>
+      <Button size="sm" onClick={() => openMailbox()}>
+        {TRIP.mailboxRead}
+      </Button>
+    </div>
+  );
+}
+
+function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; onDone: () => void; onLater: () => void }) {
   const name = usePetName();
   const reduce = useReduceMotion();
   const story = storyFor(expedition);
@@ -238,15 +238,17 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
   const look = lookStyle(isDream ? 'dream' : normalizeWorld(expedition.world));
   const postcard = expedition.postcardId ? postcardById(expedition.postcardId) : undefined;
   const keepsake = expedition.keepsakeId ? keepsakeById(expedition.keepsakeId) : undefined;
+  // Told before (a world's whole set has been told once): one short page instead of three. Read once, as it opens.
+  const [repeat] = useState(() => isRepeat(useExpeditions.getState(), expedition));
   const steps = useMemo<Step[]>(
     () => [
-      { kind: 'panel', panel: 0 },
-      { kind: 'panel', panel: 1 },
-      { kind: 'panel', panel: 2 },
+      ...(repeat
+        ? [{ kind: 'repeat' } as const]
+        : ([{ kind: 'panel', panel: 0 }, { kind: 'panel', panel: 1 }, { kind: 'panel', panel: 2 }] as const)),
       ...(postcard ? [{ kind: 'postcard' } as const] : []),
       ...(keepsake ? [{ kind: 'keepsake' } as const] : []),
     ],
-    [postcard, keepsake],
+    [repeat, postcard, keepsake],
   );
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState<1 | -1>(1);
@@ -263,6 +265,12 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
     reactIfAwake('happy');
     onDone();
   };
+  // "Read later": it stays in the mailbox (not told), and nothing is marked or counted.
+  const later = () => {
+    if (done.current) return;
+    done.current = true;
+    onLater();
+  };
   const go = (delta: 1 | -1) => {
     const n = Math.min(steps.length - 1, Math.max(0, index + delta));
     if (n === index) return;
@@ -270,7 +278,6 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
     setIndex(n);
     if (n === 0) focusQuietly(nextRef.current, { preventScroll: true }); // Back leaves on the first page: keep focus on Next
   };
-
   // Escape (topmost layer only) closes it; while it's open the app behind is inert, so Tab stays in the card.
   useLayer(true, { onEscape: () => finish() });
   // A happy hello when the card opens; a little fanfare for each reveal. Focus starts on Next without scrolling,
@@ -284,7 +291,7 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
     return () => focusQuietly(before, { preventScroll: true });
   }, []);
   useEffect(() => {
-    if (step.kind === 'panel') return;
+    if (step.kind === 'panel' || step.kind === 'repeat') return;
     sound.play(step.kind === 'postcard' ? 'reward_star_collect' : 'achievement_unlock');
     haptic('celebrate');
   }, [step.kind]);
@@ -388,6 +395,29 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
                     </StepDescription>
                   </>
                 )}
+                {step.kind === 'repeat' && (
+                  <>
+                    <div
+                      className={clsx(
+                        'relative grid h-60 place-items-center overflow-hidden rounded-[1.25rem] ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:h-36',
+                        LOOK_BG,
+                      )}
+                      style={look}
+                    >
+                      <StoryArt
+                        sticker={story.panels[0].sticker}
+                        size={132}
+                        className="drop-shadow-[0_10px_10px_rgba(0,0,0,0.14)] [@media(max-height:720px)]:size-[92px]"
+                      />
+                      <span className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.72rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/75 dark:text-cream">
+                        <span className="truncate">{story.title}</span>
+                      </span>
+                    </div>
+                    <StepDescription className="mt-4 min-h-[3.2em] font-display text-[1.2rem] leading-snug font-medium text-ink">
+                      {TRIP.repeatLine(story.title, isDream ? 'dream' : normalizeWorld(expedition.world))}
+                    </StepDescription>
+                  </>
+                )}
                 {step.kind === 'postcard' && postcard && (
                   <>
                     <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{COPY.postcardKicker}</p>
@@ -439,7 +469,7 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
             </AnimatePresence>
           </div>
 
-          <div className="px-5 pt-3 pb-5">
+          <div className="px-5 pt-3 pb-3">
             <div className="flex items-center justify-center gap-1.5" aria-hidden>
               {steps.map((s, j) => (
                 <span
@@ -468,6 +498,17 @@ function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: (
                 {last ? COPY.finish(name) : COPY.next}
               </Button>
             </div>
+            {/* Not now, not lost: the story waits in the mailbox (and isn't counted as told). */}
+            <button
+              type="button"
+              onClick={() => {
+                sound.play('ui_back_soft');
+                later();
+              }}
+              className="mt-1 min-h-11 w-full rounded-full text-sm font-bold text-ink-soft hover:bg-surface-2 hover:text-ink"
+            >
+              {TRIP.readLater}
+            </button>
           </div>
         </motion.section>
       </div>
@@ -512,21 +553,39 @@ function StepDescription({ className, children }: { className: string; children:
   );
 }
 
-/** A tuck-in at night just started a dream: a soft "sweet dreams" note (only for a fresh tuck-in). */
+/**
+ * A tuck-in at night just started a dream: a soft "sweet dreams" note (only for a fresh tuck-in). When today's bag
+ * is already packed or away no dream can start (one at a time), so the note says its trip story comes in the morning.
+ */
 function useDreamToast() {
   const name = usePetName();
   const dream = useExpeditions((s) => (s.current?.kind === 'dream' ? s.current : null));
   const seen = useRef<string | null>(null);
   const timer = useRef<number | null>(null);
+  const later = (fn: () => void) => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      timer.current = null;
+      fn();
+    }, 1800);
+  };
   useEffect(() => {
     if (!dream || seen.current === dream.id) return;
     seen.current = dream.id;
     if (Date.now() - dream.packedAt > 10_000) return;
-    timer.current = window.setTimeout(() => {
-      timer.current = null;
-      toast({ icon: storyIcon('moon'), title: COPY.dreamToastTitle(name), body: COPY.dreamToastBody });
-    }, 1800);
+    later(() => toast({ icon: storyIcon('moon'), title: COPY.dreamToastTitle(name), body: COPY.dreamToastBody }));
   }, [dream, name]);
+  useEffect(
+    () =>
+      gameEvents.on('care:done', ({ action }) => {
+        if (action !== 'tuck' || littleSproutsActive(window.location.pathname)) return;
+        const s = useSettings.getState();
+        const out = useExpeditions.getState().current;
+        if (out?.kind !== 'trip' || !isNight(localHour(new Date(), s.timeZone), s)) return;
+        later(() => toast({ icon: storyIcon('moon'), title: TRIP.tuckTripTitle(name), body: TRIP.tuckTripBody }));
+      }),
+    [name],
+  );
   useEffect(
     () => () => {
       if (timer.current !== null) window.clearTimeout(timer.current);

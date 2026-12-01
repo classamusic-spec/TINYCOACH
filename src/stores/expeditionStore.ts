@@ -1,9 +1,12 @@
 /**
- * Little Expeditions — persisted record of every trip and dream (`tc.expeditions.v1`).
+ * Little Expeditions — persisted record of every trip and dream (`tc.expeditions.v1`, saved shape v2).
  *
  * A plain container: the state machine lives in `src/game/services/expeditions.ts`, which hands `apply` pure
  * transitions. Nothing here ever expires or is taken away; old told stories beyond HISTORY_LIMIT are trimmed
  * from the readable list only (counts, keepsakes and stories seen are kept forever).
+ *
+ * `stories` is the mailbox: every trip or dream that is home with its story not told yet. A waiting story never
+ * blocks the next bag (`current` is a separate slot) and never expires; "Read later" only marks it (`readLaterAt`).
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -28,7 +31,10 @@ export interface Expedition {
   /** Environment id of the world it went to (the companion's world when it packed). */
   world: string;
   storyId: string;
-  /** Trips: the postcard from that day's Sunbeam (already in the album), revealed when the story is told. */
+  /**
+   * Trips: the postcard from that day's Sunbeam (already in the album), revealed when the story is told. Null until
+   * a full Sunbeam attaches one (a bag packs on the day's first step); trips saved before v2 always carry one.
+   */
   postcardId: string | null;
   /** Every KEEPSAKE_EVERY-th trip: the keepsake it brings home. */
   keepsakeId: string | null;
@@ -46,6 +52,8 @@ export interface Expedition {
   toldAt: number | null;
   /** Dreams: the first day it may come home, in the morning (the day after an evening tuck-in). */
   wakeDay?: string | null;
+  /** Home and waiting: "Read later" was pressed (it stays in the mailbox and stops opening by itself). */
+  readLaterAt?: number | null;
 }
 
 export interface KeepsakeFind {
@@ -59,7 +67,7 @@ export interface KeepsakeFind {
 export interface ExpeditionData {
   /** The one trip or dream that is packed or away (never more than one). */
   current: Expedition | null;
-  /** Home again, story not told yet (oldest first). */
+  /** The mailbox: home again, story not told yet (oldest first). */
   stories: Expedition[];
   /** Told stories, oldest first. */
   history: Expedition[];
@@ -131,6 +139,7 @@ function toExpedition(v: unknown): Expedition | null {
     returnedAt: optNum(v.returnedAt),
     toldAt: optNum(v.toldAt),
     ...(v.kind === 'dream' ? { wakeDay: optStr(v.wakeDay) } : {}),
+    ...(num(v.readLaterAt) && v.toldAt == null ? { readLaterAt: v.readLaterAt } : {}),
   };
 }
 
@@ -164,7 +173,14 @@ export function normalizeExpeditions(raw: unknown): ExpeditionData {
   };
 }
 
-export const EXPEDITIONS_PERSIST = simpleSpec(EXPEDITIONS_STORE_KEY, 1, normalizeExpeditions);
+/**
+ * Saved shape v2 (trips batch): a waiting story may carry `readLaterAt`, and a trip's `postcardId` is null until its
+ * Sunbeam fills. A v1 save needs no change: its packed or away trip still carries its postcard and comes home with
+ * it, and its waiting stories simply have no "Read later" mark.
+ */
+export const EXPEDITIONS_VERSION = 2;
+
+export const EXPEDITIONS_PERSIST = simpleSpec(EXPEDITIONS_STORE_KEY, EXPEDITIONS_VERSION, normalizeExpeditions);
 
 export const useExpeditions = create<ExpeditionState>()(
   persist(
@@ -179,7 +195,7 @@ export const useExpeditions = create<ExpeditionState>()(
     }),
     {
       name: EXPEDITIONS_STORE_KEY,
-      version: 1,
+      version: EXPEDITIONS_VERSION,
       storage: safeJSONStorage(),
       partialize: (s) => pickExpeditionData(s),
       migrate: (persisted, version) => EXPEDITIONS_PERSIST.migrate(persisted, version),
