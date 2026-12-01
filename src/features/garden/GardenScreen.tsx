@@ -30,6 +30,8 @@ import { VisitorBook } from './VisitorBook';
 import { IslandShelf } from './IslandShelf';
 import { PressedFlowers } from './PressedFlowers';
 import { CompleteMark } from './CompleteMark';
+import { IsletShelf } from './IsletShelf';
+import { RootedHabits } from './RootedHabits';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -500,6 +502,7 @@ export default function GardenScreen() {
               })}
             </ol>
           )}
+          {tab === 'evolutions' && <IsletShelf />}
           {tab === 'keepsakes' && (
             <div className="flex flex-col gap-5">
               <BondCard />
@@ -508,6 +511,7 @@ export default function GardenScreen() {
               <KeepsakeShelf />
               <PressedFlowers />
               <VisitorBook />
+              <RootedHabits />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>
                 <ul className="grid grid-cols-2 gap-2">

@@ -32,6 +32,7 @@ import { openMailbox } from '@/game/services/expeditions';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
+import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
 
 interface Quality {
   dpr: [number, number];
@@ -250,6 +251,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get decor() {
         return { ...director.decorInfo(), focus: lastInput.current?.decor?.focus ?? null };
       },
+      /** Islets (after Prism) and rooted plants: where each is and where it lands on screen (islandsBridge.ts). */
+      get islands() {
+        return islandsDiagnostics(director, camera);
+      },
       /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
       get world() {
         const i = lastInput.current;
@@ -290,6 +295,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Trips: "mailbox=up|down|auto" (the mailbox flag).
        * Island decor: "decor=bench-swing,lantern-star,bed-tulip,paint-sage,decor-birdbath,frame-meadow" (commas or `+`;
        * "none" = nothing placed, "auto" = the saved pieces), "decorFocus=bench|lantern|bed|paint|decor-birdbath|none".
+       * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
+       * "plants=<n>|<n>:bloom|<n>:rooted|auto", "plantGrow=<spot>".
        */
       setState: (spec: string) => {
         // (the decor list may use commas, so it is read before the rest is split)
@@ -302,6 +309,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         for (const part of spec.split(/[;,]/)) {
           const [k, v] = part.split('=').map((x) => x?.trim());
           if (!k) continue;
+          if (islandsQa(director, k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
           if (k === 'env') testState.env = v;
@@ -326,6 +334,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       clear: () => {
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
         setSeasonOverride(null);
+        clearIslandsQa();
       },
     };
     return () => {
@@ -396,6 +405,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       // trips: a story waiting in the mailbox
       mailboxFlag: testState.mailbox ?? useExpeditions.getState().stories.length > 0,
       decor: decorInput,
+      islands: islandsInput(),
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;
@@ -412,6 +422,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    pollIslandMoments(director);
 
     screenTick.current -= dt;
     if (screenTick.current <= 0) {
