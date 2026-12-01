@@ -85,6 +85,18 @@ export interface WalkMapInput {
   /** The walking form's clearances (gait.ts): body radius and crown span per band. */
   body?: number;
   crown?: readonly number[];
+  /** Island decor placed here (world/decor.ts `decorWalk`): its footprints, and the pieces worth a visit. */
+  decor?: { obstacles: readonly Obstacle[]; spots: readonly DecorSpot[] };
+}
+
+/** A placed decor piece the companion may visit: it stands just outside `r`, facing it. */
+export interface DecorSpot {
+  id: string;
+  x: number;
+  z: number;
+  r: number;
+  activity: Activity;
+  weight: number;
 }
 
 export interface WalkMap {
@@ -350,6 +362,14 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
     push(spotAt(`piece-${n}`, p, [piece.x, piece.z], activity, 0.9));
     n += 1;
   }
+
+  // Island decor: smell the flower bed, admire the birdbath, sit by the picnic blanket (when there is room).
+  for (const d of input.decor?.spots ?? []) {
+    const near = d.r + reach;
+    const p = firstFree(map, ringAround(d.x, d.z, [near, near + 0.15, near + 0.3]), [d.x, d.z]);
+    if (!p || spots.some((s) => Math.hypot(s.x - p[0], s.z - p[1]) < 0.35)) continue;
+    push(spotAt(d.id, p, [d.x, d.z], d.activity, d.weight));
+  }
   return spots;
 }
 
@@ -380,6 +400,7 @@ export function buildWalkMap(input: WalkMapInput): WalkMap {
     obstacles.push({ tag: `visitor-${v.id}`, x: v.x, z: v.z, r: v.r, rTop: 0, top: 0.3 });
   }
   for (const p of input.pieces ?? []) obstacles.push({ ...p, tag: p.tag ?? 'piece' });
+  for (const o of input.decor?.obstacles ?? []) obstacles.push({ ...o });
   const crown = input.crown ?? DEFAULT_CROWN;
   const crownMax = Math.max(0, ...crown);
   // home is the art-checked spot in every place: crowns that reach it never push the walk deeper in than it

@@ -161,7 +161,9 @@ describe('real saves from before this change still load, unchanged (build 400cd9
       expect(s.progress[k as keyof typeof s.progress]).toEqual(progress[k]);
     }
     expect({ ...s.profile }).toMatchObject(saved('tc.profile.v1'));
-    expect({ ...s.pet }).toMatchObject(saved('tc.pet.v1'));
+    // pet v2 (island decor): the old always-on 'decor-lanterns' is now the lantern slot's free default, so it leaves
+    // the placed list; everything else, `owned` included, loads as saved
+    expect({ ...s.pet }).toMatchObject({ ...saved('tc.pet.v1'), decor: [] });
     expect(s.mood.entries).toEqual(saved('tc.mood.v1').entries);
     expect(s.coach.messages).toEqual(saved('tc.coach.v1').messages);
     expect(s.memories.notes).toEqual(saved('tc.memories.v1').notes);

@@ -340,15 +340,38 @@ function wallR(y: number): number {
   return THREE.MathUtils.lerp(0.6, 0.55, t) * (1 + 0.06 * Math.sin(Math.PI * Math.min(1, t)));
 }
 
+/**
+ * Island decor (world/decor.ts): the cottage's paint. CLASSIC_PAINT is the cottage as it has always been; a placed
+ * paint rebuilds the cottage with its own walls, roof, door and trim (same shapes, so the walk map and the winter
+ * roof cap still fit).
+ */
+export interface CottagePaint {
+  plaster: string;
+  warm: string;
+  roof: readonly [string, string, string];
+  underside: string;
+  door: readonly [string, string];
+  trim: string;
+}
+
+export const CLASSIC_PAINT: CottagePaint = {
+  plaster: '#fff3dc',
+  warm: '#f1dfc0',
+  roof: ['#6f9be0', '#5f8bd8', '#6f9be0'],
+  underside: '#3f62a8',
+  door: ['#99633b', '#8a5732'],
+  trim: '#b8854f',
+};
+
 /** Plaster wall (lathed, bellied) with soft colour variation. */
-function cottageWall(): THREE.BufferGeometry {
+function cottageWall(look: CottagePaint = CLASSIC_PAINT): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i <= 10; i += 1) {
     const y = (i / 10) * WALL_H;
     pts.push(new THREE.Vector2(wallR(y), y));
   }
-  const plaster = new THREE.Color('#fff3dc');
-  const warm = new THREE.Color('#f1dfc0');
+  const plaster = new THREE.Color(look.plaster);
+  const warm = new THREE.Color(look.warm);
   const c = new THREE.Color();
   return paint(new THREE.LatheGeometry(pts, 40), (p) =>
     c.copy(plaster).lerp(warm, (noise3(p.x * 6, p.y * 6, p.z * 6, 41) - 0.35) * 0.5 + THREE.MathUtils.smoothstep(0.32, 0.12, p.y) * 0.25),
@@ -401,14 +424,13 @@ const ROOF_ROWS: [number, number, number, number][] = [
   [0.11, -0.14, 12, 0.04],
   [-0.14, -ROOF_H / 2, 16, 0.042],
 ];
-const ROOF_COLORS = ['#6f9be0', '#5f8bd8', '#6f9be0'];
 
 /**
  * Three rows of scalloped shingles (alternating blues), each row's rounded tabs lapping over the one below.
  * Still a ConeGeometry of the old roof's radius and height, reshaped: the winter dressing finds the roof by
  * type and sizes its snow cap from those parameters (the top row stays inside the cap).
  */
-function cottageRoof(): THREE.ConeGeometry {
+function cottageRoof(look: CottagePaint = CLASSIC_PAINT): THREE.ConeGeometry {
   const rings: { y: number; flare: number; tab: number; row: number; under: boolean }[] = [];
   ROOF_ROWS.forEach(([top, bottom, , flare], row) => {
     const us = row === 0 ? [0, 0.35, 0.7, 0.88, 1] : [0, 0.4, 0.75, 0.9, 1];
@@ -428,8 +450,8 @@ function cottageRoof(): THREE.ConeGeometry {
   g.deleteAttribute('uv');
   const pos = g.getAttribute('position');
   const col = new Float32Array(pos.count * 3);
-  const rows = ROOF_COLORS.map((h) => new THREE.Color(h));
-  const underside = new THREE.Color('#3f62a8');
+  const rows = look.roof.map((h) => new THREE.Color(h));
+  const underside = new THREE.Color(look.underside);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
@@ -457,7 +479,7 @@ function cottageRoof(): THREE.ConeGeometry {
 }
 
 /** An arched door of four rounded planks on a dark recess, a wooden arch trim, iron straps and a brass knob. */
-function cottageDoor(parts: THREE.BufferGeometry[]) {
+function cottageDoor(parts: THREE.BufferGeometry[], look: CottagePaint = CLASSIC_PAINT) {
   const bottom = 0.05;
   const springY = 0.36;
   const archR = 0.15;
@@ -482,7 +504,7 @@ function cottageDoor(parts: THREE.BufferGeometry[]) {
     const y = bottom + h / 2;
     const plank = rbox(0.064, h, 0.03, 0.011);
     const a = Math.asin(x / wallR(y));
-    parts.push(paint(onWall(plank, a, y, 0.014), new THREE.Color(k % 2 ? '#8a5732' : '#99633b').offsetHSL(0, 0, (rand() - 0.5) * 0.03)));
+    parts.push(paint(onWall(plank, a, y, 0.014), new THREE.Color(k % 2 ? look.door[1] : look.door[0]).offsetHSL(0, 0, (rand() - 0.5) * 0.03)));
   });
   // arch trim
   const pts: THREE.Vector3[] = [];
@@ -497,7 +519,7 @@ function cottageDoor(parts: THREE.BufferGeometry[]) {
     const a = Math.asin(x / r);
     pts.push(new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r));
   }
-  parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 32, 0.016, 5), '#b8854f'));
+  parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 32, 0.016, 5), look.trim));
   // iron straps and the knob
   for (const y of [0.13, 0.36]) parts.push(paint(onWall(rbox(0.17, 0.022, 0.012, 0.005), Math.asin(-0.04 / wallR(y)), y, 0.034), '#3b3431'));
   parts.push(paint(onWall(new THREE.SphereGeometry(0.019, 8, 6), Math.asin(0.085 / wallR(0.25)), 0.25, 0.04), '#ffd23f'));
@@ -540,12 +562,12 @@ function cottageWindow(parts: THREE.BufferGeometry[], glass: THREE.MeshStandardM
   return pane;
 }
 
-export function buildCottage(): Cottage {
+/** The cottage (`look`, `windowMat`: island decor repaints it and keeps the director's glowing window — world/decor.ts). */
+export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std('#ffe9b0', 0.4, { emissive: '#ffb84a', emissiveIntensity: 0.15 })): Cottage {
   const g = new THREE.Group();
   const kit = kitMaterial();
-  const parts: THREE.BufferGeometry[] = [cottageWall(), cottageFooting()];
-  cottageDoor(parts);
-  const windowMat = std('#ffe9b0', 0.4, { emissive: '#ffb84a', emissiveIntensity: 0.15 });
+  const parts: THREE.BufferGeometry[] = [cottageWall(look), cottageFooting()];
+  cottageDoor(parts, look);
   const pane = cottageWindow(parts, windowMat);
   // brick chimney with a darker cap, and a little finial on the roof's tip
   const chimney = new THREE.CylinderGeometry(0.07, 0.08, 0.35, 12, 6);
@@ -556,7 +578,7 @@ export function buildCottage(): Cottage {
   const body = new THREE.Mesh(mergeGeometries(parts)!, kit);
   body.castShadow = true;
   body.receiveShadow = true;
-  const roof = new THREE.Mesh(cottageRoof(), kit);
+  const roof = new THREE.Mesh(cottageRoof(look), kit);
   roof.position.y = 1.05;
   roof.castShadow = true;
   roof.receiveShadow = true;
@@ -786,3 +808,6 @@ export function buildPuddles(): THREE.Group {
   }
   return g;
 }
+
+// Island decor (world/decor.ts) builds its pieces from the same kit: one vertex-coloured look, rounded and bevelled.
+export { kitMaterial, paint, rbox, lathe, tube, softExtrude, roundRect, onWall, wallR, KIT_GOLD, LANTERN_IRON, LANTERN_WOOD, ROOF_R, ROOF_H };

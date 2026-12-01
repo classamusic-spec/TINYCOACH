@@ -27,6 +27,7 @@ import { BondCard } from '@/features/memories/BondCard';
 import { MemoriesLink } from '@/features/memories/MemoriesLink';
 import { KeepsakeShelf } from './KeepsakeShelf';
 import { VisitorBook } from './VisitorBook';
+import { IslandShelf } from './IslandShelf';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -443,6 +444,7 @@ export default function GardenScreen() {
                   />
                 ))}
               </div>
+              <IslandShelf />
             </>
           )}
           {tab === 'places' && (
