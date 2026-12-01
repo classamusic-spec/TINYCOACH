@@ -9,6 +9,7 @@
  */
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { storyMetaFor, type ExpeditionStory } from '@/game/rules/expeditionStories';
+import { littleSproutsActive } from '@/game/services/loopMetrics';
 
 const text = lazyModule(() => import('@/game/rules/expeditionStoryText'));
 
@@ -35,9 +36,12 @@ export function useStory(e: Told | null): ExpeditionStory | null {
   return mod && e ? mod.withText(storyMetaFor(e)) : null;
 }
 
-// Warm the chunk once the app has settled, so a story or the keepsake shelf never waits on it.
+// Warm the chunk once the app has settled, so a story or the keepsake shelf never waits on it (never in Little Sprouts:
+// a child session fetches nothing for the adult app).
 if (typeof window !== 'undefined') {
-  const warm = () => void text.load();
+  const warm = () => {
+    if (!littleSproutsActive(window.location.pathname)) void text.load();
+  };
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (typeof idle === 'function') idle(warm, { timeout: 4000 });
   else window.setTimeout(warm, 2500);
