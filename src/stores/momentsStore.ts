@@ -45,7 +45,7 @@ export const useMoments = create<MomentsState>()(
       celebrated: [],
       anniversaries: [],
       markCelebrated: (keys) => {
-        const fresh = keys.filter((k) => !get().celebrated.includes(k));
+        const fresh = [...new Set(keys)].filter((k) => !get().celebrated.includes(k));
         if (fresh.length) set({ celebrated: [...get().celebrated, ...fresh] });
       },
       markAnniversary: (days) => {

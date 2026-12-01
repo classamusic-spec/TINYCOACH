@@ -1,0 +1,379 @@
+/**
+ * Moments on screen: the speech chip on short phones, the Today reminder card's three days (Simplified too), a weekly
+ * rhythm's return on a Monday and on a Wednesday, and Home's lazy moments (morning wake, a visitor's first arrival, a
+ * set complete, an anniversary) through the host Home lends them.
+ */
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ThoughtBubble, usePetLineStore } from '@/features/home/ThoughtBubble';
+import { ReminderNudge } from '@/features/home/ReminderNudge';
+import { SimplifiedToday } from '@/features/home/SimplifiedToday';
+import { WelcomeBack } from '@/features/home/WelcomeBack';
+import { WeekCard } from '@/features/home/WeekCard';
+import { HomeMoments } from '@/features/home/moments/HomeMoments';
+import { MOMENTS_HOST } from '@/features/home/momentsHost';
+import { MORNING_LINES } from '@/features/home/lines/moments';
+import { useToasts } from '@/design-system';
+import { gameEvents } from '@/game/core/events';
+import { POSTCARDS } from '@/game/rules/postcards';
+import { useStage } from '@/game/scene/stageStore';
+import { todayKey } from '@/game/services/progression';
+import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { useHabits } from '@/stores/habitStore';
+import { useMemories } from '@/stores/memoryStore';
+import { useMoments } from '@/stores/momentsStore';
+import { usePet } from '@/stores/petStore';
+import { useProfile } from '@/stores/profileStore';
+import { useProgress } from '@/stores/progressStore';
+import { useSettings } from '@/stores/settingsStore';
+import { useVisitors } from '@/stores/visitorStore';
+import { addDays } from '@/utils/time';
+
+const home = (...children: ReactNode[]) => render(createElement(MemoryRouter, null, ...children));
+const setViewport = (w: number, h: number) => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: w });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: h });
+};
+
+function resetAll() {
+  localStorage.clear();
+  gameEvents.clear();
+  useSettings.getState().reset();
+  useSettings.getState().set({ timeZone: 'UTC', dayStartHour: 0 });
+  useProgress.getState().reset();
+  useHabits.getState().reset();
+  useProfile.getState().reset();
+  useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
+  usePet.getState().reset();
+  useMemories.getState().reset();
+  useMoments.getState().reset();
+  useVisitors.getState().reset();
+  useExpeditions.getState().reset();
+  useToasts.getState().clear();
+  usePetLineStore.setState({ text: null, ambient: false });
+  useStage.setState({ view: 'home', ready: true, splashUp: false, cinematic: null, petScreen: { x: 0.5, y: 0.4, visible: true }, band: null });
+  document.documentElement.dataset.motion = 'reduced';
+}
+
+/** Hatched `daysAgo` days before today (12:00 UTC). */
+function hatch(daysAgo: number) {
+  const at = new Date(Date.now() - daysAgo * 86_400_000);
+  at.setUTCHours(12, 0, 0, 0);
+  useProgress.setState({ hatched: true, stage: 2, evolutionHistory: [{ stage: 1, at: at.toISOString(), xp: 0 }], showedUpDays: [addDays(todayKey(), -daysAgo)] });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
+  resetAll();
+  setViewport(1024, 768);
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  setViewport(1024, 768);
+});
+
+describe('the speech chip on short phones', () => {
+  beforeEach(() => {
+    const hud = document.createElement('div');
+    hud.id = 'tc-hud';
+    document.body.appendChild(hud);
+  });
+  afterEach(() => document.getElementById('tc-hud')?.remove());
+
+  it('shows the same lines under the HUD at 390×664, where the bubble had nothing', () => {
+    setViewport(390, 664);
+    render(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => usePetLineStore.getState().say('There you are! I kept the garden cozy.'));
+    const chip = document.querySelector('[data-chip]');
+    expect(chip?.textContent).toBe('There you are! I kept the garden cozy.');
+    act(() => vi.advanceTimersByTime(4300)); // the bubble's own timing (the chip then fades out)
+    expect(usePetLineStore.getState().text).toBeNull();
+  });
+
+  it('a landscape phone gets the chip too; asleep, a cinematic or the open sheet show no line', () => {
+    setViewport(844, 390);
+    const chips = () => [...document.querySelectorAll('[data-chip]')].map((c) => c.textContent);
+    const { rerender } = render(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => usePetLineStore.getState().say('Hello!'));
+    expect(chips()).toEqual(['Hello!']);
+    rerender(<ThoughtBubble hour={15} asleep />);
+    act(() => usePetLineStore.getState().say('Asleep line'));
+    expect(chips()).not.toContain('Asleep line');
+    rerender(<ThoughtBubble hour={15} asleep={false} hidden />);
+    act(() => usePetLineStore.getState().say('Sheet line'));
+    expect(chips()).not.toContain('Sheet line');
+    rerender(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => useStage.setState({ cinematic: { kind: 'evolve', from: 2, to: 3, startedAt: 0, phase: 'charging' } }));
+    act(() => usePetLineStore.getState().say('Cinematic line'));
+    expect(chips()).not.toContain('Cinematic line');
+  });
+
+  it('a tall phone keeps the bubble; idle chatter never cuts off a reply', () => {
+    setViewport(390, 844);
+    render(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => usePetLineStore.getState().say('Good morning! I slept like a seed.'));
+    expect(document.querySelector('[data-chip]')).toBeNull();
+    expect(screen.getAllByText('Good morning! I slept like a seed.').length).toBeGreaterThan(0);
+    act(() => usePetLineStore.getState().say('The meadow smells like rain.', undefined, true));
+    expect(usePetLineStore.getState().text).toBe('Good morning! I slept like a seed.');
+  });
+});
+
+describe('the Today reminder card', () => {
+  const setup = (shownDays: number[]) => {
+    const today = todayKey();
+    useProgress.setState({ showedUpDays: [addDays(today, -1), today], sunbeam: { [today]: { keys: [`habit:h1:${today}`], claimed: false, goal: 3 } } });
+    if (shownDays.length) useSettings.getState().setNotifications({ calendarNudgeDays: shownDays.map((d) => addDays(today, -d)).sort() });
+  };
+
+  it('shows on at most three different days, then lives only in Settings', () => {
+    const shown = vi.fn();
+    gameEvents.on('moment:shown', ({ kind }) => kind === 'reminder-card' && shown());
+    setup([5, 3]);
+    render(<ReminderNudge />);
+    expect(screen.getByTestId('reminder-nudge')).toBeTruthy();
+    expect(useSettings.getState().notifications.calendarNudgeDays).toEqual([addDays(todayKey(), -5), addDays(todayKey(), -3), todayKey()]);
+    expect(shown).toHaveBeenCalledTimes(1);
+    cleanup();
+    // later today: still one of its three days
+    render(<ReminderNudge />);
+    expect(screen.getByTestId('reminder-nudge')).toBeTruthy();
+    cleanup();
+    // a fourth day: gone from Today
+    vi.setSystemTime(new Date('2026-12-10T15:00:00Z'));
+    setup([1, 4, 6]);
+    useSettings.getState().setNotifications({ calendarNudgeDays: [addDays(todayKey(), -6), addDays(todayKey(), -4), addDays(todayKey(), -1)] });
+    render(<ReminderNudge />);
+    expect(screen.queryByTestId('reminder-nudge')).toBeNull();
+  });
+
+  it('keeps its gating and its "Not now" for good', () => {
+    setup([]);
+    useProgress.setState({ showedUpDays: [todayKey()] }); // only one day so far
+    const { unmount } = render(<ReminderNudge />);
+    expect(screen.queryByTestId('reminder-nudge')).toBeNull();
+    unmount();
+    setup([]);
+    render(<ReminderNudge />);
+    fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByTestId('reminder-nudge')).toBeNull();
+    expect(useSettings.getState().notifications.calendarNudgeDismissed).toBe(true);
+  });
+
+  it('appears in Simplified mode too', () => {
+    useSettings.getState().set({ experience: 'simplified' });
+    useHabits.getState().addHabit({ title: 'Water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'anytime', schedule: { kind: 'daily' } });
+    setup([]);
+    home(createElement(SimplifiedToday));
+    expect(screen.getByTestId('reminder-nudge')).toBeTruthy();
+  });
+});
+
+describe('a weekly rhythm is welcomed, never "lapsed"', () => {
+  for (const [day, label] of [
+    ['2026-12-07T14:30:00Z', 'a Monday'],
+    ['2026-12-09T14:30:00Z', 'a Wednesday'],
+  ] as const) {
+    it(`9 days away on ${label}: the hello, the gift and Week in bloom; no fresh start`, () => {
+      vi.setSystemTime(new Date(day));
+      resetAll();
+      hatch(30);
+      const today = todayKey();
+      useProfile.setState({ lastActiveDay: addDays(today, -9) });
+      useProgress.setState({ showedUpDays: [addDays(today, -30), addDays(today, -10), addDays(today, -9)] });
+      home(createElement(WelcomeBack), createElement(WeekCard));
+      act(() => vi.advanceTimersByTime(1000));
+      expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy(); // the gift
+      expect(usePetLineStore.getState().text).toMatch(/Welcome back|There you are|Hello again|You’re here/);
+      act(() => vi.advanceTimersByTime(3000));
+      expect(screen.getByRole('alertdialog', { name: 'Week in bloom' })).toBeTruthy();
+      expect(screen.queryByRole('alertdialog', { name: /fresh start/ })).toBeNull();
+    });
+  }
+
+  it('20 days away: "A fresh start?" once; another long break within 30 days takes the gentle path', () => {
+    hatch(60);
+    const today = todayKey();
+    useProfile.setState({ lastActiveDay: addDays(today, -20) });
+    home(createElement(WelcomeBack), createElement(WeekCard));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByRole('alertdialog', { name: /fresh start/ })).toBeTruthy();
+    expect(screen.queryByRole('alertdialog', { name: 'Week in bloom' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my plan' }));
+    expect(useProfile.getState().freshStartOn).toBe(today);
+    cleanup();
+    // 16 days later, after another 15-day break
+    vi.setSystemTime(new Date(Date.now() + 16 * 86_400_000));
+    useProfile.setState({ lastActiveDay: addDays(todayKey(), -15) });
+    useMemories.setState({ weekCardWeek: null });
+    home(createElement(WelcomeBack), createElement(WeekCard));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.queryByRole('alertdialog', { name: /fresh start/ })).toBeNull();
+    expect(screen.getByRole('alertdialog', { name: 'Week in bloom' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+  });
+});
+
+describe('Home’s quiet milestones', () => {
+  const moments = () => home(createElement(HomeMoments, { host: MOMENTS_HOST }));
+
+  it('the morning wake: tucked in last night, Home at 08:30 — it wakes up and says good morning', () => {
+    vi.setSystemTime(new Date('2026-12-09T08:30:00Z'));
+    hatch(10);
+    usePet.setState({ asleep: true, lastCare: { tuck: Date.parse('2026-12-08T22:30:00Z') } });
+    moments();
+    act(() => vi.advanceTimersByTime(400));
+    expect(usePet.getState().asleep).toBe(false);
+    act(() => vi.advanceTimersByTime(1600));
+    expect(MORNING_LINES).toContain(usePetLineStore.getState().text);
+  });
+
+  it('never inside the bedtime window, and never a nap the same afternoon', () => {
+    vi.setSystemTime(new Date('2026-12-09T05:30:00Z'));
+    hatch(10);
+    usePet.setState({ asleep: true, lastCare: { tuck: Date.parse('2026-12-08T22:30:00Z') } });
+    moments();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(usePet.getState().asleep).toBe(true);
+    cleanup();
+    vi.setSystemTime(new Date('2026-12-09T17:00:00Z'));
+    usePet.setState({ asleep: true, lastCare: { tuck: Date.parse('2026-12-09T14:00:00Z') } });
+    moments();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(usePet.getState().asleep).toBe(true);
+  });
+
+  it('a visitor’s first arrival: a line and a toast with its sticker, once; later arrivals stay quiet', () => {
+    hatch(10);
+    const water = useHabits.getState().addHabit({ title: 'Water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'anytime', schedule: { kind: 'daily' } });
+    for (const d of [0, 1]) {
+      const day = addDays(todayKey(), -d);
+      useHabits.getState().setCompletion(`habit:${water.id}:${day}`, { key: `habit:${water.id}:${day}`, habitId: water.id, dateKey: day, at: `${day}T10:00:00.000Z`, xp: 5, lowEnergy: false });
+    }
+    useVisitors.setState({ firstVisits: { frog: todayKey() }, greeted: [] });
+    const firsts = vi.fn();
+    gameEvents.on('moment:shown', ({ kind }) => kind === 'first-time' && firsts());
+    moments();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(useToasts.getState().toasts).toHaveLength(0); // waits a moment first
+    act(() => vi.advanceTimersByTime(3000));
+    const t = useToasts.getState().toasts.at(-1);
+    expect(t).toMatchObject({ title: 'A frog came by', actionLabel: 'Say hi', iconOnNarrow: true });
+    expect(usePetLineStore.getState().text).toBe('A frog hopped by! It likes your water days.');
+    expect(useVisitors.getState().greeted).toEqual(['frog']);
+    expect(firsts).toHaveBeenCalledTimes(1);
+    cleanup();
+    useToasts.getState().clear();
+    moments();
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(useToasts.getState().toasts).toHaveLength(0);
+  });
+
+  it('a first visitor that already left passes quietly', () => {
+    hatch(10);
+    useVisitors.setState({ firstVisits: { owl: addDays(todayKey(), -3) }, greeted: [] });
+    moments();
+    act(() => vi.advanceTimersByTime(100));
+    expect(useVisitors.getState().greeted).toEqual(['owl']);
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(useToasts.getState().toasts).toHaveLength(0);
+  });
+
+  it('a set complete: a small card once, remembered; a riding postcard only counts once it is revealed', () => {
+    hatch(10);
+    const pond = POSTCARDS.filter((p) => p.set === 'pond');
+    useProgress.setState({ postcards: pond.map((p, i) => ({ id: p.id, at: `2026-12-0${(i % 8) + 1}T12:00:00Z`, dateKey: `2026-12-0${(i % 8) + 1}` })) });
+    // the last card rides in a packed trip: not yet
+    const last = pond.at(-1)!.id;
+    useExpeditions.setState({ current: { id: 'trip-x', kind: 'trip', world: 'env-meadow', storyId: 'x', postcardId: last, keepsakeId: null, tripNumber: 1, dateKey: todayKey(), packedAt: 0, departedAt: null, departedDay: null, returnedAt: null, toldAt: null } });
+    moments();
+    act(() => vi.advanceTimersByTime(6000));
+    expect(screen.queryByRole('alertdialog', { name: 'Pond friends complete!' })).toBeNull();
+    act(() => useExpeditions.setState({ current: null }));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByRole('alertdialog', { name: 'Pond friends complete!' })).toBeTruthy();
+    expect(useMoments.getState().celebrated).toEqual(['pond']);
+    fireEvent.click(screen.getByRole('button', { name: 'Lovely' }));
+    cleanup();
+    moments();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('an anniversary: 50 days together, once, with its line said once', () => {
+    hatch(49);
+    moments();
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByRole('alertdialog', { name: '50 days together' })).toBeTruthy();
+    expect(useMoments.getState().anniversaries).toEqual([50]);
+    expect(usePetLineStore.getState().text).toBe('Day 50 together. Fifty days of us!');
+    fireEvent.click(screen.getByRole('button', { name: 'Thank you, Mallow' }));
+    cleanup();
+    moments();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('waits its turn: never during the first-run tour or over another dialog, and nothing in Little Sprouts', () => {
+    hatch(49);
+    useProfile.setState({ tutorialDone: false });
+    moments();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    cleanup();
+    useProfile.setState({ tutorialDone: true });
+    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: true } }));
+    moments();
+    act(() => vi.advanceTimersByTime(8000));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(useMoments.getState().anniversaries).toEqual([]);
+    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: false } }));
+  });
+});
+
+describe('in Garden and Memories', () => {
+  beforeEach(() => {
+    (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
+  });
+
+  it('Pressed flowers: only the flowers you have (no empty slots), each with its day and note', async () => {
+    const { PressedFlowers } = await import('@/features/garden/PressedFlowers');
+    const { container } = render(<PressedFlowers />);
+    expect(container.textContent).toBe(''); // nothing until the first one
+    cleanup();
+    useProfile.setState({ pressedFlowers: [{ id: 'forget-me-not', day: '2026-11-20' }, { id: 'daisy', day: '2026-12-03' }] });
+    render(<PressedFlowers />);
+    expect(screen.getByRole('heading', { name: 'Pressed flowers' })).toBeTruthy();
+    expect(screen.getByText('2 pressed')).toBeTruthy();
+    expect(screen.queryByText(/of 16|\?/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Meadow daisy, pressed/ }));
+    expect(screen.getByRole('alertdialog', { name: 'Meadow daisy' }).textContent).toMatch(/sunny middle/);
+  });
+
+  it('Garden keeps a "complete" rosette on a finished set', async () => {
+    const GardenScreen = (await import('@/features/garden/GardenScreen')).default;
+    hatch(10);
+    useProgress.setState({ postcards: POSTCARDS.filter((p) => p.set === 'sky').map((p) => ({ id: p.id, at: '2026-12-01T12:00:00Z', dateKey: '2026-12-01' })) });
+    render(createElement(MemoryRouter, { initialEntries: ['/garden?tab=keepsakes'] }, createElement(GardenScreen)));
+    expect(screen.getByRole('heading', { name: /Sky notes\s+Complete/ })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: /Pond friends\s+Complete/ })).toBeNull();
+  });
+
+  it('Our year: "Our first weeks", the months you showed up, the first paper', async () => {
+    const { YearPage } = await import('@/features/memories/YearPage');
+    hatch(20);
+    const today = todayKey();
+    useProgress.setState((s) => ({ ...s, showedUpDays: [addDays(today, -20), addDays(today, -12), addDays(today, -2)] }));
+    useMemories.setState({ notes: [{ id: 'n1', day: addDays(today, -12), text: 'A slow walk by the pond.', at: '' }] });
+    home(createElement(YearPage));
+    expect(screen.getByRole('heading', { name: 'Our first weeks' })).toBeTruthy();
+    expect(screen.getByText(/You showed up on 3 days/)).toBeTruthy();
+    expect(screen.getByText('A slow walk by the pond.')).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Days you showed up, by month' }).textContent).not.toMatch(/\b0 days\b/);
+  });
+});
