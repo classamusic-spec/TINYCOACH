@@ -129,5 +129,7 @@ export default defineConfig({
     setupFiles: ['./tests/unit/setup.ts'],
     include: ['tests/unit/**/*.test.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     css: false,
+    // The world's geometry and stroll simulations take a few seconds; a busy machine can push them past the 5 s default.
+    testTimeout: 20_000,
   },
 });
