@@ -650,7 +650,7 @@ export function buildMailbox(x: number, z: number, { flag = true }: { flag?: boo
 
 /**
  * The mailbox flag alone (a kit-painted geometry, raised): the rounded arm and pennant, with its pivot at the origin
- * so it can turn about z (down = +π/2, folded back along the box). Same shapes and colours as the baked flag.
+ * so it can turn about z (down = −π/2, flat along the box toward its door). Same shapes and colours as the baked flag.
  */
 export function buildMailboxFlag(): THREE.BufferGeometry {
   const parts = [paint(rbox(0.017, 0.11, 0.011, 0.0055).translate(0, 0.048, 0.006), KIT_GOLD)];

@@ -1,6 +1,6 @@
 /**
  * The island mailbox with a flag that moves (trips batch): the flag stands up while a story waits in the mailbox
- * (`DirectorInput.mailboxFlag`) and lies folded back along the box otherwise. Raising it is a little springy swing,
+ * (`DirectorInput.mailboxFlag`) and lies flat along the box's side, like a real one, otherwise. Raising it is a little springy swing,
  * and a raised flag gives a small flutter now and then; a tap with nothing waiting gives the mailbox a tiny wiggle.
  * Reduced motion: the flag simply is up or down, nothing swings or wiggles.
  *
@@ -14,8 +14,11 @@ import { groundHeight } from './island';
 import { MAILBOX } from './layout';
 import { buildMailbox, buildMailboxFlag, MAILBOX_FLAG_PIVOT } from './props';
 
-/** Flag angle about the pivot: 0 = up, DOWN = folded back along the box (toward its back, −x). */
-const DOWN = Math.PI / 2;
+/**
+ * Flag angle about the pivot: 0 = up (above the box), DOWN = lying along the box's side toward its door (+x), tipped up
+ * a little (≈ 79°) so its pennant rests on the side instead of hanging below it.
+ */
+const DOWN = -1.38;
 /** A soft spring with a little overshoot when the flag goes up. */
 const STIFFNESS = 70;
 const DAMPING = 8.5;
@@ -33,7 +36,7 @@ export interface MailboxFlag {
   update(dt: number, raised: boolean, reduced: boolean): void;
   /** A tap with nothing waiting: a tiny wiggle (none under reduced motion). */
   wiggle(reduced: boolean): void;
-  /** QA: is the flag up, and its angle (0 = up). */
+  /** QA: is the flag up, and its angle (0 = up, DOWN = down). */
   readonly state: { up: boolean; angle: number };
 }
 

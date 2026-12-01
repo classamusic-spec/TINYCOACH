@@ -711,7 +711,7 @@ describe('the island mailbox flag', () => {
     expect(m.state.up).toBe(true);
     expect(Math.abs(m.state.angle)).toBeLessThan(0.05);
     m.update(1 / 60, false, true); // reduced motion: down at once
-    expect(m.state.angle).toBeCloseTo(Math.PI / 2, 5);
+    expect(m.state.angle).toBeCloseTo(-1.38, 5);
     m.wiggle(false);
     m.update(0.1, false, false);
     const pivot = m.group.children[0]!;
