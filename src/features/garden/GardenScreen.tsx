@@ -27,6 +27,8 @@ import { BondCard } from '@/features/memories/BondCard';
 import { MemoriesLink } from '@/features/memories/MemoriesLink';
 import { KeepsakeShelf } from './KeepsakeShelf';
 import { VisitorBook } from './VisitorBook';
+import { IsletShelf } from './IsletShelf';
+import { RootedHabits } from './RootedHabits';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -496,6 +498,7 @@ export default function GardenScreen() {
               })}
             </ol>
           )}
+          {tab === 'evolutions' && <IsletShelf />}
           {tab === 'keepsakes' && (
             <div className="flex flex-col gap-5">
               <BondCard />
@@ -503,6 +506,7 @@ export default function GardenScreen() {
               <PostcardAlbum postcards={albumCards} stage={stage} />
               <KeepsakeShelf />
               <VisitorBook />
+              <RootedHabits />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>
                 <ul className="grid grid-cols-2 gap-2">

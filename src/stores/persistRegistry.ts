@@ -9,6 +9,7 @@ import { COACH_PERSIST } from './coachStore';
 import { EXPEDITIONS_PERSIST } from './expeditionStore';
 import { FOCUS_PERSIST } from './focusStore';
 import { HABITS_PERSIST } from './habitStore';
+import { ISLANDS_PERSIST } from './islandStore';
 import { MEMORIES_PERSIST } from './memoryStore';
 import { METRICS_PERSIST } from './metricsStore';
 import { MOOD_PERSIST } from './moodStore';
@@ -37,6 +38,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       SUPPORT_PERSIST,
       BOND_PERSIST,
       EXPEDITIONS_PERSIST,
+      ISLANDS_PERSIST,
       METRICS_PERSIST,
       LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]

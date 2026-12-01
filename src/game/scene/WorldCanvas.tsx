@@ -27,6 +27,7 @@ import { gameEvents, type PetAction } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
+import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
 
 interface Quality {
   dpr: [number, number];
@@ -227,6 +228,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** Where a visitor is right now (world x/z) — QA for the visitors' little outings. */
       visitorAt: (id: VisitorId) => director.visitors.where(id),
+      /** Islets (after Prism) and rooted plants: where each is and where it lands on screen (islandsBridge.ts). */
+      get islands() {
+        return islandsDiagnostics(director, camera);
+      },
       /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
       get world() {
         const i = lastInput.current;
@@ -262,11 +267,14 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
+       * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
+       * "plants=<n>|<n>:bloom|<n>:rooted|auto", "plantGrow=<spot>".
        */
       setState: (spec: string) => {
         for (const part of spec.split(/[;,]/)) {
           const [k, v] = part.split('=').map((x) => x?.trim());
           if (!k) continue;
+          if (islandsQa(director, k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
           if (k === 'env') testState.env = v;
@@ -289,6 +297,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       clear: () => {
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
         setSeasonOverride(null);
+        clearIslandsQa();
       },
     };
     return () => {
@@ -356,6 +365,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       roam: useProfile.getState().tutorialDone,
       wander: testState.wander ?? null,
       preview: override.stage !== undefined,
+      islands: islandsInput(),
     };
     lastInput.current = input;
     // First visits for the Visitor book: once a visitor has actually been on the island (home / garden).
@@ -369,6 +379,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    pollIslandMoments(director);
 
     screenTick.current -= dt;
     if (screenTick.current <= 0) {

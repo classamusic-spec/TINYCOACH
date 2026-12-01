@@ -5,6 +5,8 @@ import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
 import { evolutionProgress, stageDef } from '@/game/rules/evolution';
+import { isletGoal, isletGoalLabel, isletGoalText } from '@/game/rules/islets';
+import { todayKey } from '@/game/services/progression';
 import { levelProgress, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { decayedJoy } from '@/game/rules/care';
 import { DewdropIcon, HeartJoyIcon, ProgressBar, SunbeamIcon } from '@/design-system';
@@ -76,8 +78,12 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
   const joyAt = usePet((s) => s.joyUpdatedAt);
   const joy = decayedJoy(joyRaw, joyAt, Date.now());
   usePulse('tc-xp-target');
-  const days = useProgress((s) => s.showedUpDays.length);
+  const showedUp = useProgress((s) => s.showedUpDays);
+  const days = showedUp.length;
   const evo = evolutionProgress(stage, days);
+  // After Prism the growth line is the next islet (rules/islets.ts), counted in days showed up; before it, the next form.
+  const islet = isletGoal(stage, showedUp, todayKey());
+  const growth = islet ? (islet.kind === 'next' ? islet.ratio : 1) : evo.ratio;
   const lvl = levelProgress(xp);
   const def = stageDef(stage);
 
@@ -94,7 +100,7 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
       )}
       <div className="flex items-start gap-2">
         <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-[1.35rem] p-2 pr-3.5 sm:max-w-[22rem] sm:flex-none">
-          <StageBadge stage={stage} level={lvl.level} ratio={evo.ratio} size={52} />
+          <StageBadge stage={stage} level={lvl.level} ratio={growth} size={52} />
           <div className="min-w-0 flex-1 sm:w-56">
             {/* Name and form share one line (the joy hearts sit beside the growth bar, which made the room), so a
                 phone-width card never strands "Mallow ·" on a line of its own. With larger text the form moves down
@@ -107,8 +113,8 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
               <div id="tc-xp-target" className="min-w-16 flex-1">
                 <ProgressBar
-                  value={evo.ratio}
-                  label={evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
+                  value={growth}
+                  label={islet ? isletGoalLabel(islet) : evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
                   height={8}
                   fill="linear-gradient(90deg,#b8ec7c,#6fc04a)"
                 />
@@ -120,9 +126,11 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
               </div>
             </div>
             <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink">
-              {evo.next
-                ? `${evo.days}/${evo.daysNeeded} days to ${evo.next.name} · Lv ${lvl.level}`
-                : `${evo.days} days together · Lv ${lvl.level}`}
+              {islet
+                ? `${isletGoalText(islet)} · Lv ${lvl.level}`
+                : evo.next
+                  ? `${evo.days}/${evo.daysNeeded} days to ${evo.next.name} · Lv ${lvl.level}`
+                  : `${evo.days} days together · Lv ${lvl.level}`}
             </p>
           </div>
         </div>

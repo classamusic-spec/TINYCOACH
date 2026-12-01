@@ -1,0 +1,637 @@
+/**
+ * Rooted habits (3D) — a habit done on 21 days takes root as a named plant on the island's outer ring, and blooms at
+ * 66 (rules: game/rules/rooted.ts, saved in stores/islandStore.ts). One species per kind of habit, in the kit's
+ * vinyl-toy look: water → a little pool with a lily and reeds; movement → a young birch; mind and breath → lavender;
+ * sleep → a moonflower on a hoop (it glows softly at night); food → a berry bush; anything else → a round shrub. Each
+ * stands on a turned-soil mound with a tiny wooden name tag (the habit's own title, painted into a small text atlas),
+ * and at 66 days it flowers or fruits.
+ *
+ * Draw cost: every plant and tag is ONE merged mesh (one draw + one shadow draw); the tags' names come from one canvas
+ * texture on the same material (plants sample its white corner). A new plant grows in (fades in under reduced
+ * motion); leaves sway in the vertex shader. Rebuilt only when a plant roots, blooms or moves place.
+ *
+ * Spots (`PLANT_SPOTS`, most visible first) ring the island between r ≈ 2.2 and 3.0, clear of the path, the pond, the
+ * cottage pad and the week bed, the bench, mailbox, lantern, bushes, trees, the fence, winter's drifts and snowman, and
+ * outside the companion's stroll radius (walkMap MAX_RADIUS 2.0; the walk map also gets each plant as an obstacle). A
+ * place whose own pieces stand on a spot (a woodland pine, a giant bloom, a gem cluster) nudges that plant along the
+ * ring to the nearest clear ground, so every plant shows in every place.
+ */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { PLANT_SPOTS as SPOT_COUNT, type PlantSpecies } from '@/game/rules/rooted';
+import { WIND, WORLD_TIME } from './foliage';
+import { groundHeight } from './island';
+import { ISLAND_R } from './layout';
+import { seededRandom } from './noise';
+import { glslColor, SEASON_UNIFORMS } from './palette';
+import { ball, bakePart, bloomHead, emptyGeometry, Parts, post, puff, tube, vgrad } from './islandsKit';
+import type { Piece } from './walkMap';
+import type { VfxSystem } from '@/game/vfx/VfxSystem';
+
+/** Planting spots (x, z), most visible first: front-right and front-left lawns, the right and left sides, the back. */
+export const PLANT_SPOTS: readonly (readonly [number, number])[] = [
+  [1.74, 2.27],
+  [-1.45, 2.37],
+  [2.3, 0.06],
+  [-2.85, -0.24],
+  [0.47, 2.98],
+  [-0.86, 2.9],
+  [-2.35, 1.9],
+  [1.86, 1.21],
+  [0.3, -2.84],
+  [-2.57, -1.58],
+];
+
+/** A plant's reach on the ground (walk map) and its tallest point, by species and bloom. */
+const REACH = 0.2;
+const TOP: Record<PlantSpecies, number> = { reeds: 0.4, birch: 0.85, lavender: 0.4, moonflower: 0.55, berry: 0.45, shrub: 0.45 };
+
+/** Where the Home camera stands (tags turn to face it). */
+const CAMERA_AT = { x: 0, z: 7.5 };
+
+export interface PlantView {
+  habitId: string;
+  name: string;
+  species: PlantSpecies;
+  spot: number;
+  bloom: boolean;
+}
+
+/** A plant spot in a place: the spot itself, or the nearest clear ground along the ring if a piece stands there. */
+export function placeSpot(spot: number, pieces: readonly Pick<Piece, 'x' | 'z' | 'r'>[] = []): { x: number; z: number } {
+  const [x0, z0] = PLANT_SPOTS[spot] ?? PLANT_SPOTS[0]!;
+  const r0 = Math.hypot(x0, z0);
+  const a0 = Math.atan2(z0, x0);
+  const clear = (x: number, z: number) => pieces.every((p) => Math.hypot(x - p.x, z - p.z) > p.r + REACH + 0.04);
+  if (clear(x0, z0)) return { x: x0, z: z0 };
+  for (let step = 1; step <= 8; step += 1) {
+    for (const s of [1, -1]) {
+      for (const dr of [0, -0.15, 0.12]) {
+        const a = a0 + s * step * 0.07;
+        const r = Math.min(ISLAND_R - 0.4, r0 + dr);
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        if (clear(x, z)) return { x, z };
+      }
+    }
+  }
+  return { x: x0, z: z0 };
+}
+
+/* ------------------------------------------------------------------ species (local: origin on the ground, +z to camera) */
+
+const LEAF = '#6fbf54';
+const LEAF_DARK = '#4f9a45';
+
+function mound(p: Parts): void {
+  // a turned-soil mound (like the week bed's) so the plant reads as planted
+  p.add(new THREE.SphereGeometry(0.14, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1), '#6e4a31', { jitter: 0.06, seed: 3 });
+}
+
+function reeds(p: Parts, bloom: boolean, rand: () => number): void {
+  // a little pool with a lily pad or two, reeds behind it
+  p.add(new THREE.CylinderGeometry(0.15, 0.16, 0.02, 12).translate(0, 0.015, 0.02), '#7cc6e4', { glow: 0.02 });
+  p.add(new THREE.TorusGeometry(0.155, 0.018, 3, 14).rotateX(Math.PI / 2).translate(0, 0.022, 0.02), '#b7a891', { flat: true, jitter: 0.08 });
+  for (const [x, z, r] of [
+    [-0.05, 0.06, 0.055],
+    [0.07, -0.02, 0.045],
+  ] as const) {
+    p.add(new THREE.CylinderGeometry(r, r, 0.008, 10, 1, false, 0.4, Math.PI * 2 - 0.5).translate(x, 0.03, z), '#5fb24e');
+  }
+  const n = bloom ? 6 : 5;
+  for (let i = 0; i < n; i += 1) {
+    const x = -0.1 + i * 0.045 + (rand() - 0.5) * 0.02;
+    const z = -0.11 + (rand() - 0.5) * 0.04;
+    const h = 0.24 + rand() * 0.14;
+    const lean = (rand() - 0.5) * 0.05;
+    p.add(tube([new THREE.Vector3(x, 0, z), new THREE.Vector3(x + lean * 0.4, h * 0.55, z), new THREE.Vector3(x + lean, h, z)], 0.0085, 4, 3), i % 2 ? '#78b84e' : '#5c9e45', { sway: 0.8 });
+    if (bloom && i % 2 === 0) p.add(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 6).translate(x + lean * 0.95, h - 0.02, z), '#8a5a36', { sway: 0.9 });
+  }
+  if (bloom) {
+    // a pink water lily open on the first pad
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      const petal = new THREE.IcosahedronGeometry(0.022, 0).scale(0.7, 0.35, 1.6).translate(0, 0, 0.026).rotateX(-0.45).rotateY(a).translate(-0.05, 0.045, 0.06);
+      p.add(petal, i % 2 ? '#ffb7cd' : '#ff9fbf');
+    }
+    p.add(ball(0.016, [-0.05, 0.052, 0.06], [1, 0.7, 1], 0), '#ffd23f');
+  } else {
+    p.add(ball(0.018, [0.07, 0.042, -0.02], [1, 1.3, 1], 0), '#f6c4d4');
+  }
+}
+
+function birch(p: Parts, bloom: boolean, rand: () => number): void {
+  const h = bloom ? 0.66 : 0.56;
+  // a slim white trunk with the birch's dark marks
+  const trunk = new THREE.CylinderGeometry(0.024, 0.038, h, 8, 7).translate(0, h / 2, 0);
+  p.add(trunk, (v) => {
+    const mark = Math.sin(v.y * 47 + Math.atan2(v.z, v.x) * 2) > 0.82 ? 1 : 0;
+    return new THREE.Color(mark ? '#3d3630' : v.y < 0.04 ? '#8a7a66' : '#f3efe6');
+  });
+  p.add(tube([new THREE.Vector3(0, h * 0.62, 0), new THREE.Vector3(0.08, h * 0.74, 0.02), new THREE.Vector3(0.13, h * 0.82, 0.02)], 0.011, 4, 3), '#efe9df');
+  // a light, fresh canopy (the meadow's canopy helper)
+  const crown = puff(61 + Math.floor(rand() * 9), bloom ? 0.24 : 0.2, 4, '#cdf09a', '#7cbf5a', 2);
+  crown.translate(0.02, h + 0.06, 0);
+  p.add(crown, null, { sway: 0.25 });
+  if (bloom) {
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2 + rand() * 0.3;
+      const r = 0.17 + rand() * 0.04;
+      p.add(new THREE.CylinderGeometry(0.008, 0.011, 0.06, 4).translate(Math.cos(a) * r, h - 0.03 + rand() * 0.05, Math.sin(a) * r * 0.85), '#e8c25a', { sway: 0.6 });
+    }
+  }
+}
+
+function lavender(p: Parts, bloom: boolean, rand: () => number): void {
+  p.add(new THREE.IcosahedronGeometry(0.1, 1).scale(1.2, 0.45, 1).translate(0, 0.035, 0), vgrad('#a8c4a0', '#6f8f6a', 0, 0.08));
+  const stems = bloom ? 9 : 7;
+  for (let i = 0; i < stems; i += 1) {
+    const a = (i / stems) * Math.PI * 2 + rand() * 0.4;
+    const spread = 0.04 + rand() * 0.07;
+    const h = (bloom ? 0.3 : 0.22) + rand() * 0.08;
+    const tip = new THREE.Vector3(Math.cos(a) * spread * 1.6, h, Math.sin(a) * spread * 1.6);
+    p.add(tube([new THREE.Vector3(Math.cos(a) * 0.02, 0.03, Math.sin(a) * 0.02), new THREE.Vector3(Math.cos(a) * spread, h * 0.55, Math.sin(a) * spread), tip], 0.0055, 3, 3), '#8fae8a', { sway: 0.7 });
+    const buds = bloom ? 4 : 3;
+    for (let k = 0; k < buds; k += 1) {
+      const t = k / buds;
+      p.add(ball(bloom ? 0.018 - t * 0.005 : 0.012, [tip.x * (1 + t * 0.06), tip.y - 0.005 + t * (bloom ? 0.07 : 0.035), tip.z * (1 + t * 0.06)], [1, 1.25, 1], 0), bloom ? (k % 2 ? '#a585e0' : '#8e6fd2') : '#a8a3c4', { sway: 0.9 });
+    }
+  }
+}
+
+function moonflower(p: Parts, bloom: boolean): void {
+  // a little bent-willow hoop for the vine to climb
+  p.add(new THREE.TorusGeometry(0.16, 0.011, 4, 14, Math.PI).translate(0, 0.17, -0.04), '#a8794e');
+  p.add(post(0.011, 0.011, 0.17, [-0.16, 0, -0.04], 5), '#a8794e');
+  p.add(post(0.011, 0.011, 0.17, [0.16, 0, -0.04], 5), '#a8794e');
+  // the vine winding up one side and over
+  const vine = Array.from({ length: 10 }, (_, k) => {
+    const t = k / 9;
+    const a = Math.PI - t * Math.PI;
+    const r = 0.16 + Math.sin(t * 18) * 0.012;
+    return new THREE.Vector3(Math.cos(a) * r, 0.02 + (t < 0.15 ? t * 1.1 : 0.17 + Math.sin(a) * r), -0.04 + Math.sin(t * 9) * 0.015);
+  });
+  p.add(tube(vine, 0.007, 14, 3), '#4f9a45', { sway: 0.3 });
+  // heart-shaped leaves along it
+  for (let i = 0; i < 7; i += 1) {
+    const v = vine[1 + i]!;
+    const leaf = new THREE.IcosahedronGeometry(0.032, 0).scale(1, 0.28, 0.9).rotateX(0.6 * (i % 2 ? 1 : -1)).translate(v.x, v.y, v.z + 0.02);
+    p.add(leaf, i % 2 ? LEAF : LEAF_DARK, { sway: 0.5 });
+  }
+  const spots = [vine[3]!, vine[5]!, vine[7]!];
+  spots.forEach((v, i) => {
+    if (bloom) {
+      // a moon-white trumpet that glows softly at night
+      const trumpet = new THREE.LatheGeometry(
+        [new THREE.Vector2(0.004, 0), new THREE.Vector2(0.012, 0.025), new THREE.Vector2(0.024, 0.05), new THREE.Vector2(0.05, 0.068), new THREE.Vector2(0.058, 0.072)],
+        8,
+      )
+        .rotateX(Math.PI / 2 - 0.3)
+        .rotateY((i - 1) * 0.5)
+        .translate(v.x, v.y, v.z + 0.025);
+      p.add(trumpet, vgrad('#fcfcff', '#d9f0c8', 0.0, 0.07), { glow: 0.55, sway: 0.5 });
+      p.add(ball(0.009, [v.x, v.y, v.z + 0.05], [1, 1, 1], 0), '#fff6b8', { glow: 0.8, sway: 0.5 });
+    } else {
+      p.add(new THREE.ConeGeometry(0.014, 0.05, 6).rotateX(Math.PI / 2 - 0.4).translate(v.x, v.y + 0.01, v.z + 0.025), '#e6f2d6', { sway: 0.5 });
+    }
+  });
+}
+
+function roundBush(p: Parts, bloom: boolean, rand: () => number, light: string, dark: string, fruit: readonly string[], fruitCount: number, unripe: string): void {
+  const crown = puff(83 + Math.floor(rand() * 9), bloom ? 0.24 : 0.21, 3, light, dark, 2);
+  crown.translate(0, 0.17, 0);
+  p.add(crown, null, { sway: 0.08 });
+  const n = bloom ? fruitCount : 4;
+  for (let i = 0; i < n; i += 1) {
+    const a = rand() * Math.PI * 2;
+    const y = 0.12 + rand() * 0.16;
+    const r = 0.2 + rand() * 0.03;
+    const toward = 0.6 + 0.4 * Math.max(0, Math.sin(a)); // more on the side facing the camera
+    p.add(ball(bloom ? 0.024 : 0.017, [Math.cos(a) * r, y, Math.sin(a) * r * toward + 0.03], [1, 1, 1], 0), bloom ? fruit[i % fruit.length]! : unripe, { sway: 0.08 });
+  }
+}
+
+function berry(p: Parts, bloom: boolean, rand: () => number): void {
+  roundBush(p, bloom, rand, '#7cc35a', '#3f8f45', ['#ef4f5f', '#5a6fd8', '#e8364f'], 11, '#b5dc86');
+  if (bloom) {
+    for (let i = 0; i < 3; i += 1) {
+      const a = 0.6 + i * 0.9;
+      const head = bloomHead(0.018, 5, [Math.cos(a) * 0.15, 0.36, Math.sin(a) * 0.12 + 0.04]);
+      p.add(head.petals, '#ffffff', { sway: 0.1 });
+      p.add(head.eye, '#ffd23f', { sway: 0.1 });
+    }
+  }
+}
+
+function shrub(p: Parts, bloom: boolean, rand: () => number): void {
+  roundBush(p, bloom, rand, '#9ad66c', '#4f9a45', [], 0, '#cde8a8');
+  if (bloom) {
+    const colors = ['#ffd0e0', '#fff4e0', '#c9b3f2', '#ffe27a'];
+    for (let i = 0; i < 5; i += 1) {
+      const a = rand() * Math.PI * 2;
+      const y = 0.18 + rand() * 0.18;
+      const r = 0.21 + rand() * 0.02;
+      const head = bloomHead(0.022, 5, [Math.cos(a) * r, y, Math.sin(a) * r * (0.6 + 0.4 * Math.max(0, Math.sin(a))) + 0.03]);
+      p.add(head.petals, colors[i % colors.length]!, { sway: 0.1 });
+      p.add(head.eye, '#ffcf3a', { sway: 0.1 });
+    }
+  }
+}
+
+const SPECIES: Record<PlantSpecies, (p: Parts, bloom: boolean, rand: () => number) => void> = { reeds, birch, lavender, moonflower, berry, shrub };
+
+/* ------------------------------------------------------------------ name tags (a small text atlas) */
+
+const ATLAS_W = 1024;
+const ATLAS_H = 512;
+const CELL_W = 256;
+const CELL_H = 128;
+/** A white texel the plants sample (the atlas's bottom strip). */
+const WHITE_UV: readonly [number, number] = [0.5, 0.08];
+const TAG_WOOD = '#d8b07a';
+
+function cellUv(k: number): { u0: number; u1: number; v0: number; v1: number } {
+  const col = k % 4;
+  const row = Math.floor(k / 4);
+  const pad = 6;
+  return {
+    u0: (col * CELL_W + pad) / ATLAS_W,
+    u1: ((col + 1) * CELL_W - pad) / ATLAS_W,
+    v0: 1 - ((row + 1) * CELL_H - pad) / ATLAS_H,
+    v1: 1 - (row * CELL_H + pad) / ATLAS_H,
+  };
+}
+
+/** Name-tag atlas: one wooden board per planting spot, the habit's title in Fredoka. */
+class TagAtlas {
+  readonly texture: THREE.Texture;
+  private canvas: HTMLCanvasElement | null = null;
+  private ctx: CanvasRenderingContext2D | null = null;
+  private names: string[] = new Array(SPOT_COUNT).fill('');
+  private fontsAsked = false;
+
+  constructor() {
+    try {
+      this.canvas = document.createElement('canvas');
+      this.canvas.width = ATLAS_W;
+      this.canvas.height = ATLAS_H;
+      this.ctx = this.canvas.getContext('2d');
+    } catch {
+      this.ctx = null;
+    }
+    const tex = this.canvas && this.ctx ? new THREE.CanvasTexture(this.canvas) : new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    this.texture = tex;
+    this.paintAll();
+  }
+
+  /** Paint the names (by spot). Returns true when anything changed. */
+  set(names: readonly string[]): boolean {
+    let changed = false;
+    for (let k = 0; k < SPOT_COUNT; k += 1) {
+      const n = names[k] ?? '';
+      if (n !== this.names[k]) {
+        this.names[k] = n;
+        changed = true;
+      }
+    }
+    if (changed) this.paintAll();
+    return changed;
+  }
+
+  private paintAll(): void {
+    const c = this.ctx;
+    if (!c) return;
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, ATLAS_W, ATLAS_H);
+    for (let k = 0; k < SPOT_COUNT; k += 1) this.paintCell(k);
+    this.texture.needsUpdate = true;
+    // once the display font has loaded, paint again in it (the boards first paint in the fallback)
+    if (!this.fontsAsked && typeof document !== 'undefined' && document.fonts?.load) {
+      this.fontsAsked = true;
+      void document.fonts.load('600 44px "Fredoka Variable"').then(() => this.paintAll(), () => undefined);
+    }
+  }
+
+  private paintCell(k: number): void {
+    const c = this.ctx!;
+    const x = (k % 4) * CELL_W;
+    const y = Math.floor(k / 4) * CELL_H;
+    c.fillStyle = TAG_WOOD;
+    c.fillRect(x, y, CELL_W, CELL_H);
+    // wood grain and a darker rim
+    c.strokeStyle = 'rgba(120, 80, 40, 0.22)';
+    c.lineWidth = 2;
+    for (let i = 0; i < 5; i += 1) {
+      c.beginPath();
+      const gy = y + 18 + i * 23;
+      c.moveTo(x + 8, gy);
+      c.bezierCurveTo(x + 80, gy - 6, x + 170, gy + 6, x + CELL_W - 8, gy - 2);
+      c.stroke();
+    }
+    c.strokeStyle = 'rgba(110, 70, 35, 0.55)';
+    c.lineWidth = 8;
+    c.strokeRect(x + 4, y + 4, CELL_W - 8, CELL_H - 8);
+    const name = this.names[k] ?? '';
+    if (!name) return;
+    c.fillStyle = '#4a3020';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const max = CELL_W - 36;
+    const font = (px: number) => `600 ${px}px "Fredoka Variable", "Fredoka", "Nunito Variable", system-ui, sans-serif`;
+    let px = 46;
+    c.font = font(px);
+    while (px > 32 && c.measureText(name).width > max) {
+      px -= 2;
+      c.font = font(px);
+    }
+    if (c.measureText(name).width <= max) {
+      c.fillText(name, x + CELL_W / 2, y + CELL_H / 2 + 2);
+      return;
+    }
+    // two lines, the second shortened with an ellipsis if it still doesn't fit
+    const words = name.split(/\s+/);
+    let first = '';
+    let i = 0;
+    while (i < words.length && c.measureText(`${first}${first ? ' ' : ''}${words[i]}`).width <= max) {
+      first = `${first}${first ? ' ' : ''}${words[i]}`;
+      i += 1;
+    }
+    if (!first) {
+      first = words[0]!;
+      i = 1;
+    }
+    let second = words.slice(i).join(' ');
+    while (second && c.measureText(`${second}…`).width > max) second = second.slice(0, -1);
+    if (i < words.length && second !== words.slice(i).join(' ')) second = `${second.trimEnd()}…`;
+    c.fillText(first, x + CELL_W / 2, y + CELL_H / 2 - px * 0.52);
+    c.fillText(second, x + CELL_W / 2, y + CELL_H / 2 + px * 0.55);
+  }
+
+  dispose(): void {
+    this.texture.dispose();
+  }
+}
+
+/** The tag: a stake, a board and the board's painted front (atlas cell `k`). Local: in front of the plant. */
+function tagParts(k: number): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const tilt = -0.32;
+  const at = new THREE.Vector3(0.11, 0, 0.17);
+  const stake = bakePart(post(0.008, 0.007, 0.13, [at.x, -0.02, at.z], 5), '#8a5a36');
+  out.push(uvConst(stake));
+  const W = 0.2;
+  const H = 0.1;
+  const board = new THREE.BoxGeometry(W, H, 0.012).rotateX(tilt).translate(at.x, 0.12, at.z);
+  out.push(uvConst(bakePart(board, TAG_WOOD)));
+  const face = new THREE.PlaneGeometry(W * 0.985, H * 0.97);
+  const { u0, u1, v0, v1 } = cellUv(k);
+  const uv = face.getAttribute('uv');
+  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
+  face.rotateX(tilt).translate(at.x, 0.12, at.z).translate(0, Math.sin(-tilt) * 0.0065, Math.cos(tilt) * 0.0065);
+  const faceUv = face.getAttribute('uv').clone();
+  const baked = bakePart(face, '#ffffff');
+  // (bakePart keeps position + normal; put the cell's UVs back, unrolled like the triangles)
+  baked.setAttribute('uv', unrollUv(face, faceUv));
+  out.push(baked);
+  return out;
+}
+
+function unrollUv(indexed: THREE.BufferGeometry, uv: THREE.BufferAttribute): THREE.BufferAttribute {
+  const idx = indexed.index;
+  const n = idx ? idx.count : uv.count;
+  const arr = new Float32Array(n * 2);
+  for (let i = 0; i < n; i += 1) {
+    const j = idx ? idx.getX(i) : i;
+    arr[i * 2] = uv.getX(j);
+    arr[i * 2 + 1] = uv.getY(j);
+  }
+  return new THREE.BufferAttribute(arr, 2);
+}
+
+function uvConst(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const n = g.getAttribute('position').count;
+  const arr = new Float32Array(n * 2);
+  for (let i = 0; i < n; i += 1) {
+    arr[i * 2] = WHITE_UV[0];
+    arr[i * 2 + 1] = WHITE_UV[1];
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(arr, 2));
+  return g;
+}
+
+/* ------------------------------------------------------------------ one plant, placed */
+
+/**
+ * One plant in world space at (x, z), facing the Home camera: its mound, the species (in bloom or not) and its tag
+ * (atlas cell = its spot). Every vertex carries `aPlant` (spot), `aBase` (the plant's foot, for growing in) and a uv.
+ */
+export function buildPlant(view: PlantView, x: number, z: number): THREE.BufferGeometry {
+  const parts = new Parts();
+  const rand = seededRandom(1000 + view.spot * 31 + view.species.length);
+  mound(parts);
+  SPECIES[view.species](parts, view.bloom, rand);
+  const local = parts.merge();
+  uvConst(local);
+  const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT);
+  const all = mergeGeometries([local, ...tags], false) ?? emptyGeometry();
+  local.dispose();
+  for (const t of tags) t.dispose();
+  const scale = view.bloom ? 1 : 0.86;
+  const y = groundHeight(x, z) - 0.01;
+  const yaw = Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z);
+  all.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(scale, scale, scale)));
+  const n = all.getAttribute('position').count;
+  all.setAttribute('aPlant', new THREE.BufferAttribute(new Float32Array(n).fill(Math.max(0, view.spot)), 1));
+  const base = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) base.set([x, y, z], i * 3);
+  all.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
+  return all;
+}
+
+/* ------------------------------------------------------------------ material + layer */
+
+interface PlantUniforms {
+  uGrow: { value: number[] };
+  uShow: { value: number[] };
+  uGlowK: { value: number };
+  uSwayK: { value: number };
+}
+
+function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMaterial; uniforms: PlantUniforms } {
+  const uniforms: PlantUniforms = {
+    uGrow: { value: new Array(SPOT_COUNT).fill(1) },
+    uShow: { value: new Array(SPOT_COUNT).fill(1) },
+    uGlowK: { value: 0.3 },
+    uSwayK: { value: 1 },
+  };
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, map });
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms, { uTime: WORLD_TIME, uWind: WIND, uFrost: SEASON_UNIFORMS.uFrost });
+    shader.vertexShader =
+      `attribute float aPlant;\nattribute vec3 aBase;\nattribute float aGlow;\nattribute float aSway;\n` +
+      `uniform float uGrow[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
+      `varying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\n` +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        int tcP = int(aPlant + 0.5);
+        float tcH = max(0.0, transformed.y - aBase.y);
+        transformed.x += sin(uTime * 1.6 + aBase.x * 1.7 + aBase.z) * 0.035 * tcH * aSway * uWind * uSwayK;
+        transformed.z += cos(uTime * 1.3 + aBase.z * 1.3) * 0.02 * tcH * aSway * uWind * uSwayK;
+        transformed = aBase + (transformed - aBase) * max(0.0001, uGrow[tcP]);
+        vTcShow = uShow[tcP];
+        vTcGlow = aGlow;
+        vTcUp = normalize(mat3(modelMatrix) * objectNormal).y;`,
+      );
+    shader.fragmentShader =
+      `uniform float uGlowK;\nuniform float uFrost;\nvarying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\n` +
+      `float tcBayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;\n` +
+      `  float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);\n` +
+      `  return (m[i] + 0.5) / 16.0; }\n` +
+      shader.fragmentShader
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+          if (vTcShow < 0.999 && tcBayer(gl_FragCoord.xy) >= vTcShow) discard;`,
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.55);`,
+        )
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+  };
+  material.customProgramCacheKey = () => 'rooted-plants-v1';
+  return { material, uniforms };
+}
+
+export interface PlantInfo {
+  habitId: string;
+  spot: number;
+  species: PlantSpecies;
+  bloom: boolean;
+  x: number;
+  z: number;
+  top: number;
+  shown: number;
+}
+
+const GROW_S = 1.1;
+const FADE_S = 0.9;
+
+export class PlantLayer {
+  readonly mesh: THREE.Mesh;
+  private atlas = new TagAtlas();
+  private uniforms: PlantUniforms;
+  private key = '';
+  private seen = false;
+  private shown = new Map<string, boolean>();
+  private anims: { t: number; calm: boolean }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, calm: false }));
+  private placed: PlantInfo[] = [];
+  private readonly at = new THREE.Vector3();
+  /** Bumped on every rebuild (the walk map follows). */
+  version = 0;
+
+  constructor(private vfx?: VfxSystem) {
+    const { material, uniforms } = plantMaterial(this.atlas.texture);
+    this.uniforms = uniforms;
+    this.mesh = new THREE.Mesh(emptyGeometry(['aPlant']), material);
+    this.mesh.name = 'rooted-plants';
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    this.mesh.userData.dynamic = true;
+    this.mesh.visible = false;
+  }
+
+  /** The plants to show (with a spot), in this place (its measured pieces nudge spots that are taken). */
+  set(plants: readonly PlantView[], env: string, pieces: readonly Pick<Piece, 'x' | 'z' | 'r'>[], reduced: boolean): void {
+    const shown = plants.filter((p) => p.spot >= 0 && p.spot < SPOT_COUNT);
+    const names = new Array<string>(SPOT_COUNT).fill('');
+    for (const p of shown) names[p.spot] = p.name;
+    this.atlas.set(names);
+    const key = `${env}|${shown.map((p) => `${p.habitId}:${p.spot}:${p.species}:${p.bloom ? 1 : 0}`).join(',')}`;
+    if (key === this.key) return;
+    this.key = key;
+    this.placed = shown.map((p) => {
+      const { x, z } = placeSpot(p.spot, pieces);
+      return { habitId: p.habitId, spot: p.spot, species: p.species, bloom: p.bloom, x, z, top: TOP[p.species] * (p.bloom ? 1 : 0.86), shown: 1 };
+    });
+    const geos = shown.map((p, i) => buildPlant(p, this.placed[i]!.x, this.placed[i]!.z));
+    const merged = geos.length ? (mergeGeometries(geos, false) ?? emptyGeometry(['aPlant'])) : emptyGeometry(['aPlant']);
+    for (const g of geos) g.dispose();
+    merged.computeBoundingSphere();
+    this.mesh.geometry.dispose();
+    this.mesh.geometry = merged;
+    this.mesh.visible = shown.length > 0;
+    this.version += 1;
+    // first sight: simply there; later a new plant grows in, a new bloom pops (fades with reduced motion)
+    for (const p of shown) {
+      const was = this.shown.get(p.habitId);
+      const fresh = this.seen && (was === undefined || (p.bloom && was === false));
+      if (fresh) this.play(p.spot, reduced);
+      this.shown.set(p.habitId, p.bloom);
+    }
+    this.seen = true;
+  }
+
+  /** QA / ceremony: grow spot `k` in again. */
+  play(k: number, reduced: boolean): void {
+    const a = this.anims[k];
+    if (!a) return;
+    a.t = 0;
+    a.calm = reduced;
+    this.uniforms.uGrow.value[k] = reduced ? 1 : 0.0001;
+    this.uniforms.uShow.value[k] = reduced ? 0 : 1;
+    const info = this.placed.find((p) => p.spot === k);
+    if (info && this.vfx && !reduced) {
+      this.vfx.burst('sparkle', this.at.set(info.x, groundHeight(info.x, info.z) + 0.25, info.z), { count: 12, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.1, size: 0.09, life: 1.0 });
+      this.vfx.burst('leaf', this.at, { count: 5, color: ['#9ad66c', '#c8ec8a'], speed: 0.8, size: 0.07, life: 1.1 });
+    }
+  }
+
+  update(dt: number, night: number, reduced: boolean): void {
+    const u = this.uniforms;
+    u.uGlowK.value = 0.2 + THREE.MathUtils.smoothstep(night, 0.15, 0.7) * 1.4;
+    u.uSwayK.value = reduced ? 0 : 1;
+    for (let k = 0; k < SPOT_COUNT; k += 1) {
+      const a = this.anims[k]!;
+      if (a.t < 0) continue;
+      a.t += dt;
+      if (a.calm) {
+        u.uShow.value[k] = Math.min(1, a.t / FADE_S);
+        if (a.t >= FADE_S) a.t = -1;
+        continue;
+      }
+      const x = Math.min(1, a.t / GROW_S);
+      const c1 = 1.6;
+      u.uGrow.value[k] = Math.max(0.0001, 1 + (c1 + 1) * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2));
+      if (x >= 1) {
+        u.uGrow.value[k] = 1;
+        a.t = -1;
+      }
+    }
+  }
+
+  /** Where each plant stands (diagnostics, walk map). */
+  info(): readonly PlantInfo[] {
+    for (const p of this.placed) {
+      const a = this.anims[p.spot]!;
+      p.shown = a.t < 0 ? 1 : +(a.calm ? Math.min(1, a.t / FADE_S) : Math.min(1, a.t / GROW_S)).toFixed(2);
+    }
+    return this.placed;
+  }
+
+  /** Walk-map obstacles (body reach and top) for the plants in this place. */
+  obstacles(): { x: number; z: number; r: number; top: number }[] {
+    return this.placed.map((p) => ({ x: p.x, z: p.z, r: REACH, top: p.top }));
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.atlas.dispose();
+  }
+}

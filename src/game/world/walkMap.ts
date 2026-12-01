@@ -11,9 +11,11 @@
  * - The pond is an ellipse with its rim stones; the sandy path is walkable. A radius cap around home and a front cap
  *   keep the phone framing good (the Home camera follows the companion, but never shows the island's edge).
  * - Spots are curated per place: home, the pond's bank, the front lawn's flowers, along the path, the cottage door
- *   (or the greenhouse), this week's flower bed, the mailbox, the bench, a few of the place's own pieces, and a
- *   greeting spot near each visitor. A spot a place hides, or that would be blocked or hidden from the camera, is
- *   dropped.
+ *   (or the greenhouse), this week's flower bed, the mailbox, the bench, a few of the place's own pieces, a
+ *   greeting spot near each visitor and, after Prism, a look-out toward the newest islet. A spot a place hides, or that
+ *   would be blocked or hidden from the camera, is dropped.
+ * - Rooted habits' plants (world/rooted.ts) stand on the outer ring, outside the stroll radius; each is still added as
+ *   a low obstacle where it stands in this place.
  */
 import type { VisitorId } from '@/game/rules/visitors';
 import { BENCH, BUSHES, COTTAGE_YAW, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SNOWMAN, TOADSTOOLS, pathX } from './layout';
@@ -85,6 +87,10 @@ export interface WalkMapInput {
   /** The walking form's clearances (gait.ts): body radius and crown span per band. */
   body?: number;
   crown?: readonly number[];
+  /** Rooted habits' plants on the outer ring (world/rooted.ts): low obstacles where they stand in this place. */
+  plants?: readonly { x: number; z: number; r: number; top: number }[];
+  /** The newest islet (world/islets.ts), after Prism: a look-out spot on its side of the lawn. */
+  islet?: { x: number; z: number } | null;
 }
 
 export interface WalkMap {
@@ -336,6 +342,23 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
     push(spotAt(`greet-${v.id}`, p, [v.x, v.z], 'greet', 1.3, v.id));
   }
 
+  // The newest islet: a look-out on its side of the lawn, gazing up toward it over a shoulder (a profile, not a back).
+  if (input.islet) {
+    const d = Math.hypot(input.islet.x, input.islet.z) || 1;
+    const ux = input.islet.x / d;
+    const uz = input.islet.z / d;
+    // straight toward it first; behind the clearing the trees' crowns often close the way for the bigger forms, so
+    // then further round to the side of the lawn that faces it
+    const tries: [number, number][] = [];
+    for (const off of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5]) {
+      for (const r of [1.85, 1.6, 1.35, 1.1]) {
+        tries.push([HOME.x + (ux * Math.cos(off) - uz * Math.sin(off)) * r, HOME.z + (uz * Math.cos(off) + ux * Math.sin(off)) * r]);
+      }
+    }
+    const at = firstFree(map, tries);
+    if (at) push(spotAt('islet', at, headingTo(at[0], at[1], input.islet.x, input.islet.z) * 0.55, 'sky', 0.7));
+  }
+
   // The place's own pieces: smell a lawn bloom, admire a crystal or a gem, look up at something tall.
   const pieces = (input.pieces ?? [])
     .filter((p) => p.tag !== 'tree' && p.tag !== 'cottage' && Math.hypot(p.x - HOME.x, p.z - HOME.z) < MAX_RADIUS + 0.9)
@@ -380,6 +403,7 @@ export function buildWalkMap(input: WalkMapInput): WalkMap {
     obstacles.push({ tag: `visitor-${v.id}`, x: v.x, z: v.z, r: v.r, rTop: 0, top: 0.3 });
   }
   for (const p of input.pieces ?? []) obstacles.push({ ...p, tag: p.tag ?? 'piece' });
+  for (const p of input.plants ?? []) obstacles.push({ tag: 'plant', x: p.x, z: p.z, r: p.r, rTop: 0, top: p.top });
   const crown = input.crown ?? DEFAULT_CROWN;
   const crownMax = Math.max(0, ...crown);
   // home is the art-checked spot in every place: crowns that reach it never push the walk deeper in than it

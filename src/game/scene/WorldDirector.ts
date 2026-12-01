@@ -26,6 +26,8 @@ import { batchStatic } from '@/game/world/batch';
 import { buildRealms, type Realm } from '@/game/world/realms';
 import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
 import { buildVisitors, visitorPlaces, type VisitorLayer } from '@/game/world/visitors';
+// Islands (after Prism: islets; rooted habits: plants) — one layer, one update call, its walk-map input.
+import { IslandsLayer, type IslandsInput } from '@/game/world/islandsLayer';
 import { buildWalkMap, cottageShown, type Piece } from '@/game/world/walkMap';
 import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
 import { WanderBrain, wanderWant, type WanderInput, type WanderWant, type WantContext } from '@/game/pet/wander';
@@ -79,6 +81,8 @@ export interface DirectorInput {
   wander?: 'on' | 'off' | null;
   /** Another form is being previewed (Garden): the companion stays home. */
   preview?: boolean;
+  /** This person's islets and rooted plants (world/islandsLayer.ts; built by WorldCanvas from the islands store). */
+  islands?: IslandsInput | null;
 }
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
@@ -205,6 +209,8 @@ export class WorldDirector {
   private bedSeen = false;
   /** Garden visitors (one merged mesh). */
   readonly visitors: VisitorLayer;
+  /** Islets and rooted plants (two merged meshes, never batched). */
+  readonly islands: IslandsLayer;
   /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
   private winter: WinterDressing;
   private winterK = -1;
@@ -407,6 +413,9 @@ export class WorldDirector {
     // Garden visitors (today's ≤ 3, one merged mesh)
     this.visitors = buildVisitors();
     this.root.add(this.visitors.mesh);
+    // Islets around the island and rooted plants on its rim (after batching: they rebuild when they grow)
+    this.islands = new IslandsLayer(this.vfx);
+    this.root.add(this.islands.group);
 
     // Companion
     this.pet = new PetRig(stage);
@@ -639,6 +648,15 @@ export class WorldDirector {
     // Visitors never come while the seed is still waiting to hatch.
     this.visitors.set(input.view !== 'onboarding' && this.pet.stage > 0 ? (input.visitors ?? NO_VISITORS) : NO_VISITORS);
     this.visitors.setReducedMotion(input.reduced);
+    // ---- islands: islets rise in, plants grow in; plant spots step around this place's own pieces (not in onboarding)
+    this.islands.update(dt, {
+      input: input.islands,
+      env: input.environment,
+      pieces: this.envPieces[input.environment],
+      night: this.night,
+      reduced: input.reduced,
+      hidden: input.view === 'onboarding',
+    });
     this.updateWander(dt, input);
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
@@ -724,13 +742,13 @@ export class WorldDirector {
     let blooms = 0;
     for (const d of week) if (d) blooms += 1;
     const stage = this.pet.stage;
-    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}`;
+    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.islands.walkKey}`;
     if (key !== this.walkKey) {
       this.walkKey = key;
       const g = gaitFor(stage);
       this.wander.setStage(stage);
       const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
-      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown }));
+      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, ...this.islands.walkInput() }));
     }
     const P = this.pet.root.position;
     const c = this.wantCtx;
@@ -1240,6 +1258,10 @@ export class WorldDirector {
     } else if (input.view === 'studio') {
       fy = portrait ? 0.3 : 0.36;
     }
+    // Islands: while an islet's reveal card is up, Home looks at the new islet, then glides back (islandsLayer.ts)
+    const islandShot = this.islands.frame(input.view, portrait, target, offset, fx, fy);
+    fx = islandShot.x;
+    fy = islandShot.y;
     if (this.cine.active) {
       const c = this.cine;
       // (phones ease in twice as fast: the Today sheet leaves at once, and a slow push showed the island's underside)
@@ -1341,6 +1363,7 @@ export class WorldDirector {
 
   dispose() {
     this.pet.dispose();
+    this.islands.dispose();
     this.visitors.mesh.customDepthMaterial?.dispose();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
