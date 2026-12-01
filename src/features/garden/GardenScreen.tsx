@@ -15,13 +15,13 @@ import { STAGES } from '@/game/rules/evolution';
 import { POSTCARD_SETS, postcardById, postcardSet, setProgress, withoutRiding, type Postcard } from '@/game/rules/postcards';
 import { Button, Dialog, DewdropIcon, Segmented, haptic, toast, useToastSlot } from '@/design-system';
 import { ACHIEVEMENT_STICKERS, ITEM_STICKERS, PostageStamp, PostcardFront, StampArt, type AchievementSticker } from '@/design-system/stickers';
-import { StoryArt } from '@/design-system/stickers/story';
+import { StoryArt, type StorySticker } from '@/design-system/stickers/story';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { DewPill } from '@/features/home/HomeHud';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { CATALOG, onShelf, restingLabel, type CatalogItem } from './catalog';
-import { useSeason } from '@/game/world/seasons';
+import { seasonName, useSeason, type Season } from '@/game/world/seasons';
 import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import { BondCard } from '@/features/memories/BondCard';
 import { MemoriesLink } from '@/features/memories/MemoriesLink';
@@ -37,17 +37,25 @@ function ItemArt({ item, size, className }: { item: CatalogItem; size: number; c
   return <Art size={size} className={className} />;
 }
 
+/** The little season mark on a resting card's label. */
+const SEASON_MARK: Record<Season, StorySticker> = { spring: 'tulip', summer: 'sun', autumn: 'leaf-autumn', winter: 'snowflake' };
+
 function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogItem; owned: boolean; equipped: boolean; locked: boolean; onPress: () => void }) {
   // Seasonal items rest out of season (owned ones stay wearable): a gentle label, no price, no countdown.
   const season = useSeason();
   const resting = !owned && !onShelf(item, season) ? restingLabel(item) : null;
+  const itemSeason = item.season ?? 'winter';
   // Locked and resting cards still answer a tap (they explain themselves), so only the art is quieted; the name and
   // label keep full contrast (the whole card at 60% opacity was 2.4:1).
   const quiet = locked || !!resting;
   return (
     <button
       type="button"
-      onClick={resting ? () => toast({ icon: <ItemArt item={item} size={34} />, title: resting, body: 'Winter things are resting for now. They come back every year.' }) : onPress}
+      onClick={
+        resting
+          ? () => toast({ icon: <ItemArt item={item} size={34} />, title: resting, body: `${seasonName(itemSeason)} things are resting for now. They come back every year.` })
+          : onPress
+      }
       aria-pressed={equipped}
       className={clsx(
         'relative flex min-h-36 flex-col items-center justify-between gap-1 rounded-[1.4rem] p-3 text-center ring-2 transition active:scale-[0.97]',
@@ -58,7 +66,7 @@ function ItemCard({ item, owned, equipped, locked, onPress }: { item: CatalogIte
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
       {resting ? (
         <span className="flex items-center gap-1 rounded-full bg-surface py-1 pr-2.5 pl-1 text-xs font-extrabold text-ink-soft">
-          <StoryArt sticker="snowflake" size={16} className="-my-1 shrink-0" /> {resting}
+          <StoryArt sticker={SEASON_MARK[itemSeason]} size={16} className="-my-1 shrink-0" /> {resting}
         </span>
       ) : equipped ? (
         <span className="flex items-center gap-1 rounded-full bg-primary-strong px-2.5 py-1 text-xs font-extrabold text-on-primary">

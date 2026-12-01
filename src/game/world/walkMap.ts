@@ -1,6 +1,6 @@
 /**
  * The companion's walk map — where it may stroll on the island and what is worth visiting there. Pure (no
- * three.js): the WorldDirector builds one per place / season / set of visitors / form, the wander brain plans on
+ * three.js): the WorldDirector builds one per place / season / year trees / set of visitors / form, the wander brain plans on
  * it, and the unit tests check it.
  *
  * - Obstacles have a body reach `r` (ground to 0.75 high) and, for tall things, a crown: their reach in each of
@@ -16,7 +16,8 @@
  *   dropped.
  */
 import type { VisitorId } from '@/game/rules/visitors';
-import { BENCH, BUSHES, COTTAGE_YAW, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SNOWMAN, TOADSTOOLS, pathX } from './layout';
+import type { Season } from './seasons';
+import { BENCH, BUSHES, COTTAGE_YAW, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, pathX } from './layout';
 
 export type Activity = 'smell' | 'peek' | 'sky' | 'sit' | 'stretch' | 'greet' | 'admire' | 'knock' | 'look';
 
@@ -73,7 +74,12 @@ export interface Spot {
 
 export interface WalkMapInput {
   env: string;
+  /** Winter (kept for older callers: the same as `season: 'winter'`). */
   winter?: boolean;
+  /** The season the island wears (seasonDressing.ts props by the door and the bench); null/absent = none. */
+  season?: Season | null;
+  /** Year trees standing by the cottage (datedMoments.ts; layout.ts GROVE spots, in order). */
+  grove?: number;
   visitors?: readonly VisitorPlace[];
   /**
    * Measured scenery that is standing in this place: the meadow's trees (not in the realms), the cottage (not in the
@@ -124,8 +130,21 @@ export const cottageShown = (env: string) => env !== 'env-greenhouse' && env !==
 /** Week bed (weeklyBed.ts): an arc around the cottage, radii 0.735–1.045, from 46° to 106° (90° = toward +z). */
 const BED = { r: 0.89, half: 0.155, a0: 46, a1: 106 } as const;
 
-/** The island's low fixed props, sized from their built meshes (the trees and cottage come measured, as pieces). */
-export function baseObstacles(winter = false): Obstacle[] {
+/** Season props by the cottage door (the snowman's spot) and in the bench nook: [radius, height] (seasonDressing.ts). */
+const SEASON_PROPS: Record<Season, { door: [number, number]; nook: [number, number] | null }> = {
+  winter: { door: [0.26, 0.64], nook: null },
+  spring: { door: [0.26, 0.32], nook: [0.2, 0.3] },
+  summer: { door: [0.26, 0.82], nook: [0.2, 0.7] },
+  autumn: { door: [0.26, 0.26], nook: [0.2, 0.22] },
+};
+/** A grown year tree's reach and height (datedMoments.ts: crown ≤ 0.25 across, ≤ 0.78 tall). */
+const YEAR_TREE: [number, number] = [0.17, 0.8];
+
+/**
+ * The island's low fixed props, sized from their built meshes (the trees and cottage come measured, as pieces), plus
+ * the season's props (the snowman, tulips, sunflowers, pumpkins) and the year trees.
+ */
+export function baseObstacles(winter = false, season: Season | null = winter ? 'winter' : null, grove = 0): Obstacle[] {
   const o: Obstacle[] = [];
   const add = (tag: string, x: number, z: number, r: number, rTop: number, top: number) => o.push({ tag, x, z, r, rTop, top });
   // Measured reaches (re-measure if a bush changes: bush 3 reached 0.4629 after the 2026-11-30 canopy pass).
@@ -140,7 +159,12 @@ export function baseObstacles(winter = false): Obstacle[] {
     const t = (a * Math.PI) / 180;
     add('bed', HOUSE.x + Math.cos(t) * BED.r, HOUSE.z + Math.sin(t) * BED.r, BED.half + 0.045, 0, 0.32);
   }
-  if (winter) add('snowman', SNOWMAN.x, SNOWMAN.z, 0.26, 0, 0.64);
+  const props = season ? SEASON_PROPS[season] : null;
+  if (props) {
+    add(season === 'winter' ? 'snowman' : `season-${season}`, SNOWMAN.x, SNOWMAN.z, props.door[0], 0, props.door[1]);
+    if (props.nook) add(`season-${season}-nook`, SEASON_NOOK.x, SEASON_NOOK.z, props.nook[0], 0, props.nook[1]);
+  }
+  for (let i = 0; i < Math.min(grove, GROVE.length); i += 1) add('year-tree', GROVE[i]!.x, GROVE[i]!.z, YEAR_TREE[0], 0, YEAR_TREE[1]);
   return o;
 }
 
@@ -374,7 +398,7 @@ function buildNodes(map: WalkMap): { x: number; z: number }[] {
 }
 
 export function buildWalkMap(input: WalkMapInput): WalkMap {
-  const obstacles = baseObstacles(!!input.winter);
+  const obstacles = baseObstacles(!!input.winter, input.season !== undefined ? input.season : input.winter ? 'winter' : null, input.grove ?? 0);
   for (const v of input.visitors ?? []) {
     if (v.perch === 'pond') continue; // the pond itself keeps everyone out
     obstacles.push({ tag: `visitor-${v.id}`, x: v.x, z: v.z, r: v.r, rTop: 0, top: 0.3 });

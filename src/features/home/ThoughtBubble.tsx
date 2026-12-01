@@ -13,6 +13,7 @@ import { useHabits } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
 import { idleLine, type LineContext } from './petLines';
+import { seasonIdleLine } from './lines/seasonHook';
 
 /** What the companion knows right now: its form, its place, how long you've been friends, today's steps. */
 function lineContext(hour: number, greeting = false): LineContext {
@@ -67,7 +68,8 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       if (!asleep) say(idleLine(lineContext(hour, true)), undefined, true);
     }, 2500);
     const t = window.setInterval(() => {
-      if (!asleep && document.visibilityState === 'visible') say(idleLine(lineContext(hour)), undefined, true);
+      // (now and then an in-season thought: features/home/lines/seasons.ts)
+      if (!asleep && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
     }, 32_000);
     return () => {
       window.clearTimeout(first);

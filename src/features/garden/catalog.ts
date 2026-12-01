@@ -3,9 +3,9 @@
  * deterministic (no loot boxes, no paid currency, no limited-time pressure).
  * Nothing here is required to use any wellness feature.
  *
- * Seasonal items (winter) are on the shelf only in their season and simply come back every year:
- * out of season the card says "Returns next winter" — never "Limited!", never a countdown. Anything
- * already owned stays owned and can be worn all year.
+ * Seasonal items (one or two hats a season) are on the shelf only in their season and simply come back every
+ * year: out of season the card says "Returns next spring" (summer, autumn, winter) — never "Limited!", never a
+ * countdown. Anything already owned stays owned and can be worn all year.
  */
 import type { Season } from '@/game/world/seasons';
 import type { ItemSticker } from '@/design-system/stickers';
@@ -25,7 +25,7 @@ export interface CatalogItem {
   /** Optional growth gate (cosmetic flavor, never pay-to-unlock). */
   minStage?: number;
   /** Seasonal shelf: buyable only in this season (src/game/world/seasons.ts); returns every year. */
-  season?: Exclude<Season, 'none'>;
+  season?: Season;
 }
 
 export const CATALOG: CatalogItem[] = [
@@ -40,6 +40,11 @@ export const CATALOG: CatalogItem[] = [
   // Winter shelf: back every winter (Dec–Feb north, Jun–Aug south).
   { id: 'hat-bobble', kind: 'hat', name: 'Snowflake bobble hat', sticker: 'snowflake-bobble-hat', emoji: '❄️', price: 45, season: 'winter', description: 'Striped knit, a fold-up cuff and a big snowball pom-pom.' },
   { id: 'hat-earmuffs', kind: 'hat', name: 'Cloud earmuffs', sticker: 'cloud-earmuffs', emoji: '☁️', price: 40, season: 'winter', description: 'Two fluffy clouds to keep the chill away.' },
+  // Spring, summer and autumn shelves: one hat each, back every year (north Mar–May, Jun–Aug, Sep–Nov; the south
+  // six months on). Kept together in this block.
+  { id: 'hat-blossom', kind: 'hat', name: 'Blossom wreath', sticker: 'blossom-wreath', emoji: '🌸', price: 45, season: 'spring', description: 'A twig ring of cherry blossoms and fresh leaves.' },
+  { id: 'hat-visor', kind: 'hat', name: 'Lemonade visor', sticker: 'lemonade-visor', emoji: '🍋', price: 50, season: 'summer', description: 'Minty stripes, a shady brim and a slice of lemon.' },
+  { id: 'hat-acorn', kind: 'hat', name: 'Acorn cap', sticker: 'acorn-cap', emoji: '🌰', price: 40, season: 'autumn', description: 'A snug little acorn cup, stem and all.' },
   { id: 'env-meadow', kind: 'environment', name: 'Sunny meadow', sticker: 'sunny-meadow', emoji: '🌤️', price: 0, description: 'Your floating home island.' },
   { id: 'env-moonlight', kind: 'environment', name: 'Moonlight garden', sticker: 'moonlight-garden', emoji: '🌙', price: 60, description: 'Glowing mushrooms and fireflies, always night.' },
   { id: 'env-greenhouse', kind: 'environment', name: 'Rainy greenhouse', sticker: 'rainy-greenhouse', emoji: '🌧️', price: 80, description: 'Soft rain and cozy grey light.' },
@@ -66,5 +71,5 @@ export function onShelf(item: CatalogItem, season: Season): boolean {
 
 /** The gentle label a resting seasonal item wears out of season (no urgency, no countdown). */
 export function restingLabel(item: CatalogItem): string | null {
-  return item.season === 'winter' ? 'Returns next winter' : null;
+  return item.season ? `Returns next ${item.season}` : null;
 }

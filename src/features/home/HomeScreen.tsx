@@ -21,6 +21,7 @@ import { CoachMarks } from './CoachMarks';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
 import { WeekCard } from './WeekCard';
+import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
 import { useIsDesktop, useMediaQuery } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
@@ -227,6 +228,7 @@ export function HomeScreen() {
       <WelcomeBack />
       <ExpeditionCard />
       <WeekCard />
+      <SeasonMomentSlot />
     </main>
   );
 }

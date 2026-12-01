@@ -1,5 +1,6 @@
 /**
- * Island prop kit: lily pond with an animated water shader (it freezes over in winter), stepping stones,
+ * Island prop kit: lily pond with an animated water shader (it freezes over in winter and catches a full moon's
+ * light), stepping stones,
  * a round glass lantern that glows at night, a picket fence, a round cottage (bellied plaster wall on a stone
  * footing, three rows of scalloped shingles, a plank door, a cross-barred window with a flower box, a brick
  * chimney), a rounded rural mailbox with a flag, a slatted bench, and the care-action watering can.
@@ -35,6 +36,7 @@ export function buildPond() {
       uTime: WORLD_TIME,
       uNight: NIGHT,
       uIce: SEASON_UNIFORMS.uWinter,
+      uMoon: SEASON_UNIFORMS.uMoon,
       uDeep: { value: new THREE.Color('#2f8fb0') },
       uShallow: { value: new THREE.Color('#8fe0e8') },
       uIceColor: { value: new THREE.Color('#d8ecf5') },
@@ -44,7 +46,7 @@ export function buildPond() {
       varying vec2 vP; varying vec3 vW;
       void main(){ vP = position.xz; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform float uNight; uniform float uIce; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uIceColor; uniform vec3 uCrack;
+      uniform float uTime; uniform float uNight; uniform float uIce; uniform float uMoon; uniform vec3 uDeep; uniform vec3 uShallow; uniform vec3 uIceColor; uniform vec3 uCrack;
       varying vec2 vP; varying vec3 vW;
       void main(){
         vec2 q = vP / vec2(${POND.rx.toFixed(3)}, ${POND.rz.toFixed(3)});
@@ -66,6 +68,21 @@ export function buildPond() {
         ice += glint * 0.5;
         col = mix(col, ice, uIce);
         col = mix(col, col * vec3(0.45, 0.55, 0.95), uNight * 0.6);
+        // a full-moon night: the moon floats in the pond — a round reflection that wobbles with the ripples, and a
+        // soft shimmering path of its light (on ice, a still disc and a quiet sheen)
+        float fm = uMoon * smoothstep(0.35, 0.8, uNight);
+        if (fm > 0.001) {
+          vec2 mq = q - vec2(0.42, -0.02);
+          float wob = (1.0 - uIce) * 0.035 * sin(mq.y * 22.0 - uTime * 1.6);
+          vec2 md = vec2(mq.x + wob, mq.y * 1.35);
+          float disc = smoothstep(0.24, 0.2, length(md));
+          vec3 moon = mix(vec3(0.98, 0.97, 0.9), vec3(0.8, 0.83, 0.9), smoothstep(0.1, 0.0, length(md - vec2(-0.06, 0.05))) * 0.5);
+          vec2 mn = vec2(mq.x / 0.22, (mq.y - 0.15) / 0.75);
+          float path = exp(-dot(mn, mn));
+          float shimmer = 0.6 + 0.4 * sin(vW.z * 31.0 - uTime * 1.4 + sin(vW.x * 17.0) * 1.5);
+          col += vec3(0.78, 0.84, 1.0) * path * mix(shimmer, 0.8, uIce) * fm * 0.6;
+          col = mix(col, moon * 1.15, disc * fm * 0.92);
+        }
         float edge = smoothstep(1.0, 0.9, r);
         gl_FragColor = vec4(col, mix(0.88 * edge + 0.1, 0.97 * edge + 0.03, uIce));
         #include <tonemapping_fragment>

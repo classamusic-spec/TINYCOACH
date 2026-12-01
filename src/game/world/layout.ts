@@ -25,6 +25,21 @@ export const BUSHES: readonly (readonly [number, number, number])[] = [
 export const TOADSTOOLS = { x: -1.25, z: -1.05 } as const;
 /** Winter's snowman beside the cottage door (left of the week bed, clear of the door → companion walk). */
 export const SNOWMAN = { x: HOUSE.x - 0.67, z: HOUSE.z + 0.53, yaw: -0.45 } as const;
+/**
+ * The other seasons' corners (seasonDressing.ts): the snowman's spot by the door holds spring's tulips, summer's
+ * sunflowers or autumn's leaf pile and pumpkins; this nook at the bench's left end holds a smaller clump of each.
+ */
+export const SEASON_NOOK = { x: -1.52, z: -2.12 } as const;
+/**
+ * Where the year trees grow (datedMoments.ts), first year first: on the lawn by the cottage path, in front of the
+ * blossom tree (clear of its crown, the door's walk and the snowman's spot; phones see the first one on Home), then
+ * beside the blossom tree's trunk, then on the far side of the cottage.
+ */
+export const GROVE = [
+  { x: 0.82, z: -1.66 },
+  { x: 1.14, z: -1.86 },
+  { x: HOUSE.x + 0.63, z: HOUSE.z + 0.55 },
+] as const;
 
 /**
  * Winding path from the front edge to the companion's spot: centre line x = amp · sin(z · freq + phase) from

@@ -22,7 +22,11 @@ import { useMood } from '@/stores/moodStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { pickVisitors, VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
 import { weekBloom } from '@/game/world/weeklyBed';
-import { seasonFor, setSeasonOverride, useSeasonOverride, type Season } from '@/game/world/seasons';
+import { hemisphereForTimeZone, islandSeason, parseSeasonOverride, seasonalDay, seasonFor, setSeasonDayOverride, setSeasonOverride, type Season } from '@/game/world/seasons';
+import { fullMoonAt, groveFor, solsticeKey, TREE_STEPS, type GroveTree, type YearTree } from '@/game/rules/calendarMoments';
+import { useSeasons } from '@/stores/seasonStore';
+import type { DatedInput } from '@/game/world/datedMoments';
+import { dayKey } from '@/stores/shape';
 import { gameEvents, type PetAction } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
@@ -105,6 +109,22 @@ function visitorsFor(today: string): VisitorId[] {
   return visitorMemo.ids;
 }
 
+/** The year trees for a day, recomputed only when the saved trees or the day change. */
+let groveMemo: { trees: readonly YearTree[] | null; day: string; grove: GroveTree[] } = { trees: null, day: '', grove: [] };
+function groveOn(trees: readonly YearTree[], day: string): GroveTree[] {
+  if (trees !== groveMemo.trees || day !== groveMemo.day) groveMemo = { trees, day, grove: groveFor(trees, day) };
+  return groveMemo.grove;
+}
+
+/** QA: the year trees forced by `grove=N;sapling=S` (N trees, the last at growth step S, the earlier ones grown). */
+function qaGrove(count: number, step: number, day: string): GroveTree[] {
+  const year = Number(day.slice(0, 4));
+  return Array.from({ length: Math.max(0, Math.min(3, count)) }, (_, i) => {
+    const last = i === count - 1;
+    return { spot: i, year: year - (count - 1 - i), step: last ? step : TREE_STEPS, ribbons: last ? 0 : 1 };
+  });
+}
+
 /** QA: "1010100" (Mon→Sun) or a count of days from Monday. */
 function parseWeek(v: string): boolean[] {
   if (/^[01]{7}$/.test(v)) return [...v].map((c) => c === '1');
@@ -123,6 +143,10 @@ const testState: {
   week?: boolean[];
   visitors?: VisitorId[];
   wander?: 'on' | 'off';
+  /** Dated moments forced on (`moment=solstice+fullmoon+newyear`), or all off (`moment=none`). */
+  moments?: { solstice: boolean; fullMoon: boolean; newYear: boolean };
+  /** Year trees forced: how many, and this year's growth step. */
+  grove?: { count: number; step: number };
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -139,7 +163,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
   }, [controls, director]);
   const hour = useRef(12);
   const today = useRef(dateKey(new Date(), useSettings.getState().timeZone, useSettings.getState().dayStartHour));
-  const calendarSeason = useRef<Season>('none');
+  const calendarSeason = useRef<Season>('winter');
+  const moments = useRef<DatedInput>({ solstice: false, fullMoon: false, grove: [] });
   const lastInput = useRef<DirectorInput | null>(null);
   const recorded = useRef<{ ids: readonly VisitorId[] | null; day: string }>({ ids: null, day: '' });
   const hourTick = useRef(0);
@@ -227,10 +252,20 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** Where a visitor is right now (world x/z) — QA for the visitors' little outings. */
       visitorAt: (id: VisitorId) => director.visitors.where(id),
-      /** Seasonal dressing, this week's bed (Mon→Sun) and who is visiting. */
+      /**
+       * Seasonal dressing (the season the island wears, null when seasons are off), the dated moments, this week's
+       * bed (Mon→Sun) and who is visiting.
+       */
       get world() {
         const i = lastInput.current;
-        return { season: i?.season ?? 'none', week: i?.week ?? [], visitors: [...director.visitors.shown] };
+        const m = i?.moments;
+        return {
+          season: i?.season ?? null,
+          calendarSeason: calendarSeason.current,
+          moments: { solstice: !!m?.solstice, fullMoon: !!m?.fullMoon, grove: (m?.grove ?? []).map((t) => ({ ...t })) },
+          week: i?.week ?? [],
+          visitors: [...director.visitors.shown],
+        };
       },
       /** QA: every visible draw source (name, kind, shadow caster) — for draw-call budgeting. */
       drawList: () => {
@@ -257,8 +292,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /**
        * e.g. "view=home;stage=3;hour=19.5;env=env-meadow;hat=hat-straw;action=celebrate;asleep=0"
-       * World features: "season=winter|none|auto" (also drives the shop's winter shelf), "bed=1010100|3|auto",
-       * "visitors=frog+owl+bunny|none|auto" (`+` between ids).
+       * World features: "season=spring|summer|autumn|winter|off|auto" (also drives the shop's seasonal shelf; off = the
+       * plain island), "date=2027-01-02|auto" (the day for everything seasonal), "moment=solstice+fullmoon+newyear|none|auto"
+       * (the solstice's lanterns, a full moon, this year's seed), "grove=0..3;sapling=1..12|auto" (year trees: how many,
+       * this year's growth step), "bed=1010100|3|auto", "visitors=frog+owl+bunny|none|auto" (`+` between ids).
        * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
@@ -275,7 +312,14 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'view') testState.view = v as StageView;
           if (k === 'action') director.play(v as PetAction);
           if (k === 'evolve') useStage.getState().startCinematic('evolve', Number(v) - 1, Number(v));
-          if (k === 'season') setSeasonOverride(v === 'winter' || v === 'none' ? v : null);
+          if (k === 'season') setSeasonOverride(parseSeasonOverride(v));
+          if (k === 'date') setSeasonDayOverride(dayKey(v));
+          if (k === 'moment') {
+            const on = (v ?? '').split('+');
+            testState.moments = !v || v === 'auto' ? undefined : { solstice: on.includes('solstice'), fullMoon: on.includes('fullmoon'), newYear: on.includes('newyear') };
+          }
+          if (k === 'grove') testState.grove = !v || v === 'auto' ? undefined : { count: Math.max(0, Math.min(3, Number(v) || 0)), step: testState.grove?.step ?? TREE_STEPS };
+          if (k === 'sapling') testState.grove = !v || v === 'auto' ? undefined : { count: testState.grove?.count ?? 1, step: Math.max(1, Math.min(TREE_STEPS, Number(v) || 1)) };
           if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
           if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
           if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
@@ -289,6 +333,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       clear: () => {
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
         setSeasonOverride(null);
+        setSeasonDayOverride(null);
       },
     };
     return () => {
@@ -325,7 +370,18 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       const now = new Date();
       hour.current = localHour(now, settings.timeZone);
       today.current = dateKey(now, settings.timeZone, settings.dayStartHour);
-      calendarSeason.current = seasonFor(today.current, settings.timeZone);
+      // seasons and dated moments (a QA date or moment can force them): the season, the longest night, a full
+      // moon (now, wherever you are), this year's trees
+      const day = seasonalDay(now);
+      calendarSeason.current = seasonFor(day, settings.timeZone);
+      const forced = testState.moments;
+      const trees = useSeasons.getState().trees;
+      const grove = testState.grove ? qaGrove(testState.grove.count, testState.grove.step, day) : forced?.newYear && !trees.some((t) => t.year === Number(day.slice(0, 4))) ? groveOn([...trees, { year: Number(day.slice(0, 4)), planted: day }], day) : groveOn(trees, day);
+      moments.current = {
+        solstice: forced ? forced.solstice : solsticeKey(day, hemisphereForTimeZone(settings.timeZone)) !== null,
+        fullMoon: forced ? forced.fullMoon : fullMoonAt(now.getTime()) !== null,
+        grove,
+      };
     }
     const progress = useProgress.getState();
     const pet = usePet.getState();
@@ -351,7 +407,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       hatchBreath: stage.hatchBreath,
       week: testState.week ?? weekFor(progress.showedUpDays, today.current),
       visitors: testState.visitors ?? visitorsFor(today.current),
-      season: useSeasonOverride.getState().season ?? calendarSeason.current,
+      season: islandSeason(calendarSeason.current, useSeasons.getState().island),
+      moments: moments.current,
       // strolls wait for the first-run tour (it spotlights the companion where it stands)
       roam: useProfile.getState().tutorialDone,
       wander: testState.wander ?? null,

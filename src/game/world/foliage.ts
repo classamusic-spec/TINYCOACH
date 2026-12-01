@@ -131,19 +131,41 @@ const NORMAL_NO_FLIP = THREE.ShaderChunk.normal_fragment_begin.replace('normal *
 
 /** Winter hoar frost on the blades (most on the tips). */
 const FROST_TIP = '#dfeee6';
+/** A blade's own gradient (bladeGeometry) and each season's: [root, tip]. */
+const BLADE: [string, string] = ['#79bd58', '#cdee94'];
+const SEASON_BLADE: Record<'spring' | 'summer' | 'autumn', [string, string]> = {
+  // fresh, light yellow-green tips
+  spring: ['#86d05c', '#e6f8a4'],
+  // deep, saturated green
+  summer: ['#4f9c3a', '#a2d65c'],
+  // olive roots, honey-gold tips (still a little green)
+  autumn: ['#7f9e48', '#dcc874'],
+};
+const blade = (c: [string, string]) => `mix(${glslColor(c[0])}, ${glslColor(c[1])}, tcT)`;
 
 export function buildGrass(count = 2400): THREE.InstancedMesh {
   const geo = bladeGeometry();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   windify(mat, 'grass-up', 0.1, {
-    uniforms: { uFrost: SEASON_UNIFORMS.uFrost },
+    uniforms: { uFrost: SEASON_UNIFORMS.uFrost, uSpring: SEASON_UNIFORMS.uSpring, uSummer: SEASON_UNIFORMS.uSummer, uAutumn: SEASON_UNIFORMS.uAutumn },
     vertexPars: 'varying float vTcTip;\n',
     vertex: 'vTcTip = clamp(position.y / 0.15, 0.0, 1.0);',
     fragment: (fs) =>
-      'uniform float uFrost;\nvarying float vTcTip;\n' +
+      'uniform float uFrost;\nuniform float uSpring;\nuniform float uSummer;\nuniform float uAutumn;\nvarying float vTcTip;\n' +
       fs.replace('#include <normal_fragment_begin>', NORMAL_NO_FLIP).replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        {
+          // the season's blade colours, as a ratio to the blade's own (keeps every blade's tint variation); the
+          // varying can dip a hair below 0 between vertices, and pow() of a negative is NaN (the bloom spreads it)
+          float tcT = pow(clamp(vTcTip, 0.0, 1.0), 1.3);
+          vec3 tcBase = ${blade(BLADE)};
+          vec3 tcRatio = vec3(1.0);
+          tcRatio = mix(tcRatio, ${blade(SEASON_BLADE.spring)} / tcBase, uSpring);
+          tcRatio = mix(tcRatio, ${blade(SEASON_BLADE.summer)} / tcBase, uSummer);
+          tcRatio = mix(tcRatio, ${blade(SEASON_BLADE.autumn)} / tcBase, uAutumn);
+          diffuseColor.rgb *= tcRatio;
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor(FROST_TIP)}, uFrost * (0.3 + 0.5 * vTcTip));`,
       ),
   });

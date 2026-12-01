@@ -1,14 +1,16 @@
 /**
  * Atmosphere: puffy cloud sea + sky clouds, distant islets, and ambient
- * life — pollen motes by day, fireflies by night, butterflies, chimney smoke,
- * and rain for the greenhouse environment. Mostly GPU-animated.
+ * life — pollen motes by day, fireflies by night (summer: from dusk), butterflies, chimney smoke,
+ * rain for the greenhouse environment, and the seasons' fall: winter's snow, spring's petals, autumn's leaves.
+ * Mostly GPU-animated.
  */
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { noise3, seededRandom } from './noise';
 import { groundHeight, islet } from './island';
 import { WORLD_TIME } from './foliage';
-import { NIGHT } from './palette';
+import { NIGHT, SEASON_UNIFORMS } from './palette';
+import { FULL_MOON_DIR } from './sky';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 
 export const CLOUD_UNIFORMS = {
@@ -75,7 +77,18 @@ export interface Atmosphere {
   setIslets: (on: boolean) => void;
   /** Winter snowfall: k fades it in (0 = off); reduced motion slows the flakes right down. */
   setSnow: (k: number, reduced: boolean) => void;
+  /**
+   * The season's fall (one Points draw, shared): winter's snow, spring's petals or autumn's leaves. `k` fades it in
+   * (fade one kind out before asking for another). Reduced motion slows it right down.
+   */
+  setFall: (kind: FallKind, k: number, reduced: boolean) => void;
 }
+
+/** What drifts down: snow (winter), blossom petals (spring), leaves (autumn). */
+export type FallKind = 'snow' | 'petal' | 'leaf';
+
+/** The rising full moon's bearing around the island, in the clouds' angle (x = cos, z = sin). */
+const MOON_ANGLE = Math.atan2(FULL_MOON_DIR.z, FULL_MOON_DIR.x);
 
 export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   const group = new THREE.Group();
@@ -85,13 +98,13 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   // Cloud sea below + sky clouds
   const cloudMat = cloudMaterial();
   const variants = [cloudGeometry(1), cloudGeometry(2), cloudGeometry(3)];
-  const clouds: { mesh: THREE.Mesh; speed: number; radius: number; angle: number; y: number }[] = [];
+  const clouds: { mesh: THREE.Mesh; speed: number; radius: number; angle: number; y: number; base: THREE.Vector3 }[] = [];
   const addCloud = (radius: number, angle: number, y: number, scale: number, speed: number) => {
     const mesh = new THREE.Mesh(variants[Math.floor(rand() * variants.length)]!, cloudMat);
     mesh.scale.setScalar(scale);
     mesh.scale.y *= 0.7;
     group.add(mesh);
-    clouds.push({ mesh, speed, radius, angle, y });
+    clouds.push({ mesh, speed, radius, angle, y, base: mesh.scale.clone() });
   };
   for (let i = 0; i < 18; i += 1) addCloud(7 + rand() * 13, rand() * Math.PI * 2, -5 - rand() * 3, 1.6 + rand() * 1.8, 0.004 + rand() * 0.006);
   for (let i = 0; i < 9; i += 1) addCloud(16 + rand() * 14, rand() * Math.PI * 2, 2 + rand() * 7, 1.2 + rand() * 1.6, 0.003 + rand() * 0.004);
@@ -135,24 +148,28 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 } },
+    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer },
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uPointMax; uniform float uBoost;
+      uniform float uSummer;
       varying float vA; varying float vNightish;
       void main(){
+        // summer: the fireflies come out at dusk (and there are more of them)
+        float uNightF = max(uNight, uSummer * smoothstep(0.06, 0.22, uNight));
+        float boost = max(uBoost, uSummer * 0.3);
         vec3 p = position;
         float t = uTime * (0.15 + aSeed * 0.2);
         p.x += sin(t * 2.0 + aSeed * 30.0) * 0.35;
         p.z += cos(t * 1.7 + aSeed * 20.0) * 0.35;
-        p.y += mod(t * 0.25 + aSeed * 3.0, 2.2) * (1.0 - uNight) + sin(t * 3.0 + aSeed * 9.0) * 0.15 * uNight;
+        p.y += mod(t * 0.25 + aSeed * 3.0, 2.2) * (1.0 - uNightF) + sin(t * 3.0 + aSeed * 9.0) * 0.15 * uNightF;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float blink = pow(0.5 + 0.5 * sin(uTime * (1.5 + aSeed * 2.0) + aSeed * 50.0), 3.0);
-        vA = mix(0.35, blink, uNight) * (aSeed < (0.45 + uNight * 0.55 + uBoost) ? 1.0 : 0.0);
+        vA = mix(0.35, blink, uNightF) * (aSeed < (0.45 + uNightF * 0.55 + boost) ? 1.0 : 0.0);
         // fade motes that drift close to the camera (they'd read as blurry smudges over the companion)
         vA *= smoothstep(1.4, 3.0, -mv.z) * smoothstep(0.6, 1.6, -mv.z);
-        vNightish = uNight;
+        vNightish = uNightF;
         // never larger than POINT_MAX (a tenth of the screen) however close one drifts
-        gl_PointSize = min(mix(0.05, 0.09, uNight) * uPointScale / max(-mv.z, 0.05), uPointMax);
+        gl_PointSize = min(mix(0.05, 0.09, uNightF) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
@@ -232,13 +249,14 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   rain.frustumCulled = false;
   group.add(rain);
 
-  // Winter snowfall — one Points draw, animated entirely on the GPU.
-  const snow = buildSnowfall(seededRandom(4321));
-  group.add(snow.points);
+  // The season's fall (winter snow, spring petals, autumn leaves) — one Points draw, animated entirely on the GPU.
+  const fall = buildFall(seededRandom(4321));
+  group.add(fall.points);
 
   return {
     group,
-    setSnow: snow.set,
+    setSnow: (k, reduced) => fall.set('snow', k, reduced),
+    setFall: fall.set,
     setNight: (n) => {
       NIGHT.value = n;
     },
@@ -255,10 +273,16 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
       for (const i of islets) i.g.visible = on;
     },
     update: (t, dt) => {
+      // a full-moon night: the clouds in front of the rising moon drift aside (shrink away) for it
+      const parting = SEASON_UNIFORMS.uMoon.value * THREE.MathUtils.smoothstep(NIGHT.value, 0.35, 0.8);
       for (const c of clouds) {
         c.angle += c.speed * dt;
         c.mesh.position.set(Math.cos(c.angle) * c.radius, c.y + Math.sin(t * 0.2 + c.radius) * 0.15, Math.sin(c.angle) * c.radius);
         c.mesh.lookAt(0, c.y, 0);
+        let d = Math.abs(c.angle - MOON_ANGLE) % (Math.PI * 2);
+        if (d > Math.PI) d = Math.PI * 2 - d;
+        const part = c.y > 0 ? parting * (1 - THREE.MathUtils.smoothstep(d, 0.12, 0.3)) : 0;
+        c.mesh.scale.copy(c.base).multiplyScalar(1 - 0.9 * part);
       }
       for (const i of islets) i.g.position.y = i.y + Math.sin(t * 0.35 + i.phase) * 0.25;
       for (const b of butterflies) {
@@ -293,14 +317,27 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
   };
 }
 
-// ------------------------------------------------------------------ winter
+// ------------------------------------------------------------------ the seasons' fall
 
 const SNOW_COUNT = 460;
 const SNOW_TOP = 5.2;
 const SNOW_SPAN = 6.4;
 
-/** Gentle snowfall over and around the island: soft round flakes drifting down, faded near the lens. */
-function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: number, reduced: boolean) => void } {
+/**
+ * Per kind (snow, petal, leaf): how many of the points show, fall speed, sway, size, tumble, and three colours
+ * (a point takes one by its seed). Petals drift slowly and sway wide; leaves tumble and fall a little faster.
+ */
+const FALL: Record<FallKind, { kind: number; share: number; speed: number; sway: number; size: number; spin: number; colors: [string, string, string] }> = {
+  snow: { kind: 0, share: 1, speed: 1, sway: 1, size: 1, spin: 0, colors: ['#ffffff', '#ffffff', '#ffffff'] },
+  petal: { kind: 1, share: 0.32, speed: 0.42, sway: 1.7, size: 1.45, spin: 1, colors: ['#ffd6e4', '#ffb3cb', '#fff4f2'] },
+  leaf: { kind: 2, share: 0.3, speed: 0.6, sway: 1.5, size: 1.75, spin: 1.6, colors: ['#f6a24a', '#e0662e', '#f7cf55'] },
+};
+
+/**
+ * Snowfall over and around the island (soft round flakes drifting down, faded near the lens) — and the same points
+ * as spring petals or autumn leaves: one Points draw for every season.
+ */
+function buildFall(rand: () => number): { points: THREE.Points; set: (kind: FallKind, k: number, reduced: boolean) => void } {
   const pos = new Float32Array(SNOW_COUNT * 3);
   const seed = new Float32Array(SNOW_COUNT);
   for (let i = 0; i < SNOW_COUNT; i += 1) {
@@ -324,6 +361,12 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
     uPointMax: POINT_MAX,
     uOpacity: { value: 0 },
     uFall: { value: 0 },
+    uKind: { value: 0 },
+    uShare: { value: 1 },
+    uSway: { value: 1 },
+    uSize: { value: 1 },
+    uSpin: { value: 0 },
+    uColors: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
   };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -331,30 +374,60 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
     uniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
-      varying float vA;
+      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin;
+      varying float vA; varying float vSeed; varying float vRot;
       void main(){
         vec3 p = position;
         float speed = 0.55 + aSeed * 0.5;
         float h = mod(p.y - uFall * speed, ${SNOW_SPAN.toFixed(1)});
         p.y = ${SNOW_TOP.toFixed(1)} - h;
         float t = uTime * (0.35 + aSeed * 0.3);
-        p.x += sin(t + aSeed * 40.0) * 0.28;
-        p.z += cos(t * 0.8 + aSeed * 23.0) * 0.2;
+        p.x += sin(t + aSeed * 40.0) * 0.28 * uSway;
+        p.z += cos(t * 0.8 + aSeed * 23.0) * 0.2 * uSway;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
         vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(0.6, 1.6, -mv.z) * smoothstep(-1.2, -0.4, p.y);
-        gl_PointSize = min((0.04 + aSeed * 0.032) * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);
+        vA *= step(aSeed, uShare);
+        vSeed = aSeed;
+        vRot = aSeed * 6.2831 + uTime * (0.5 + aSeed) * uSpin;
+        gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uNight;
-      varying float vA;
+      uniform float uNight; uniform float uKind; uniform vec3 uColors[3];
+      varying float vA; varying float vSeed; varying float vRot;
       void main(){
-        float d = length(gl_PointCoord - 0.5);
-        // moonlit flakes are softer and dimmer so they never glare against the night sky
-        float a = smoothstep(0.5, 0.18, d) * vA * 0.9 * (1.0 - uNight * 0.45);
+        vec2 q = gl_PointCoord - 0.5;
+        float a;
+        vec3 c;
+        if (uKind < 0.5) {
+          // snow: a soft round flake; moonlit flakes are softer and dimmer so they never glare against the night sky
+          a = smoothstep(0.5, 0.18, length(q)) * 0.9 * (1.0 - uNight * 0.45);
+          c = mix(vec3(1.0, 1.0, 1.0), vec3(0.66, 0.72, 0.9), uNight * 0.85);
+        } else {
+          float cs = cos(vRot), sn = sin(vRot);
+          vec2 r = vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y);
+          float sel = fract(vSeed * 7.31);
+          c = sel < 0.34 ? uColors[0] : (sel < 0.67 ? uColors[1] : uColors[2]);
+          if (uKind < 1.5) {
+            // a petal: a soft oval with a notch at its tip, lighter toward its base
+            float petal = length(vec2(r.x * 2.3, r.y * 1.25 + 0.05 * sign(r.y)));
+            a = smoothstep(0.5, 0.42, petal) * (1.0 - smoothstep(0.03, 0.0, abs(r.x)) * step(0.36, r.y));
+            c = mix(c, vec3(1.0), smoothstep(0.1, -0.4, r.y) * 0.35);
+          } else {
+            // a leaf: a pointed almond with a darker midrib and a short stalk
+            float w = 0.3 * (1.0 - pow(abs(r.y) * 2.0, 1.6));
+            a = smoothstep(0.03, 0.0, abs(r.x) - w) * step(abs(r.y), 0.48);
+            a = max(a, smoothstep(0.02, 0.0, abs(r.x)) * step(0.4, -r.y) * step(-r.y, 0.5));
+            c *= 1.0 - smoothstep(0.03, 0.0, abs(r.x)) * 0.28;
+          }
+          a *= 0.95;
+          // unlit sprites: dimmer and cooler as night falls
+          c *= mix(1.0, 0.42, uNight);
+          c = mix(c, c * vec3(0.7, 0.78, 1.15), uNight * 0.6);
+        }
+        a *= vA;
         if (a < 0.01) discard;
-        vec3 c = mix(vec3(1.0, 1.0, 1.0), vec3(0.66, 0.72, 0.9), uNight * 0.85);
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
@@ -371,12 +444,26 @@ function buildSnowfall(rand: () => number): { points: THREE.Points; set: (k: num
     if (last >= 0) uniforms.uFall.value += Math.max(0, Math.min(0.1, t - last)) * speed;
     last = t;
   };
+  let kind: FallKind = 'snow';
+  const apply = (next: FallKind) => {
+    kind = next;
+    const f = FALL[next];
+    uniforms.uKind.value = f.kind;
+    uniforms.uShare.value = f.share;
+    uniforms.uSway.value = f.sway;
+    uniforms.uSize.value = f.size;
+    uniforms.uSpin.value = f.spin;
+    f.colors.forEach((hex, i) => uniforms.uColors.value[i]!.set(hex));
+  };
+  apply('snow');
   return {
     points,
-    set: (k, reduced) => {
+    set: (next, k, reduced) => {
+      // (callers fade one kind out before the next fades in: seasonDressing.ts `fallFor`)
+      if (next !== kind) apply(next);
       uniforms.uOpacity.value = k;
       points.visible = k > 0.01;
-      speed = reduced ? 0.18 : 1;
+      speed = (reduced ? 0.18 : 1) * FALL[kind].speed;
     },
   };
 }
