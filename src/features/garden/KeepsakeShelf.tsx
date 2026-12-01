@@ -11,8 +11,8 @@ import { ChevronDown } from 'lucide-react';
 import { Button, Dialog } from '@/design-system';
 import { StampArt } from '@/design-system/stickers';
 import { StoryArt } from '@/design-system/stickers/story';
-import { CuriosityCabinet } from '@/features/finds/CuriosityCabinet';
 import { LOOK_BG, lookStyle, placeOf } from '@/features/home/ExpeditionCard';
+import { LazyCuriosityCabinet } from '@/features/home/FindMoment';
 import {
   EXPEDITION_COPY as COPY,
   fillName,
@@ -145,7 +145,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
         </ul>
       </section>
 
-      <CuriosityCabinet />
+      <LazyCuriosityCabinet />
 
       <section aria-labelledby="ks-trips-title">
         <div className="mb-2 flex items-baseline justify-between gap-2">

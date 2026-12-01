@@ -16,7 +16,6 @@
  * Art: FIND_STICKERS (design-system/stickers/finds.tsx), keyed by `FindId`. Copy rules: warm, never guilt or loss
  * (tests/unit/finds.test.ts).
  */
-import { hashSeed, mulberry32, shuffled } from './postcards';
 
 export type FindId =
   | 'blue-marble'
@@ -112,9 +111,35 @@ export function findById(id: string): Find | undefined {
   return FIND_BY_ID.get(id);
 }
 
+/*
+ * The seeded shuffle: the same scheme as the postcard deck (`deckOrder` in postcards.ts: FNV-1a → mulberry32 →
+ * Fisher–Yates). A copy, so the finds (which load lazily) don't pull the postcards module into their chunk.
+ */
+function hashSeed(seed: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+function mulberry32(a: number): () => number {
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /** This user's arrival order: every find once, shuffled with the deck seed (its own salt, so it isn't the postcards'). */
 export function findOrder(seed: string): FindId[] {
-  return shuffled(FIND_IDS, mulberry32(hashSeed(`${String(seed ?? '')}:finds`)));
+  const out = [...FIND_IDS];
+  const rand = mulberry32(hashSeed(`${String(seed ?? '')}:finds`));
+  for (let i = out.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rand() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
 }
 
 /* -------------------------------------------------------------- the cabinet */
