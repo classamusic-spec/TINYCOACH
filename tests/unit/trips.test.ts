@@ -7,10 +7,10 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { gameEvents } from '@/game/core/events';
-import { storyById, TRIP_STORIES, type WorldId } from '@/game/rules/expeditionStories';
+import { TRIP_STORIES, type WorldId } from '@/game/rules/expeditionStories';
 import { POSTCARDS } from '@/game/rules/postcards';
 import {
   attachPostcard,
@@ -41,6 +41,7 @@ import { noteWake } from '@/game/services/presence';
 import { useStage } from '@/game/scene/stageStore';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { buildMailboxFlag3D } from '@/game/world/mailboxFlag';
+import { storyTextReady, storyWithText } from '@/game/services/storyText';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
 import { CoachMarks } from '@/features/home/CoachMarks';
 import { ExpeditionCard } from '@/features/home/ExpeditionCard';
@@ -104,6 +105,11 @@ function toldStories(n: number): ExpeditionData {
 
 /* ------------------------------------------------------------- pure rules */
 
+// Story words load in their own chunk (stories batch): the cards wait for them, so load them once up front.
+beforeAll(async () => {
+  await storyTextReady();
+});
+
 describe('pure rules', () => {
   it('counts every Sunbeam step of the day except the hatch’s head start', () => {
     expect(tripSteps([])).toBe(0);
@@ -133,7 +139,9 @@ describe('pure rules', () => {
   });
 
   it('un-packs quietly before the bag sets off (the same trip and story pack again), never after', () => {
-    const before: ExpeditionData = { ...emptyExpeditions(), tripsTaken: 4, tripsByWorld: { 'env-meadow': 2 } };
+    // Two earlier meadow trips, their stories told (stories are picked untold-first).
+    const told = [TRIP_STORIES['env-meadow'][0]!.id, TRIP_STORIES['env-meadow'][1]!.id];
+    const before: ExpeditionData = { ...emptyExpeditions(), tripsTaken: 4, tripsByWorld: { 'env-meadow': 2 }, storiesSeen: told };
     const packed = pack(before);
     expect(packed.current).toMatchObject({ tripNumber: 5, storyId: TRIP_STORIES['env-meadow'][2]!.id });
     const undone = unpackTrip(packed, DAY);
@@ -657,7 +665,7 @@ describe('the mailbox', () => {
     d = home(d, DAY, 'env-meadow', 'pc-acorn');
     const e = d.stories[0]!;
     expect(isRepeat(d, e)).toBe(true);
-    const story = storyById(e.storyId)!;
+    const story = storyWithText(e)!; // the words load in their own chunk (stories batch)
     waiting(d);
     homeCards();
     act(() => {
@@ -692,7 +700,7 @@ describe('the mailbox', () => {
     });
     const dialog = screen.getByRole('dialog', { name: 'Mallow had a dream' });
     expect(within(dialog).getByText('Page 1 of 1')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(`${storyById(dream.storyId)!.title}, again! Still just as dreamy.`);
+    expect(dialog).toHaveTextContent(`${storyWithText(dream)!.title}, again! Still just as dreamy.`);
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Read later' }));
     });

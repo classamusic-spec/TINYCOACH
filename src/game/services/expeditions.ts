@@ -37,7 +37,7 @@ import {
   earnsKeepsake,
   nextKeepsakeId,
   normalizeWorld,
-  storyById,
+  takenStoryIds,
   tripStoryFor,
   type ExpeditionStory,
 } from '@/game/rules/expeditionStories';
@@ -46,6 +46,8 @@ import { useStage } from '@/game/scene/stageStore';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { usePresence } from '@/game/services/presence';
 import { todayKey } from '@/game/services/progression';
+import { storyWithText } from '@/game/services/storyText';
+import { currentSeason } from '@/game/world/seasons';
 import {
   HISTORY_LIMIT,
   useExpeditions,
@@ -118,6 +120,10 @@ export interface TripInput {
   dateKey: DateKey;
   /** The companion's world (environment id) right now. */
   world: string;
+  /** The season on that day (world/seasons.ts): only 'winter' changes the story (every other winter trip). */
+  season?: string;
+  /** Places the companion knows (environment ids): an exhausted world borrows an untold story from one of them. */
+  places?: readonly string[];
 }
 
 /** Steps that pack a day's bag: every Sunbeam step of the day except the hatch's head start. */
@@ -135,10 +141,13 @@ export function packTrip(d: ExpeditionData, input: TripInput, now: number): Expe
   if (!canStart(d)) return d;
   // One trip per day, however often a step is heard.
   if (everyExpedition(d).some((e) => e.kind === 'trip' && e.dateKey === input.dateKey)) return d;
-  const world = normalizeWorld(input.world);
+  const home = normalizeWorld(input.world);
   const tripNumber = d.tripsTaken + 1;
+  // Untold stories first (nothing repeats until a world is exhausted), every other winter trip a winter story, and an
+  // exhausted world can borrow an untold story from another known place: then the trip goes there (stories batch).
+  const story = tripStoryFor(home, d.tripsByWorld[home] ?? 0, { season: input.season, taken: takenStoryIds(d), places: input.places });
+  const world = story.world ?? home;
   const earlierThere = d.tripsByWorld[world] ?? 0;
-  const story = tripStoryFor(world, earlierThere);
   const keepsakeId = earnsKeepsake(tripNumber) ? nextKeepsakeId(d.keepsakes.map((k) => k.id), world) : null;
   const current: Expedition = {
     id: `trip-${input.dateKey}-${tripNumber}`,
@@ -206,14 +215,15 @@ export function retargetTrip(d: ExpeditionData, world: string): ExpeditionData {
   const earlierThere = tripsByWorld[to] ?? 0;
   tripsByWorld[to] = earlierThere + 1;
   const keepsakeId = c.keepsakeId ? nextKeepsakeId(d.keepsakes.map((k) => k.id), to) : null;
-  return { ...d, current: { ...c, world: to, storyId: tripStoryFor(to, earlierThere).id, keepsakeId }, tripsByWorld };
+  const storyId = tripStoryFor(to, earlierThere, { taken: takenStoryIds({ ...d, current: null }) }).id;
+  return { ...d, current: { ...c, world: to, storyId, keepsakeId }, tripsByWorld };
 }
 
 /** A tuck-in at night starts a dream, which sets off straight away (no postcard, no keepsake). */
 export function startDream(d: ExpeditionData, world: string, clock: Clock): ExpeditionData {
   if (!canStart(d) || !isNight(clock.hour, clock.sleep)) return d;
   const n = d.dreamsDreamt + 1;
-  const story = dreamStoryFor(d.dreamsDreamt);
+  const story = dreamStoryFor(d.dreamsDreamt, { taken: takenStoryIds(d) });
   const current: Expedition = {
     id: `dream-${clock.today}-${n}`,
     kind: 'dream',
@@ -319,9 +329,13 @@ export function tellStory(d: ExpeditionData, id: string, now: number): Expeditio
   };
 }
 
-/** The story an expedition tells (falls back gracefully for ids from a newer version). */
-export function storyFor(e: Pick<Expedition, 'kind' | 'world' | 'storyId'>): ExpeditionStory {
-  return storyById(e.storyId) ?? (e.kind === 'dream' ? dreamStoryFor(0) : tripStoryFor(normalizeWorld(e.world), 0));
+/**
+ * The story an expedition tells, with its words (falls back gracefully for ids from a newer version).
+ * Stories batch: the words load in their own chunk, so this is null until they're here; React screens use
+ * `useStory` (services/storyText.ts) to re-render when they land.
+ */
+export function storyFor(e: Pick<Expedition, 'kind' | 'world' | 'storyId'>): ExpeditionStory | null {
+  return storyWithText(e);
 }
 
 /**
@@ -461,7 +475,8 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
         }
         const postcardId = unpacked?.dateKey === dateKey ? unpacked.postcardId : null;
         const earlier = d.current !== null && d.current.dateKey !== c.today ? comeHome(settleStaleTrip(d, c), c) : d;
-        const next = packTrip(earlier, { dateKey, world: usePet.getState().environment, postcardId }, c.now);
+        const pet = usePet.getState();
+        const next = packTrip(earlier, { dateKey, world: pet.environment, postcardId, season: currentSeason(new Date(c.now)), places: pet.owned }, c.now);
         if (next.current?.dateKey === dateKey && next.current !== d.current) unpacked = null;
         return next;
       }),

@@ -20,6 +20,7 @@ import { SimplifiedToday } from './SimplifiedToday';
 import { CoachMarks } from './CoachMarks';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
+import { FindMoment } from './FindMoment';
 import { WeekCard } from './WeekCard';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
@@ -239,6 +240,7 @@ export function HomeScreen() {
           welcome back or a week card that was waiting is still there when the reveal ends. */}
       <WelcomeBack />
       <ExpeditionCard />
+      <FindMoment />
       <WeekCard />
       <QuietBoundary name="moments">
         <Moments />

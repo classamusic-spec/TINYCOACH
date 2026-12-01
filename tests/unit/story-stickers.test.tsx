@@ -12,7 +12,8 @@ import { LazyStoryArt, storyIcon } from '@/design-system/stickers/storyLazy';
 import { CATALOG } from '@/features/garden/catalog';
 import { WEEK_THEMES } from '@/features/memories/recap';
 import { BOND_TRICKS, TRICKS } from '@/game/rules/bond';
-import { allStories, DREAM_STORIES, KEEPSAKES, TRIP_STORIES, WORLD_IDS } from '@/game/rules/expeditionStories';
+import { allStories, DREAM_STORIES, KEEPSAKES, TRIP_STORIES, WINTER_STORIES, WORLD_IDS } from '@/game/rules/expeditionStories';
+import { withText } from '@/game/rules/expeditionStoryText';
 import { VISITORS } from '@/game/rules/visitors';
 
 const markup = (sticker: StorySticker, title?: string) => renderToStaticMarkup(createElement(StoryArt, { sticker, size: 32, title }));
@@ -30,8 +31,9 @@ function expectDrawn(sticker: StorySticker) {
 
 describe('story stickers', () => {
   it('gives every trip and dream panel its own drawn sticker (and keeps its emoji for share text)', () => {
-    const stories = allStories();
-    expect(stories.length).toBe(WORLD_IDS.reduce((n, w) => n + TRIP_STORIES[w].length, 0) + DREAM_STORIES.length);
+    // Stories batch: the panels live with the words in their own chunk (expeditionStoryText.ts); the winter set joined.
+    const stories = allStories().map((m) => withText(m)!);
+    expect(stories.length).toBe(WORLD_IDS.reduce((n, w) => n + TRIP_STORIES[w].length, 0) + WINTER_STORIES.length + DREAM_STORIES.length);
     let panels = 0;
     for (const s of stories) {
       for (const p of s.panels) {

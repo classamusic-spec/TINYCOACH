@@ -46,8 +46,9 @@ import {
 } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
 import { useStage } from '@/game/scene/stageStore';
-import { finishStory, isNight, isRepeat, opensByItself, readStoryLater, storyFor, openMailbox, useStoryRequest } from '@/game/services/expeditions';
+import { finishStory, isNight, isRepeat, opensByItself, readStoryLater, openMailbox, useStoryRequest } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
+import { useStory, useStoryTextReady, waitingStory } from '@/game/services/storyText';
 import { useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
@@ -137,8 +138,10 @@ export function ExpeditionCard() {
   const slot = useTodayNoticeSlot();
   const name = usePetName();
   useDreamToast();
+  // Stories batch: the words load in their own chunk (services/storyText.ts); the card opens once they're here.
+  const textReady = useStoryTextReady();
 
-  const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null;
+  const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null && textReady;
   const waitingId = waiting?.id ?? null;
   // The story art rides in its own chunk: warm it once Home has settled, or right away when a story is waiting.
   useEffect(() => {
@@ -232,7 +235,7 @@ function MailboxNotice({ name, count }: { name: string; count: number }) {
 function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; onDone: () => void; onLater: () => void }) {
   const name = usePetName();
   const reduce = useReduceMotion();
-  const story = storyFor(expedition);
+  const story = useStory(expedition) ?? waitingStory(expedition); // words in their own chunk (services/storyText.ts)
   const isDream = expedition.kind === 'dream';
   const place = placeOf(expedition.world);
   const look = lookStyle(isDream ? 'dream' : normalizeWorld(expedition.world));

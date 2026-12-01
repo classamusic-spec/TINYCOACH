@@ -7,7 +7,7 @@
  */
 import { createElement, type ReactNode } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameEvents } from '@/game/core/events';
 import {
   allStories,
@@ -26,7 +26,9 @@ import {
   tripStoryFor,
   WORLD_IDS,
 } from '@/game/rules/expeditionStories';
+import { withText } from '@/game/rules/expeditionStoryText';
 import { POSTCARDS } from '@/game/rules/postcards';
+import { storyTextReady } from '@/game/services/storyText';
 import {
   comeHome,
   depart,
@@ -121,7 +123,9 @@ describe('expedition stories — content', () => {
 
   it(`gives every story 3 short panels (≤ ${PANEL_MAX_CHARS} chars) with one emoji each, and unique ids`, () => {
     const ids = new Set<string>();
-    for (const s of allStories()) {
+    // Stories batch: the words live in their own chunk (expeditionStoryText.ts); `withText` adds them to the ids.
+    for (const meta of allStories()) {
+      const s = withText(meta)!;
       expect(ids.has(s.id)).toBe(false);
       ids.add(s.id);
       expect(s.title.length).toBeGreaterThan(0);
@@ -135,7 +139,7 @@ describe('expedition stories — content', () => {
         expect(p.text.replaceAll('{name}', '')).not.toMatch(/[{}]/);
         expect(fillName(p.text, 'Mallow')).not.toContain('{');
       }
-      expect(storyById(s.id)).toBe(s);
+      expect(storyById(s.id)).toBe(meta);
     }
     const keepsakeIds = new Set(KEEPSAKES.map((k) => k.id));
     expect(keepsakeIds.size).toBe(KEEPSAKES.length);
@@ -209,7 +213,7 @@ describe('copy check', () => {
       : [v],
   );
   const everything = [
-    ...allStories().flatMap((s) => [s.title, ...s.panels.map((p) => fillName(p.text, 'Mallow'))]),
+    ...allStories().map((m) => withText(m)!).flatMap((s) => [s.title, ...s.panels.map((p) => fillName(p.text, 'Mallow'))]),
     ...KEEPSAKES.flatMap((k) => [k.name, k.note]),
     ...copyLines,
   ];
@@ -612,6 +616,10 @@ describe('listeners (installExpeditions)', () => {
 /* ------------------------------------------------------------------ cards */
 
 describe('cards', () => {
+  // Stories batch: the return card opens once the story text (its own chunk) is here; load it up front.
+  beforeAll(async () => {
+    expect(await storyTextReady()).toBe(true);
+  });
   let uninstall: (() => void) | null = null;
   let clock = new Date('2026-03-10T09:00:00Z');
 
@@ -693,7 +701,7 @@ describe('cards', () => {
     // The third trip (keepsake), already home.
     useExpeditions.getState().apply((d) => tripHome({ ...d, tripsTaken: 2 }, '2026-03-10', 'env-greenhouse', 'pc-snail'));
     const exp = useExpeditions.getState().stories[0]!;
-    const story = storyById(exp.storyId)!;
+    const story = withText(storyById(exp.storyId)!)!;
     const keepsake = KEEPSAKES.find((k) => k.id === exp.keepsakeId)!;
     expect(keepsake.world).toBe('env-greenhouse');
 
@@ -822,7 +830,7 @@ describe('cards', () => {
       return next;
     });
     const told = useExpeditions.getState().history[0]!;
-    const story = storyById(told.storyId)!;
+    const story = withText(storyById(told.storyId)!)!;
     const keepsake = KEEPSAKES.find((k) => k.id === told.keepsakeId)!;
     const { unmount } = render(createElement(KeepsakeShelf));
     expect(screen.getByRole('heading', { name: 'Keepsake shelf' })).toBeInTheDocument();

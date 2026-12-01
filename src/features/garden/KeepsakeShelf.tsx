@@ -12,6 +12,7 @@ import { Button, Dialog } from '@/design-system';
 import { StampArt } from '@/design-system/stickers';
 import { StoryArt } from '@/design-system/stickers/story';
 import { LOOK_BG, lookStyle, placeOf } from '@/features/home/ExpeditionCard';
+import { LazyCuriosityCabinet } from '@/features/home/FindMoment';
 import {
   EXPEDITION_COPY as COPY,
   fillName,
@@ -21,7 +22,8 @@ import {
   type Keepsake,
 } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
-import { phaseOf, storyFor } from '@/game/services/expeditions';
+import { phaseOf } from '@/game/services/expeditions';
+import { useStory } from '@/game/services/storyText';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useExpeditions, type Expedition, type KeepsakeFind } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
@@ -144,6 +146,8 @@ export function KeepsakeShelf({ className }: { className?: string }) {
         </ul>
       </section>
 
+      <LazyCuriosityCabinet />
+
       <section aria-labelledby="ks-trips-title">
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 id="ks-trips-title" className="font-display text-lg font-semibold text-ink">
@@ -202,7 +206,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
 }
 
 function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedition; name: string; open: boolean; onToggle: () => void }) {
-  const story = storyFor(e);
+  const story = useStory(e); // words in their own chunk (services/storyText.ts): a brief "…" until they land
   const place = placeOf(e.world);
   const dream = e.kind === 'dream';
   const postcard = e.postcardId ? postcardById(e.postcardId) : undefined;
@@ -229,7 +233,7 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
           <StoryArt sticker={dream ? 'moon' : place.sticker} size={36} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-display font-semibold text-ink">{story.title}</span>
+          <span className="block truncate font-display font-semibold text-ink">{story?.title ?? '…'}</span>
           <span className="block truncate text-xs font-bold text-ink-soft">
             {dream ? COPY.dreamLine : place.name}
             {day && ` · ${day}`}
@@ -242,7 +246,7 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
       </button>
       {open && (
         <ol id={panelId} className="flex flex-col gap-1.5 px-3 pb-3">
-          {story.panels.map((p, i) => (
+          {story?.panels.map((p, i) => (
             <li key={i} className="flex items-start gap-2.5 rounded-xl bg-surface px-3 py-2">
               <StoryArt sticker={p.sticker} size={30} className="-my-1 shrink-0" />
               <span className="text-sm font-semibold text-ink">{fillName(p.text, name)}</span>
