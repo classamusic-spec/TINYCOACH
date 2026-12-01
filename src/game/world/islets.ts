@@ -30,7 +30,7 @@ import { groundHeight } from './island';
 import { ISLAND_R } from './layout';
 import { noise3, seededRandom } from './noise';
 import { glslColor, SEASON_UNIFORMS } from './palette';
-import { ball, bands, bloomHead, bakePart, emptyGeometry, Parts, pebble, post, puff, tag, tube, vgrad } from './islandsKit';
+import { ball, bloomHead, bakePart, emptyGeometry, Parts, pebble, post, puff, tag, tube, vgrad } from './islandsKit';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 
 export const MAX_ISLETS = 6;
@@ -192,13 +192,13 @@ function isletDressing(p: Parts, R: number, seed: number, avoid: readonly [numbe
   const flowers = ['#ffb3c7', '#fff4e0', '#ffe27a', '#c9b3f2', '#9fd8f5'];
   let tufts = 0;
   let blooms = 0;
-  for (let i = 0; i < 40 && (tufts < 2 || blooms < 2); i += 1) {
+  for (let i = 0; i < 40 && (tufts < 3 || blooms < 3); i += 1) {
     const a = rand() * Math.PI * 2;
     const r = (0.35 + rand() * 0.5) * R;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
     if (!free(x, z)) continue;
-    if (tufts < 2) {
+    if (tufts < 3) {
       p.add(ball(0.07 + rand() * 0.03, [x, 0.03, z], [1.2, 0.7, 1], 1), vgrad('#b9e486', '#6fb552', 0.0, 0.09));
       tufts += 1;
     } else {
@@ -226,9 +226,18 @@ function lanternRock(p: Parts, seed: number): readonly [number, number, number][
     p.add(pebble(r, [x, r * 0.25, z], seed + s, [1.1, 0.75, 1], s === 4 ? 0 : 1), '#b3a593', { flat: true, jitter: 0.08, seed: seed + s });
   }
   p.add(post(0.2, 0.19, 0.06, [L[0], 0, L[1]], 10), STONE, { flat: true, jitter: 0.05, seed });
-  // the tower: white with two coral bands, gently tapered
-  const tower = new THREE.CylinderGeometry(0.112, 0.162, 0.6, 12, 5).translate(L[0], 0.36, L[1]);
-  p.add(tower, bands([[0, '#fbf6ec'], [0.2, '#ef7d72'], [0.31, '#fbf6ec'], [0.45, '#ef7d72'], [0.55, '#fbf6ec']]));
+  // the tower: white with two coral bands (stacked rings, so the stripes stay crisp), gently tapered
+  const towerR = (y: number) => 0.162 - ((y - 0.06) / 0.6) * 0.05;
+  const rings: [number, number, string][] = [
+    [0.06, 0.2, '#fbf6ec'],
+    [0.2, 0.31, '#ef7d72'],
+    [0.31, 0.45, '#fbf6ec'],
+    [0.45, 0.555, '#ef7d72'],
+    [0.555, 0.66, '#fbf6ec'],
+  ];
+  for (const [y0, y1, c] of rings) {
+    p.add(new THREE.CylinderGeometry(towerR(y1), towerR(y0), y1 - y0, 12, 1, true).translate(L[0], (y0 + y1) / 2, L[1]), c);
+  }
   // door and a little window, facing the island
   p.add(new THREE.BoxGeometry(0.075, 0.12, 0.03).translate(L[0], 0.12, L[1] + 0.152), WOOD_DARK);
   p.add(new THREE.CylinderGeometry(0.0375, 0.0375, 0.03, 12, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(L[0], 0.18, L[1] + 0.152), WOOD_DARK);
@@ -251,7 +260,9 @@ function teaIslet(p: Parts, seed: number): readonly [number, number, number][] {
   const cream = '#fbf2df';
   const teal = '#6fbdb6';
   const body = new THREE.SphereGeometry(0.27, 16, 10).scale(1, 0.8, 1).translate(T[0], 0.2, T[1]);
-  p.add(body, bands([[-1, cream], [0.15, teal], [0.215, cream]]));
+  p.add(body, cream);
+  // a painted teal belt round its middle (its own ring, so the edge stays crisp)
+  p.add(new THREE.CylinderGeometry(0.274, 0.274, 0.06, 16, 1, true).translate(T[0], 0.2, T[1]), teal);
   // polka dots on the upper half
   const rand = seededRandom(seed);
   for (let i = 0; i < 6; i += 1) {
@@ -274,8 +285,8 @@ function teaIslet(p: Parts, seed: number): readonly [number, number, number][] {
   // a round door and a round window, facing the island; two stepping stones
   p.add(new THREE.CylinderGeometry(0.06, 0.06, 0.03, 12).rotateX(Math.PI / 2).scale(1, 1.25, 1).translate(T[0] - 0.02, 0.12, T[1] + 0.252), '#9a6a45');
   p.add(ball(0.009, [T[0] + 0.015, 0.11, T[1] + 0.27], [1, 1, 1], 0), '#f2c94c');
-  p.add(new THREE.CylinderGeometry(0.045, 0.045, 0.02, 10).rotateX(Math.PI / 2).translate(T[0] + 0.14, 0.25, T[1] + 0.2), '#ffe1a0', { glow: 0.8 });
-  p.add(new THREE.TorusGeometry(0.045, 0.01, 3, 12).translate(T[0] + 0.14, 0.25, T[1] + 0.21), teal);
+  p.add(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10).rotateX(Math.PI / 2).translate(T[0] + 0.14, 0.27, T[1] + 0.2), '#ffe7a8', { glow: 1 });
+  p.add(new THREE.TorusGeometry(0.05, 0.01, 3, 12).translate(T[0] + 0.14, 0.27, T[1] + 0.21), teal);
   p.add(pebble(0.05, [0.0, 0.0, 0.22], seed + 1, [1.4, 0.35, 1], 0), STONE, { flat: true, jitter: 0.05 });
   p.add(pebble(0.045, [0.06, 0.0, 0.36], seed + 2, [1.4, 0.35, 1], 0), STONE, { flat: true, jitter: 0.05 });
   return [[T[0], T[1], 0.34], [0.42, T[1], 0.12]];
@@ -354,7 +365,7 @@ const bell = (r: number, h: number) =>
 
 function bellMeadow(p: Parts, seed: number): readonly [number, number, number][] {
   const rand = seededRandom(seed);
-  const colors = ['#b9a3ee', '#8fd3f4', '#fff4e2', '#ffb3c7'];
+  const colors = ['#cdb8ff', '#a6e1fb', '#fff8ec', '#ffc4d6'];
   const spots: [number, number][] = [
     [-0.36, -0.1],
     [-0.2, -0.3],
@@ -373,7 +384,7 @@ function bellMeadow(p: Parts, seed: number): readonly [number, number, number][]
     p.add(tube(stem, 0.0075, 4, 3), '#6aa84f', { sway: 0.4 });
     p.add(new THREE.IcosahedronGeometry(0.03, 0).scale(1.5, 0.35, 0.8).rotateY(rand() * 3).translate(x, 0.015, z), '#7bc96b');
     const b = bell(0.05, 0.075).rotateX(0.55).rotateY(rand() * 0.6 - 0.3).translate(x + lean * 2 + 0.035, h + 0.004, z + 0.012);
-    p.add(b, colors[i % colors.length]!, { sway: 1 });
+    p.add(b, colors[i % colors.length]!, { sway: 1, glow: 0.18 });
   });
   // a little wooden post with a brass bell
   const bx = 0.32;
