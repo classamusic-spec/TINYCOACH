@@ -57,8 +57,8 @@ export const DECOR_SPOTS = {
   bed: { x: 1.55, z: 2.5, yaw: -0.45 },
   /** Behind the pond, between its bank and the bunny's lawn. */
   birdbath: { x: -1.75, z: -0.1, yaw: 0.5 },
-  /** The lawn in front of the pond, left of the path. */
-  blanket: { x: -1.55, z: 2.5, yaw: 0.32 },
+  /** The lawn in front of the pond, left of the path (between the woodland's toadstools and the realms' gems). */
+  blanket: { x: -1.53, z: 2.47, yaw: 0.32 },
 } as const;
 
 /** Cottage paints (CLASSIC_PAINT in props.ts is the default). */
@@ -205,7 +205,7 @@ function logBench(): THREE.BufferGeometry[] {
     out.push(part(new THREE.CylinderGeometry(0.06, 0.075, 0.13, 12).translate(sx, 0.065, 0), (q) => (q.y > 0.125 ? c.copy(wood) : c.copy(bark))));
   }
   // the backrest: a thinner branch on two forked posts, its top at the songbird's 0.405
-  out.push(part(new THREE.CylinderGeometry(0.03, 0.03, 0.64, 10, 1).rotateZ(Math.PI / 2).translate(0, 0.375, -0.135), (_q, n) => (Math.abs(n.x) > 0.7 ? c.copy(wood) : c.copy(barkLight))));
+  out.push(part(new THREE.CylinderGeometry(0.03, 0.03, 0.6, 10, 1).rotateZ(Math.PI / 2).translate(0, 0.375, -0.135), (_q, n) => (Math.abs(n.x) > 0.7 ? c.copy(wood) : c.copy(barkLight))));
   for (const sx of [-0.25, 0.25]) {
     out.push(part(new THREE.CylinderGeometry(0.02, 0.026, 0.36, 8).translate(sx, 0.18, -0.13), bark));
     out.push(part(new THREE.CylinderGeometry(0.012, 0.016, 0.1, 6).rotateZ(sx > 0 ? -0.6 : 0.6).translate(sx + (sx > 0 ? 0.028 : -0.028), 0.39, -0.13), bark));
@@ -568,12 +568,15 @@ function birdbath(): THREE.BufferGeometry[] {
   return out;
 }
 
+const BLANKET_W = 0.6;
+const BLANKET_D = 0.42;
+
 /** A gingham blanket draped on the lawn, a wicker basket, two cups and a plate of berries. Built in world space. */
 function picnic(): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const { x: cx, z: cz, yaw } = DECOR_SPOTS.blanket;
-  const W = 0.62;
-  const D = 0.44;
+  const W = BLANKET_W;
+  const D = BLANKET_D;
   const nx = 14;
   const nz = 10;
   const pos: number[] = [];
@@ -884,7 +887,7 @@ function underPiece(id: string, x: number, z: number): boolean {
     const dz = z - s.z;
     const lx = dx * Math.cos(s.yaw) - dz * Math.sin(s.yaw);
     const lz = dx * Math.sin(s.yaw) + dz * Math.cos(s.yaw);
-    return Math.abs(lx) < 0.34 && Math.abs(lz) < 0.25;
+    return Math.abs(lx) < BLANKET_W / 2 + 0.01 && Math.abs(lz) < BLANKET_D / 2 + 0.01;
   }
   if (id === 'bed-tulip') return under(DECOR_SPOTS.bed, BED_RX * 1.1, BED_RZ * 1.12);
   if (id === 'bed-herb') return under(DECOR_SPOTS.bed, 0.3, 0.15);
