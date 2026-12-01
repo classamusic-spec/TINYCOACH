@@ -20,6 +20,7 @@ import { SimplifiedToday } from './SimplifiedToday';
 import { CoachMarks } from './CoachMarks';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
+import { FindMoment } from './FindMoment';
 import { WeekCard } from './WeekCard';
 import { useToday } from './useToday';
 import { useIsDesktop, useMediaQuery } from '@/accessibility/useMediaQuery';
@@ -226,6 +227,7 @@ export function HomeScreen() {
           welcome back or a week card that was waiting is still there when the reveal ends. */}
       <WelcomeBack />
       <ExpeditionCard />
+      <FindMoment />
       <WeekCard />
     </main>
   );

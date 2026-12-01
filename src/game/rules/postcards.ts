@@ -218,13 +218,15 @@ export function postcardNote(steps: number, setId: PostcardSetId): string {
 
 // ------------------------------------------------------------------ deck
 
-function hashSeed(seed: string): number {
+/** FNV-1a: a seed string → 32 bits (also seeds the daily finds' order, rules/finds.ts). */
+export function hashSeed(seed: string): number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i += 1) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
   return h >>> 0;
 }
 
-function mulberry32(a: number): () => number {
+/** A small seeded random generator (deterministic per seed). */
+export function mulberry32(a: number): () => number {
   return () => {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
@@ -234,7 +236,8 @@ function mulberry32(a: number): () => number {
   };
 }
 
-function shuffled<T>(items: readonly T[], rand: () => number): T[] {
+/** A Fisher–Yates shuffle driven by `rand` (a copy; the input is untouched). */
+export function shuffled<T>(items: readonly T[], rand: () => number): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rand() * (i + 1));
