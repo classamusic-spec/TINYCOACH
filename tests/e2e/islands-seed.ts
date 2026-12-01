@@ -72,6 +72,9 @@ export function seedEntries(o: { days: number; lastDay?: string; stage: number; 
     },
     'tc.memories.v1': { state: { notes: [], themes: [], weekCardWeek: monday }, version: 1 },
   };
+  // The moments batch's once-ever anniversary cards (50, 100… days together) already seen, so these saves open on
+  // the islands' own cards only.
+  e['tc.moments.v1'] = { state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 };
   if (o.islands) e['tc.islands.v1'] = { state: o.islands, version: 1 };
   return Object.fromEntries(Object.entries(e).map(([k, v]) => [k, JSON.stringify(v)]));
 }

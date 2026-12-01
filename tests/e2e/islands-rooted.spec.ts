@@ -20,6 +20,14 @@ async function completeWater(page: Page) {
   await expect(page.getByText('Undo').first()).toBeVisible();
 }
 
+/** The day's first step packs Mallow's bag (trips): its card comes first, and a milestone card waits its turn. */
+async function closePacking(page: Page) {
+  const packing = page.getByRole('dialog', { name: 'Mallow packed a little bag!' });
+  await expect(packing).toBeVisible({ timeout: 15_000 });
+  await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
+  await expect(packing).toHaveCount(0);
+}
+
 test('a habit’s 21st day: after the step’s feedback it takes root, and its plant grows on the island', async ({ page }) => {
   await openSeeded(page, seedEntries({ days: 30, stage: 4, env: 'env-meadow', habits: [{ ...WATER, done: 20 }, READ] }));
   await completeWater(page);
@@ -27,6 +35,8 @@ test('a habit’s 21st day: after the step’s feedback it takes root, and its p
   // not over the step's own feedback…
   await page.waitForTimeout(1500);
   await expect(card).toHaveCount(0);
+  // …nor over the packing card…
+  await closePacking(page);
   // …then the card
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText('21 days, in your own time.');
@@ -73,6 +83,7 @@ test('at 66 days the plant blooms, once', async ({ page }) => {
     }),
   );
   await completeWater(page);
+  await closePacking(page);
   const card = page.getByRole('dialog', { name: '“Drink water” is in bloom.' });
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText('66 days, in your own time.');
