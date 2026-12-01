@@ -248,8 +248,100 @@ const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom
  * sky and the light (the director resolves the palette once a frame):
  *  - `uWinter` 0..1 — the season itself: the pond freezes over, most meadow flowers rest (foliage.ts, props.ts).
  *  - `uFrost`  0..1 — frost on the lawn and the grass tips; realms keep most of their own colours (lighter touch).
+ *  - `uSpring`, `uSummer`, `uAutumn` 0..1 — the other seasons on the lawn, the grass and the meadow's tree crowns
+ *    (island.ts, foliage.ts, seasonDressing.ts). Zero in the realms, which keep their own look.
+ *  - `uMoon` 0..1 — a full-moon night (sky.ts draws the big moon, the pond catches its light).
  */
-export const SEASON_UNIFORMS = { uWinter: { value: 0 }, uFrost: { value: 0 } };
+export const SEASON_UNIFORMS = {
+  uWinter: { value: 0 },
+  uFrost: { value: 0 },
+  uSpring: { value: 0 },
+  uSummer: { value: 0 },
+  uAutumn: { value: 0 },
+  uMoon: { value: 0 },
+};
+
+/** How far each season has faded in (0..1 each; the director eases them as the season changes). */
+export interface SeasonWeights {
+  spring: number;
+  summer: number;
+  autumn: number;
+  winter: number;
+}
+
+/**
+ * Spring, summer and autumn by day (winter is `applyWinter`). Each leans the hour's palette toward its own light:
+ * spring fresh and soft (a clear blue, a pale butter-mint horizon, a fresh green bounce), summer warm and saturated
+ * (a deep blue over a warm haze, golden sun, a deep green bounce), autumn amber (a muted blue over an amber haze,
+ * a lower honey sun and a golden-brown bounce). Night keeps the place's own night (day colours never mix into
+ * navy); only the ground bounce follows the season a little.
+ */
+const SEASON_DAY: Record<'spring' | 'summer' | 'autumn', { tint: Tint; weight: Partial<Record<Tintable, number>>; sun: number; elevation?: number; night: Tint }> = {
+  spring: {
+    tint: {
+      skyTop: C('#64b2f4'), skyHorizon: C('#f4f8d6'), skyBelow: C('#e2f2d6'), fog: C('#e6f3df'), sun: C('#fff6e2'),
+      hemiSky: C('#e6f6ff'), hemiGround: C('#9fd27a'), cloud: C('#ffffff'), cloudShade: C('#d6d6f0'), petLight: C('#fffaf0'),
+    },
+    weight: { skyTop: 0.35, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.4, hemiSky: 0.4, hemiGround: 0.5, cloud: 0.4, cloudShade: 0.45, petLight: 0.3 },
+    sun: 1.02,
+    night: { hemiGround: C('#2a3a48') },
+  },
+  summer: {
+    tint: {
+      skyTop: C('#2f8ae6'), skyHorizon: C('#ffe6b2'), skyBelow: C('#fde0bc'), fog: C('#f4e2c6'), sun: C('#ffe2a2'),
+      hemiSky: C('#fff0cf'), hemiGround: C('#76b452'), cloud: C('#fffaf0'), cloudShade: C('#e2cdb2'), petLight: C('#fff2d8'),
+    },
+    weight: { skyTop: 0.4, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.5, hemiSky: 0.45, hemiGround: 0.5, cloud: 0.35, cloudShade: 0.4, petLight: 0.35 },
+    sun: 1.08,
+    night: { hemiGround: C('#26384a'), skyHorizon: C('#3d4f8e') },
+  },
+  autumn: {
+    tint: {
+      skyTop: C('#679fd6'), skyHorizon: C('#ffd49c'), skyBelow: C('#f2c08e'), fog: C('#f0cc9e'), sun: C('#ffc97c'),
+      hemiSky: C('#ffe3ba'), hemiGround: C('#b48a52'), cloud: C('#fff2e0'), cloudShade: C('#e6b892'), petLight: C('#ffe8cc'),
+    },
+    weight: { skyTop: 0.4, skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45, sun: 0.55, hemiSky: 0.45, hemiGround: 0.55, cloud: 0.4, cloudShade: 0.45, petLight: 0.35 },
+    sun: 1.0,
+    elevation: 38,
+    night: { hemiGround: C('#33293f'), skyHorizon: C('#4a4580') },
+  },
+};
+
+const GARDEN_SEASONS = ['spring', 'summer', 'autumn'] as const;
+
+/**
+ * Spring, summer and autumn over any garden place and hour (realms keep their own look: they never get here).
+ * By day the season's light leans in by its weight; by night only a light touch of its own night (0.35 × night).
+ */
+export function applySeasons(out: Palette, w: SeasonWeights, env: string): Palette {
+  if (isRealm(env)) return out;
+  const n = out.night;
+  for (const key of GARDEN_SEASONS) {
+    const k = Math.min(1, w[key]);
+    if (k <= 0) continue;
+    const look = SEASON_DAY[key];
+    const day = k * (1 - n);
+    tint(out, look.tint, day, look.weight);
+    out.sunIntensity *= 1 + (look.sun - 1) * day;
+    if (look.elevation !== undefined && out.sunElevation > look.elevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, look.elevation, day);
+    tint(out, look.night, 0.35 * k * n);
+  }
+  return out;
+}
+
+/** Full-moon nights: silver moonlight, a little brighter (moon key light ×1.3, fill ×1.12), only as night falls. */
+const MOON_SILVER = C('#dde6ff');
+const MOON_GROUND = C('#3a4874');
+export function applyFullMoon(out: Palette, k: number): Palette {
+  const m = Math.min(1, k) * THREE.MathUtils.smoothstep(out.night, 0.35, 0.8);
+  if (m <= 0) return out;
+  out.sun.lerp(MOON_SILVER, 0.55 * m);
+  out.sunIntensity *= 1 + 0.3 * m;
+  out.hemiIntensity *= 1 + 0.12 * m;
+  out.hemiGround.lerp(MOON_GROUND, 0.35 * m);
+  out.petLight.lerp(MOON_SILVER, 0.3 * m);
+  return out;
+}
 
 /** 0..1 how deep into night the world is (set by the director each frame through the atmosphere). */
 export const NIGHT = { value: 0 };
@@ -297,8 +389,18 @@ export function effectiveHour(hour: number, env: string): number {
   return hour;
 }
 
-/** `winter` (0..1) layers the seasonal frost on top of the place's own look (see applyWinter). */
-export function paletteAt(hourIn: number, env: string, out: Palette = createPalette(), winter = 0): Palette {
+/**
+ * `winter` (0..1) layers the seasonal frost on top of the place's own look (see applyWinter); `seasons` adds spring,
+ * summer and autumn (applySeasons) and `moon` a full-moon night (applyFullMoon). Writes SEASON_UNIFORMS.
+ */
+export function paletteAt(
+  hourIn: number,
+  env: string,
+  out: Palette = createPalette(),
+  winter = 0,
+  seasons?: Partial<SeasonWeights>,
+  moon = 0,
+): Palette {
   const hour = ((effectiveHour(hourIn, env) % 24) + 24) % 24;
   let i = 0;
   while (i < KEYS.length - 1 && KEYS[i + 1]![0] <= hour) i += 1;
@@ -364,5 +466,20 @@ export function paletteAt(hourIn: number, env: string, out: Palette = createPale
   const w = THREE.MathUtils.clamp(winter, 0, 1);
   SEASON_UNIFORMS.uWinter.value = w;
   SEASON_UNIFORMS.uFrost.value = w * (isRealm(env) ? 0.45 : 1);
-  return applyWinter(out, winter, env);
+  // spring, summer and autumn stay out of the realms (they keep their own look)
+  const garden = isRealm(env) ? 0 : 1;
+  const sw = seasonsTmp;
+  sw.spring = THREE.MathUtils.clamp(seasons?.spring ?? 0, 0, 1) * garden;
+  sw.summer = THREE.MathUtils.clamp(seasons?.summer ?? 0, 0, 1) * garden;
+  sw.autumn = THREE.MathUtils.clamp(seasons?.autumn ?? 0, 0, 1) * garden;
+  sw.winter = w;
+  SEASON_UNIFORMS.uSpring.value = sw.spring;
+  SEASON_UNIFORMS.uSummer.value = sw.summer;
+  SEASON_UNIFORMS.uAutumn.value = sw.autumn;
+  SEASON_UNIFORMS.uMoon.value = THREE.MathUtils.clamp(moon, 0, 1);
+  applySeasons(out, sw, env);
+  applyWinter(out, winter, env);
+  return applyFullMoon(out, moon);
 }
+
+const seasonsTmp: SeasonWeights = { spring: 0, summer: 0, autumn: 0, winter: 0 };

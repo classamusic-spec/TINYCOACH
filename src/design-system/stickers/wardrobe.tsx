@@ -2,7 +2,7 @@
  * Wardrobe stickers — one per Garden hat, in the 3D hats' own colours (src/game/pet/hats.ts).
  * Asset names: ui__sticker__{key}.
  */
-import { Blob, Detail, Gloss, Sticker, Tube, bloom, circle, ellipse, leaf, poly, puffs, rrect, sparkle, star, type StickerProps } from './core';
+import { Blob, Detail, Gloss, Sticker, Tube, bloom, circle, ellipse, leaf, midrib, poly, puffs, rrect, sparkle, star, type StickerProps } from './core';
 
 /** A fluffy pom-pom: a ring of small puffs. */
 const pom = (cx: number, cy: number, r: number, n = 7) =>
@@ -308,6 +308,131 @@ export function CloudEarmuffsSticker(p: StickerProps) {
   );
 }
 
+/* --------------------------------------------------------- blossom wreath */
+
+/** A cherry blossom: five pale petals with a notch at each tip, a rosy eye and gold stamens. */
+function Sakura({ x, y, r, rot = -90 }: { x: number; y: number; r: number; rot?: number }) {
+  const tips = Array.from({ length: 5 }, (_, i) => {
+    const a = ((rot + i * 72) * Math.PI) / 180;
+    return [x + Math.cos(a) * r * 0.98, y + Math.sin(a) * r * 0.98] as const;
+  });
+  return (
+    <>
+      <Blob d={bloom(x, y, r, 5, rot, 0.46, 0.55)} fill="#ffdbe6" shade="#f6a9c3" off={[-1, -1.3]} sw={2}>
+        {/* the notch at each petal's tip */}
+        <g fill="#f3a0bd">
+          {tips.map(([tx, ty], i) => (
+            <circle key={i} cx={tx} cy={ty} r={r * 0.16} />
+          ))}
+        </g>
+      </Blob>
+      <Detail>
+        <circle cx={x} cy={y} r={r * 0.34} fill="#f27aa2" />
+        {[0, 72, 144, 216, 288].map((d) => {
+          const a = ((rot + 36 + d) * Math.PI) / 180;
+          return <circle key={d} cx={x + Math.cos(a) * r * 0.3} cy={y + Math.sin(a) * r * 0.3} r={r * 0.09} fill="#ffd84a" />;
+        })}
+      </Detail>
+    </>
+  );
+}
+
+const WREATH = { cx: 32, cy: 34, rx: 22, ry: 9.5 };
+
+export function BlossomWreathSticker(p: StickerProps) {
+  const { cx, cy, rx, ry } = WREATH;
+  return (
+    <Sticker {...p}>
+      <Blob d={ellipse(cx, cy, rx, ry)} fill="none" sw={0} />
+      {/* the far side of the twig ring, then its blossoms */}
+      <Tube d={`M${cx - rx} ${cy}A${rx} ${ry} 0 0 1 ${cx + rx} ${cy}`} w={5.4} fill="#9a6a43" />
+      <Blob d={leaf(27, 25.5, -150, 8.5, 2.4)} fill="#a8dc78" shade="#6fae4a" off={[-0.8, -1]} sw={1.9} />
+      <Sakura x={20} y={26.5} r={6.4} rot={-80} />
+      <Sakura x={44} y={26} r={6.2} rot={-100} />
+      <Blob d={circle(33, 23.6, 2.6)} fill="#f7a3c0" shade="#e9799f" off={[-0.6, -0.8]} sw={1.8} />
+      {/* the near side */}
+      <Tube d={`M${cx - rx} ${cy}A${rx} ${ry} 0 0 0 ${cx + rx} ${cy}`} w={5.4} fill="#a8754a" />
+      <Blob d={leaf(23, 43, 165, 9.5, 2.7)} fill="#a8dc78" shade="#6fae4a" off={[-1, -1]} sw={2} />
+      <Blob d={leaf(41.5, 43.5, 15, 9.5, 2.7)} fill="#a8dc78" shade="#6fae4a" off={[-1, -1]} sw={2} />
+      <Blob d={circle(47.5, 44.5, 2.7)} fill="#f7a3c0" shade="#e9799f" off={[-0.6, -0.8]} sw={1.8} />
+      <Sakura x={12.5} y={36} r={7.4} rot={-70} />
+      <Sakura x={51.5} y={36.5} r={7.4} rot={-110} />
+      <Sakura x={32} y={43.5} r={9} />
+      <Gloss x={27.6} y={39.6} rx={2.2} ry={1.3} rot={-30} o={0.8} />
+    </Sticker>
+  );
+}
+
+/* --------------------------------------------------------- lemonade visor */
+
+const VISOR_BAND = 'M10.5 28.5 C18 35 46 35 53.5 28.5 L53.5 36.5 C46 43 18 43 10.5 36.5 Z';
+const VISOR_BRIM = 'M8.5 36.5 C17.5 44.5 46.5 44.5 55.5 36.5 C57.5 46.5 47 55 32 55 C17 55 6.5 46.5 8.5 36.5 Z';
+
+export function LemonadeVisorSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      {/* the band's far side shows through the open top */}
+      <Tube d="M11 30.5 C12.5 15.5 51.5 15.5 53 30.5" w={6.2} fill="#9fe6c8" />
+      <Blob d={VISOR_BRIM} fill="#ffe27a" shade="#f5c23a" off={[0, -2.4]}>
+        <path d="M13 44 C22 50.5 42 50.5 51 44" fill="none" stroke="#f0b93a" strokeWidth={1.5} strokeLinecap="round" strokeDasharray="2.6 2.4" />
+      </Blob>
+      <Blob d={VISOR_BAND} fill="#9fe6c8" shade="#72cfaa" off={[-1.4, -1.6]}>
+        <g fill="#fff8ec">
+          {[14, 22, 30, 38, 46].map((x) => (
+            <rect key={x} x={x} y={24} width={3.6} height={22} transform={`skewX(${(x - 32) * -0.6})`} />
+          ))}
+        </g>
+      </Blob>
+      {/* a lemon slice on the front */}
+      <Blob d={circle(32, 36.5, 7.2)} fill="#ffd23f" shade="#f5b829" off={[-0.8, -1]} sw={2.1}>
+        <circle cx={32} cy={36.5} r={5.3} fill="#fff3a8" />
+        <g stroke="#ffd23f" strokeWidth={1.1} strokeLinecap="round">
+          {[0, 60, 120].map((a) => (
+            <path key={a} d="M27.6 36.5 H36.4" transform={`rotate(${a} 32 36.5)`} />
+          ))}
+        </g>
+        <circle cx={32} cy={36.5} r={1} fill="#fff8ec" />
+      </Blob>
+      <Gloss x={18} y={45.5} rx={3.4} ry={1.6} rot={-12} o={0.7} />
+      <Gloss x={29.6} y={34} rx={1.4} ry={0.9} rot={-30} o={0.9} />
+    </Sticker>
+  );
+}
+
+/* --------------------------------------------------------------- acorn cap */
+
+const ACORN_DOME = 'M10.5 39 C9.5 24.5 19.5 15.5 32 15.5 C44.5 15.5 54.5 24.5 53.5 39 Z';
+
+export function AcornCapSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      <Tube d="M32 16.5 C31.6 11.5 33.6 8 37.6 6.8" w={4.8} fill="#7a4e2c" />
+      <Blob d={leaf(36.8, 8.2, -18, 16, 4.4)} fill="#f6a55a" shade="#e07a35" off={[-1, -1.2]} sw={2.1}>
+        <path d={midrib(36.8, 8.2, -18, 16, -0.6)} fill="none" stroke="#c4602a" strokeWidth={1.3} strokeLinecap="round" />
+      </Blob>
+      <Blob d={ACORN_DOME} fill="#b9824f" shade="#94623a" off={[-2, -2.4]}>
+        <g stroke="#8a5a32" strokeWidth={1.35} strokeLinecap="round" opacity={0.85}>
+          {[-16, -8, 0, 8, 16, 24].map((x) => (
+            <path key={`a${x}`} d={`M${x + 12} 42 L${x + 30} 17`} />
+          ))}
+          {[0, 8, 16, 24, 32, 40].map((x) => (
+            <path key={`b${x}`} d={`M${x + 12} 17 L${x + 30} 42`} />
+          ))}
+        </g>
+      </Blob>
+      <Blob d={rrect(7, 36.5, 50, 10.5, 5.2)} fill="#d6a06a" shade="#b07a4a" off={[-1.4, -1.8]}>
+        <g fill="#b9824f" opacity={0.75}>
+          {[13, 20, 27, 34, 41, 48].map((x) => (
+            <ellipse key={x} cx={x + 1.5} cy={42.5} rx={2.4} ry={1.5} />
+          ))}
+        </g>
+      </Blob>
+      <Gloss x={21.5} y={25} rx={3.8} ry={2} rot={-40} o={0.7} />
+      <Gloss x={15} y={39.4} rx={2.2} ry={1} rot={-8} o={0.65} />
+    </Sticker>
+  );
+}
+
 /** Keyed by the catalog's `sticker` field. */
 export const WARDROBE_STICKERS = {
   'daisy-crown': DaisyCrownSticker,
@@ -320,6 +445,9 @@ export const WARDROBE_STICKERS = {
   'star-wizard-hat': StarWizardHatSticker,
   'snowflake-bobble-hat': SnowflakeBobbleHatSticker,
   'cloud-earmuffs': CloudEarmuffsSticker,
+  'blossom-wreath': BlossomWreathSticker,
+  'lemonade-visor': LemonadeVisorSticker,
+  'acorn-cap': AcornCapSticker,
 } as const;
 
 export type WardrobeSticker = keyof typeof WARDROBE_STICKERS;

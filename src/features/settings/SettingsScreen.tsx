@@ -24,6 +24,7 @@ import { UiArt } from '@/design-system/stickers/ui';
 import { useSettings, type Experience, type GraphicsQuality, type MotionPref, type ThemePref } from '@/stores/settingsStore';
 import { useProfile } from '@/stores/profileStore';
 import { seedDemo } from '@/game/services/demo';
+import { useSeasons } from '@/stores/seasonStore';
 import { sound } from '@/sound/soundEngine';
 import type { SoundCategory } from '@/sound/soundEvents';
 import { BackupRows } from '@/features/safety/BackupSettings';
@@ -69,6 +70,8 @@ export default function SettingsScreen() {
   const profile = useProfile();
   const zones = useTimeZones(s.timeZone);
   const [confirm, setConfirm] = useState<null | 'delete' | 'demo' | 'replay'>(null);
+  const seasonsOn = useSeasons((x) => x.island);
+  const setSeasonsOn = useSeasons((x) => x.setIsland);
 
   return (
     <Page title="Settings" subtitle="Make Tiny Coach feel just right.">
@@ -121,17 +124,26 @@ export default function SettingsScreen() {
         </SectionCard>
 
         <SectionCard title="3D world quality" icon={<Brush size={18} />} description="Lower settings save battery on older phones.">
-          <Segmented<GraphicsQuality>
-            label="Graphics quality"
-            value={s.graphics}
-            onChange={(graphics) => s.set({ graphics })}
-            options={[
-              { value: 'auto', label: 'Auto' },
-              { value: 'high', label: 'High' },
-              { value: 'balanced', label: 'Balanced' },
-              { value: 'low', label: 'Low' },
-            ]}
-          />
+          <div className="space-y-4">
+            <Segmented<GraphicsQuality>
+              label="Graphics quality"
+              value={s.graphics}
+              onChange={(graphics) => s.set({ graphics })}
+              options={[
+                { value: 'auto', label: 'Auto' },
+                { value: 'high', label: 'High' },
+                { value: 'balanced', label: 'Balanced' },
+                { value: 'low', label: 'Low' },
+              ]}
+            />
+            {/* (seasons engineer) the island follows the real year; off keeps the plain island all year */}
+            <Toggle
+              checked={seasonsOn}
+              onChange={(on) => setSeasonsOn(on)}
+              label="Seasons on the island"
+              description="Spring blossoms, summer sunflowers, autumn leaves and winter snow, following your calendar. Turn off if your seasons work differently."
+            />
+          </div>
         </SectionCard>
 
         <SectionCard title="Sound" icon={<Volume2 size={18} />}>

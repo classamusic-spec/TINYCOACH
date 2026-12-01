@@ -36,6 +36,9 @@ import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
 import { WanderBrain, wanderWant, type WanderInput, type WanderWant, type WantContext } from '@/game/pet/wander';
 import { gaitFor } from '@/game/pet/gait';
 import type { Season } from '@/game/world/seasons';
+// (seasons engineer) the island's seasons and dated moments live in their own modules
+import { SeasonalWorld } from '@/game/world/seasonDressing';
+import { DatedMoments, NO_MOMENTS, onGroveSpot, type DatedInput } from '@/game/world/datedMoments';
 import type { VisitorId } from '@/game/rules/visitors';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
@@ -76,8 +79,10 @@ export interface DirectorInput {
   week?: readonly boolean[];
   /** Garden visitors on the island today, ≤ 3 (rules/visitors.ts). */
   visitors?: readonly VisitorId[];
-  /** Seasonal dressing (world/seasons.ts). */
-  season?: Season;
+  /** The season the island wears (world/seasons.ts); null = seasons off on the island (the plain island). */
+  season?: Season | null;
+  /** Dated moments (world/datedMoments.ts): the solstice's lanterns, a full moon, the year trees. */
+  moments?: DatedInput;
   /** The app lets the companion stroll (false until the first-run tour is done). Default true. */
   roam?: boolean;
   /** QA: strolls forced on or off ('on' still never strolls under reduced motion, asleep, in a cinematic, focus or onboarding). */
@@ -224,7 +229,10 @@ export class WorldDirector {
   private winter: WinterDressing;
   /** Island decor: the bench and lantern slots, the flower bed, the extras, the cottage's paint and frames. */
   private decor: DecorLayer;
-  private winterK = -1;
+  private winterK = 0;
+  /** The other seasons' dressing and the season weights (seasonDressing.ts); the dated moments (datedMoments.ts). */
+  private seasonal: SeasonalWorld;
+  private dated: DatedMoments;
   private grassMat: THREE.MeshStandardMaterial;
   private groundMat: THREE.MeshStandardMaterial | null = null;
   private windowColor = new THREE.Color();
@@ -318,11 +326,11 @@ export class WorldDirector {
     this.groundMat = ((island.group.getObjectByName('islandTop') as THREE.Mesh | undefined)?.material as THREE.MeshStandardMaterial | undefined) ?? null;
     const grass = buildGrass();
     this.grassMat = grass.material as THREE.MeshStandardMaterial;
-    // keep the few lawn blades at the cottage pad's edge out of the week bed's soil
+    // keep the few lawn blades at the cottage pad's edge out of the week bed's soil (and the year trees' patches)
     const m4 = new THREE.Matrix4();
     for (let i = 0; i < grass.count; i += 1) {
       grass.getMatrixAt(i, m4);
-      if (inBedFootprint(m4.elements[12]!, m4.elements[14]!)) grass.setMatrixAt(i, m4.makeScale(0, 0, 0));
+      if (inBedFootprint(m4.elements[12]!, m4.elements[14]!) || onGroveSpot(m4.elements[12]!, m4.elements[14]!)) grass.setMatrixAt(i, m4.makeScale(0, 0, 0));
     }
     grass.instanceMatrix.needsUpdate = true;
     this.root.add(grass);
@@ -402,6 +410,11 @@ export class WorldDirector {
     });
     this.winter = buildWinterDressing({ crowns, pineTiers, roof, snowman: SNOWMAN });
     this.root.add(this.winter.mesh);
+    // Spring, summer and autumn: crown colours (the puff tree's crown, then the blossom tree's) and their props;
+    // the solstice's lanterns and the year trees.
+    this.seasonal = new SeasonalWorld({ puffCrown: crowns[0] ?? null, blossomCrown: crowns[1] ?? null });
+    this.dated = new DatedMoments(this.seasonal);
+    this.root.add(this.seasonal.mesh, this.dated.group);
 
     // The companion's walk map needs the scenery's real shapes before batching merges them away: each place's own
     // pieces, the meadow's trees (canopies) and the cottage (eaves).
@@ -635,15 +648,21 @@ export class WorldDirector {
       this.atmosphere.setFireflyBoost(input.environment === 'env-moonlight' || input.environment === 'env-woodland' ? 0.4 : 0);
       WIND.value = input.environment === 'env-greenhouse' ? 1.6 : 1;
       this.winter.setScene({ pines: input.environment === 'env-woodland', trees: this.meadowTrees.visible, roof: this.cottage.visible });
+      this.seasonal.setScene({ realm: !!realm });
     }
 
-    // ---- season: winter's light and snowfall fade in; the snow caps and the snowman are simply there
-    const winterOn = input.season === 'winter';
-    if (this.winterK < 0) this.winterK = winterOn ? 1 : 0;
-    this.winterK = THREE.MathUtils.clamp(this.winterK + (winterOn ? dt : -dt) / 1.6, 0, 1);
-    this.winter.mesh.visible = winterOn;
-    // (the rainy greenhouse keeps its rain)
-    this.atmosphere.setSnow(input.environment === 'env-greenhouse' ? 0 : this.winterK, input.reduced);
+    // ---- season (seasonDressing.ts): each season's light, colours and fall (snow, petals, leaves) fade in with its
+    // weight; its props, like winter's snow caps and snowman, are simply there. (The rainy greenhouse keeps its rain.)
+    const season = input.season ?? null;
+    const sw = this.seasonal.update(dt, season, { reduced: input.reduced, fall: input.environment !== 'env-greenhouse', atmosphere: this.atmosphere });
+    this.winterK = sw.winter;
+    this.winter.mesh.visible = season === 'winter';
+    // ---- dated moments (datedMoments.ts): lanterns from dusk on the longest night, a full moon, the year trees
+    const planted = this.dated.update(dt, input.moments ?? NO_MOMENTS, { night: this.night, reduced: input.reduced, season, grove: !this.activeRealm?.hideCottage });
+    if (planted && !input.reduced) {
+      this.vfx.burst('sparkle', planted, { count: 12, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.2, size: 0.09, life: 1.1 });
+      this.vfx.burst('leaf', planted, { count: 5, color: ['#9ad66c', '#c8f08a'], speed: 0.8, size: 0.07, life: 1.3 });
+    }
 
     // ---- time of day
     if (this.hourSmoothed < 0) this.hourSmoothed = input.hour;
@@ -651,7 +670,7 @@ export class WorldDirector {
     if (dh > 12) dh -= 24;
     if (dh < -12) dh += 24;
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
-    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK);
+    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK, sw, this.dated.moon);
     const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.greeted || this.cine.revealed ? 0.4 : 1) : 0;
     this.applyPalette(pal, dim);
     this.activeRealm?.update(t, pal.night);
@@ -752,21 +771,23 @@ export class WorldDirector {
     this.updateCamera(dt, input);
   }
 
-  /** Rebuild the walk map when the place, season, visitors, form or bed change; run the brain; place the rig. */
+  /** Rebuild the walk map when the place, season, year trees, visitors, form or bed change; run the brain; place the rig. */
   private updateWander(dt: number, input: DirectorInput) {
     const env = input.environment;
-    const winter = input.season === 'winter';
+    // (realms keep their own look: only winter's snowman stands there; the year trees stand wherever the cottage pad shows)
+    const season = this.realms[env] && input.season !== 'winter' ? null : (input.season ?? null);
+    const grove = this.realms[env]?.hideCottage ? 0 : (input.moments?.grove.length ?? 0);
     const week = input.week ?? NO_WEEK;
     let blooms = 0;
     for (const d of week) if (d) blooms += 1;
     const stage = this.pet.stage;
-    const key = `${env}|${winter ? 1 : 0}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}`;
+    const key = `${env}|${season}|${grove}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}`;
     if (key !== this.walkKey) {
       this.walkKey = key;
       const g = gaitFor(stage);
       this.wander.setStage(stage);
       const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
-      this.wander.setMap(buildWalkMap({ env, winter, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput() }));
+      this.wander.setMap(buildWalkMap({ env, season, grove, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput() }));
     }
     const P = this.pet.root.position;
     const c = this.wantCtx;

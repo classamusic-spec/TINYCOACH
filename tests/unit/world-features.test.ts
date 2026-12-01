@@ -41,28 +41,30 @@ describe('seasons', () => {
   });
 
   it('bring winter Dec 1 – end of Feb in the north and Jun 1 – Aug 31 in the south, every year', () => {
+    // (2026-12-01, seasons engineer: the island now has four seasons — what was 'none' is spring, summer or autumn)
     const north = 'Europe/Madrid';
-    expect(seasonFor('2026-11-30', north)).toBe('none');
+    expect(seasonFor('2026-11-30', north)).toBe('autumn');
     expect(seasonFor('2026-12-01', north)).toBe('winter');
     expect(seasonFor('2027-01-15', north)).toBe('winter');
     expect(seasonFor('2027-02-28', north)).toBe('winter');
     expect(seasonFor('2028-02-29', north)).toBe('winter');
-    expect(seasonFor('2027-03-01', north)).toBe('none');
-    expect(seasonFor('2027-07-15', north)).toBe('none');
+    expect(seasonFor('2027-03-01', north)).toBe('spring');
+    expect(seasonFor('2027-07-15', north)).toBe('summer');
     expect(seasonFor('2031-12-24', north)).toBe('winter'); // comes back every year
     const south = 'Australia/Melbourne';
-    expect(seasonFor('2026-05-31', south)).toBe('none');
+    expect(seasonFor('2026-05-31', south)).toBe('autumn');
     expect(seasonFor('2026-06-01', south)).toBe('winter');
     expect(seasonFor('2026-08-31', south)).toBe('winter');
-    expect(seasonFor('2026-09-01', south)).toBe('none');
-    expect(seasonFor('2026-12-25', south)).toBe('none');
+    expect(seasonFor('2026-09-01', south)).toBe('spring');
+    expect(seasonFor('2026-12-25', south)).toBe('summer');
   });
 
-  it('can be forced for QA (season=winter|none) and released again', () => {
+  it('can be forced for QA (season=winter|spring|…|off) and released again', () => {
     setSeasonOverride('winter');
     expect(currentSeason(new Date('2026-07-01T12:00:00Z'))).toBe('winter');
-    setSeasonOverride('none');
-    expect(currentSeason(new Date('2027-01-10T12:00:00Z'))).toBe('none');
+    // 'off' shows the plain island; the calendar's season still holds (the shop follows it)
+    setSeasonOverride('off');
+    expect(currentSeason(new Date('2027-01-10T12:00:00Z'))).toBe('winter');
     setSeasonOverride(null);
   });
 });
@@ -76,10 +78,10 @@ describe('winter shelf', () => {
       expect(item.kind).toBe('hat');
       expect(item.price).toBeGreaterThan(0);
       expect(onShelf(item, 'winter')).toBe(true);
-      expect(onShelf(item, 'none')).toBe(false);
+      expect(onShelf(item, 'autumn')).toBe(false);
     }
     for (const item of CATALOG.filter((i) => !i.season)) {
-      expect(onShelf(item, 'none')).toBe(true);
+      expect(onShelf(item, 'autumn')).toBe(true);
       expect(onShelf(item, 'winter')).toBe(true);
     }
   });
@@ -265,7 +267,7 @@ describe('screens', () => {
 
   it('the Garden card rests winter hats out of season and sells them in winter', () => {
     useProgress.setState({ dew: 100 });
-    setSeasonOverride('none');
+    setSeasonOverride('summer');
     garden();
     const card = screen.getByRole('button', { name: /Snowflake bobble hat/ });
     expect(card).toHaveTextContent('Returns next winter');
@@ -284,7 +286,7 @@ describe('screens', () => {
 
   it('an owned winter hat stays wearable all year', () => {
     usePet.setState({ owned: ['env-meadow', 'decor-lanterns', 'hat-earmuffs'], equippedHat: null });
-    setSeasonOverride('none');
+    setSeasonOverride('summer');
     garden();
     const card = screen.getByRole('button', { name: /Cloud earmuffs/ });
     expect(card).toHaveTextContent('Owned');

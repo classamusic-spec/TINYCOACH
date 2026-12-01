@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createOutline, createToonGloss } from './materials';
-import { flowerGeometry, hullGeometry } from './geometry';
+import { flowerGeometry, hullGeometry, puffyFlowerGeometry } from './geometry';
 
 export const HAT_IDS = [
   'hat-beanie',
@@ -21,6 +21,10 @@ export const HAT_IDS = [
   // winter shelf (catalog `season: 'winter'`)
   'hat-bobble',
   'hat-earmuffs',
+  // spring, summer and autumn shelves (catalog `season`)
+  'hat-blossom',
+  'hat-visor',
+  'hat-acorn',
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -95,6 +99,29 @@ function inked(geo: THREE.BufferGeometry, top: string, bottom: string, ink: stri
   );
   inker(mesh, ink, (opts.thickness ?? BASE_INK) / BASE_INK);
   return mesh;
+}
+
+/** Paint a geometry with vertex colours from a function of its position (hats with patterns: stripes, scales). */
+function shade(geo: THREE.BufferGeometry, fn: (x: number, y: number, z: number) => THREE.Color): THREE.BufferGeometry {
+  const p = geo.getAttribute('position');
+  const c = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i += 1) {
+    const k = fn(p.getX(i), p.getY(i), p.getZ(i));
+    c.set([k.r, k.g, k.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return geo;
+}
+
+/**
+ * The head's radius at `y` (head units, below the hat anchor), as an ellipsoid through its widest line (HEAD): the
+ * visor's band hugs it there. The top sits a little above the anchor.
+ */
+function headRadiusAt(stage: number, y: number): number {
+  const head = HEAD[stage] ?? HEAD[2]!;
+  const ry = head.drop + 0.07;
+  const dy = (y + head.drop) / ry;
+  return head.rx * Math.sqrt(Math.max(0, 1 - dy * dy));
 }
 
 /** Hat scale per form (the Sprout's hats were too small on its big round head: ×1.3). */
@@ -333,6 +360,144 @@ function buildHatInner(id: string, stage: number): THREE.Group | null {
       bandMesh.position.set(0, y + 0.01, -head.z);
       frame.add(bandMesh);
       g.add(frame);
+      break;
+    }
+    case 'hat-blossom': {
+      // Spring: a twig ring of cherry blossoms (five notched pale-pink petals round a rosy eye), fresh leaves and buds.
+      const ringGeo = new THREE.TorusGeometry(0.25, 0.021, 8, 48).rotateX(Math.PI / 2);
+      const twig = new THREE.Color('#9a6a43');
+      const twigDark = new THREE.Color('#7a4e2c');
+      shade(ringGeo, (x, _y, z) => twig.clone().lerp(twigDark, 0.5 + 0.5 * Math.sin(Math.atan2(z, x) * 9)));
+      g.add(inked(ringGeo, '#ffffff', '#ffffff', '#4a2e1a', { vertexColors: true, thickness: 0.012 }));
+      const blossom = (r: number) => {
+        const geo = puffyFlowerGeometry(r, r * 0.3, 5, 0.6, 6, 3);
+        const eye = new THREE.Color('#f27aa2');
+        const petal = new THREE.Color('#ffdbe6');
+        const tip = new THREE.Color('#f7a9c4');
+        return shade(geo, (x, y) => {
+          const d = Math.hypot(x, y) / r;
+          return d < 0.3 ? eye.clone().lerp(petal, THREE.MathUtils.smoothstep(d, 0.18, 0.3)) : petal.clone().lerp(tip, THREE.MathUtils.smoothstep(d, 0.72, 1) * 0.6);
+        });
+      };
+      for (let i = 0; i < 7; i += 1) {
+        const a = (i / 7) * Math.PI * 2 + 0.2;
+        const r = i % 2 ? 0.064 : 0.078;
+        const f = inked(blossom(r), '#ffffff', '#ffffff', '#b0587a', { vertexColors: true, thickness: 0.009 });
+        f.position.set(Math.sin(a) * 0.25, 0.03, Math.cos(a) * 0.25);
+        f.lookAt(Math.sin(a) * 2, 0.7, Math.cos(a) * 2);
+        f.rotateZ(i * 0.9);
+        g.add(f);
+      }
+      // leaves and buds between the blossoms (one mesh each, vertex-coloured)
+      const leaves: THREE.BufferGeometry[] = [];
+      const buds: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 7; i += 1) {
+        const a = ((i + 0.5) / 7) * Math.PI * 2 + 0.2;
+        const leaf = new THREE.SphereGeometry(1, 10, 6).scale(0.026, 0.052, 0.01).translate(0, 0.045, 0).rotateZ(0.9 * (i % 2 ? 1 : -1)).rotateY(a);
+        leaf.translate(Math.sin(a) * 0.26, 0.0, Math.cos(a) * 0.26);
+        leaves.push(leaf);
+        if (i % 3 === 0) buds.push(new THREE.SphereGeometry(0.022, 10, 8).scale(1, 1.2, 1).translate(Math.sin(a + 0.25) * 0.27, 0.04, Math.cos(a + 0.25) * 0.27));
+      }
+      g.add(inked(mergeGeometries(leaves)!, '#a8dc78', '#6fae4a', '#2f5e2a', { thickness: 0.008 }));
+      g.add(inked(mergeGeometries(buds)!, '#ffb3cb', '#f27aa2', '#a03a5c', { thickness: 0.008 }));
+      break;
+    }
+    case 'hat-visor': {
+      // Summer: a minty striped band round the head, a sunny brim over the eyes and a lemon slice on the front. It sits
+      // level round the head on every form (in plain head space, like the earmuffs), below any crown.
+      const head = HEAD[stage] ?? HEAD[2]!;
+      const frame = headFrame(stage);
+      const y = -head.drop * 0.3;
+      const R = headRadiusAt(stage, y) + 0.03 * (head.rx / 0.5);
+      const band = new THREE.TorusGeometry(R, 0.03, 10, 64).rotateX(Math.PI / 2).scale(1, 1.55, 1);
+      const mint = new THREE.Color('#9fe6c8');
+      const cream = new THREE.Color('#fff8ec');
+      shade(band, (x, _y, z) => (Math.cos(Math.atan2(z, x) * 14) > 0.35 ? cream : mint).clone());
+      const bandMesh = inked(band, '#ffffff', '#f2f6f2', '#2e7a5c', { vertexColors: true, yMax: 0.1, thickness: 0.011 });
+      bandMesh.position.set(0, y, -head.z);
+      frame.add(bandMesh);
+      // the brim: a crescent over the front, tilted down a little
+      const shape = new THREE.Shape();
+      const a0 = -1.05;
+      const a1 = 1.05;
+      const outer = R + 0.15 * (head.rx / 0.5);
+      shape.absarc(0, 0, outer, a0, a1, false);
+      shape.absarc(0, 0, R - 0.01, a1, a0, true);
+      const brimGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.014, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.01, bevelSegments: 2, curveSegments: 24 });
+      brimGeo.deleteAttribute('uv');
+      // lay it flat facing forward (+z), front edge dipping
+      brimGeo.rotateX(-Math.PI / 2).rotateY(-Math.PI / 2);
+      const bp = brimGeo.getAttribute('position');
+      for (let i = 0; i < bp.count; i += 1) {
+        const fz = bp.getZ(i);
+        bp.setY(i, bp.getY(i) - Math.max(0, fz - R) * 0.22);
+      }
+      brimGeo.computeVertexNormals();
+      const brim = inked(brimGeo, '#ffe27a', '#f5c23a', '#9a6a12', { yMax: 0.05, thickness: 0.012 });
+      brim.position.set(0, y - 0.028, -head.z);
+      frame.add(brim);
+      // a lemon slice on the band's front
+      const slice = new THREE.CylinderGeometry(0.07, 0.07, 0.02, 28).rotateX(Math.PI / 2);
+      const rind = new THREE.Color('#ffd23f');
+      const flesh = new THREE.Color('#fff3a8');
+      const pith = new THREE.Color('#fffbe6');
+      shade(slice, (x, sy) => {
+        const d = Math.hypot(x, sy) / 0.07;
+        if (d > 0.82) return rind.clone();
+        if (d > 0.72) return pith.clone();
+        const a = Math.atan2(sy, x);
+        return Math.abs(Math.sin(a * 3)) < 0.12 || d < 0.12 ? pith.clone() : flesh.clone();
+      });
+      const lemon = inked(slice, '#ffffff', '#ffffff', '#9a7a12', { vertexColors: true, thickness: 0.008 });
+      lemon.position.set(0, y + 0.03, -head.z + R + 0.028);
+      lemon.rotation.x = -0.18;
+      frame.add(lemon);
+      g.add(frame);
+      break;
+    }
+    case 'hat-acorn': {
+      // Autumn: a snug acorn cup — a low dome of overlapping scales, a rolled rim, a curly stem and an oak leaf.
+      const dome = new THREE.SphereGeometry(0.27, 48, 20, 0, Math.PI * 2, 0, Math.PI / 2);
+      dome.scale(1, 0.66, 1);
+      dome.deleteAttribute('uv');
+      const light = new THREE.Color('#c9925c');
+      const dark = new THREE.Color('#8a5a32');
+      shade(dome, (x, y, z) => {
+        const a = Math.atan2(z, x);
+        const v = y / (0.27 * 0.66);
+        // diamond scales: two sets of slanted rows; a little darker toward the top
+        const s1 = Math.abs(Math.sin(a * 9 + v * 9));
+        const s2 = Math.abs(Math.sin(a * 9 - v * 9));
+        const line = Math.min(s1, s2);
+        return light.clone().lerp(dark, THREE.MathUtils.clamp(0.75 - line * 1.4, 0, 1) * 0.7 + v * 0.2);
+      });
+      g.add(inked(dome, '#ffffff', '#ffffff', '#5a3418', { vertexColors: true, yMax: 0.18 }));
+      const rim = new THREE.TorusGeometry(0.268, 0.034, 10, 56).rotateX(Math.PI / 2).scale(1, 0.8, 1);
+      const rimMesh = inked(rim, '#ddb07c', '#b07a4a', '#5a3418', { yMax: 0.04, thickness: 0.012 });
+      rimMesh.position.y = 0.004;
+      g.add(rimMesh);
+      const stem = new THREE.TubeGeometry(
+        new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.16, 0), new THREE.Vector3(0.005, 0.22, 0.005), new THREE.Vector3(0.04, 0.255, 0.01), new THREE.Vector3(0.075, 0.245, 0.01)]),
+        10,
+        0.017,
+        8,
+      );
+      g.add(inked(stem, '#8a5a32', '#6e4426', '#3e2412', { thickness: 0.01 }));
+      const leafGeo = new THREE.SphereGeometry(1, 14, 8).scale(0.055, 0.012, 0.03);
+      leafGeo.translate(0.055, 0, 0);
+      const lp = leafGeo.getAttribute('position');
+      for (let i = 0; i < lp.count; i += 1) {
+        // gentle oak lobes along its edges
+        const x = lp.getX(i);
+        const z = lp.getZ(i);
+        lp.setZ(i, z * (1 + 0.22 * Math.sin(x * 120)));
+      }
+      leafGeo.computeVertexNormals();
+      const leaf = inked(leafGeo, '#f6a55a', '#e07a35', '#7a3a12', { thickness: 0.008 });
+      leaf.position.set(0.02, 0.175, 0.02);
+      leaf.rotation.set(0.25, -0.5, 0.35);
+      g.add(leaf);
+      g.position.y = -0.03;
       break;
     }
     default:

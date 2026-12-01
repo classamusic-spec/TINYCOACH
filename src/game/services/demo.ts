@@ -9,6 +9,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
 import { useExpeditions } from '@/stores/expeditionStore';
+import { useSeasons } from '@/stores/seasonStore';
 import { useMemories, weekStartOf } from '@/stores/memoryStore';
 import { addDays } from '@/utils/time';
 import { todayKey } from './progression';
@@ -22,6 +23,8 @@ export function seedDemo(): void {
   usePet.getState().reset();
   // A trip packed before the demo would point at a postcard the demo never earned.
   useExpeditions.getState().reset();
+  // A new garden: no year trees yet and nothing seasonal said (the "Seasons on the island" setting is kept).
+  useSeasons.getState().resetGarden();
   for (const id of DEMO_HABITS) {
     const t = HABIT_TEMPLATES.find((x) => x.id === id);
     if (t) habits.addHabit(templateToInput(t));

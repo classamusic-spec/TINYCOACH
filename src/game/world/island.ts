@@ -15,12 +15,16 @@ const f = (v: number) => v.toFixed(4);
 /**
  * The sandy path, painted per pixel from the analytic centre line (layout.ts PATH) instead of vertex colours
  * on the 0.1-unit terrain grid (which smeared it): a crisp, slightly wobbly edge, a 0.03-wide darker rim,
- * packed-sand variation inside, and a rounded end tucked under the companion's feet. Winter frosts the lawn.
+ * packed-sand variation inside, and a rounded end tucked under the companion's feet. Winter frosts the lawn;
+ * spring, summer and autumn tint its green.
  * The island top's material is shared by its static batch (turf lip, week-bed soil), so the path only paints
  * up-facing ground and everything is driven by world position.
  */
 const GROUND_PARS = /* glsl */ `
 uniform float uFrost;
+uniform float uSpring;
+uniform float uSummer;
+uniform float uAutumn;
 varying vec3 vTcWorld;
 varying float vTcUp;
 float tcHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -35,6 +39,9 @@ float tcPathDist(vec2 p) {
 }
 `;
 
+/** The lawn's main green and each season's (spring fresher, summer deeper, autumn an olive gold). */
+const LAWN = { base: '#83c65c', spring: '#9ad86a', summer: '#5ea84a', autumn: '#a7b558' } as const;
+
 const GROUND_FRAG = /* glsl */ `
 {
   vec2 p = vTcWorld.xz;
@@ -43,6 +50,14 @@ const GROUND_FRAG = /* glsl */ `
   float hw = ${f(PATH.halfWidth)};
   float edge = smoothstep(hw + 0.01, hw - 0.01, d) * up;
   float sandIn = smoothstep(hw - 0.02, hw - 0.04, d) * up;
+  // the season on the grass (only green, up-facing ground: the path, sand, soil and cliffs keep their colours),
+  // as a ratio to the lawn's own green so its mottling stays
+  float green = smoothstep(0.01, 0.08, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * up;
+  vec3 lawn = vec3(1.0);
+  lawn = mix(lawn, ${glslColor(LAWN.spring)} / ${glslColor(LAWN.base)}, uSpring * 0.8);
+  lawn = mix(lawn, ${glslColor(LAWN.summer)} / ${glslColor(LAWN.base)}, uSummer * 0.8);
+  lawn = mix(lawn, ${glslColor(LAWN.autumn)} / ${glslColor(LAWN.base)}, uAutumn * 0.8);
+  diffuseColor.rgb *= mix(vec3(1.0), lawn, green);
   float grain = tcNoise(p * 9.0) * 0.65 + tcNoise(p * 27.0) * 0.35;
   vec3 sand = mix(${glslColor('#dcc08c')}, ${glslColor('#f0dcb0')}, grain);
   diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#cdb07a')}, edge);
@@ -54,6 +69,9 @@ const GROUND_FRAG = /* glsl */ `
 function groundShader(mat: THREE.MeshStandardMaterial) {
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uFrost = SEASON_UNIFORMS.uFrost;
+    shader.uniforms.uSpring = SEASON_UNIFORMS.uSpring;
+    shader.uniforms.uSummer = SEASON_UNIFORMS.uSummer;
+    shader.uniforms.uAutumn = SEASON_UNIFORMS.uAutumn;
     shader.vertexShader =
       'varying vec3 vTcWorld;\nvarying float vTcUp;\n' +
       shader.vertexShader.replace(
