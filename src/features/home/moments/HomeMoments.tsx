@@ -4,19 +4,18 @@
  * - VisitorArrivals: a garden visitor's first arrival gets a line and a toast;
  * - CollectionMoment: a postcard set, the album or the keepsake shelf completed;
  * - AnniversaryMoment: 50, 100, 200 and 365 days together.
- * Each waits its turn (calm.ts). Nothing here runs in Little Sprouts.
+ * Each waits its turn (calm.ts). First-load pieces come from Home's `host` (host.ts). Nothing here runs in Little
+ * Sprouts.
  *
  * QA (`window.__TC_MOMENTS__`, also on production builds like the world's test hooks): `say(text)`, `wake()`, and
- * previews that change nothing saved: `visitor(id)`, `collection(key)`, `anniversary(days)`.
+ * previews that change nothing saved: `visitor(id)`, `collection(key, ...more)`, `anniversary(days)`.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { ANNIVERSARIES, COLLECTION_KEYS, type CollectionKey } from '@/game/rules/moments';
 import { VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
-import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { AnniversaryCard, AnniversaryMoment } from './AnniversaryMoment';
 import { CollectionCard, CollectionMoment, type CollectionShow } from './CollectionMoment';
+import { setHost, type MomentsHost } from './host';
 import { MorningWake, wakeUp } from './MorningWake';
 import { greetVisitor, VisitorArrivals } from './VisitorArrivals';
 
@@ -25,14 +24,15 @@ interface Preview {
   anniversary: number | null;
 }
 
-export function HomeMoments() {
-  const navigate = useNavigate();
+export function HomeMoments({ host }: { host: MomentsHost }) {
+  setHost(host);
+  const navigate = host.useNavigate();
   const [preview, setPreview] = useState<Preview>({ collection: null, anniversary: null });
 
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__TC_MOMENTS__ = {
-      say: (text: string) => usePetLineStore.getState().say(String(text)),
+      say: (text: string) => host.usePetLineStore.getState().say(String(text)),
       wake: () => wakeUp(),
       visitor: (id: VisitorId) => VISITOR_IDS.includes(id) && greetVisitor(id, navigate, true),
       collection: (key: CollectionKey, ...more: CollectionKey[]) =>
@@ -42,9 +42,9 @@ export function HomeMoments() {
     return () => {
       delete w.__TC_MOMENTS__;
     };
-  }, [navigate]);
+  }, [navigate, host]);
 
-  if (littleSproutsActive(window.location.pathname)) return null;
+  if (host.littleSproutsActive(window.location.pathname)) return null;
   return (
     <>
       <MorningWake />

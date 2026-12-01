@@ -15,6 +15,7 @@ type Head =
   | { kind: 'bells'; bells: number };
 
 interface FlowerSpec {
+  name: string;
   head: Head;
   fill: string;
   shade: string;
@@ -38,23 +39,27 @@ const ring = (n: number, r: number, center: string, centerShade: string, petal =
 });
 
 export const PRESSED_FLOWER_SPECS: Readonly<Record<PressedFlowerId, FlowerSpec>> = {
-  'forget-me-not': { head: ring(5, 14, '#ffe27a', '#f5c23a'), fill: '#9ccaf2', shade: '#76ace0', tilt: -6, note: 'Found by the pond, the bluest little thing. Pressed flat in the big book.' },
-  daisy: { head: ring(10, 16, '#ffd23f', '#f0b52a', 0.27, 0.7, 5.2), fill: '#fffaf0', shade: '#e8dcc3', tilt: 5, note: 'From the front lawn. It kept its sunny middle.' },
-  buttercup: { head: ring(5, 13, '#f3c24a', '#d89a22', 0.46, 0.55, 4), fill: '#ffe15a', shade: '#f2c23a', tilt: -3, note: 'Held under your chin, it would glow yellow. Try it!' },
-  violet: { head: ring(5, 13.5, '#fff2a8', '#f5d96a', 0.46, 0.55, 3.6), fill: '#b79be8', shade: '#9579d4', tilt: 8, note: 'Tucked behind the mailbox, smelling sweet.' },
-  clover: { head: { kind: 'puff' }, fill: '#f7c3d6', shade: '#e79bb8', tilt: -5, note: 'A bee pointed it out. Very generous of the bee.' },
-  cornflower: { head: ring(9, 15, '#5a62c9', '#454da8', 0.3, 0.68, 4.4), fill: '#7d97ec', shade: '#5f78d6', tilt: 4, note: 'Ruffly and blue, like a little party hat.' },
-  poppy: { head: ring(4, 15, '#3f3a3a', '#2a2626', 0.52, 0.5, 4), fill: '#f6806c', shade: '#e0604e', tilt: -8, note: 'It was nodding in the breeze, so I nodded back.' },
-  lavender: { head: { kind: 'spike', buds: 7 }, fill: '#b49ae6', shade: '#9479cf', tilt: 6, note: 'For cozy naps. It still smells calm.' },
-  pansy: { head: ring(5, 15, '#fff0a0', '#f2cf55', 0.46, 0.55, 3.4), fill: '#a77fd9', shade: '#8660c0', tilt: -4, note: 'It has a tiny face. It looked very pleased to meet you.' },
-  'sweet-pea': { head: ring(3, 14, '#f9d0dc', '#eeaec2', 0.56, 0.42, 3.2), fill: '#f6a8c4', shade: '#e585aa', tilt: 9, note: 'Curled around the fence like it was giving it a hug.' },
-  chamomile: { head: ring(12, 13, '#ffd23f', '#f0b52a', 0.24, 0.72, 5.6), fill: '#fffdf4', shade: '#ece2cb', tilt: -6, note: 'For sleepy tea and slow mornings.' },
-  primrose: { head: ring(5, 14, '#f5b829', '#df9a17', 0.45, 0.56, 3.8), fill: '#fff1a6', shade: '#f4dc72', tilt: 3, note: 'The first one out after the rain. Brave little thing.' },
-  bluebell: { head: { kind: 'bells', bells: 3 }, fill: '#8f9cf0', shade: '#6e7bd8', tilt: -2, note: 'If you listen closely, it rings very quietly.' },
-  cosmos: { head: ring(8, 16, '#f7d24a', '#e5b02a', 0.33, 0.66, 4.6), fill: '#f4a6cf', shade: '#e284b6', tilt: 7, note: 'It was reaching for the sky, so I helped it reach the book.' },
-  snowdrop: { head: { kind: 'bells', bells: 2 }, fill: '#fbfdff', shade: '#dde6ee', tilt: 4, note: 'Peeking through the frost, all on its own. Hello!' },
-  heather: { head: { kind: 'spike', buds: 9 }, fill: '#e3a0d2', shade: '#cb7fba', tilt: -7, note: 'From the hill path. Tough and soft at the same time.' },
+  'forget-me-not': { name: 'Forget-me-not', head: ring(5, 14, '#ffe27a', '#f5c23a'), fill: '#9ccaf2', shade: '#76ace0', tilt: -6, note: 'Found by the pond, the bluest little thing. Pressed flat in the big book.' },
+  daisy: { name: 'Meadow daisy', head: ring(10, 16, '#ffd23f', '#f0b52a', 0.27, 0.7, 5.2), fill: '#fffaf0', shade: '#e8dcc3', tilt: 5, note: 'From the front lawn. It kept its sunny middle.' },
+  buttercup: { name: 'Buttercup', head: ring(5, 13, '#f3c24a', '#d89a22', 0.46, 0.55, 4), fill: '#ffe15a', shade: '#f2c23a', tilt: -3, note: 'Held under your chin, it would glow yellow. Try it!' },
+  violet: { name: 'Sweet violet', head: ring(5, 13.5, '#fff2a8', '#f5d96a', 0.46, 0.55, 3.6), fill: '#b79be8', shade: '#9579d4', tilt: 8, note: 'Tucked behind the mailbox, smelling sweet.' },
+  clover: { name: 'Clover blossom', head: { kind: 'puff' }, fill: '#f7c3d6', shade: '#e79bb8', tilt: -5, note: 'A bee pointed it out. Very generous of the bee.' },
+  cornflower: { name: 'Cornflower', head: ring(9, 15, '#5a62c9', '#454da8', 0.3, 0.68, 4.4), fill: '#7d97ec', shade: '#5f78d6', tilt: 4, note: 'Ruffly and blue, like a little party hat.' },
+  poppy: { name: 'Little poppy', head: ring(4, 15, '#3f3a3a', '#2a2626', 0.52, 0.5, 4), fill: '#f6806c', shade: '#e0604e', tilt: -8, note: 'It was nodding in the breeze, so I nodded back.' },
+  lavender: { name: 'Lavender sprig', head: { kind: 'spike', buds: 7 }, fill: '#b49ae6', shade: '#9479cf', tilt: 6, note: 'For cozy naps. It still smells calm.' },
+  pansy: { name: 'Pansy', head: ring(5, 15, '#fff0a0', '#f2cf55', 0.46, 0.55, 3.4), fill: '#a77fd9', shade: '#8660c0', tilt: -4, note: 'It has a tiny face. It looked very pleased to meet you.' },
+  'sweet-pea': { name: 'Sweet pea', head: ring(3, 14, '#f9d0dc', '#eeaec2', 0.56, 0.42, 3.2), fill: '#f6a8c4', shade: '#e585aa', tilt: 9, note: 'Curled around the fence like it was giving it a hug.' },
+  chamomile: { name: 'Chamomile', head: ring(12, 13, '#ffd23f', '#f0b52a', 0.24, 0.72, 5.6), fill: '#fffdf4', shade: '#ece2cb', tilt: -6, note: 'For sleepy tea and slow mornings.' },
+  primrose: { name: 'Primrose', head: ring(5, 14, '#f5b829', '#df9a17', 0.45, 0.56, 3.8), fill: '#fff1a6', shade: '#f4dc72', tilt: 3, note: 'The first one out after the rain. Brave little thing.' },
+  bluebell: { name: 'Bluebell', head: { kind: 'bells', bells: 3 }, fill: '#8f9cf0', shade: '#6e7bd8', tilt: -2, note: 'If you listen closely, it rings very quietly.' },
+  cosmos: { name: 'Cosmos', head: ring(8, 16, '#f7d24a', '#e5b02a', 0.33, 0.66, 4.6), fill: '#f4a6cf', shade: '#e284b6', tilt: 7, note: 'It was reaching for the sky, so I helped it reach the book.' },
+  snowdrop: { name: 'Snowdrop', head: { kind: 'bells', bells: 2 }, fill: '#fbfdff', shade: '#dde6ee', tilt: 4, note: 'Peeking through the frost, all on its own. Hello!' },
+  heather: { name: 'Heather sprig', head: { kind: 'spike', buds: 9 }, fill: '#e3a0d2', shade: '#cb7fba', tilt: -7, note: 'From the hill path. Tough and soft at the same time.' },
 };
+
+export function pressedFlowerName(id: string): string {
+  return PRESSED_FLOWER_SPECS[id as PressedFlowerId]?.name ?? 'Pressed flower';
+}
 
 export function pressedFlowerNote(id: string): string {
   return PRESSED_FLOWER_SPECS[id as PressedFlowerId]?.note ?? 'Pressed flat in the big book, just for you.';

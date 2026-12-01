@@ -4,26 +4,32 @@
  * during the first-run tour or in Little Sprouts.
  */
 import { useEffect, useRef } from 'react';
-import { modalLayerOpen } from '@/design-system';
-import { useStage } from '@/game/scene/stageStore';
-import { littleSproutsActive } from '@/game/services/loopMetrics';
-import { useExpeditions } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
+import { useSettings } from '@/stores/settingsStore';
+import { localHour } from '@/utils/time';
+import { host } from './host';
+
+/** The companion is awake (not tucked in, not napping through bedtime): reactions and lines can be seen. */
+export function awake(): boolean {
+  const now = Date.now();
+  const s = useSettings.getState();
+  return !host().companionAsleep(host().usePet.getState(), s, localHour(new Date(now), s.timeZone), now);
+}
 
 /** Home is in view and settled, and nothing else is on its way or open. */
 export function calmNow(): boolean {
-  if (typeof document === 'undefined' || document.visibilityState !== 'visible') return false;
-  if (littleSproutsActive(window.location.pathname)) return false;
-  const st = useStage.getState();
+  const h = host();
+  if (document.visibilityState !== 'visible' || h.littleSproutsActive(window.location.pathname)) return false;
+  const st = h.useStage.getState();
   return (
     st.view === 'home' &&
     !st.cinematic &&
     !st.splashUp &&
     useProfile.getState().tutorialDone &&
     useProgress.getState().pendingEvolution === null &&
-    useExpeditions.getState().stories.length === 0 &&
-    !modalLayerOpen()
+    h.useExpeditions.getState().stories.length === 0 &&
+    !h.modalLayerOpen()
   );
 }
 

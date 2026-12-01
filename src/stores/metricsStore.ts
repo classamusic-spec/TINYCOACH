@@ -55,7 +55,7 @@ export interface DayRecord {
   /** A welcome back (wave and line) or a fresh start showed. */
   welcomeBack: boolean;
   freshStart: boolean;
-  /** Things met for the first time: a postcard, a visitor, a pressed flower, a collection completed, an anniversary. */
+  /** Things met for the first time: a visitor's arrival, a pressed flower, a collection completed, an anniversary. */
   firstTimes: number;
 }
 

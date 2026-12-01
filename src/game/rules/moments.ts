@@ -9,9 +9,9 @@
  *   once; a return past several shows only the latest.
  * - The morning: a companion tucked in for the night wakes by itself on the first visit after the user's wake-up
  *   hour, never inside the bedtime window.
+ * Kept light on purpose (postcards and time only): the moments chunk and the backup registry load it, and neither
+ * should pull more of the first load in (features/home/moments/host.ts).
  */
-import { isBedtime } from './care';
-import { KEEPSAKES } from './expeditionStories';
 import { POSTCARD_SETS, setProgress, type PostcardSetId } from './postcards';
 import { addDays, dateKey, diffDays, localHour, type DateKey } from '@/utils/time';
 
@@ -21,13 +21,17 @@ export type CollectionKey = PostcardSetId | 'album' | 'shelf';
 
 export const COLLECTION_KEYS: readonly CollectionKey[] = [...POSTCARD_SETS.map((s) => s.id), 'album', 'shelf'];
 
-/** Every collection that is complete with what has been revealed so far. */
-export function completeCollections(postcardIds: readonly string[], keepsakeIds: readonly string[]): CollectionKey[] {
+/** Every collection that is complete with what has been revealed so far (`keepsakes`: every keepsake there is). */
+export function completeCollections(
+  postcardIds: readonly string[],
+  keepsakeIds: readonly string[],
+  keepsakes: readonly { id: string }[],
+): CollectionKey[] {
   const sets = setProgress(postcardIds);
   const out: CollectionKey[] = sets.filter((s) => s.complete).map((s) => s.id);
   if (sets.every((s) => s.complete)) out.push('album');
   const have = new Set(keepsakeIds);
-  if (KEEPSAKES.every((k) => have.has(k.id))) out.push('shelf');
+  if (keepsakes.length > 0 && keepsakes.every((k) => have.has(k.id))) out.push('shelf');
   return out;
 }
 
@@ -80,7 +84,9 @@ export interface MorningInput {
   tuckedAt: number | null;
   now: number;
   timeZone: string;
-  sleep: { bedtimeHour: number; wakeHour: number };
+  wakeHour: number;
+  /** Is `now` inside the bedtime window? (rules/care.ts `isBedtime`) */
+  bedtime: boolean;
 }
 
 /**
@@ -88,12 +94,10 @@ export interface MorningInput {
  * morning after a small-hours tuck-in), and it isn't bedtime. A nap in the afternoon lasts until it's woken.
  */
 export function morningWakeDue(i: MorningInput): boolean {
-  if (!i.asleep) return false;
-  const hour = localHour(new Date(i.now), i.timeZone);
-  if (isBedtime(hour, i.sleep.bedtimeHour, i.sleep.wakeHour)) return false;
+  if (!i.asleep || i.bedtime) return false;
   if (i.tuckedAt === null || !Number.isFinite(i.tuckedAt)) return true;
   const tuckDay = dateKey(new Date(i.tuckedAt), i.timeZone);
-  const wakeDay = localHour(new Date(i.tuckedAt), i.timeZone) < i.sleep.wakeHour ? tuckDay : addDays(tuckDay, 1);
+  const wakeDay = localHour(new Date(i.tuckedAt), i.timeZone) < i.wakeHour ? tuckDay : addDays(tuckDay, 1);
   const today = dateKey(new Date(i.now), i.timeZone);
-  return today > wakeDay || (today === wakeDay && hour >= i.sleep.wakeHour);
+  return today > wakeDay || (today === wakeDay && localHour(new Date(i.now), i.timeZone) >= i.wakeHour);
 }

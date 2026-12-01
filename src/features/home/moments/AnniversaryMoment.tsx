@@ -6,12 +6,9 @@
  * already said it, the card comes without repeating it.
  */
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button, Dialog, haptic } from '@/design-system';
 import { AnniversaryRosette } from '@/design-system/stickers/momentsArt';
 import { gameEvents } from '@/game/core/events';
 import { daysTogether, dueAnniversary } from '@/game/rules/moments';
-import { todayKey } from '@/game/services/progression';
 import { useMoments } from '@/stores/momentsStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
@@ -19,10 +16,8 @@ import { useSettings } from '@/stores/settingsStore';
 import { sound } from '@/sound/soundEngine';
 import { dateKey } from '@/utils/time';
 import { ANNIVERSARY_COPY } from '@/features/home/lines/moments';
-import { MEMORY_MILESTONES, pickLine, recentLines } from '@/features/home/petLines';
-import { StagePortrait } from '@/features/home/StagePortrait';
-import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { useWhenCalm } from './calm';
+import { host } from './host';
 
 /** The local day the companion hatched (its first form), or null. */
 export function hatchDayKey(): string | null {
@@ -35,12 +30,14 @@ export function hatchDayKey(): string | null {
 
 /** The line for anniversary `n` on day `days`: the memory line on the day itself (null if just said), else ours. */
 export function anniversaryLine(n: number, days: number): string | null {
-  const memory = days === n ? MEMORY_MILESTONES[n] : undefined;
-  if (memory) return recentLines().includes(memory) ? null : pickLine([memory]);
+  const h = host();
+  const memory = days === n ? h.MEMORY_MILESTONES[n] : undefined;
+  if (memory) return h.recentLines().includes(memory) ? null : h.pickLine([memory]);
   return ANNIVERSARY_COPY[n]?.line ?? null;
 }
 
 export function AnniversaryCard({ days, onClose }: { days: number | null; onClose: () => void }) {
+  const { Button, Dialog, StagePortrait, useNavigate } = host();
   const navigate = useNavigate();
   const pet = useProfile((s) => s.petName) || 'Mallow';
   const stage = useProgress((s) => s.stage);
@@ -85,18 +82,22 @@ export function AnniversaryMoment() {
   const seen = useMoments((s) => s.anniversaries);
   // (re-read when the progress changes: a hatch, an evolution)
   useProgress((s) => s.evolutionHistory);
-  const days = daysTogether(todayKey(), hatchDayKey());
+  const days = daysTogether(host().todayKey(), hatchDayKey());
   const due = dueAnniversary(days, seen);
   const [shown, setShown] = useState<number | null>(null);
-  useWhenCalm(due !== null && shown === null, () => {
-    if (due === null || days === null) return;
-    useMoments.getState().markAnniversary(due);
-    gameEvents.emit('moment:shown', { kind: 'first-time' });
-    setShown(due);
-    sound.play('success_soft_chime');
-    haptic('success');
-    const line = anniversaryLine(due, days);
-    if (line) usePetLineStore.getState().say(line);
-  }, { afterMs: 2000, settleMs: 1400 });
+  useWhenCalm(
+    due !== null && shown === null,
+    () => {
+      if (due === null || days === null) return;
+      useMoments.getState().markAnniversary(due);
+      gameEvents.emit('moment:shown', { kind: 'first-time' });
+      setShown(due);
+      sound.play('success_soft_chime');
+      host().haptic('success');
+      const line = anniversaryLine(due, days);
+      if (line) host().usePetLineStore.getState().say(line);
+    },
+    { afterMs: 2000, settleMs: 1400 },
+  );
   return <AnniversaryCard days={shown} onClose={() => setShown(null)} />;
 }

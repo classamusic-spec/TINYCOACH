@@ -6,34 +6,32 @@
  *   starts a second pressing in the same order.
  * - It never grows with time away: a long break brings one flower, like a short one.
  *
- * Ids are saved (profileStore `pressedFlowers`): keep them forever. Names live here (screen-reader text and the
- * gift card); the drawings and each flower's little note ride in a lazy chunk (stickers/pressedFlowers.tsx).
+ * Ids are saved (profileStore `pressedFlowers`): keep them forever. Only the ids load with the app; names, notes and
+ * drawings ride in a lazy chunk (stickers/pressedFlowers.tsx).
  */
 export const PRESSED_FLOWERS = [
-  { id: 'forget-me-not', name: 'Forget-me-not' },
-  { id: 'daisy', name: 'Meadow daisy' },
-  { id: 'buttercup', name: 'Buttercup' },
-  { id: 'violet', name: 'Sweet violet' },
-  { id: 'clover', name: 'Clover blossom' },
-  { id: 'cornflower', name: 'Cornflower' },
-  { id: 'poppy', name: 'Little poppy' },
-  { id: 'lavender', name: 'Lavender sprig' },
-  { id: 'pansy', name: 'Pansy' },
-  { id: 'sweet-pea', name: 'Sweet pea' },
-  { id: 'chamomile', name: 'Chamomile' },
-  { id: 'primrose', name: 'Primrose' },
-  { id: 'bluebell', name: 'Bluebell' },
-  { id: 'cosmos', name: 'Cosmos' },
-  { id: 'snowdrop', name: 'Snowdrop' },
-  { id: 'heather', name: 'Heather sprig' },
+  'forget-me-not',
+  'daisy',
+  'buttercup',
+  'violet',
+  'clover',
+  'cornflower',
+  'poppy',
+  'lavender',
+  'pansy',
+  'sweet-pea',
+  'chamomile',
+  'primrose',
+  'bluebell',
+  'cosmos',
+  'snowdrop',
+  'heather',
 ] as const;
 
-export type PressedFlowerId = (typeof PRESSED_FLOWERS)[number]['id'];
+export type PressedFlowerId = (typeof PRESSED_FLOWERS)[number];
 
-export const isPressedFlowerId = (v: unknown): v is PressedFlowerId => PRESSED_FLOWERS.some((f) => f.id === v);
+export const isPressedFlowerId = (v: unknown): v is PressedFlowerId => PRESSED_FLOWERS.includes(v as PressedFlowerId);
 
 /** The flower the next welcome gift brings: the fixed order, from the start again after the last. */
 export const nextPressedFlower = (pressedSoFar: number): PressedFlowerId =>
-  PRESSED_FLOWERS[Math.max(0, Math.floor(pressedSoFar)) % PRESSED_FLOWERS.length]!.id;
-
-export const pressedFlowerName = (id: string): string => PRESSED_FLOWERS.find((f) => f.id === id)?.name ?? 'Pressed flower';
+  PRESSED_FLOWERS[Math.max(0, Math.floor(pressedSoFar)) % PRESSED_FLOWERS.length]!;

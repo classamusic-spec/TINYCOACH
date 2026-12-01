@@ -29,10 +29,7 @@ export function useReminderNudgeVisible(): boolean {
   return tutorialDone && days >= 2 && stepsToday > 0 && !added && !dismissed && !cinematic && !capped;
 }
 
-/** Visits that already counted the card (the ledger counts each visit once; a day counts once in settings). */
-let countedVisit = '';
-
-/** Remember today as one of the card's days (once it's at least half on screen), and count the visit. */
+/** Once the card is at least half on screen: today becomes one of its days (settings), and the showing is counted. */
 function useCountShowing(visible: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,29 +37,13 @@ function useCountShowing(visible: boolean) {
     if (!visible || !el) return;
     const mark = () => {
       const day = todayKey();
-      const n = useSettings.getState().notifications;
-      const shown = n.calendarNudgeDays ?? [];
-      if (!shown.includes(day) && shown.length < CALENDAR_NUDGE_DAYS) {
-        useSettings.getState().setNotifications({ calendarNudgeDays: [...shown, day] });
-      }
-      if (countedVisit !== day) {
-        countedVisit = day;
-        gameEvents.emit('moment:shown', { kind: 'reminder-card' });
-      }
+      const shown = useSettings.getState().notifications.calendarNudgeDays ?? [];
+      if (!shown.includes(day) && shown.length < CALENDAR_NUDGE_DAYS) useSettings.getState().setNotifications({ calendarNudgeDays: [...shown, day] });
+      gameEvents.emit('moment:shown', { kind: 'reminder-card' });
     };
-    if (typeof IntersectionObserver === 'undefined') {
-      mark();
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          io.disconnect();
-          mark();
-        }
-      },
-      { threshold: 0.5 },
-    );
+    if (typeof IntersectionObserver === 'undefined') return mark();
+    // (the bottom 96 px are under the tab bar on phones: a card hidden there isn't seen yet)
+    const io = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && (io.disconnect(), mark()), { threshold: 0.5, rootMargin: '0px 0px -96px 0px' });
     io.observe(el);
     return () => io.disconnect();
   }, [visible]);

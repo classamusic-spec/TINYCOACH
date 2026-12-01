@@ -6,37 +6,25 @@
  * quietly. Later arrivals stay quiet, apart from a line now and then (at most one a day, on some days).
  */
 import { useEffect } from 'react';
-import { useNavigate } from 'react-router';
-import { toast, useToasts } from '@/design-system';
-import { storyIcon } from '@/design-system/stickers/storyLazy';
-import { useWorldStatus } from '@/app/worldStatus';
 import { gameEvents } from '@/game/core/events';
-import { companionAsleep } from '@/game/rules/care';
 import { pickVisitors, VISITOR_IDS, visitorById, type VisitorId } from '@/game/rules/visitors';
-import { useStage } from '@/game/scene/stageStore';
-import { todayKey } from '@/game/services/progression';
-import { useFocus } from '@/stores/focusStore';
 import { useHabits } from '@/stores/habitStore';
 import { useMood } from '@/stores/moodStore';
-import { usePet } from '@/stores/petStore';
-import { useSettings } from '@/stores/settingsStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { sound } from '@/sound/soundEngine';
-import { localHour } from '@/utils/time';
 import { VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
-import { pickLine } from '@/features/home/petLines';
-import { usePetLineStore } from '@/features/home/ThoughtBubble';
-import { useWhenCalm } from './calm';
+import { awake, useWhenCalm } from './calm';
+import { host } from './host';
 
 /** Who is on the island today (the same pure rule the world draws from). */
 export function visitorsToday(): VisitorId[] {
   const h = useHabits.getState();
   return pickVisitors({
-    today: todayKey(),
+    today: host().todayKey(),
     habits: h.habits,
     completions: h.completions,
     restDays: h.restDays,
-    focusSessions: useFocus.getState().sessions,
+    focusSessions: host().useFocus.getState().sessions,
     moodDays: useMood.getState().entries.map((e) => e.dateKey),
   });
 }
@@ -46,14 +34,9 @@ export function pendingArrivals(firstVisits: Partial<Record<VisitorId, string>>,
   return VISITOR_IDS.filter((id) => !!firstVisits[id] && !greeted.includes(id));
 }
 
-function awake(): boolean {
-  const now = Date.now();
-  const s = useSettings.getState();
-  return !companionAsleep(usePet.getState(), s, localHour(new Date(now), s.timeZone), now);
-}
-
-/** The world is on screen to show the visitor (without WebGL there's nobody to see). */
-const worldShowing = () => useStage.getState().ready && !useWorldStatus.getState().failed;
+/** The world has drawn, so the visitor is on screen (without WebGL there's nobody to see). */
+const worldShowing = () => host().useStage.getState().ready;
+const noToasts = () => host().useToasts.getState().toasts.length === 0;
 
 /** Garden → Keepsakes, scrolled to the Visitor book once it's there. */
 export function openVisitorBook(navigate: (to: string) => void): void {
@@ -71,16 +54,17 @@ export function openVisitorBook(navigate: (to: string) => void): void {
 export function greetVisitor(id: VisitorId, navigate: (to: string) => void, preview = false): void {
   const v = visitorById(id);
   if (!v) return;
+  const h = host();
   const copy = VISITOR_FIRST[id];
   if (!preview) {
     useVisitors.getState().markGreeted(id);
     gameEvents.emit('moment:shown', { kind: 'first-time' });
   }
-  usePetLineStore.getState().say(copy.line);
-  if (awake()) useStage.getState().trigger('curious');
+  h.usePetLineStore.getState().say(copy.line);
+  if (awake()) h.useStage.getState().trigger('curious');
   sound.play('ambient_soft_chime');
-  toast({
-    icon: storyIcon(v.sticker),
+  h.toast({
+    icon: h.storyIcon(v.sticker),
     iconOnNarrow: true,
     title: copy.title,
     body: 'Say hi in the Visitor book.',
@@ -91,11 +75,12 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
 }
 
 /** Hash of a day key: which days get a "they're back" line (about one in three). */
-const dayRoll = (day: string) => [...day].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const dayRoll = (day: string) => [...day].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 let againSaidOn = '';
 
 export function VisitorArrivals() {
-  const navigate = useNavigate();
+  const h = host();
+  const navigate = h.useNavigate();
   const firstVisits = useVisitors((s) => s.firstVisits);
   const greeted = useVisitors((s) => s.greeted);
   const next = pendingArrivals(firstVisits, greeted)[0] ?? null;
@@ -108,15 +93,19 @@ export function VisitorArrivals() {
   useWhenCalm(next !== null, () => greetVisitor(next!, navigate), {
     afterMs: 4500,
     settleMs: 1500,
-    extra: () => useToasts.getState().toasts.length === 0 && awake() && worldShowing() && visitorsToday().includes(next!),
+    extra: () => noToasts() && awake() && worldShowing() && visitorsToday().includes(next!),
   });
 
   // Now and then, a visitor met before is mentioned (ambient, so idle chatter rules apply).
-  const today = todayKey();
-  useWhenCalm(next === null && againSaidOn !== today && dayRoll(today) % 3 === 0, () => {
-    const met = visitorsToday().filter((id) => greeted.includes(id));
-    againSaidOn = today;
-    if (met.length) usePetLineStore.getState().say(pickLine(VISITOR_AGAIN[met[dayRoll(today) % met.length]!]), undefined, true);
-  }, { afterMs: 40_000, settleMs: 2000, extra: () => awake() && worldShowing() && useToasts.getState().toasts.length === 0 });
+  const today = h.todayKey();
+  useWhenCalm(
+    next === null && againSaidOn !== today && dayRoll(today) % 3 === 0,
+    () => {
+      const met = visitorsToday().filter((id) => greeted.includes(id));
+      againSaidOn = today;
+      if (met.length) h.usePetLineStore.getState().say(h.pickLine(VISITOR_AGAIN[met[dayRoll(today) % met.length]!]), undefined, true);
+    },
+    { afterMs: 40_000, settleMs: 2000, extra: () => awake() && worldShowing() && noToasts() },
+  );
   return null;
 }

@@ -8,8 +8,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Button, Dialog } from '@/design-system';
-import { PressedFlowerArt, pressedFlowerNote } from '@/design-system/stickers/pressedFlowers';
-import { pressedFlowerName } from '@/game/rules/pressedFlowers';
+import { PressedFlowerArt, pressedFlowerName, pressedFlowerNote } from '@/design-system/stickers/pressedFlowers';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';

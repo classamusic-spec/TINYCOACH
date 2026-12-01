@@ -206,25 +206,18 @@ export function applyRestDays(ledger: MetricsLedger, restDays: readonly DateKey[
   return next;
 }
 
-const MOMENT_FLAG = { 'week-card': 'weekCard', 'welcome-back': 'welcomeBack', 'fresh-start': 'freshStart' } as const;
+const MOMENT_FLAG = { 'week-card': 'weekCard', 'welcome-back': 'welcomeBack', 'fresh-start': 'freshStart', 'story-at-open': 'storyAtOpen' } as const;
 
 /**
  * A moment showed (which kind, on which day; never its content). The Today reminder card counts visits; a reminder
- * added keeps its first day; everything else marks the day (first-time items are counted).
+ * added keeps its first day; everything else marks the day (first-time items are counted). Studio → Health reads
+ * them (features/studio/momentFacts.ts).
  */
 export function recordMoment(ledger: MetricsLedger, day: DateKey, kind: MomentKind | 'story-at-open'): MetricsLedger {
   const m = ledger.milestones;
   if (kind === 'reminder-card') return { ...ledger, milestones: { ...m, reminderCardShows: m.reminderCardShows + 1 } };
   if (kind === 'reminder-added') return m.reminderAddedDay ? ledger : { ...ledger, milestones: { ...m, reminderAddedDay: day } };
-  return withDay(ledger, day, (d) =>
-    touch(
-      kind === 'first-time'
-        ? { ...d, firstTimes: d.firstTimes + 1 }
-        : kind === 'story-at-open'
-          ? { ...d, storyAtOpen: true }
-          : { ...d, [MOMENT_FLAG[kind]]: true },
-    ),
-  );
+  return withDay(ledger, day, (d) => touch(kind === 'first-time' ? { ...d, firstTimes: d.firstTimes + 1 } : { ...d, [MOMENT_FLAG[kind]]: true }));
 }
 
 export const markDemoUsed = (ledger: MetricsLedger): MetricsLedger =>
@@ -372,8 +365,6 @@ export interface LoopHealth {
   sessionsP95: number | null;
   bedtimeOpenShare: number | null;
   totals28: { moodDays: number; focusSessions: number; careActions: number; postcards: number; levelUps: number };
-  /** Moments in the last 28 days: days with each, and first-time items. */
-  moments28: { storyAtOpenDays: number; weekCardDays: number; welcomeBackDays: number; freshStartDays: number; firstTimes: number };
   daysKept: number;
 }
 
@@ -406,13 +397,6 @@ export function computeLoopHealth(ledger: MetricsLedger, today: DateKey): LoopHe
       careActions: sum(recs28, (d) => d.careActions),
       postcards: sum(recs28, (d) => d.postcards),
       levelUps: sum(recs28, (d) => d.levelUps),
-    },
-    moments28: {
-      storyAtOpenDays: recs28.filter((d) => d.storyAtOpen).length,
-      weekCardDays: recs28.filter((d) => d.weekCard).length,
-      welcomeBackDays: recs28.filter((d) => d.welcomeBack).length,
-      freshStartDays: recs28.filter((d) => d.freshStart).length,
-      firstTimes: sum(recs28, (d) => d.firstTimes),
     },
     daysKept: Object.keys(ledger.days).length,
   };
@@ -466,14 +450,7 @@ export interface AnonymousSummary {
     careActions: number;
     postcards: number;
     levelUps: number;
-    storyAtOpenDays: number;
-    weekCardDays: number;
-    welcomeBackDays: number;
-    freshStartDays: number;
-    firstTimes: number;
   };
-  /** Calendar reminders: the day one was first added (day N from day 0) and how many visits showed the Today card. */
-  reminders: { addedOnDay: number | null; todayCardShows: number };
   comebacks: number;
   guardrails: { sessionsPerDayP95: number | null; bedtimeOpenShare: number | null };
   milestones: {
@@ -522,9 +499,7 @@ export function anonymousSummary(ledger: MetricsLedger, today: DateKey): Anonymo
       careActions: h.totals28.careActions,
       postcards: h.totals28.postcards,
       levelUps: h.totals28.levelUps,
-      ...h.moments28,
     },
-    reminders: { addedOnDay: offset(ledger.milestones.reminderAddedDay), todayCardShows: ledger.milestones.reminderCardShows },
     comebacks: h.comebacks,
     guardrails: { sessionsPerDayP95: h.sessionsP95, bedtimeOpenShare: round(h.bedtimeOpenShare) },
     milestones: {
@@ -703,16 +678,8 @@ export function installLoopMetrics(options: LoopMetricsOptions = {}): () => void
         { fromEvent: true },
       );
     }),
-    gameEvents.on('sunbeam:full', ({ dateKey, postcardId }) =>
-      write(
-        (ledger, today) => {
-          const next = recordSunbeamFull(ledger, dateKey, today);
-          // A postcard's first copy is a first-time find.
-          const copies = useProgress.getState().postcards.filter((p) => p.id === postcardId).length;
-          return copies === 1 ? recordMoment(next, today, 'first-time') : next;
-        },
-        { fromEvent: true },
-      ),
+    gameEvents.on('sunbeam:full', ({ dateKey }) =>
+      write((ledger, today) => recordSunbeamFull(ledger, dateKey, today), { fromEvent: true }),
     ),
     gameEvents.on('moment:shown', ({ kind }) => write((ledger, today) => recordMoment(ledger, today, kind), { fromEvent: true })),
     gameEvents.on('mood:logged', () => write((ledger, today) => recordMood(ledger, today), { fromEvent: true })),

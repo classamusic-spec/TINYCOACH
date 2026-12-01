@@ -1,27 +1,22 @@
 /**
  * /memories — the Memory Jar (tiny lines as glowing papers), the monthly Memory Book and Our year (the time together
- * on one page, loaded on its own). Everything here lives on this device. `?tab=book&month=YYYY-MM` opens a given
+ * on one page). Everything here lives on this device. `?tab=book&month=YYYY-MM` opens a given
  * page, `?tab=year` the year.
  */
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { X } from 'lucide-react';
 import { IconButton, Segmented } from '@/design-system';
-import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { Page } from '@/app/AppShell';
 import { todayKey } from '@/game/services/progression';
 import { BondCard } from './BondCard';
 import { MemoryBook } from './MemoryBook';
 import { MemoryJar } from './MemoryJar';
+// Our year loads with this screen (itself a lazy route, never in the first load). Its own nested chunk made rolldown
+// split stores the first load shares into extra first-load files.
+import { YearPage } from './YearPage';
 import { isMonthKey, monthOf } from './recap';
 
 type Tab = 'jar' | 'book' | 'year';
-
-/** Our year rides in its own chunk (it's read now and then, not every visit). */
-const yearPage = lazyModule(() => import('./YearPage'));
-function Year() {
-  const m = yearPage.use();
-  return m ? <m.YearPage /> : <div className="h-96 rounded-[1.75rem] bg-surface-2/60" aria-busy="true" aria-label="Loading our year" />;
-}
 
 export default function MemoriesScreen() {
   const [params, setParams] = useSearchParams();
@@ -69,7 +64,7 @@ export default function MemoriesScreen() {
         ) : tab === 'book' ? (
           <MemoryBook month={month} onMonth={(m) => go({ month: m })} />
         ) : (
-          <Year />
+          <YearPage />
         )}
       </div>
     </Page>

@@ -27,12 +27,13 @@ import { useViewportHeight } from '@/accessibility/useViewportHeight';
 import { useToastSlot } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
+import { MOMENTS_HOST } from './momentsHost';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
 function Moments() {
   const m = homeMoments.use();
-  return m ? <m.HomeMoments /> : null;
+  return m ? <m.HomeMoments host={MOMENTS_HOST} /> : null;
 }
 
 /** Width of the Today panel on wide screens (the world area is everything left of it). */

@@ -38,17 +38,23 @@ const show = () =>
       <WelcomeBack />
     </MemoryRouter>,
   );
+/** The opened gift is drawn by a lazy module (FlowerGift.tsx): let it land. */
+const flowerLoaded = () =>
+  act(async () => {
+    await import('@/features/home/FlowerGift');
+    for (let i = 0; i < 5; i += 1) await Promise.resolve();
+  });
 
-it('after a 3-day break: a pressed flower you can see, then never twice in a week', () => {
+it('after a 3-day break: a pressed flower you can see, then never twice in a week', async () => {
   const today = todayKey();
   const dew = useProgress.getState().dew;
   useProfile.setState({ lastActiveDay: addDays(today, -3) });
   show();
   expect(screen.getByRole('status').textContent).toMatch(/Mallow pressed a flower for you/);
+  await flowerLoaded();
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(useProfile.getState().pressedFlowers).toEqual([{ id: 'forget-me-not', day: today }]);
-  expect(screen.getByTestId('welcome-flower').textContent).toMatch(/A pressed forget-me-not/);
-  expect(screen.getByRole('link', { name: 'Kept in Garden → Keepsakes' })).toHaveAttribute('href', '/garden?tab=keepsakes');
+  expect(screen.getByTestId('welcome-flower').textContent).toMatch(/A pressed forget-me-not.*Kept in Garden → Keepsakes/);
   expect(useProgress.getState().dew).toBe(dew); // no currency: the gift is the flower
   expect(useProfile.getState().welcomedOn).toBe(today);
   expect(useProfile.getState().lastActiveDay).toBe(today);
@@ -121,9 +127,9 @@ it('one flower per gift, in a fixed order, never more for a longer break', () =>
   useProfile.setState({ lastActiveDay: addDays(today, -60) });
   show();
   fireEvent.click(screen.getByRole('button', { name: 'Keep my plan' }));
-  expect(useProfile.getState().pressedFlowers.map((f) => f.id)).toEqual([PRESSED_FLOWERS[0]!.id]);
+  expect(useProfile.getState().pressedFlowers.map((f) => f.id)).toEqual([PRESSED_FLOWERS[0]]);
   // the same day again presses nothing new
-  expect(useProfile.getState().pressFlower(today)).toBe(PRESSED_FLOWERS[0]!.id);
+  expect(useProfile.getState().pressFlower(today)).toBe(PRESSED_FLOWERS[0]);
   expect(useProfile.getState().pressedFlowers).toHaveLength(1);
-  expect(useProfile.getState().pressFlower(addDays(today, 8))).toBe(PRESSED_FLOWERS[1]!.id);
+  expect(useProfile.getState().pressFlower(addDays(today, 8))).toBe(PRESSED_FLOWERS[1]);
 });

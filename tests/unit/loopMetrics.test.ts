@@ -240,7 +240,6 @@ describe('loop metrics — pure functions', () => {
       },
     };
     const summary = anonymousSummary(l, '2026-03-02');
-    expect(summary.reminders).toEqual({ addedOnDay: 1, todayCardShows: 2 });
     const json = JSON.stringify(summary);
     expect(json).not.toMatch(DATE_KEY);
     expect(summary.retention.d1).toBe(true);

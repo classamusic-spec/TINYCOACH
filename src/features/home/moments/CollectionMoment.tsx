@@ -6,23 +6,17 @@
  * keeps a "complete" rosette on it from then on (features/garden/CompleteMark.tsx).
  */
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { Button, Dialog, haptic } from '@/design-system';
 import { CompleteRosette } from '@/design-system/stickers/momentsArt';
-import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import { gameEvents } from '@/game/core/events';
-import { KEEPSAKES } from '@/game/rules/expeditionStories';
 import { collectionMoment, completeCollections, revealedKeepsakes, type CollectionKey } from '@/game/rules/moments';
 import { POSTCARD_SETS, POSTCARDS, postcardSet, withoutRiding, type PostcardSetId } from '@/game/rules/postcards';
-import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import { useMoments } from '@/stores/momentsStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { sound } from '@/sound/soundEngine';
 import { collectionLine } from '@/features/home/lines/moments';
-import { usePetLineStore } from '@/features/home/ThoughtBubble';
-import { reactIfAwake } from '@/features/home/ExpeditionCard';
-import { useWhenCalm } from './calm';
+import { awake, useWhenCalm } from './calm';
+import { host } from './host';
 
 export interface CollectionShow {
   lead: CollectionKey;
@@ -33,17 +27,19 @@ const isSet = (k: CollectionKey): k is PostcardSetId => k !== 'album' && k !== '
 
 /** What's complete right now, from what has been revealed. */
 export function useCompleteCollections(): CollectionKey[] {
+  const h = host();
   const postcards = useProgress((s) => s.postcards);
-  const riding = useExpeditions(ridingPostcardId);
-  const finds = useExpeditions((s) => s.keepsakes);
-  const stories = useExpeditions((s) => s.stories);
+  const riding = h.useExpeditions(h.ridingPostcardId);
+  const finds = h.useExpeditions((s) => s.keepsakes);
+  const stories = h.useExpeditions((s) => s.stories);
   return useMemo(
-    () => completeCollections(withoutRiding(postcards, riding).map((p) => p.id), revealedKeepsakes(finds, stories)),
-    [postcards, riding, finds, stories],
+    () => completeCollections(withoutRiding(postcards, riding).map((p) => p.id), revealedKeepsakes(finds, stories), h.KEEPSAKES),
+    [postcards, riding, finds, stories, h],
   );
 }
 
 export function CollectionCard({ show, onClose }: { show: CollectionShow | null; onClose: () => void }) {
+  const { Button, Dialog, PostcardFront, StampArt, KEEPSAKES, useNavigate } = host();
   const navigate = useNavigate();
   const pet = useProfile((s) => s.petName) || 'Mallow';
   const lead = show?.lead ?? 'meadow';
@@ -105,16 +101,21 @@ export function CollectionMoment() {
   const celebrated = useMoments((s) => s.celebrated);
   const due = collectionMoment(complete, celebrated);
   const [show, setShow] = useState<CollectionShow | null>(null);
-  useWhenCalm(!!due && !show, () => {
-    if (!due) return;
-    useMoments.getState().markCelebrated(due.keys);
-    gameEvents.emit('moment:shown', { kind: 'first-time' });
-    setShow(due);
-    sound.play('reward_confetti_pop');
-    haptic('celebrate');
-    const set = isSet(due.lead) ? postcardSet(due.lead) : undefined;
-    usePetLineStore.getState().say(collectionLine(due.lead, set?.label ?? ''));
-    reactIfAwake('happy');
-  }, { afterMs: 2500, settleMs: 1400 });
+  useWhenCalm(
+    !!due && !show,
+    () => {
+      if (!due) return;
+      const h = host();
+      useMoments.getState().markCelebrated(due.keys);
+      gameEvents.emit('moment:shown', { kind: 'first-time' });
+      setShow(due);
+      sound.play('reward_confetti_pop');
+      h.haptic('celebrate');
+      const set = isSet(due.lead) ? postcardSet(due.lead) : undefined;
+      h.usePetLineStore.getState().say(collectionLine(due.lead, set?.label ?? ''));
+      if (awake()) h.useStage.getState().trigger('happy');
+    },
+    { afterMs: 2500, settleMs: 1400 },
+  );
   return <CollectionCard show={show} onClose={() => setShow(null)} />;
 }

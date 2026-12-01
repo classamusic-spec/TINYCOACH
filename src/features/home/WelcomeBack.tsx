@@ -7,19 +7,19 @@
  *   a one-step Sunbeam for 7 days), or pick one fresh habit — at most once every 30 days; otherwise the path above.
  * Never shown in the first-run tour, during cinematics, or in Little Sprouts (Home only). No mention of time away.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router';
-import { Gift, Leaf, Sprout, X } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Gift, Leaf, Sprout } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
-import { TOAST_ART_SIZE, UiArt } from '@/design-system/stickers/ui';
+import { UiArt } from '@/design-system/stickers/ui';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { usePresence } from '@/game/services/presence';
-import { nextPressedFlower, pressedFlowerName, type PressedFlowerId } from '@/game/rules/pressedFlowers';
+import { nextPressedFlower, type PressedFlowerId } from '@/game/rules/pressedFlowers';
 import { returnKind, welcomeGiftDue } from '@/features/memories/recap';
 import { addDays, diffDays } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
@@ -32,12 +32,12 @@ const RETURN_LINES = [
   'You’re here! Want to do one tiny thing together?',
 ];
 
-/** The pressed flowers' drawings and notes, fetched when a gift is about to show (never in the first load). */
-const flowerArt = lazyModule(() => import('@/design-system/stickers/pressedFlowers'));
+/** The opened gift (the flower's drawing, name and note), fetched when a gift is about to show (FlowerGift.tsx). */
+const flowerGift = lazyModule(() => import('./FlowerGift'));
 
-function FlowerArt({ id, size }: { id: string; size: number }) {
-  const art = flowerArt.use();
-  return art ? <art.PressedFlowerArt id={id} size={size} /> : <span className="block shrink-0" style={{ width: size, height: size }} aria-hidden />;
+function FlowerArt({ id }: { id: string }) {
+  const m = flowerGift.use();
+  return m ? <m.PressedFlowerArt id={id} size={56} /> : null;
 }
 
 type Moment = { gap: number; gift: boolean; fresh: boolean; day: string };
@@ -88,16 +88,13 @@ export function WelcomeBack() {
     setMoment((m) => (m && m.day === today ? m : { gap, gift, fresh: kind === 'fresh', day: today }));
   }, [onboarded, tutorialDone, wake]);
 
-  // The companion notices you (after any cinematic has finished); the gift's art is fetched meanwhile.
+  // The companion notices you (after any cinematic has finished); the gift's art is fetched meanwhile. (The ledger
+  // keeps one yes/no a day, so telling it again is harmless.)
   const ready = !!moment && !cinematic;
-  const counted = useRef<string | null>(null);
   useEffect(() => {
     if (!ready || !moment) return;
-    if (moment.gift) void flowerArt.load();
-    if (counted.current !== moment.day) {
-      counted.current = moment.day;
-      gameEvents.emit('moment:shown', { kind: moment.fresh ? 'fresh-start' : 'welcome-back' });
-    }
+    if (moment.gift) void flowerGift.load();
+    gameEvents.emit('moment:shown', { kind: moment.fresh ? 'fresh-start' : 'welcome-back' });
     const t = window.setTimeout(() => {
       trigger('wave');
       say(RETURN_LINES[moment.gap % RETURN_LINES.length]!);
@@ -121,26 +118,20 @@ export function WelcomeBack() {
   // A long break: a fresh start, with no mention of how long it's been. Its gift is pressed when it's answered.
   const flower = nextPressedFlower(pressedSoFar);
   const close = (after?: () => void) => {
-    const given = giveGift(moment);
+    giveGift(moment);
     setMoment(null);
-    if (given) {
-      toast({
-        icon: <FlowerArt id={given} size={TOAST_ART_SIZE} />,
-        title: `A pressed ${pressedFlowerName(given).toLowerCase()}`,
-        body: 'Kept for you in Garden → Keepsakes.',
-      });
-    }
     after?.();
   };
   return (
     <Dialog open onClose={() => close()} title={`A fresh start${displayName ? `, ${displayName}` : ''}?`}>
       {moment.gift && (
         <span className="float-right -mt-1 -mr-1 ml-2 grid size-16 place-items-center rounded-2xl bg-[#fbf3e1] ring-1 ring-[#efdcb0] dark:bg-[#2c3a2e] dark:ring-[#3c4e3f]">
-          <FlowerArt id={flower} size={56} />
+          <FlowerArt id={flower} />
         </span>
       )}
       <p>
-        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book' : ''}. How would you like to begin?
+        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book (it’s in Garden → Keepsakes)' : ''}. How would you
+        like to begin?
       </p>
       <div className="mt-4 flex clear-both flex-col gap-2">
         <Button block icon={<Sprout size={18} />} onClick={() => close()}>
@@ -167,45 +158,22 @@ export function WelcomeBack() {
   );
 }
 
-/** The welcome gift in the Today sheet: "Open" presses the flower and the card shows it, kept until closed. */
+/** The welcome gift in the Today sheet: "Open" presses the flower and the card shows it (FlowerGift), kept until closed. */
 function GiftCard({ moment, petName, displayName, onDone }: { moment: Moment; petName: string; displayName: string; onDone: () => void }) {
   const [flower, setFlower] = useState<PressedFlowerId | null>(null);
-  const note = flowerArt.use()?.pressedFlowerNote;
-  if (!flower) {
-    return (
-      <div className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3" role="status">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
-          <Gift size={21} />
-        </span>
-        <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
-          Welcome back{displayName ? `, ${displayName}` : ''}! {petName} pressed a flower for you.
-        </p>
-        <Button size="sm" onClick={() => setFlower(giveGift(moment))}>
-          Open
-        </Button>
-      </div>
-    );
-  }
+  const m = flowerGift.use();
+  if (flower) return m ? <m.FlowerGift id={flower} onClose={onDone} /> : null;
   return (
-    <div className="card-soft pointer-events-auto relative flex items-start gap-3 p-3 pr-12" role="status" data-testid="welcome-flower">
-      <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#fbf3e1] ring-1 ring-[#efdcb0] dark:bg-[#2c3a2e] dark:ring-[#3c4e3f]">
-        <FlowerArt id={flower} size={58} />
+    <div className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3" role="status">
+      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
+        <Gift size={21} />
       </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-[1.02rem] leading-tight font-semibold text-ink">A pressed {pressedFlowerName(flower).toLowerCase()}</span>
-        <span className="mt-0.5 block text-[0.8rem] leading-snug text-ink-soft">{note ? note(flower) : 'Pressed flat in the big book, just for you.'}</span>
-        <Link to="/garden?tab=keepsakes" className="mt-0.5 inline-flex min-h-8 items-center text-[0.8rem] font-extrabold text-primary-strong">
-          Kept in Garden → Keepsakes
-        </Link>
-      </span>
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onDone}
-        className="absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full text-ink-soft hover:bg-surface-2"
-      >
-        <X size={18} />
-      </button>
+      <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
+        Welcome back{displayName ? `, ${displayName}` : ''}! {petName} pressed a flower for you.
+      </p>
+      <Button size="sm" onClick={() => setFlower(giveGift(moment))}>
+        Open
+      </Button>
     </div>
   );
 }

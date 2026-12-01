@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { bool, dayKey, isRecord, list, rec, str, time, type PersistSpec } from '@/stores/shape';
+import { bool, dayKey, isRecord, list, rec, simpleSpec, str, time } from '@/stores/shape';
 import { isPressedFlowerId, nextPressedFlower, type PressedFlowerId } from '@/game/rules/pressedFlowers';
 
 export type GoalId = 'routines' | 'organized' | 'focus' | 'selfcare' | 'easier';
@@ -133,15 +133,10 @@ export function normalizeProfile(raw: unknown): ProfileData {
 }
 
 /**
- * v1 → v2 (2026-12-01): the fresh start's 30-day memory and the pressed flowers. A v1 save never had either (its
- * welcome gifts were Dewdrops, already paid), so both start empty: nothing is taken away, nothing is owed.
+ * v1 → v2 (2026-12-01) adds the fresh start's 30-day memory and the pressed flowers. A v1 save never had either (its
+ * welcome gifts were Dewdrops, already paid): the shape check starts both empty, so nothing is taken away or owed.
  */
-export function migrateProfile(raw: unknown, version: number): ProfileData {
-  const s = rec(raw);
-  return normalizeProfile(version < 2 ? { ...s, freshStartOn: null, pressedFlowers: [] } : s);
-}
-
-export const PROFILE_PERSIST: PersistSpec<ProfileData> = { name: 'tc.profile.v1', version: 2, migrate: migrateProfile, normalize: normalizeProfile };
+export const PROFILE_PERSIST = simpleSpec('tc.profile.v1', 2, normalizeProfile);
 
 export const useProfile = create<ProfileState>()(
   persist(
