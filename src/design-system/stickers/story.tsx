@@ -25,6 +25,7 @@ import { WATER_STAMPS } from './motifsWater';
 import { PLACE_STICKERS } from './places';
 import { STORY_CRITTERS } from './storyCritters';
 import { STORY_MAGIC } from './storyMagic';
+import { STORY_MORE } from './storyMore';
 import { STORY_NATURE } from './storyNature';
 import { STORY_THINGS } from './storyThings';
 import { VISITOR_ART } from './visitors';
@@ -37,6 +38,7 @@ export const STORY_NEW_STICKERS = {
   ...STORY_NATURE,
   ...STORY_CRITTERS,
   ...VISITOR_ART,
+  ...STORY_MORE,
 } as const;
 
 /** Every sticker a story surface can name: the stamp motifs (stamps.tsx without its scenes), the kit's other sets, and the story set. */

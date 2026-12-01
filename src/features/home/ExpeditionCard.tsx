@@ -40,8 +40,9 @@ import {
 } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
 import { useStage } from '@/game/scene/stageStore';
-import { finishStory, storyFor } from '@/game/services/expeditions';
+import { finishStory } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
+import { useStory, useStoryTextReady, waitingStory } from '@/game/services/storyText';
 import { useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
@@ -185,8 +186,10 @@ export function ExpeditionCard() {
   const pendingEvolution = useProgress((s) => s.pendingEvolution);
   const [shownId, setShownId] = useState<string | null>(null);
   useDreamToast();
+  // Stories batch: the words load in their own chunk (services/storyText.ts); the card opens once they're here.
+  const textReady = useStoryTextReady();
 
-  const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null;
+  const ready = !!waiting && onboarded && tutorialDone && !cinematic && pendingEvolution === null && textReady;
   const waitingId = waiting?.id ?? null;
   // The story art rides in its own chunk: warm it once Home has settled, or right away when a story is waiting.
   useEffect(() => {
@@ -232,7 +235,7 @@ export function ExpeditionCard() {
 function ReturnStory({ expedition, onDone }: { expedition: Expedition; onDone: () => void }) {
   const name = usePetName();
   const reduce = useReduceMotion();
-  const story = storyFor(expedition);
+  const story = useStory(expedition) ?? waitingStory(expedition); // words in their own chunk (services/storyText.ts)
   const isDream = expedition.kind === 'dream';
   const place = placeOf(expedition.world);
   const look = lookStyle(isDream ? 'dream' : normalizeWorld(expedition.world));

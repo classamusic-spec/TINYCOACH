@@ -27,13 +27,13 @@ import {
   earnsKeepsake,
   nextKeepsakeId,
   normalizeWorld,
-  storyById,
   tripStoryFor,
   type ExpeditionStory,
 } from '@/game/rules/expeditionStories';
 import { useStage } from '@/game/scene/stageStore';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
+import { storyWithText } from '@/game/services/storyText';
 import {
   HISTORY_LIMIT,
   useExpeditions,
@@ -227,9 +227,13 @@ export function tellStory(d: ExpeditionData, id: string, now: number): Expeditio
   };
 }
 
-/** The story an expedition tells (falls back gracefully for ids from a newer version). */
-export function storyFor(e: Pick<Expedition, 'kind' | 'world' | 'storyId'>): ExpeditionStory {
-  return storyById(e.storyId) ?? (e.kind === 'dream' ? dreamStoryFor(0) : tripStoryFor(normalizeWorld(e.world), 0));
+/**
+ * The story an expedition tells, with its words (falls back gracefully for ids from a newer version).
+ * Stories batch: the words load in their own chunk, so this is null until they're here; React screens use
+ * `useStory` (services/storyText.ts) to re-render when they land.
+ */
+export function storyFor(e: Pick<Expedition, 'kind' | 'world' | 'storyId'>): ExpeditionStory | null {
+  return storyWithText(e);
 }
 
 /** Where the trip for a Sunbeam day is: 'packed' (packed or away), 'home' (back, told or not), or null (none). */
