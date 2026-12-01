@@ -361,6 +361,8 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
     return p ? plantName(p, habits) : (habits.find((h) => h.id === habitId)?.title ?? '');
   };
   const bloom = first?.kind === 'bloom';
+  // the island has room for PLANT_SPOTS plants; later ones are rooted all the same and listed in the Garden
+  const planted = !first || (plants.find((p) => p.habitId === first.habitId)?.spot ?? 0) >= 0;
   return createPortal(
     <AnimatePresence>
       {moment && first && (
@@ -384,7 +386,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
           <div id="rooted-title-text">
             <p className="mt-1 font-semibold text-ink-soft">
               {bloom ? `${BLOOM_DAYS} days, in your own time.` : `${ROOT_DAYS} days, in your own time.`}{' '}
-              {bloom ? PLANT_SPECIES[species].bloom : `It’s a ${PLANT_SPECIES[species].name} on the island now.`}
+              {bloom ? PLANT_SPECIES[species].bloom : planted ? `It’s a ${PLANT_SPECIES[species].name} on the island now.` : 'It joins your rooted habits in the Garden.'}
             </p>
             {cs.length > 1 && (
               <ul className="mt-2 flex flex-col gap-1 text-[0.9rem] font-bold text-[#5f7035] dark:text-lime">

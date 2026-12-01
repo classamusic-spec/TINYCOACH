@@ -155,4 +155,18 @@ describe('island moments', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useIslands.getState().plants).toEqual([]);
   });
+
+  it('roots an 11th habit all the same; with the rim full its card points to the Garden', async () => {
+    useProgress.setState({ showedUpDays: days(30, '2026-12-03') });
+    useIslands.setState({
+      plants: Array.from({ length: 10 }, (_, i) => ({ habitId: `old-${i}`, name: `Old ${i}`, species: 'shrub' as const, spot: i, rootedOn: '2026-11-01', bloomedOn: null })),
+    });
+    const h = useHabits.getState().addHabit({ title: 'Stretch', emoji: '🧘', category: 'mindfulness', size: 'tiny', timeOfDay: 'morning', schedule: { kind: 'daily' } });
+    for (const d of days(21, '2026-12-03')) useHabits.getState().setCompletion(`habit:${h.id}:${d}`, { key: `habit:${h.id}:${d}`, habitId: h.id, dateKey: d, at: '', xp: 5, lowEnergy: false });
+    mount();
+    await wait(2500);
+    expect(screen.getByRole('dialog', { name: '“Stretch” took root!' })).toHaveTextContent('It joins your rooted habits in the Garden.');
+    expect(useIslands.getState().plants.find((p) => p.habitId === h.id)).toMatchObject({ spot: -1, species: 'lavender' });
+    expect(useIslands.getState().plants).toHaveLength(11);
+  });
 });

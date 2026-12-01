@@ -16,8 +16,8 @@
  * own height (r ≈ 5, tops 0.15–0.3 above the lawn's edge), so each bridge is short and nearly level. They ring the back
  * and sides only (never between the camera and the companion), the first ones where a wide Home view sees them (left of
  * the big tree, between its trunk and the bench). A phone's Home view is the companion's clearing only (the HUD, the
- * trees and the care buttons fill the rest), so the reveal frames the whole island (HomeScreen's islet card asks for the
- * Garden's wide shot while it shows) and the Garden shows them all. Measured in renders; see the islands NOTES.
+ * trees and the care buttons fill the rest), so while the reveal card shows, Home's camera turns to look at the new
+ * islet (islandsLayer.ts `frame`), and the Garden shows them all. Measured in renders; see the islands NOTES.
  *
  * Each bridge leaves the rim on the islet's side, stepping along the rim (an angled bridge) where a prop or a place's
  * own piece stands at the edge (the cottage, a bush, the fence, a giant bloom, a pine, a gem cluster).
