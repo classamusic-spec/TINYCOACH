@@ -38,7 +38,6 @@ import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { POSTCARDS } from '@/game/rules/postcards';
-import { WELCOME_GIFT_DEW } from '@/game/rules/economy';
 import { addDays } from '@/utils/time';
 
 /** Fake timers and Date (the evolution start and the Habits day both read the clock). */
@@ -677,7 +676,7 @@ describe('small flow fixes', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const today = todayKey();
     useProgress.getState().hatch();
-    useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mochi', lastActiveDay: addDays(today, -12), welcomedOn: null });
+    useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mochi', lastActiveDay: addDays(today, -20), welcomedOn: null, freshStartOn: null });
     const show = () =>
       render(
         <MemoryRouter>
@@ -687,14 +686,14 @@ describe('small flow fixes', () => {
     show();
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     cleanup(); // Back: Home goes away without an answer
-    expect(useProfile.getState().lastActiveDay).toBe(addDays(today, -12));
+    expect(useProfile.getState().lastActiveDay).toBe(addDays(today, -20));
     show();
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Start gentle this week' }));
     });
     expect(useProfile.getState().gentleUntil).toBe(addDays(today, 6));
     expect(useProfile.getState().lastActiveDay).toBe(today);
-    expect(useProgress.getState().dew).toBe(WELCOME_GIFT_DEW);
+    expect(useProfile.getState().pressedFlowers.map((f) => f.day)).toEqual([today]);
   });
 
   it('a sheet with a confirm on top: one Escape closes only the confirm, the next one the sheet', () => {

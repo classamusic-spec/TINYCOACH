@@ -20,7 +20,6 @@ import { completeHabit } from '@/game/services/habitService';
 import { installLifecycle } from '@/game/services/lifecycle';
 import { touchActiveDay } from '@/game/services/presence';
 import { todayKey } from '@/game/services/progression';
-import { WELCOME_GIFT_DEW } from '@/game/rules/economy';
 
 const DAY = 86_400_000;
 const START = new Date('2026-12-01T09:00:00Z'); // Tue 1 Dec
@@ -132,16 +131,16 @@ describe('a real return after a gap still gets its welcome', () => {
     show();
     act(() => vi.advanceTimersByTime(1500));
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-    expect(useProgress.getState().dew).toBe(WELCOME_GIFT_DEW);
+    expect(useProfile.getState().pressedFlowers).toEqual([{ id: 'forget-me-not', day: '2026-12-04' }]); // the gift you can see
     expect(useProfile.getState().lastActiveDay).toBe('2026-12-04');
   });
 
-  it('resumed with Home still mounted after 9 days: the fresh start appears without a remount', () => {
+  it('resumed with Home still mounted after 16 days: the fresh start appears without a remount', () => {
     lifecycle();
     show();
     setVisible(false);
     act(() => {
-      vi.setSystemTime(START.getTime() + 9 * DAY);
+      vi.setSystemTime(START.getTime() + 16 * DAY);
     });
     expect(welcomeShown()).toBe(false);
     setVisible(true);
@@ -149,7 +148,23 @@ describe('a real return after a gap still gets its welcome', () => {
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(useProfile.getState().lastActiveDay).toBe('2026-12-01'); // kept until it's answered
     fireEvent.click(screen.getByRole('button', { name: 'Keep my plan' }));
+    expect(useProfile.getState().lastActiveDay).toBe('2026-12-17');
+    expect(useProfile.getState().freshStartOn).toBe('2026-12-17');
+  });
+
+  it('resumed with Home still mounted after 9 days (a weekly rhythm): the hello and its gift, no fresh start', () => {
+    lifecycle();
+    show();
+    setVisible(false);
+    act(() => {
+      vi.setSystemTime(START.getTime() + 9 * DAY);
+    });
+    setVisible(true);
+    act(() => vi.advanceTimersByTime(1500));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(useProfile.getState().lastActiveDay).toBe('2026-12-10');
+    expect(useProfile.getState().pressedFlowers).toHaveLength(1);
   });
 
   it('a step done on another screen first doesn’t swallow the welcome', () => {

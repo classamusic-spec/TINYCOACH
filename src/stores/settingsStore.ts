@@ -5,7 +5,7 @@ import { DEFAULT_CATEGORY_VOLUME } from '@/sound/soundEngine';
 import { detectTimeZone, isValidTimeZone } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { bool, hhmm, int, num, oneOf, rec, type PersistSpec } from '@/stores/shape';
+import { bool, dayList, hhmm, int, num, oneOf, rec, type PersistSpec } from '@/stores/shape';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type MotionPref = 'system' | 'reduced' | 'full';
@@ -34,7 +34,15 @@ export interface NotificationPrefs {
   calendarReminderAt?: string;
   /** "Not now" on the one-time reminder nudge; it never comes back (Settings always has it). */
   calendarNudgeDismissed?: boolean;
+  /**
+   * The distinct days the Today reminder card was shown (at most CALENDAR_NUDGE_DAYS, oldest first). After that it
+   * lives only in Settings. Absent until it first shows (settings v3).
+   */
+  calendarNudgeDays?: string[];
 }
+
+/** The Today reminder card shows on at most this many different days, ever. */
+export const CALENDAR_NUDGE_DAYS = 3;
 
 /** Everything the person set (what's saved, apart from how the time zone is written). */
 export interface SettingsData {
@@ -166,6 +174,8 @@ function normalizeNotifications(raw: unknown): NotificationPrefs {
   const calendarReminderAt = hhmm(n.calendarReminderAt, undefined);
   if (calendarReminderAt !== undefined) out.calendarReminderAt = calendarReminderAt;
   if (typeof n.calendarNudgeDismissed === 'boolean') out.calendarNudgeDismissed = n.calendarNudgeDismissed;
+  const nudgeDays = dayList(n.calendarNudgeDays).slice(0, CALENDAR_NUDGE_DAYS);
+  if (nudgeDays.length) out.calendarNudgeDays = nudgeDays;
   return out;
 }
 
@@ -202,6 +212,8 @@ export function normalizeSettings(raw: unknown): SavedSettings {
  */
 export function migrateSettings(raw: unknown, version: number): SavedSettings {
   const s = rec(raw);
+  // v2 → v3 (2026-12-01): the Today reminder card counts the days it shows (`calendarNudgeDays`). Older saves never
+  // counted, so the count starts now: at most three more days, then Settings only (nothing else changes).
   if (version < 2) {
     const zone = isValidTimeZone(s.timeZone) ? s.timeZone : null;
     const inherited = zone !== null && zone !== detectTimeZone();
@@ -212,7 +224,7 @@ export function migrateSettings(raw: unknown, version: number): SavedSettings {
 
 export const SETTINGS_PERSIST: PersistSpec<SavedSettings> = {
   name: 'tc.settings.v1',
-  version: 2,
+  version: 3,
   migrate: migrateSettings,
   normalize: normalizeSettings,
 };

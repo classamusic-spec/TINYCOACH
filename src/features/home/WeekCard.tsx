@@ -4,9 +4,10 @@
  * keep my plan, start gentle, add a habit, or pick a little theme.
  *
  * Once a week. Never on the day the companion hatched or the day after, never during the first-run tour or a
- * cinematic, never stacked with the welcome back (a fresh start sets this week aside; its small gift card makes
+ * cinematic, never stacked with the welcome back (a fresh start sets this week aside; a short break's gift card makes
  * this wait for the next visit), and it only opens when nothing else modal is on screen and no evolution is
- * about to play. It counts as this week's card only once it has actually opened.
+ * about to play. It counts as this week's card only once it has actually opened. A 7–13 day break is a weekly
+ * rhythm: the card shows (after the companion's hello) beside the welcome gift, celebrating the days you did come.
  * Decision rules: `weekCardDecision` in src/features/memories/recap.ts.
  */
 import { useEffect, useState } from 'react';
@@ -17,6 +18,7 @@ import { Button, Dialog, haptic, toast } from '@/design-system';
 import type { StorySticker } from '@/design-system/stickers/story';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
 import { useStage } from '@/game/scene/stageStore';
+import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { useHabits } from '@/stores/habitStore';
@@ -25,20 +27,23 @@ import { useExpeditions } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
-import { addDays, dateKey } from '@/utils/time';
-import { WEEK_THEMES, weekCardDecision, weekRecap, type WeekCardDecision, type WeekRecap } from '@/features/memories/recap';
+import { addDays, dateKey, diffDays } from '@/utils/time';
+import { WELCOME_BACK_GAP, WEEK_THEMES, weekCardDecision, weekRecap, type WeekCardDecision, type WeekRecap } from '@/features/memories/recap';
 import { StagePortrait } from './StagePortrait';
 import { usePetLine } from './ThoughtBubble';
 
 /** First look a moment after Home settles, then keep checking for a calm moment for a little while. */
 const CALM_CHECK_MS = 700;
 const CALM_CHECK_TRIES = 30;
+/** On a return, the companion's wave and hello come first (WelcomeBack says it 0.9 s in). */
+const AFTER_HELLO_MS = 2600;
 
 interface Plan {
   decision: WeekCardDecision;
   week: string;
   today: string;
   recap: WeekRecap;
+  returning: boolean;
 }
 
 /** Read once, at mount — before WelcomeBack's effect moves `lastActiveDay` to today. */
@@ -57,9 +62,11 @@ function planWeek(): Plan | null {
     hatchDay,
     lastActiveDay: profile.lastActiveDay,
     welcomedOn: profile.welcomedOn,
+    freshStartOn: profile.freshStartOn,
   });
   const recap = weekRecap(week, { showedUpDays: progress.showedUpDays, postcards: progress.postcards, completions: useHabits.getState().completions });
-  return { decision, week, today, recap };
+  const returning = !!profile.lastActiveDay && diffDays(today, profile.lastActiveDay) >= WELCOME_BACK_GAP;
+  return { decision, week, today, recap, returning };
 }
 
 /** One count from last week: a big number and a short label (read as one phrase by screen readers). */
@@ -100,7 +107,9 @@ export function WeekCard() {
     if (plan.decision !== 'show') return;
     preloadStoryStickers(); // the card's drawn art, ready by the time a calm moment comes
     let tries = 0;
+    const startAt = Date.now() + (plan.returning ? AFTER_HELLO_MS - CALM_CHECK_MS : 0);
     const id = window.setInterval(() => {
+      if (Date.now() < startAt) return;
       // A trip story waiting to be told goes first (one card at a time); waiting for it uses no tries.
       if (useExpeditions.getState().stories.length > 0) return;
       tries += 1;
@@ -112,6 +121,7 @@ export function WeekCard() {
       if (busy) return; // still busy: the next Home visit this week tries again
       useMemories.getState().markWeekCard(plan.week);
       sound.play('ambient_soft_chime');
+      gameEvents.emit('moment:shown', { kind: 'week-card' });
       setOpen(true);
     }, CALM_CHECK_MS);
     return () => window.clearInterval(id);

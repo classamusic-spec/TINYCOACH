@@ -9,6 +9,7 @@ import { buttonClassName, haptic, toast } from '@/design-system';
 import { UiArt } from '@/design-system/stickers/ui';
 import { useSettings } from '@/stores/settingsStore';
 import { sound } from '@/sound/soundEngine';
+import { gameEvents } from '@/game/core/events';
 import { googleCalendarUrl, nearestSlot, nextStartDate, reminderFilePath, reminderSlots } from './reminderIcs';
 
 /** Morning to late evening in 15-minute steps (plus the saved time if it's outside that range). */
@@ -46,6 +47,7 @@ export function CalendarReminder() {
     sound.play('ui_tap_confirm');
     haptic('light');
     setNotifications({ calendarReminderAt: slot });
+    gameEvents.emit('moment:shown', { kind: 'reminder-added' }); // the ledger keeps the first day (facts only)
     // iOS shows its own "Add to Calendar" sheet; elsewhere the file downloads, so say what to do next.
     if (where === 'file' && !ios) {
       toast({ icon: <UiArt name="calendar" />, title: 'Reminder ready', body: 'Open the downloaded file to add it to your calendar.' });

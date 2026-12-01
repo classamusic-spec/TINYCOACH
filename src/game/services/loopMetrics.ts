@@ -13,9 +13,10 @@
  *
  * Top: pure functions (tests/unit/loopMetrics.test.ts). Bottom: `installLoopMetrics()`, called once from main.tsx.
  */
-import { gameEvents } from '@/game/core/events';
+import { gameEvents, type MomentKind } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
+import { useExpeditions } from '@/stores/expeditionStore';
 import { useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
@@ -203,6 +204,20 @@ export function applyRestDays(ledger: MetricsLedger, restDays: readonly DateKey[
     if (rec.restDay && !wanted.has(day)) next = withDay(next, day, (d) => ({ ...d, restDay: false }));
   }
   return next;
+}
+
+const MOMENT_FLAG = { 'week-card': 'weekCard', 'welcome-back': 'welcomeBack', 'fresh-start': 'freshStart', 'story-at-open': 'storyAtOpen' } as const;
+
+/**
+ * A moment showed (which kind, on which day; never its content). The Today reminder card counts visits; a reminder
+ * added keeps its first day; everything else marks the day (first-time items are counted). Studio → Health reads
+ * them (features/studio/momentFacts.ts).
+ */
+export function recordMoment(ledger: MetricsLedger, day: DateKey, kind: MomentKind | 'story-at-open'): MetricsLedger {
+  const m = ledger.milestones;
+  if (kind === 'reminder-card') return { ...ledger, milestones: { ...m, reminderCardShows: m.reminderCardShows + 1 } };
+  if (kind === 'reminder-added') return m.reminderAddedDay ? ledger : { ...ledger, milestones: { ...m, reminderAddedDay: day } };
+  return withDay(ledger, day, (d) => touch(kind === 'first-time' ? { ...d, firstTimes: d.firstTimes + 1 } : { ...d, [MOMENT_FLAG[kind]]: true }));
 }
 
 export const markDemoUsed = (ledger: MetricsLedger): MetricsLedger =>
@@ -599,6 +614,10 @@ function startSession(rt: Runtime): void {
     next = applyRestDays(next, useHabits.getState().restDays, today);
     return useProfile.getState().demo ? markDemoUsed(next) : next;
   });
+  // Was a story waiting as the app opened? Asked once the trips have been brought home (expeditions.ts runs next).
+  setTimeout(() => {
+    if (useExpeditions.getState().stories.length > 0) write((ledger, today) => recordMoment(ledger, today, 'story-at-open'));
+  }, 0);
 }
 
 /**
@@ -662,6 +681,7 @@ export function installLoopMetrics(options: LoopMetricsOptions = {}): () => void
     gameEvents.on('sunbeam:full', ({ dateKey }) =>
       write((ledger, today) => recordSunbeamFull(ledger, dateKey, today), { fromEvent: true }),
     ),
+    gameEvents.on('moment:shown', ({ kind }) => write((ledger, today) => recordMoment(ledger, today, kind), { fromEvent: true })),
     gameEvents.on('mood:logged', () => write((ledger, today) => recordMood(ledger, today), { fromEvent: true })),
     gameEvents.on('focus:completed', () =>
       write((ledger, today) => bumpDay(ledger, today, 'focusSessions'), { fromEvent: true }),

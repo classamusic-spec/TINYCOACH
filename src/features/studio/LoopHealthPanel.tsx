@@ -26,6 +26,7 @@ import {
 import { useMetrics, type FirstStepBucket, type MetricsLedger } from '@/stores/metricsStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useProgress } from '@/stores/progressStore';
+import { momentFacts } from './momentFacts';
 import { diffDays } from '@/utils/time';
 import { tripDays } from './tripHealth';
 
@@ -151,6 +152,7 @@ export function LoopHealthPanel() {
     const days = [current, ...waiting, ...told].flatMap((e) => (e && e.kind === 'trip' ? [e.dateKey] : []));
     return tripDays(showedUp, days, today, WINDOW_DAYS);
   }, [showedUp, current, waiting, told, today]);
+  const moments = useMemo(() => momentFacts(ledger, today), [ledger, today]);
   const [status, setStatus] = useState<'idle' | 'copied' | 'copy-failed' | 'reset'>('idle');
   const [confirmReset, setConfirmReset] = useState(false);
 
@@ -338,13 +340,39 @@ export function LoopHealthPanel() {
         </dl>
       </section>
 
+      <section className="mt-3 rounded-2xl bg-surface/85 p-3 ring-1 ring-line" aria-labelledby="loop-moments-title">
+        <h3 id="loop-moments-title" className="text-[0.68rem] font-extrabold tracking-wider text-ink-faint uppercase">
+          Moments · last {WINDOW_DAYS} days
+        </h3>
+        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="font-semibold text-ink-soft">Story waiting at open</dt>
+          <dd className="font-bold text-ink">{moments.storyAtOpenDays} days</dd>
+          <dt className="font-semibold text-ink-soft">Week in bloom shown</dt>
+          <dd className="font-bold text-ink">{moments.weekCardDays} days</dd>
+          <dt className="font-semibold text-ink-soft">Welcome back · fresh start</dt>
+          <dd className="font-bold text-ink">
+            {moments.welcomeBackDays} · {moments.freshStartDays} days
+          </dd>
+          <dt className="font-semibold text-ink-soft">First-time finds</dt>
+          <dd className="font-bold text-ink">{moments.firstTimes}</dd>
+          <dt className="font-semibold text-ink-soft">Calendar reminder</dt>
+          <dd className="font-bold text-ink">
+            {milestones.reminderAddedDay ? `added ${dayN(milestones.reminderAddedDay)}` : 'not added'}
+            <span className="font-semibold text-ink-soft"> · Today card shown {moments.todayCardShows}×</span>
+          </dd>
+        </dl>
+      </section>
+
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"
           size="sm"
           icon={status === 'copied' ? <Check size={16} aria-hidden /> : <ClipboardCopy size={16} aria-hidden />}
           onClick={async () => {
-            const json = JSON.stringify(anonymousSummary(ledger, todayKey()), null, 2);
+            const day = todayKey();
+            const facts = momentFacts(ledger, day);
+            const { reminderAddedOnDay, todayCardShows, ...moments28 } = facts;
+            const json = JSON.stringify({ ...anonymousSummary(ledger, day), moments28, reminders: { addedOnDay: reminderAddedOnDay, todayCardShows } }, null, 2);
             setStatus((await copyText(json)) ? 'copied' : 'copy-failed');
           }}
         >

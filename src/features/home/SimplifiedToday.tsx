@@ -16,6 +16,7 @@ import { useToday } from './useToday';
 import { useCompleteHabit } from './HabitRow';
 import { RewardChips, SunbeamTrail } from './TodayBits';
 import { StorageNotice } from '@/features/safety/StorageNotice';
+import { ReminderNudge } from './ReminderNudge';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 
@@ -91,6 +92,8 @@ export function SimplifiedToday() {
         )}
       </AnimatePresence>
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
+      {/* After-a-win offer of a calendar reminder (on at most three days, as on the standard Today). */}
+      <ReminderNudge />
       {/* always five minutes (it used to reopen with the last length); one link, one Tab stop */}
       <Link
         to="/focus?minutes=5"

@@ -1,8 +1,9 @@
 /**
  * Gentle reminders without a server (D-050).
  *
- * Tiny Coach can't send notifications yet, so the person's own calendar does it: a standard iCalendar
- * event (RFC 5545) that repeats every day at the time they pick, with an alert when it starts.
+ * Tiny Coach can't send notifications yet, so the person's own calendar does it: standard iCalendar events
+ * (RFC 5545), one per weekday at the time they pick, each repeating weekly with its own warm line, with an alert
+ * when it starts. Together they remind once a day; the words change through the week instead of repeating.
  *
  * - The build ships one small static file per 15-minute slot (`/reminders/daily-HHMM.ics`, made by the
  *   `reminderFiles` plugin in vite.config.ts). A plain link to a real file is what iOS opens in its
@@ -19,7 +20,21 @@
 
 export const REMINDER_SLOT_MINUTES = 15;
 export const REMINDER_TITLE = 'One tiny step 🌱';
-export const REMINDER_BODY = 'Your companion is waiting in the garden. Ready for one small step today?';
+/** The .ics: one kind line per weekday, Monday first (never "waiting", never about anything missed). */
+export const REMINDER_LINES: readonly string[] = [
+  'A fresh week. One tiny step, whenever it suits you.',
+  'Your garden says hi. Something small and kind today?',
+  'A midweek hello. One small step is plenty.',
+  'A little sunshine for your Thursday. Tiny counts.',
+  'Friday hello. A tiny step, then something nice for you.',
+  'A slow Saturday step, if you like.',
+  'A gentle Sunday hello. Rest counts too.',
+];
+/** The Google Calendar event stays a single daily event, with one kind line. */
+export const REMINDER_BODY = 'One small step today, if you like. Your garden says hi.';
+/** For people who added the app to their Home Screen: the calendar's link opens the browser instead. */
+export const HOME_SCREEN_HINT = 'Open Tiny Coach from your Home Screen';
+const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 /** How long the calendar event lasts (it is "free" time, so it never blocks the day). */
 const EVENT_MINUTES = 10;
 
@@ -97,34 +112,54 @@ export interface ReminderEvent {
   stamp: Date;
 }
 
-/** The daily reminder as an .ics file (CRLF line endings, folded lines). */
+/** The first day on or after `dateKey` that falls on `weekday` (0 = Monday … 6 = Sunday). */
+function onOrAfter(dateKey: string, weekday: number): string {
+  const [y, mo, d] = dateKey.split('-').map(Number) as [number, number, number];
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  t.setUTCDate(t.getUTCDate() + ((weekday - ((t.getUTCDay() + 6) % 7) + 7) % 7));
+  return `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+}
+
+/**
+ * The daily reminder as an .ics file (CRLF line endings, folded lines): seven events, one per weekday at the same
+ * time, each repeating weekly with its own line (REMINDER_LINES) and the Home Screen hint.
+ */
 export function buildReminderIcs(e: ReminderEvent): string {
   const slot = nearestSlot(e.time);
   const minutes = toMinutes(slot);
+  const hhmm = slot.replace(':', '');
+  const events = BYDAY.flatMap((day, i) => {
+    const start = onOrAfter(e.startDate, i);
+    return [
+      'BEGIN:VEVENT',
+      // Stable per time and weekday: adding the same reminder twice updates it instead of making more. Monday keeps
+      // the id of the single daily event this file used to hold (a newer SEQUENCE), so adding it again replaces that.
+      `UID:tinycoach-daily-${hhmm}${i === 0 ? '' : `-${day.toLowerCase()}`}@tinycoach.app`,
+      ...(i === 0 ? ['SEQUENCE:1'] : []),
+      `DTSTAMP:${utcStamp(e.stamp)}`,
+      `DTSTART:${civil(start, minutes)}`,
+      `DTEND:${civil(start, minutes + EVENT_MINUTES)}`,
+      `RRULE:FREQ=WEEKLY;BYDAY=${day}`,
+      `SUMMARY:${escapeIcsText(REMINDER_TITLE)}`,
+      `DESCRIPTION:${escapeIcsText(`${REMINDER_LINES[i]}\n${HOME_SCREEN_HINT}, or go to ${e.url}`)}`,
+      `URL:${e.url}`,
+      'TRANSP:TRANSPARENT',
+      'STATUS:CONFIRMED',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:${escapeIcsText(REMINDER_TITLE)}`,
+      'TRIGGER:PT0M',
+      'END:VALARM',
+      'END:VEVENT',
+    ];
+  });
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Tiny Coach//Gentle reminder//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'BEGIN:VEVENT',
-    // Stable per time: adding the same reminder twice updates it instead of making a second one.
-    `UID:tinycoach-daily-${slot.replace(':', '')}@tinycoach.app`,
-    `DTSTAMP:${utcStamp(e.stamp)}`,
-    `DTSTART:${civil(e.startDate, minutes)}`,
-    `DTEND:${civil(e.startDate, minutes + EVENT_MINUTES)}`,
-    'RRULE:FREQ=DAILY',
-    `SUMMARY:${escapeIcsText(REMINDER_TITLE)}`,
-    `DESCRIPTION:${escapeIcsText(`${REMINDER_BODY}\n${e.url}`)}`,
-    `URL:${e.url}`,
-    'TRANSP:TRANSPARENT',
-    'STATUS:CONFIRMED',
-    'BEGIN:VALARM',
-    'ACTION:DISPLAY',
-    `DESCRIPTION:${escapeIcsText(REMINDER_TITLE)}`,
-    'TRIGGER:PT0M',
-    'END:VALARM',
-    'END:VEVENT',
+    ...events,
     'END:VCALENDAR',
   ];
   return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
@@ -145,7 +180,7 @@ export function googleCalendarUrl(opts: { time: string; startDate: string; url: 
   const params = new URLSearchParams({
     action: 'TEMPLATE',
     text: REMINDER_TITLE,
-    details: `${REMINDER_BODY}\n${opts.url}`,
+    details: `${REMINDER_BODY}\n${HOME_SCREEN_HINT}, or go to ${opts.url}`,
     dates: `${civil(opts.startDate, minutes)}/${civil(opts.startDate, minutes + EVENT_MINUTES)}`,
     recur: 'RRULE:FREQ=DAILY',
   });

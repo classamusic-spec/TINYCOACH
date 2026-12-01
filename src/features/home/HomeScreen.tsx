@@ -25,6 +25,16 @@ import { useToday } from './useToday';
 import { useIsDesktop, useMediaQuery } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
 import { useToastSlot } from '@/design-system';
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+import { QuietBoundary } from '@/app/ErrorBoundary';
+import { MOMENTS_HOST } from './momentsHost';
+
+/** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
+const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
+function Moments() {
+  const m = homeMoments.use();
+  return m ? <m.HomeMoments host={MOMENTS_HOST} /> : null;
+}
 
 /** Width of the Today panel on wide screens (the world area is everything left of it). */
 const WORLD_PANEL_W = 470;
@@ -146,6 +156,7 @@ export function HomeScreen() {
 
       <motion.div
         ref={hudRef}
+        id="tc-hud"
         className="absolute inset-x-0 top-0 px-4 pt-[calc(var(--safe-top)+12px)] lg:right-[470px]"
         animate={{ opacity: hide ? 0 : 1, y: hide ? -30 : 0 }}
         transition={{ duration: 0.5 }}
@@ -227,6 +238,9 @@ export function HomeScreen() {
       <WelcomeBack />
       <ExpeditionCard />
       <WeekCard />
+      <QuietBoundary name="moments">
+        <Moments />
+      </QuietBoundary>
     </main>
   );
 }

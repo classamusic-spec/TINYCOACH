@@ -543,9 +543,19 @@ describe('week card', () => {
   });
 
   it('never stacked with the welcome back', () => {
-    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-20' })).toBe('skip'); // fresh start shows instead
-    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-27' })).toBe('wait'); // its gift card is up
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-14' })).toBe('skip'); // 16 days: the fresh start shows instead
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-27' })).toBe('wait'); // a short break: its gift card is up
     expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-27', welcomedOn: '2026-11-26' })).toBe('show'); // just a wave
+  });
+
+  it('a weekly rhythm (7–13 days away) is never treated as lapsed: the card shows, Monday or not', () => {
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-21' })).toBe('show'); // Monday, 9 days
+    expect(weekCardDecision({ ...base, today: '2026-12-02', lastActiveDay: '2026-11-23' })).toBe('show'); // Wednesday, 9 days
+    expect(weekCardDecision({ ...base, today: '2026-12-02', lastActiveDay: '2026-11-19' })).toBe('show'); // Wednesday, 13 days
+    // 14+ days: a fresh start sets it aside, unless one was answered in the last 30 days (then the gentle path).
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-16' })).toBe('skip');
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-16', freshStartOn: '2026-11-05' })).toBe('show');
+    expect(weekCardDecision({ ...base, lastActiveDay: '2026-11-16', freshStartOn: '2026-10-31' })).toBe('skip');
   });
 
   it('recaps last week in counts only', () => {
@@ -630,7 +640,7 @@ describe('week card', () => {
     });
 
     it('a fresh-start welcome back sets the week aside: never both', () => {
-      useProfile.setState({ lastActiveDay: addDays(today, -12) });
+      useProfile.setState({ lastActiveDay: addDays(today, -20) });
       home(createElement(WelcomeBack), createElement(WeekCard));
       act(() => vi.advanceTimersByTime(30_000));
       expect(screen.getByRole('alertdialog', { name: /A fresh start/ })).toBeTruthy();

@@ -56,8 +56,10 @@ export function sunbeamGoalFor(plannedSteps: number): number {
 /** Hatching counts as the first tiny step (onboarding). */
 export const HATCH_XP = 5;
 export const HATCH_DEW = 1;
-/** Welcome-back gift after 2+ days away: fixed, at most once a week, never grows with absence. */
-export const WELCOME_GIFT_DEW = 5;
+/*
+ * The welcome-back gift after 2+ days away is no longer currency (it was 5 Dewdrops): a pressed flower you can see,
+ * in a fixed order, at most once a week, never growing with absence (rules/pressedFlowers.ts, WelcomeBack.tsx).
+ */
 export const SUNBEAM_DEW = 15;
 
 export function levelForXp(xp: number): number {

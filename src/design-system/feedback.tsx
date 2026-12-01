@@ -285,6 +285,8 @@ export interface Toast {
   title: string;
   body?: string;
   icon?: ReactNode;
+  /** Keep the icon in a narrow slot too (it's the point of the toast, e.g. a visitor's sticker). */
+  iconOnNarrow?: boolean;
   actionLabel?: string;
   onAction?: () => void;
   durationMs?: number;
@@ -417,7 +419,7 @@ export function ToastViewport() {
               if (!(e.target as HTMLElement).closest('button')) dismiss(t.id);
             }}
           >
-            {t.icon && !narrow && <span className="text-xl">{t.icon}</span>}
+            {t.icon && (!narrow || t.iconOnNarrow) && <span className="text-xl">{t.icon}</span>}
             <div className="min-w-0 flex-1">
               <p className={clsx('font-display font-semibold', narrow && 'text-[0.9rem] leading-snug')}>{t.title}</p>
               {t.body && <p className={clsx('text-cream/80', narrow ? 'line-clamp-2 text-[0.8rem] leading-snug' : 'text-sm')}>{t.body}</p>}

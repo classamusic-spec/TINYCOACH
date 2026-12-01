@@ -1,8 +1,10 @@
 /**
  * The companion's thought bubble — anchored to its head in screen space
  * (WorldDirector publishes the projected position to the stage store).
+ * Short phones (portrait under 640×720, or under 500 tall) have no room for a bubble: the same lines show as a
+ * compact speech chip under the HUD instead, in the toasts' own slot (D-072), below any toast and left of the dock.
  */
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
 import { useStage } from '@/game/scene/stageStore';
@@ -43,6 +45,8 @@ export const usePetLineStore = create<LineState>((set, get) => ({
   id: 0,
   ambient: false,
   say: (text, ms = 4200, ambient = false) => {
+    // Idle chatter never cuts off a reply that is still showing (a return, a step, the morning hello).
+    if (ambient && get().text && !get().ambient) return;
     window.clearTimeout(hideTimer);
     set({ text, id: get().id + 1, ambient });
     hideTimer = window.setTimeout(() => set({ text: null }), ms);
@@ -75,12 +79,15 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
     };
   }, [hour, asleep, say]);
 
-  // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line).
+  // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line): the line
+  // shows as a compact speech chip under the HUD instead (one line; a long one may take a second rather than lose its end).
   const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && window.innerHeight < 720) || window.innerHeight < 500);
-  const show = !!text && !hidden && !cinematic && pos.visible && !asleep && !short;
+  const show = !!text && !hidden && !cinematic && !asleep && (short || pos.visible);
   const band = useStage((s) => s.band);
   // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
   const toastBottom = useToastSlot((s) => s.stackBottom);
+  // Reduced motion (Settings, or the OS on "System", as SettingsSync resolves it on <html>): fades only.
+  const reduce = document.documentElement.dataset.motion === 'reduced';
   const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
   // Phones: centered in the free gap between the HUD and the companion's head.
   const topAnchored = narrow && !!band;
@@ -93,6 +100,16 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       ? (document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? window.innerWidth * 0.8)
       : 0;
   const phoneBox = topAnchored ? { left: 16, maxWidth: Math.max(150, Math.min(260, dockLeft - 28)) } : null;
+  let box: CSSProperties | undefined;
+  if (short && show) {
+    // The speech chip: under the HUD in the toasts' own lane (D-072): below a toast showing there, left of the care dock
+    // when it sits beside it; a landscape phone also keeps it left of the companion's face.
+    const vw = window.innerWidth;
+    const chipTop = Math.max(Math.round(document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 90) + 8, (toastBottom ?? 0) + 6);
+    const dock = document.getElementById('tc-care-dock')?.getBoundingClientRect();
+    const right = dock && dock.top < chipTop + 48 && dock.bottom > chipTop ? dock.left - 8 : vw - 16;
+    box = { left: 16, top: chipTop, maxWidth: Math.max(160, Math.min(right, vw > window.innerHeight ? vw * 0.44 : vw) - 16) };
+  }
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
       {/* Screen readers hear the lines a tap, a step or a return brought on, never the idle chatter every half minute. */}
@@ -104,17 +121,29 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
           <motion.div
             key={id}
             aria-hidden
-            initial={{ opacity: 0, scale: 0.6, y: 10 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.85, y: -6 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 24 }}
-            className={topAnchored ? 'absolute transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
-            style={phoneBox ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top } : { left: `${x * 100}%`, top: `${y * 100}%` }}
+            data-chip={short || undefined}
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 10 }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 }}
+            transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 24 }}
+            className={short || topAnchored ? 'absolute transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
+            style={
+              box ??
+              (phoneBox
+                ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top }
+                : { left: `${x * 100}%`, top: `${y * 100}%` })
+            }
           >
-            <div className="relative rounded-[1.25rem] bg-white/92 px-4 py-2.5 text-[0.95rem] font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream">
+            <div
+              className={`relative rounded-[1.25rem] bg-white/92 font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream hc:bg-surface hc:text-ink hc:ring-2 hc:ring-ink ${short ? 'line-clamp-2 px-3 py-1.5 text-[0.84rem] leading-snug' : 'px-4 py-2.5 text-[0.95rem]'}`}
+            >
               {text}
-              <span className="absolute -bottom-2 left-1/2 size-4 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
-              <span className="absolute -bottom-4 left-[45%] size-2 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
+              {!short && (
+                <>
+                  <span className="absolute -bottom-2 left-1/2 size-4 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
+                  <span className="absolute -bottom-4 left-[45%] size-2 rounded-full bg-white/92 dark:bg-[#22352a]/95" />
+                </>
+              )}
             </div>
           </motion.div>
         )}

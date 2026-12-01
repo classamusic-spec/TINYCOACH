@@ -1,10 +1,11 @@
 /**
- * Welcome back — coming back after a break should feel like a hug, never a guilt trip.
- * - 2+ days away: the companion waves, says a warm returning line, and leaves one small fixed gift
- *   (at most once a week; it never grows with absence, so there's nothing to "save up" by staying away).
- * - 7+ days away: a "fresh start" card (the fresh-start effect) — keep the plan, take a gentle week
- *   (tiny versions first, a one-step Sunbeam for 7 days), or pick one fresh habit.
- * Never shown in the first-run tour, during cinematics, or in Little Sprouts (Home only).
+ * Welcome back — coming back after a break should feel like a hug, never a guilt trip (rules: recap.ts `returnKind`).
+ * - 2–13 days away: the companion waves and says a warm line, and at most once a week leaves a gift you can see: a
+ *   pressed flower for the Pressed flowers page (Garden → Keepsakes). It never grows with absence. A 7–13 day break is
+ *   a weekly rhythm, not a lapse: Week in bloom shows as well (WeekCard.tsx), celebrating the days you did come.
+ * - 14+ days: a "fresh start" card (the fresh-start effect) — keep the plan, take a gentle week (tiny versions first,
+ *   a one-step Sunbeam for 7 days), or pick one fresh habit — at most once every 30 days; otherwise the path above.
+ * Never shown in the first-run tour, during cinematics, or in Little Sprouts (Home only). No mention of time away.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,11 +13,14 @@ import { useNavigate } from 'react-router';
 import { Gift, Leaf, Sprout } from 'lucide-react';
 import { Button, Dialog, haptic, toast } from '@/design-system';
 import { UiArt } from '@/design-system/stickers/ui';
+import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
-import { grant, todayKey } from '@/game/services/progression';
+import { gameEvents } from '@/game/core/events';
+import { todayKey } from '@/game/services/progression';
 import { usePresence } from '@/game/services/presence';
-import { WELCOME_GIFT_DEW } from '@/game/rules/economy';
+import { nextPressedFlower, type PressedFlowerId } from '@/game/rules/pressedFlowers';
+import { returnKind, welcomeGiftDue } from '@/features/memories/recap';
 import { addDays, diffDays } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
@@ -28,7 +32,28 @@ const RETURN_LINES = [
   'You’re here! Want to do one tiny thing together?',
 ];
 
-type Moment = { gap: number; gift: boolean; day: string };
+/** The opened gift (the flower's drawing, name and note), fetched when a gift is about to show (FlowerGift.tsx). */
+const flowerGift = lazyModule(() => import('./FlowerGift'));
+
+function FlowerArt({ id }: { id: string }) {
+  const m = flowerGift.use();
+  return m ? <m.PressedFlowerArt id={id} size={56} /> : null;
+}
+
+type Moment = { gap: number; gift: boolean; fresh: boolean; day: string };
+
+/** Press the welcome flower (once for that day) and say the visit is answered. Returns the flower, or null. */
+function giveGift(m: Moment): PressedFlowerId | null {
+  const profile = useProfile.getState();
+  profile.set({ lastActiveDay: m.day, ...(m.fresh ? { freshStartOn: m.day } : {}) }); // answered: today counts
+  if (!m.gift) return null;
+  profile.set({ welcomedOn: m.day });
+  const id = profile.pressFlower(m.day);
+  if (useProfile.getState().pressedFlowers.filter((f) => f.id === id).length === 1) gameEvents.emit('moment:shown', { kind: 'first-time' });
+  sound.play('garden_unlock');
+  haptic('success');
+  return id;
+}
 
 export function WelcomeBack() {
   const navigate = useNavigate();
@@ -36,6 +61,7 @@ export function WelcomeBack() {
   const tutorialDone = useProfile((s) => s.tutorialDone);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const displayName = useProfile((s) => s.displayName);
+  const pressedSoFar = useProfile((s) => s.pressedFlowers.length);
   const cinematic = useStage((s) => s.cinematic);
   const trigger = useStage((s) => s.trigger);
   const say = usePetLine();
@@ -55,16 +81,20 @@ export function WelcomeBack() {
     const p = useProfile.getState();
     const last = p.lastActiveDay;
     const gap = last && last < today ? diffDays(today, last) : 0;
-    const gift = gap >= 2 && (!p.welcomedOn || diffDays(today, p.welcomedOn) >= 7);
-    if (last !== today && !gift && gap < 7) p.set({ lastActiveDay: today });
-    if (gap < 2) return;
-    setMoment((m) => (m && m.day === today ? m : { gap, gift, day: today }));
+    const kind = returnKind(gap, today, p.freshStartOn);
+    const gift = welcomeGiftDue(gap, today, p.welcomedOn);
+    if (last !== today && !gift && kind !== 'fresh') p.set({ lastActiveDay: today });
+    if (kind === 'none') return;
+    setMoment((m) => (m && m.day === today ? m : { gap, gift, fresh: kind === 'fresh', day: today }));
   }, [onboarded, tutorialDone, wake]);
 
-  // The companion notices you (after any cinematic has finished).
+  // The companion notices you (after any cinematic has finished); the gift's art is fetched meanwhile. (The ledger
+  // keeps one yes/no a day, so telling it again is harmless.)
   const ready = !!moment && !cinematic;
   useEffect(() => {
     if (!ready || !moment) return;
+    if (moment.gift) void flowerGift.load();
+    gameEvents.emit('moment:shown', { kind: moment.fresh ? 'fresh-start' : 'welcome-back' });
     const t = window.setTimeout(() => {
       trigger('wave');
       say(RETURN_LINES[moment.gap % RETURN_LINES.length]!);
@@ -72,48 +102,21 @@ export function WelcomeBack() {
     return () => window.clearTimeout(t);
   }, [ready, moment, trigger, say]);
 
-  const giveGift = (m: Moment) => {
-    useProfile.getState().set({ lastActiveDay: m.day }); // answered: today counts as a visit now
-    if (!m.gift) return;
-    useProfile.getState().set({ welcomedOn: m.day });
-    grant(`welcome:${m.day}`, { xp: 0, dew: WELCOME_GIFT_DEW, reason: 'bonus', dateKey: m.day, sunbeam: false });
-    sound.play('garden_unlock');
-    haptic('success');
-    toast({ icon: <UiArt name="gift" />, title: `+${WELCOME_GIFT_DEW} Dewdrops`, body: `${petName} found a shiny pebble by the pond for you.` });
-  };
-
   if (!ready || !moment) return null;
 
-  // Short break: a small gift card at the top of today's steps (or nothing but the wave if a gift was given this
-  // week). It sits in the Today sheet's flow (TodayPanel / SimplifiedToday leave a slot for it), so it never covers
-  // the next step on phones or hides under the nav dock on wide screens.
-  if (moment.gap < 7) {
+  // A break (or a fresh start already offered this month): the gift card at the top of today's steps, or nothing
+  // but the wave when this week's gift was already given. It sits in the Today sheet's flow (TodayPanel /
+  // SimplifiedToday leave a slot for it), so it never covers the next step on phones or hides under the nav dock.
+  if (!moment.fresh) {
     if (!moment.gift) return null;
-    const card = (
-      <div className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3" role="status">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
-          <Gift size={21} />
-        </span>
-        <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
-          Welcome back{displayName ? `, ${displayName}` : ''}! {petName} saved you a little something.
-        </p>
-        <Button
-          size="sm"
-          onClick={() => {
-            giveGift(moment);
-            setMoment(null);
-          }}
-        >
-          Open
-        </Button>
-      </div>
-    );
+    const card = <GiftCard key={moment.day} moment={moment} petName={petName} displayName={displayName} onDone={() => setMoment(null)} />;
     // (read at render: the slot is already on the page by the time this moment exists — it starts in an effect)
     const slot = typeof document === 'undefined' ? null : document.getElementById('tc-today-notice');
     return slot ? createPortal(card, slot) : card;
   }
 
-  // Longer break: a fresh start, with no mention of how long it's been.
+  // A long break: a fresh start, with no mention of how long it's been. Its gift is pressed when it's answered.
+  const flower = nextPressedFlower(pressedSoFar);
   const close = (after?: () => void) => {
     giveGift(moment);
     setMoment(null);
@@ -121,8 +124,15 @@ export function WelcomeBack() {
   };
   return (
     <Dialog open onClose={() => close()} title={`A fresh start${displayName ? `, ${displayName}` : ''}?`}>
-      <p>{petName} kept the garden cozy for you. How would you like to begin?</p>
-      <div className="mt-4 flex flex-col gap-2">
+      {moment.gift && (
+        <span className="float-right -mt-1 -mr-1 ml-2 grid size-16 place-items-center rounded-2xl bg-[#fbf3e1] ring-1 ring-[#efdcb0] dark:bg-[#2c3a2e] dark:ring-[#3c4e3f]">
+          <FlowerArt id={flower} />
+        </span>
+      )}
+      <p>
+        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book' : ''}. How would you like to begin?
+      </p>
+      <div className="mt-4 flex clear-both flex-col gap-2">
         <Button block icon={<Sprout size={18} />} onClick={() => close()}>
           Keep my plan
         </Button>
@@ -144,5 +154,25 @@ export function WelcomeBack() {
         </Button>
       </div>
     </Dialog>
+  );
+}
+
+/** The welcome gift in the Today sheet: "Open" presses the flower and the card shows it (FlowerGift), kept until closed. */
+function GiftCard({ moment, petName, displayName, onDone }: { moment: Moment; petName: string; displayName: string; onDone: () => void }) {
+  const [flower, setFlower] = useState<PressedFlowerId | null>(null);
+  const m = flowerGift.use();
+  if (flower) return m ? <m.FlowerGift id={flower} onClose={onDone} /> : null;
+  return (
+    <div className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3" role="status">
+      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#fff1c9] text-[#b07a1f] dark:bg-[#3a3320] dark:text-[#ffe08a]">
+        <Gift size={21} />
+      </span>
+      <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
+        Welcome back{displayName ? `, ${displayName}` : ''}! {petName} pressed a flower for you.
+      </p>
+      <Button size="sm" onClick={() => setFlower(giveGift(moment))}>
+        Open
+      </Button>
+    </div>
   );
 }
