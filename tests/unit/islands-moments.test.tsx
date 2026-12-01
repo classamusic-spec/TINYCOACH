@@ -6,6 +6,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { IslandMomentsBody } from '@/features/home/islandMomentsBody';
+import { usePetLineStore } from '@/features/home/ThoughtBubble';
+import { todayKey } from '@/game/services/progression';
+import { prefersReducedMotion } from '@/stores/settingsStore';
 import { isletDef, isletOrder } from '@/game/rules/islets';
 import { gameEvents } from '@/game/core/events';
 import { __resetLayers, toast, useToasts } from '@/design-system';
@@ -22,7 +25,12 @@ const days = (n: number, last: string) => Array.from({ length: n }, (_, i) => ad
 function mount() {
   return render(
     <MemoryRouter>
-      <IslandMomentsBody />
+      <IslandMomentsBody
+        say={(t) => usePetLineStore.getState().say(t)}
+        reduce={prefersReducedMotion(useSettings.getState().motion)}
+        today={() => todayKey()}
+        childMode={() => false}
+      />
     </MemoryRouter>,
   );
 }

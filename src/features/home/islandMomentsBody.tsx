@@ -23,18 +23,24 @@ import { gameEvents } from '@/game/core/events';
 import { isletDef, isletOrder, isletsArrived, type IsletId } from '@/game/rules/islets';
 import { BLOOM_DAYS, PLANT_SPECIES, plantName, pendingCeremonies, plantSpecies, ROOT_DAYS, type Ceremony, type PlantSpecies } from '@/game/rules/rooted';
 import { useStage } from '@/game/scene/stageStore';
-import { littleSproutsActive } from '@/game/services/loopMetrics';
-import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useHabits } from '@/stores/habitStore';
 import { useIslandMoments, useIslands } from '@/stores/islandStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
-import { useReduceMotion } from './ExpeditionCard';
 import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } from './lines/islands';
-import { usePetLine } from './ThoughtBubble';
-import { useNow } from './useToday';
+
+/**
+ * What Home hands in (IslandMoments.tsx): Mallow's `say()`, reduced motion, the logical day and the Little Sprouts
+ * check — so this lazy chunk imports no Home modules of its own (each one it shared split the first load's chunks).
+ */
+export interface IslandMomentsProps {
+  say: (text: string) => void;
+  reduce: boolean;
+  today: () => string;
+  childMode: () => boolean;
+}
 
 /** Calm time on Home (nothing modal, no cinematic, app in view) before a card opens. */
 const CALM_MS = 900;
@@ -45,7 +51,7 @@ const AFTER_STEP_MS = 3800;
 let holder: 'islet' | 'rooted' | null = null;
 
 /** True once it's this moment's turn: calm for a beat, and nothing else on screen or about to start. */
-function useCalmTurn(name: 'islet' | 'rooted', want: boolean, readyAt: () => number = () => 0): boolean {
+function useCalmTurn(name: 'islet' | 'rooted', want: boolean, childMode: () => boolean, readyAt: () => number = () => 0): boolean {
   const [turn, setTurn] = useState(false);
   const ready = useRef(readyAt);
   ready.current = readyAt;
@@ -60,7 +66,7 @@ function useCalmTurn(name: 'islet' | 'rooted', want: boolean, readyAt: () => num
       const busy =
         !p.onboarded ||
         !p.tutorialDone ||
-        littleSproutsActive(window.location.pathname) ||
+        childMode() ||
         window.location.pathname !== '/' ||
         document.visibilityState === 'hidden' ||
         !!useStage.getState().cinematic ||
@@ -80,8 +86,18 @@ function useCalmTurn(name: 'islet' | 'rooted', want: boolean, readyAt: () => num
       setTurn(true);
     }, 200);
     return () => window.clearInterval(id);
-  }, [want, name]);
+  }, [want, name, childMode]);
   return turn;
+}
+
+/** Re-render once a minute (a new day while Home stays open). */
+function useMinuteTick(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setN((x) => x + 1), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return n;
 }
 
 /** Leaving Home (or unmounting) gives the turn back. */
@@ -103,6 +119,7 @@ function IslandCard({
   tint,
   children,
   button,
+  reduce,
 }: {
   labelId: string;
   onClose: () => void;
@@ -110,8 +127,8 @@ function IslandCard({
   tint: string;
   children: ReactNode;
   button: string;
+  reduce: boolean;
 }) {
-  const reduce = useReduceMotion();
   const ok = useRef<HTMLButtonElement>(null);
   // Escape (topmost layer only) closes it; the app behind is inert while it's open.
   useLayer(true, { onEscape: onClose });
@@ -177,14 +194,12 @@ interface IsletMoment {
   slot: number;
 }
 
-function IsletReveal() {
+function IsletReveal({ say, reduce, today: todayKey, childMode }: IslandMomentsProps) {
   const stage = useProgress((s) => s.stage);
   const showedUp = useProgress((s) => s.showedUpDays);
   const seed = useProgress((s) => s.deckSeed);
   const found = useIslands((s) => s.islets);
-  const now = useNow(60_000);
-  const say = usePetLine();
-  const reduce = useReduceMotion();
+  const now = useMinuteTick();
   const dark = useIsDark();
   const [moment, setMoment] = useState<IsletMoment | null>(null);
   // (`now` re-checks after a day rollover with Home still open)
@@ -196,8 +211,8 @@ function IsletReveal() {
     return isletOrder(seed)
       .filter((id) => !have.has(id))
       .slice(0, arrived - found.length);
-  }, [stage, showedUp, seed, found, now]);
-  const turn = useCalmTurn('islet', pending.length > 0 && !moment);
+  }, [stage, showedUp, seed, found, now, todayKey]);
+  const turn = useCalmTurn('islet', pending.length > 0 && !moment, childMode);
   useReleaseTurn('islet');
 
   useEffect(() => {
@@ -213,7 +228,7 @@ function IsletReveal() {
     sound.play('garden_unlock');
     haptic('celebrate');
     setMoment({ ids: [...pending], slot });
-  }, [turn, moment, pending, reduce]);
+  }, [turn, moment, pending, reduce, todayKey]);
 
   const close = () => {
     if (!moment) return;
@@ -237,6 +252,7 @@ function IsletReveal() {
         <IslandCard
           key="islet"
           labelId="islet-title"
+          reduce={reduce}
           onClose={close}
           tint={dark ? DARK_SKY : SKY_TINT}
           button="Lovely!"
@@ -292,18 +308,17 @@ const speciesOf = (habitId: string, plants: readonly { habitId: string; species:
   return h ? plantSpecies(h) : 'shrub';
 };
 
-function RootedCeremony() {
+function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
   const habits = useHabits((s) => s.habits);
   const completions = useHabits((s) => s.completions);
   const plants = useIslands((s) => s.plants);
-  const say = usePetLine();
   const dark = useIsDark();
   const [moment, setMoment] = useState<RootedMoment | null>(null);
   const lastStep = useRef(0);
   useEffect(() => gameEvents.on('habit:completed', () => (lastStep.current = Date.now())), []);
   const pending = useMemo(() => pendingCeremonies(habits, completions, plants), [habits, completions, plants]);
   // after the step's own feedback: its toast gone and a few seconds passed
-  const turn = useCalmTurn('rooted', pending.length > 0 && !moment, () =>
+  const turn = useCalmTurn('rooted', pending.length > 0 && !moment, childMode, () =>
     Math.max(lastStep.current + AFTER_STEP_MS, useToasts.getState().toasts.length ? Date.now() + 1 : 0),
   );
   useReleaseTurn('rooted');
@@ -352,6 +367,7 @@ function RootedCeremony() {
         <IslandCard
           key="rooted"
           labelId="rooted-title"
+          reduce={reduce}
           onClose={close}
           tint={dark ? DARK_LAWN : LAWN_TINT}
           button={bloom ? 'Lovely!' : 'Wonderful'}
@@ -385,11 +401,11 @@ function RootedCeremony() {
   );
 }
 
-export function IslandMomentsBody() {
+export function IslandMomentsBody(props: IslandMomentsProps) {
   return (
     <>
-      <IsletReveal />
-      <RootedCeremony />
+      <IsletReveal {...props} />
+      <RootedCeremony {...props} />
     </>
   );
 }
