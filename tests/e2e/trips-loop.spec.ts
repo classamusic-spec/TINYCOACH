@@ -243,6 +243,7 @@ test('after the first week a story waits in the mailbox: the Today notice, Read 
   const x = at.x * vp.width;
   const y = at.y * vp.height;
   const onCanvas = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.tagName === 'CANVAS', [x, y]);
+  test.info().annotations.push({ type: 'mailbox tap', description: onCanvas ? 'a real tap on the canvas' : 'the QA hook (covered)' });
   if (onCanvas) await page.mouse.click(x, y);
   else await page.evaluate(() => (window as unknown as Qa).__THREE_GAME_TEST_HOOKS__!.tapMailbox());
   await expect(story).toBeVisible();
