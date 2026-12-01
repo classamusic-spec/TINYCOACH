@@ -150,6 +150,31 @@ kept, because the walk map (`world/walkMap.ts`) measures the meshes.
 - **Motion:** CSS keyframes on transform and opacity only; hand-off 0.82 s (returning 0.48 s), reduced motion a still
   frame and a 0.22 s crossfade.
 
+## A living year (2026-12-01, D-085, D-091 … D-096)
+All procedural and in the vinyl-toy kit (vertex colour, rounded, soft bevels); 2D art in the sticker style (inked
+outline, flat fills, one soft highlight). Static pieces merge into their layer's single mesh; repeated pieces instance.
+- **Seasons** (`world/seasonDressing.ts`): spring tints greens fresher with pink/white blossom clusters on the big tree
+  and bushes, tulips by the cottage door and bench, drifting petals; summer deepens greens and warms the light, with
+  sunflowers, tall grass and fireflies from dusk (they reuse the motes); autumn turns crowns amber, rust and gold (the
+  blossom tree ember-red), the grass golden, leaves falling, pumpkins and leaf piles; winter is the existing snow,
+  frost and snowman. Realms keep their own look. One dressing mesh plus its shadow per season (+2–3 phone calls).
+- **Dated moments** (`world/datedMoments.ts`): solstice paper lanterns (instanced, warm glow, still under reduced
+  motion), the year grove beside the cottage path (a sapling growing a step a month; past years' trees wear a ribbon),
+  and the full moon (big on wide screens, mirrored in the pond, silver light), done in the sky, pond and cloud shaders.
+- **Mailbox flag** (`world/mailboxFlag.ts`): lies along the box when nothing waits, swings up on a spring with a small
+  flutter when a story does; a tiny wiggle when tapped empty. Its own small group (+2 calls, +1 shadow).
+- **Islets** (`world/islandsKit.ts`, `world/islets.ts`): small floating islands past the back and side rims, each with
+  one landmark (a lighthouse, a teapot cottage, a wind-chime arch, puffy fruit trees, bell flowers, a star well) and a
+  rope-and-plank bridge that steps along the rim around props. All islets share one draw.
+- **Rooted plants** (`world/rooted.ts`): by habit category, reeds with a pink water lily, a young birch with catkins,
+  lavender, a moonflower that glows at night, a berry bush, a round shrub; a tiny wooden name tag; bloom variants at
+  66 days. One draw plus shadows. Spots on the outer ring stay clear of the decor slots, the mailbox and the lantern.
+- **Island decor** (`world/decor.ts`): bench, lantern and flower-bed variants built from the existing kit; cottage
+  paints (sage, butter, rose, sky; classic is the default) recolour walls, roof, door and trim; extras are a wind chime,
+  bunting, a birdbath and a picnic blanket; framed postcard sets hang on the cottage. One merged draw (+2 calls).
+- **Stickers:** finds (36, `stickers/finds*.tsx`), pressed flowers (16, flattened and slightly translucent), decor
+  pieces (27), seasonal hats and season badges, islet portraits, and 12 more story stickers, all lazy chunks.
+
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,
 `ui__icon__{name}`. Current assets are procedural (code) and SVG; generated assets (Tripo/Gemini) are not used because

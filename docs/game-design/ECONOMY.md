@@ -15,7 +15,7 @@ Deterministic. No paid currency. No randomness in rewards.
 | Evolution | — | 30 | `evolution:<stage>`: paid once per stage ever |
 | Sunbeam full (the day's plan: 1–5 tiny steps) | — | 15 | `sunbeam:<date>` + postcard (54 cards in 6 sets that open with the forms; per-user deck order; nothing repeats until every reachable card has arrived) |
 | Hatch (onboarding) | 5 | 1 | `hatch:first-step`; counts as the first Sunbeam ray, with the hatch day's goal = plan + 1 |
-| Welcome back (2+ days away) | — | 5 | `welcome:<date>`; at most once a week, never grows with absence |
+| Welcome back (2+ days away) | — | — | a pressed flower (16, fixed order, Garden → Keepsakes); at most once a week (`welcomedOn`); never grows with absence; no Dewdrops (D-088) |
 
 **Evolution by days showed up (since 2026-11-29, D-048):** Sprout at hatch · Budling after 2 days · Blossom 7 ·
 Starbloom 20 · Prism Guardian 45. A day counts when it holds at least one Sunbeam step (habit, mood check-in, focus or
@@ -38,7 +38,7 @@ expected — met weekly goals don't count), clamped to 1–5 and fixed at the da
 Sunbeam stays full even if a step is undone.
 
 **Roadmap batch (2026-11-29), no new currency:**
-- **Trips (D-051):** each full Sunbeam packs one trip (one at a time). Its postcard is the Sunbeam's postcard; every
+- **Trips (D-051, D-084):** the day's first tiny step packs one trip (one at a time; a full Sunbeam adds its postcard to the bag). Every
   3rd trip also brings a keepsake, in a fixed order (18 in all, then repeats). Dreams (night tuck-ins) bring a story only.
   Nothing expires and nothing is lost by not opening the app.
 - **Bond (D-052):** +1 per care action at most once per that action's cooldown; never decreases. Milestones 10 / 25 /
@@ -46,3 +46,12 @@ Sunbeam stays full even if a step is undone.
   XP or Dewdrops.
 - **Winter shelf:** Snowflake bobble hat (45) and Cloud earmuffs (40) are buyable only in winter and say "Returns next
   winter" out of season; owned ones stay wearable all year. No countdowns, never "limited".
+
+**Retention batch (2026-12-01), no new currency:**
+- **Island decor (D-096):** 18 pieces in five slots (bench, lantern, flower bed, cottage paint, little extras), 60–220
+  Dewdrops each, 2,240 in all; one piece per slot and every slot's default is free; a few wait for a form (flavour
+  only); nothing timed or seasonal. Each completed postcard set offers a free framed set for the cottage.
+- **Seasonal hats (D-092):** one per season (spring 45, summer 50, autumn 40; winter's two are unchanged), on the shelf
+  in their season and "Returns next …" out of it; owned hats are worn all year.
+- **Finds (D-091):** one per trip whose story is told, 36 in a fixed per-person order; no Dewdrops, no odds.
+- **Welcome back (D-088):** a pressed flower instead of Dewdrops (see the table).

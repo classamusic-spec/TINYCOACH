@@ -20,14 +20,30 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 | Gentle reminders (D-050) | Live | A daily reminder in your own calendar (Apple, Outlook, Google), plus a one-time nudge after a win on day 2+ | Reminders are the strongest return driver, and this needs no server |
 | Mallow (D-049) | Live | The companion's suggested name | Owner request |
 
+## Retention batch (1 Dec), from the 60-day retention audit
+| Feature | Status | What it does | Why it brings people back |
+|---|---|---|---|
+| A bag on every day you show up (D-084) | Live | Any tiny step packs Mallow's bag; the card says when it's back; a full day adds the postcard | The best "come back tomorrow" hook no longer needs a perfect day |
+| The mailbox (D-085) | Live | From the second week stories wait behind a Today note and the mailbox flag; Read later; repeats are one page | Mornings start with the next step, not four pages |
+| Reminders that stop asking (D-086) | Live | Offered on day one's packing card and in Simplified mode; the Today card retires after 3 days; 7 kind weekly lines | Reminders were offered too late and became wallpaper |
+| Mallow on short phones (D-087) | Live | A speech chip below 640×720 | Mallow was mute in iPhone Safari |
+| Kind returns (D-088) | Live | Weekly rhythms get Week in bloom; "fresh start" only after 14+ days, at most monthly; a pressed-flower gift | Coming back on a rhythm no longer reads as a lapse |
+| Quiet moments (D-089) | Live | First visitors, morning wake-up, set/album/shelf complete, 50/100/200/365 days, "Our year" | The world notices you |
+| 14 stories a place, winter tales, 20 dreams (D-090) | Live | Nothing repeats until a place's stories are all told | Repeats started on day 13 |
+| Daily finds (D-091) | Live | One small find per told trip, a Curiosity cabinet | A small new thing most days, no odds |
+| Four seasons and dated moments (D-092, D-093) | Live | Spring, summer, autumn dressing, season hats, solstice lanterns, a seed for the year, full moons | The year has a shape |
+| Islets after Prism (D-094) | Live | A new islet every 15 days showed up, 60 → 135 | There's always a calm "what's next" |
+| Rooted habits (D-095) | Live | A habit done on 21 days grows as a named plant; blooms at 66 | The island reflects real habits |
+| Island decor (D-096) | Live | 18 pieces, 2,240 Dewdrops, framed sets for completed postcard sets | Something lasting to spend on |
+
 ## Week by week
 | Week | Focus | Notes |
 |---|---|---|
 | 1 · 30 Nov – 6 Dec | Ship and verify on real phones | Winter starts 1 Dec. Check the calendar sheet on an iPhone (Safari and installed app) and the Google Calendar link on Android. Fix what real use finds |
 | 2 · 7 – 13 Dec | Tune from real use | Expedition timing, bond milestones, visitor rules, Monday card copy; accessibility pass on every new screen; draw-call re-check with winter + visitors |
-| 3 · 14 – 20 Dec | Winter content | A winter postcard set that returns every year; a cozy "longest night" lantern evening on 21 Dec (21 Jun in the south), purely cosmetic |
-| 4 · 21 – 27 Dec | Your year in bloom | The memory book gains a year page (days showed up, forms reached, postcards, a few notes) and an image card to share |
-| 5 · 28 Dec – 3 Jan | A seed for the year | 1 Jan fresh-start card: keep your plan, pick one tiny habit, or take a gentle week. No resolution pressure |
+| 3 · 14 – 20 Dec | Real phones, new batch | On an iPhone (Safari and installed) and Android: the bag and mailbox loop, the 7-event calendar file, the speech chip, seasons and the decor shelf. Phone framing: the care dock hides the mailbox at 390×844 and only the first islet shows on phone Home |
+| 4 · 21 – 27 Dec | A lighter first load | First load is ≈249 KB gz (+7.7 since 241 for the splash and the batch): fold small preloaded chunks, move the islands' 3D code into its own chunk (~14 KB in the world chunk today) |
+| 5 · 28 Dec – 3 Jan | Seasonal collections | A postcard set per season that returns every year; seasonal looks for decor (a frozen birdbath, bare beds in winter) |
 | 6 · 4 – 10 Jan | Owner decisions (below) | If push is approved, build the relay in `docs/architecture/BACKEND_CONTRACT.md`; if not, per-habit calendar reminders on the habit's own days |
 | 7 · 11 – 17 Jan | Reminders, part two | Push beta behind a Settings switch (iOS needs the Home Screen app, so it starts from the install sheet), or more calendar options |
 | 8 · 18 – 24 Jan | "Ask Mallow" (if approved) | Opt-in coach chat for adults through a server proxy: rate-limited, with crisis resources and the AI disclosure, never in Little Sprouts |

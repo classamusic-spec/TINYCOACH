@@ -27,10 +27,13 @@ reverts, reload persists, and the demo path triggers a real evolution cinematic.
 | First decision | Today panel | "Your next tiny step" for the current part of day (+ low-energy version) |
 | First reward | first check | Burst, XP orbs fly to ring, happy hop, toast with Undo |
 | Escalation | 2+ steps in a routine | Routine bonus; celebrate animation; more flowers bloom |
-| Peak | the day's plan (1–5 steps) | Sunbeam full → the companion packs a little bag for a trip (its postcard rides along) |
-| Return | next open, 4+ h later or a new day | The trip story (3 panels) → the postcard → every 3rd trip a keepsake; a night tuck-in brings a dream story in the morning |
+| Peak | the day's first step; the day's plan (1–5 steps) | Any step packs a little bag for a trip and says when it's back (D-084); the full Sunbeam adds its postcard to the bag |
+| Return | next open, 4+ h later or a new day | The trip story (3 panels) → the postcard → every 3rd trip a keepsake → a find for the Curiosity cabinet; a night tuck-in brings a dream story in the morning. From the 8th story on it waits in the mailbox (a Today notice, the mailbox's flag up) instead of opening by itself; a story told before is one short page (D-085) |
+| Morning | first open after the wake-up hour | A tucked-in companion wakes with a stretch and a good-morning line (D-089) |
+| Coming back | first open after 2+ days | A wave and a warm line; a pressed flower at most weekly; 7–13 days: Week in bloom too; 14+: "A fresh start?" at most once a month (D-088) |
 | Week | first visit of a new week | Week in bloom card: last week's counts + a seed for the week; the bed and the Today strip start fresh |
-| Milestone | thresholds | Level banner; evolution cinematic (dim world, charge, flash, new form, reveal card) |
+| Milestone | thresholds | Level banner; evolution cinematic (dim world, charge, flash, new form, reveal card); a set/album/shelf complete; 50/100/200/365 days together; a habit takes root at 21 days and blooms at 66; after Prism, an islet every 15 days (D-089, D-094, D-095) |
+| Season | the first open in a new season | A line and a toast; the island changes (petals, fireflies, falling leaves, snow); solstice lanterns, a seed for the year, full-moon nights (D-092, D-093) |
 | Recovery | anytime | Care actions, comfort hug after a low mood, rest day |
 | Night | after bedtime | Companion naps, lanterns glow, fireflies; tuck-in ritual |
 

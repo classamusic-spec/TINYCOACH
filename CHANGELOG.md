@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased — Something to come back to (2026-12-01)
+- **Every day you show up, Mallow packs a little bag.** Any tiny step does it now, not only a full day, and the card
+  says when Mallow will be back with a story. A full day adds a postcard to the bag.
+- **Stories wait for you in the mailbox.** After the first week, a story no longer stands between you and your first
+  step: a note on Today and the mailbox's little flag say one is waiting. "Read later" is on every story, and a story
+  you've heard before is one short page.
+- **Far more stories.** 14 trip stories for every place, winter tales by the fire, and twice as many dreams. Nothing
+  repeats until every story of a place has been told.
+- **Mallow brings something home.** Each trip comes back with a small find (a blue marble, an acorn cap, a tiny
+  key…) for your Curiosity cabinet in Garden → Keepsakes.
+- **The island follows the year.** Blossoms in spring, sunflowers and fireflies in summer, falling leaves in autumn,
+  snow in winter, each welcomed with a word from Mallow, plus a hat for every season. On the longest night lanterns
+  float up, a new year plants a sapling that grows month by month, and full moons turn everything silver. You can turn
+  the seasons off in Settings.
+- **Make the island yours.** A new Island shelf sells benches, lanterns, flower beds, cottage paint, a birdbath,
+  bunting and more. Finish a postcard set and its framed version is yours for free.
+- **Habits take root.** A habit you've done on 21 days grows as a plant with its name on the island, and blooms at 66.
+- **After Prism Guardian, the sky keeps giving.** Every 15 days you show up, a little islet drifts close and someone
+  builds a bridge to it.
+- **Coming back feels like coming home.** A weekly rhythm is welcomed with your Week in bloom, not a "fresh start";
+  the welcome-back gift is a pressed flower for your book.
+- **Mallow notices the little things:** a visitor's first arrival, a set you've completed, 50 or 100 days together.
+  After a tuck-in, Mallow wakes up with you in the morning. Memories has a new "Our year" page.
+- **Mallow speaks on every phone.** On shorter screens its words now show in a small chip under the top bar.
+- **Gentler reminders.** The reminder offer comes on day one, works in Simplified mode, and stops asking after three
+  days; the calendar reminders now say something different, and kind, each day of the week.
+
 ## Unreleased — A splash worth waking up to (2026-12-01)
 - **The first breath of the app is a sky** that matches the hour the island wakes into: a lilac-and-apricot dawn, a
   clear blue day with soft sunbeams, a warm orange dusk, and a deep blue night with a crescent moon, stars and
