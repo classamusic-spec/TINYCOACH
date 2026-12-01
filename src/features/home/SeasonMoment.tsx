@@ -125,11 +125,12 @@ function show(m: SeasonMomentPlan): void {
 }
 
 /** With nothing due, look again now and then (dusk on the longest night, a full moon rising) while Home stays open. */
-const REPLAN_MS = 30_000;
+const REPLAN_MS = 20_000;
 
 export function SeasonMoment() {
-  // re-plan at once when the app comes back into view or a new day begins with Home still open
+  // re-plan at once when the first-run tour ends, the app comes back into view or a new day begins with Home open
   const wake = usePresence((s) => s.wake);
+  const tutorialDone = useProfile((s) => s.tutorialDone);
   useEffect(() => {
     const started = Date.now();
     let queue = planNow();
@@ -155,6 +156,6 @@ export function SeasonMoment() {
       }
     }, CHECK_MS);
     return () => window.clearInterval(id);
-  }, [wake]);
+  }, [wake, tutorialDone]);
   return null;
 }
