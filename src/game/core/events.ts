@@ -27,6 +27,12 @@ export type PetAction =
   // Bond tricks (rules/bond.ts), unlocked by care milestones and played through the same queue.
   | BondTrick;
 
+/**
+ * A moment the person saw, for the on-device loop-health ledger (facts only: which kind, never its content).
+ * 'first-time': something met for the first time (a visitor, a pressed flower, a collection completed, an anniversary).
+ */
+export type MomentKind = 'week-card' | 'welcome-back' | 'fresh-start' | 'reminder-card' | 'reminder-added' | 'first-time';
+
 export interface GameEventMap {
   'habit:completed': { habitId: string; title: string; xp: number; dew: number; key: string };
   'habit:undone': { habitId: string; key: string };
@@ -43,6 +49,7 @@ export interface GameEventMap {
   'focus:started': { minutes: number };
   'focus:completed': { minutes: number; xp: number };
   'reward:unlocked': { itemId: string };
+  'moment:shown': { kind: MomentKind };
 }
 
 type Listener<K extends keyof GameEventMap> = (payload: GameEventMap[K]) => void;

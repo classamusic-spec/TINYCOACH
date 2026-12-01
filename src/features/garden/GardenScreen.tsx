@@ -27,6 +27,8 @@ import { BondCard } from '@/features/memories/BondCard';
 import { MemoriesLink } from '@/features/memories/MemoriesLink';
 import { KeepsakeShelf } from './KeepsakeShelf';
 import { VisitorBook } from './VisitorBook';
+import { PressedFlowers } from './PressedFlowers';
+import { CompleteMark } from './CompleteMark';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -108,7 +110,7 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
         <h2 id="album-title" className="font-display text-lg font-semibold text-ink">
           Sunbeam postcards
         </h2>
-        <span className="text-sm font-bold text-ink-soft tabular-nums">{found} found</span>
+        {progress.every((p) => p.complete) ? <CompleteMark label={`All ${found}`} /> : <span className="text-sm font-bold text-ink-soft tabular-nums">{found} found</span>}
       </div>
       {found === 0 ? (
         <p className="mb-3 rounded-2xl bg-surface-2 p-4 text-sm text-ink-soft">Fill today’s Sunbeam with tiny steps and your companion will bring back a postcard.</p>
@@ -124,7 +126,7 @@ function PostcardAlbum({ postcards, stage }: { postcards: readonly { id: string;
             <div key={s.id} role="group" aria-labelledby={`album-${s.id}`}>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <h3 id={`album-${s.id}`} className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
-                  <StampArt stamp={s.stamp} size={26} className="-my-1 shrink-0" /> {s.label}
+                  <StampArt stamp={s.stamp} size={26} className="-my-1 shrink-0" /> {s.label} {p.complete && <CompleteMark />}
                 </h3>
                 {unlocked && (
                   <span className="text-sm font-bold text-ink-soft tabular-nums">
@@ -502,6 +504,7 @@ export default function GardenScreen() {
               <MemoriesLink />
               <PostcardAlbum postcards={albumCards} stage={stage} />
               <KeepsakeShelf />
+              <PressedFlowers />
               <VisitorBook />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>

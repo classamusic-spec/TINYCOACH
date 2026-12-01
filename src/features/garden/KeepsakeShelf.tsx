@@ -26,6 +26,7 @@ import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useExpeditions, type Expedition, type KeepsakeFind } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
+import { CompleteMark } from './CompleteMark';
 
 /** Told stories listed before "Show all". */
 const FIRST_STORIES = 8;
@@ -86,6 +87,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
           <h2 id="ks-shelf-title" className="font-display text-lg font-semibold text-ink">
             {COPY.shelfTitle}
           </h2>
+          {owned === KEEPSAKES.length && <CompleteMark label="Full shelf" />}
           <span className="text-sm font-bold text-ink-soft tabular-nums">
             <span aria-hidden>{COPY.shelfCount(owned, KEEPSAKES.length)}</span>
             <span className="sr-only">

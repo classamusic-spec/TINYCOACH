@@ -235,9 +235,12 @@ describe('loop metrics — pure functions', () => {
         formDays: { '1': '2026-03-01', '2': '2026-03-02' },
         firstFullSunbeamDay: '2026-03-02',
         retained: {},
+        reminderAddedDay: '2026-03-02',
+        reminderCardShows: 2,
       },
     };
     const summary = anonymousSummary(l, '2026-03-02');
+    expect(summary.reminders).toEqual({ addedOnDay: 1, todayCardShows: 2 });
     const json = JSON.stringify(summary);
     expect(json).not.toMatch(DATE_KEY);
     expect(summary.retention.d1).toBe(true);

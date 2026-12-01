@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { bool, dayKey, isRecord, list, rec, simpleSpec, str, time } from '@/stores/shape';
+import { bool, dayKey, isRecord, list, rec, str, time, type PersistSpec } from '@/stores/shape';
+import { isPressedFlowerId, nextPressedFlower, type PressedFlowerId } from '@/game/rules/pressedFlowers';
 
 export type GoalId = 'routines' | 'organized' | 'focus' | 'selfcare' | 'easier';
 
@@ -46,6 +47,10 @@ export interface ProfileData {
   welcomedOn: string | null;
   /** A chosen "gentle week" runs through this day: tiny versions first, a one-step Sunbeam. */
   gentleUntil: string | null;
+  /** Day the last "A fresh start?" was answered: it comes at most once every 30 days (recap.ts `returnKind`). */
+  freshStartOn: string | null;
+  /** Welcome-back gifts: one pressed flower each, oldest first (rules/pressedFlowers.ts). */
+  pressedFlowers: { id: PressedFlowerId; day: string }[];
 }
 
 export interface ProfileState extends ProfileData {
@@ -53,10 +58,21 @@ export interface ProfileState extends ProfileData {
     patch: Partial<
       Pick<
         ProfileState,
-        'displayName' | 'petName' | 'goals' | 'wantsLittleSprouts' | 'demo' | 'tutorialDone' | 'lastActiveDay' | 'welcomedOn' | 'gentleUntil'
+        | 'displayName'
+        | 'petName'
+        | 'goals'
+        | 'wantsLittleSprouts'
+        | 'demo'
+        | 'tutorialDone'
+        | 'lastActiveDay'
+        | 'welcomedOn'
+        | 'gentleUntil'
+        | 'freshStartOn'
       >
     >,
   ) => void;
+  /** Press the next flower for `day` (once per day). Returns the flower pressed that day. */
+  pressFlower: (day: string) => PressedFlowerId;
   recordConsent: (key: ConsentRecord['key'], granted: boolean) => void;
   completeOnboarding: () => void;
   reset: () => void;
@@ -75,6 +91,8 @@ const defaults = (): ProfileData => ({
   lastActiveDay: null as string | null,
   welcomedOn: null as string | null,
   gentleUntil: null as string | null,
+  freshStartOn: null as string | null,
+  pressedFlowers: [] as { id: PressedFlowerId; day: string }[],
 });
 
 const GOAL_IDS: readonly GoalId[] = GOALS.map((g) => g.id);
@@ -105,16 +123,39 @@ export function normalizeProfile(raw: unknown): ProfileData {
     lastActiveDay: dayKey(s.lastActiveDay),
     welcomedOn: dayKey(s.welcomedOn),
     gentleUntil: dayKey(s.gentleUntil),
+    freshStartOn: dayKey(s.freshStartOn),
+    pressedFlowers: list(s.pressedFlowers, (f) => {
+      const r = rec(f);
+      const day = dayKey(r.day);
+      return day && isPressedFlowerId(r.id) ? { id: r.id, day } : null;
+    }),
   };
 }
 
-export const PROFILE_PERSIST = simpleSpec('tc.profile.v1', 1, normalizeProfile);
+/**
+ * v1 → v2 (2026-12-01): the fresh start's 30-day memory and the pressed flowers. A v1 save never had either (its
+ * welcome gifts were Dewdrops, already paid), so both start empty: nothing is taken away, nothing is owed.
+ */
+export function migrateProfile(raw: unknown, version: number): ProfileData {
+  const s = rec(raw);
+  return normalizeProfile(version < 2 ? { ...s, freshStartOn: null, pressedFlowers: [] } : s);
+}
+
+export const PROFILE_PERSIST: PersistSpec<ProfileData> = { name: 'tc.profile.v1', version: 2, migrate: migrateProfile, normalize: normalizeProfile };
 
 export const useProfile = create<ProfileState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...defaults(),
       set: (patch) => set(patch),
+      pressFlower: (day) => {
+        const pressed = get().pressedFlowers;
+        const already = pressed.find((f) => f.day === day);
+        if (already) return already.id;
+        const id = nextPressedFlower(pressed.length);
+        set({ pressedFlowers: [...pressed, { id, day }] });
+        return id;
+      },
       recordConsent: (key, granted) =>
         set((s) => ({
           consents: [

@@ -11,6 +11,7 @@ import { FOCUS_PERSIST } from './focusStore';
 import { HABITS_PERSIST } from './habitStore';
 import { MEMORIES_PERSIST } from './memoryStore';
 import { METRICS_PERSIST } from './metricsStore';
+import { MOMENTS_PERSIST } from './momentsStore';
 import { MOOD_PERSIST } from './moodStore';
 import { PET_PERSIST } from './petStore';
 import { PROFILE_PERSIST } from './profileStore';
@@ -38,6 +39,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       BOND_PERSIST,
       EXPEDITIONS_PERSIST,
       METRICS_PERSIST,
+      MOMENTS_PERSIST,
       LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),

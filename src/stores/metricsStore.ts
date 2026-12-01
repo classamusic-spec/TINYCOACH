@@ -48,6 +48,15 @@ export interface DayRecord {
   /** Sessions started between 23:00 and 05:00 local time. */
   bedtimeOpens: number;
   levelUps: number;
+  /** A trip or dream story was waiting when the app opened. */
+  storyAtOpen: boolean;
+  /** The Week in bloom card showed. */
+  weekCard: boolean;
+  /** A welcome back (wave and line) or a fresh start showed. */
+  welcomeBack: boolean;
+  freshStart: boolean;
+  /** Things met for the first time: a postcard, a visitor, a pressed flower, a collection completed, an anniversary. */
+  firstTimes: number;
 }
 
 export interface Milestones {
@@ -60,6 +69,10 @@ export interface Milestones {
   firstFullSunbeamDay: DateKey | null;
   /** D1/D7/D30 outcomes, frozen once that day is over so pruning old days never loses them. */
   retained: Partial<Record<RetentionKey, boolean>>;
+  /** First day a calendar reminder was added (Settings or the Today card). */
+  reminderAddedDay: DateKey | null;
+  /** How many visits showed the Today reminder card (it shows on at most three days). */
+  reminderCardShows: number;
 }
 
 export interface MetricsLedger {
@@ -87,6 +100,11 @@ export const emptyDay = (): DayRecord => ({
   postcards: 0,
   bedtimeOpens: 0,
   levelUps: 0,
+  storyAtOpen: false,
+  weekCard: false,
+  welcomeBack: false,
+  freshStart: false,
+  firstTimes: 0,
 });
 
 export const emptyMilestones = (): Milestones => ({
@@ -96,6 +114,8 @@ export const emptyMilestones = (): Milestones => ({
   formDays: {},
   firstFullSunbeamDay: null,
   retained: {},
+  reminderAddedDay: null,
+  reminderCardShows: 0,
 });
 
 export const emptyLedger = (): MetricsLedger => ({ install: null, days: {}, milestones: emptyMilestones() });
@@ -152,6 +172,8 @@ export function normalizeLedger(raw: unknown): MetricsLedger {
       formDays,
       firstFullSunbeamDay: day(m.firstFullSunbeamDay),
       retained,
+      reminderAddedDay: day(m.reminderAddedDay),
+      reminderCardShows: Number.isFinite(m.reminderCardShows) && (m.reminderCardShows as number) > 0 ? Math.floor(m.reminderCardShows as number) : 0,
     },
   };
 }

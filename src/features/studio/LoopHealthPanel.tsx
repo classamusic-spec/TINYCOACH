@@ -315,6 +315,29 @@ export function LoopHealthPanel() {
         </dl>
       </section>
 
+      <section className="mt-3 rounded-2xl bg-surface/85 p-3 ring-1 ring-line" aria-labelledby="loop-moments-title">
+        <h3 id="loop-moments-title" className="text-[0.68rem] font-extrabold tracking-wider text-ink-faint uppercase">
+          Moments · last {WINDOW_DAYS} days
+        </h3>
+        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <dt className="font-semibold text-ink-soft">Story waiting at open</dt>
+          <dd className="font-bold text-ink">{h.moments28.storyAtOpenDays} days</dd>
+          <dt className="font-semibold text-ink-soft">Week in bloom shown</dt>
+          <dd className="font-bold text-ink">{h.moments28.weekCardDays} days</dd>
+          <dt className="font-semibold text-ink-soft">Welcome back · fresh start</dt>
+          <dd className="font-bold text-ink">
+            {h.moments28.welcomeBackDays} · {h.moments28.freshStartDays} days
+          </dd>
+          <dt className="font-semibold text-ink-soft">First-time finds</dt>
+          <dd className="font-bold text-ink">{h.moments28.firstTimes}</dd>
+          <dt className="font-semibold text-ink-soft">Calendar reminder</dt>
+          <dd className="font-bold text-ink">
+            {milestones.reminderAddedDay ? `added ${dayN(milestones.reminderAddedDay)}` : 'not added'}
+            <span className="font-semibold text-ink-soft"> · Today card shown {milestones.reminderCardShows}×</span>
+          </dd>
+        </dl>
+      </section>
+
       <div className="mt-3 flex flex-wrap gap-2">
         <Button
           variant="secondary"

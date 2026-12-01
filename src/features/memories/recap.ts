@@ -168,10 +168,29 @@ export function weekRecap(
   };
 }
 
-/** WelcomeBack.tsx: a hello after 2+ days away, its small gift at most once a week, a fresh start after 7+. */
+/**
+ * Coming back, on any rhythm (WelcomeBack.tsx), by days since you were last here:
+ * - 2–6: a wave, a warm line, and the welcome gift (a pressed flower) at most once a week;
+ * - 7–13: a weekly rhythm, not a lapse: the same hello and gift, and Week in bloom celebrates the days you did come;
+ * - 14+: "A fresh start?", at most once every 30 days; otherwise the gentle path above.
+ */
 export const WELCOME_BACK_GAP = 2;
 export const WELCOME_GIFT_EVERY = 7;
-export const FRESH_START_GAP = 7;
+export const WEEKLY_RHYTHM_GAP = 7;
+export const FRESH_START_GAP = 14;
+export const FRESH_START_EVERY = 30;
+
+/** 'fresh': the fresh-start card; 'hello': the wave and line (with the gift card when it's due); 'none': no return. */
+export type ReturnKind = 'none' | 'hello' | 'fresh';
+
+export function returnKind(gap: number, today: DateKey, freshStartOn: DateKey | null): ReturnKind {
+  if (gap < WELCOME_BACK_GAP) return 'none';
+  return gap >= FRESH_START_GAP && (!freshStartOn || diffDays(today, freshStartOn) >= FRESH_START_EVERY) ? 'fresh' : 'hello';
+}
+
+/** The welcome gift: after 2+ days away, at most once a week (it never grows with time away). */
+export const welcomeGiftDue = (gap: number, today: DateKey, welcomedOn: DateKey | null): boolean =>
+  gap >= WELCOME_BACK_GAP && (!welcomedOn || diffDays(today, welcomedOn) >= WELCOME_GIFT_EVERY);
 
 export interface WeekCardInput {
   today: DateKey;
@@ -182,14 +201,17 @@ export interface WeekCardInput {
   /** `lastActiveDay` as it was when Home opened (WelcomeBack moves it to today on mount). */
   lastActiveDay: DateKey | null;
   welcomedOn: DateKey | null;
+  /** Day the last "A fresh start?" was answered (null: never). */
+  freshStartOn?: DateKey | null;
 }
 
 /**
  * - 'show': show it now (and remember the week).
  * - 'skip': not this week, remember the week (hatched this week: nothing to look back on yet; or the fresh-start
  *   welcome back shows instead, with the same gentle choices).
- * - 'wait': not on this visit (the day after hatching, or the welcome-back gift card is up — never stacked).
+ * - 'wait': not on this visit (the day after hatching, or a short break's gift card is up — never stacked).
  * - 'none': already handled this week, or nothing to do.
+ * A 7–13 day break is a weekly rhythm: the card shows (it celebrates the days you did come), beside the gift.
  */
 export type WeekCardDecision = 'show' | 'skip' | 'wait' | 'none';
 
@@ -200,8 +222,8 @@ export function weekCardDecision(i: WeekCardInput): WeekCardDecision {
   if (i.hatchDay >= week) return 'skip';
   if (diffDays(i.today, i.hatchDay) < 2) return 'wait';
   const gap = i.lastActiveDay ? diffDays(i.today, i.lastActiveDay) : 0;
-  if (gap >= FRESH_START_GAP) return 'skip';
-  if (gap >= WELCOME_BACK_GAP && (!i.welcomedOn || diffDays(i.today, i.welcomedOn) >= WELCOME_GIFT_EVERY)) return 'wait';
+  if (returnKind(gap, i.today, i.freshStartOn ?? null) === 'fresh') return 'skip';
+  if (gap < WEEKLY_RHYTHM_GAP && welcomeGiftDue(gap, i.today, i.welcomedOn)) return 'wait';
   return 'show';
 }
 
