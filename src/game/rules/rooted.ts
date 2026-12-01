@@ -25,19 +25,19 @@ export type PlantSpecies = 'reeds' | 'birch' | 'lavender' | 'moonflower' | 'berr
 
 export interface PlantSpeciesDef {
   id: PlantSpecies;
-  /** Plain words for the plant (Garden, screen readers). */
+  /** Plain words for the plant, read after “a” or “its” (cards, Garden, screen readers). */
   name: string;
-  /** What it does at 66 days. */
+  /** What it does at 66 days, as a sentence for the bloom card. */
   bloom: string;
 }
 
 export const PLANT_SPECIES: Readonly<Record<PlantSpecies, PlantSpeciesDef>> = {
-  reeds: { id: 'reeds', name: 'water lily and reeds', bloom: 'a pink water lily opens' },
-  birch: { id: 'birch', name: 'young birch', bloom: 'golden catkins sway' },
-  lavender: { id: 'lavender', name: 'lavender', bloom: 'purple spikes open' },
-  moonflower: { id: 'moonflower', name: 'moonflower', bloom: 'moon-white flowers glow at night' },
-  berry: { id: 'berry', name: 'berry bush', bloom: 'berries ripen' },
-  shrub: { id: 'shrub', name: 'round shrub', bloom: 'little flowers open' },
+  reeds: { id: 'reeds', name: 'reed pond', bloom: 'A pink water lily opens on its pond.' },
+  birch: { id: 'birch', name: 'young birch', bloom: 'Golden catkins sway on its birch.' },
+  lavender: { id: 'lavender', name: 'lavender patch', bloom: 'Its lavender opens in soft purple.' },
+  moonflower: { id: 'moonflower', name: 'moonflower', bloom: 'Its moonflowers glow softly at night.' },
+  berry: { id: 'berry', name: 'berry bush', bloom: 'Its berries are ripe and round.' },
+  shrub: { id: 'shrub', name: 'round shrub', bloom: 'Little flowers open all over its shrub.' },
 };
 
 /** The habit fields a plant is chosen from. */

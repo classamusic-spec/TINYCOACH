@@ -20,9 +20,9 @@ export const ISLETS_LINE = 'Look at all our islets. Someone has been building br
 
 export function rootedLine(name: string, species: PlantSpecies): string {
   const what: Record<PlantSpecies, string> = {
-    reeds: 'little lily pond',
+    reeds: 'little reed pond',
     birch: 'young birch',
-    lavender: 'lavender',
+    lavender: 'lavender patch',
     moonflower: 'moonflower',
     berry: 'berry bush',
     shrub: 'round shrub',

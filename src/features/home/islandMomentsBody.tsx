@@ -384,7 +384,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
           <div id="rooted-title-text">
             <p className="mt-1 font-semibold text-ink-soft">
               {bloom ? `${BLOOM_DAYS} days, in your own time.` : `${ROOT_DAYS} days, in your own time.`}{' '}
-              {bloom ? `Its ${PLANT_SPECIES[species].name}: ${PLANT_SPECIES[species].bloom}.` : `It’s a ${PLANT_SPECIES[species].name} on the island now.`}
+              {bloom ? PLANT_SPECIES[species].bloom : `It’s a ${PLANT_SPECIES[species].name} on the island now.`}
             </p>
             {cs.length > 1 && (
               <ul className="mt-2 flex flex-col gap-1 text-[0.9rem] font-bold text-[#5f7035] dark:text-lime">
