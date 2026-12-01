@@ -371,6 +371,22 @@ describe('listeners: any day with a step packs a bag', () => {
     expect(x().current).toMatchObject({ dateKey: DAY, tripNumber: 2 });
   });
 
+  it('a step never brings today’s own bag home mid-visit; a bag still out from yesterday comes home first', () => {
+    install();
+    const [a, b] = addHabits(2);
+    completeHabit(a!.id, { now: clock });
+    setVisible(false); // sets off at 09:00
+    setVisible(true);
+    clock = new Date(`${DAY}T14:00:00Z`); // due, but this visit began before it was
+    completeHabit(b!.id, { now: clock });
+    expect(x().current?.dateKey).toBe(DAY); // still out: it comes home on the next open
+    // Yesterday's bag, still out at today's first step (no open since midnight): home first, then today's packs.
+    clock = new Date('2026-03-11T00:05:00Z');
+    completeHabit(a!.id, { now: clock });
+    expect(x().stories.map((s) => s.dateKey)).toEqual([DAY]);
+    expect(x().current).toMatchObject({ dateKey: '2026-03-11', tripNumber: 2 });
+  });
+
   it('one at a time: with a dream out, a step packs nothing and the full Sunbeam keeps its classic card', () => {
     install();
     clock = new Date(`${DAY}T22:30:00Z`);

@@ -447,7 +447,8 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
 
   offs.push(
     // A step was added or undone (D-048's signal, read from the day's Sunbeam ledger): the day's first step packs
-    // its bag (anything due comes home first); undoing the day's only step before it sets off un-packs it.
+    // its bag (a bag or dream still out from an earlier day comes home first if it's due); undoing the day's only step
+    // before it sets off un-packs it.
     gameEvents.on('sunbeam:progress', ({ dateKey }) =>
       write((d, c) => {
         if (dateKey !== c.today) return d;
@@ -459,7 +460,8 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
           return next;
         }
         const postcardId = unpacked?.dateKey === dateKey ? unpacked.postcardId : null;
-        const next = packTrip(comeHome(settleStaleTrip(d, c), c), { dateKey, world: usePet.getState().environment, postcardId }, c.now);
+        const earlier = d.current !== null && d.current.dateKey !== c.today ? comeHome(settleStaleTrip(d, c), c) : d;
+        const next = packTrip(earlier, { dateKey, world: usePet.getState().environment, postcardId }, c.now);
         if (next.current?.dateKey === dateKey && next.current !== d.current) unpacked = null;
         return next;
       }),
