@@ -11,40 +11,53 @@
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <title>Tiny Coach</title>
     <style>
-      /* Boot sky: the splash's first frame, painted before any script loads (SplashScreen.tsx takes over). */
-      #tc-boot { position: fixed; inset: 0; z-index: 100; pointer-events: none; background: var(--tc-boot-sky, linear-gradient(180deg, #b9e2fb 0%, #dff2fb 34%, #fff1da 68%, #e4f4cc 100%)); }
-      #tc-boot::after { content: ''; position: absolute; top: 18%; left: 50%; width: min(120vw, 720px); height: min(120vw, 720px); transform: translateX(-50%); border-radius: 50%; background: var(--tc-boot-glow, radial-gradient(circle, rgba(255, 236, 170, 0.85) 0%, rgba(255, 236, 170, 0) 60%)); }
+      /* Boot sky: the splash's still first frame. SplashScreen.tsx draws from the same --tc-boot-* variables. */
+      #tc-boot { position: fixed; inset: 0; z-index: 100; pointer-events: none; background: var(--tc-boot-vig, none), var(--tc-boot-bg, linear-gradient(180deg, #80c0f0 0%, #a9d6f6 30%, #d4ecf8 56%, #f4f5e6 80%, #edf4d6 100%)); }
+      #tc-boot svg { position: absolute; left: 50%; bottom: max(46px, calc(env(safe-area-inset-bottom, 0px) + 36px)); width: 26px; height: 34px; margin-left: -13px; overflow: visible; }
       html.tc-no-boot #tc-boot { display: none; }
     </style>
     <script>
-      // Before first paint: the saved theme (no flash of the wrong theme), and the splash's sky for this hour
-      // (same rule as SplashScreen.skyForHour), so the very first frame is the splash, not a plain page.
+      // Before first paint: saved theme and motion (else the OS), and the splash's sky for this hour (skyForHour).
+      var tcr = document.documentElement;
+      var tcst = {};
       try {
-        var tcst = JSON.parse(localStorage.getItem('tc.settings.v1') || '{}').state || {};
+        tcst = JSON.parse(localStorage.getItem('tc.settings.v1') || '{}').state || {};
+      } catch (e) {}
+      try {
+        if (sessionStorage.getItem('tc.splash.seen')) tcr.classList.add('tc-no-boot');
+      } catch (e) {}
+      try {
         var tcs = tcst.theme || 'system';
-        var tcd = tcs === 'dark' || (tcs === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = tcd ? 'dark' : 'light';
-        if (sessionStorage.getItem('tc.splash.seen')) document.documentElement.classList.add('tc-no-boot');
+        var tcm = tcst.motion || 'system';
+        tcr.dataset.theme = tcs === 'dark' || (tcs === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+        tcr.dataset.motion = tcm === 'reduced' || (tcm === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'reduced' : 'full';
         var tch = new Date().getHours();
         try {
           if (tcst.timeZone) tch = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tcst.timeZone }).format(new Date())) % 24;
         } catch (e) {}
         var tcp = tch >= 5 && tch < 8 ? 'dawn' : tch >= 8 && tch < 17 ? 'day' : tch >= 17 && tch < 21 ? 'dusk' : 'night';
-        var tcsky = {
-          dawn: ['linear-gradient(180deg,#f3c6b6 0%,#fde1cd 36%,#fff1da 68%,#e8f3cb 100%)', 'radial-gradient(circle, rgba(255,214,170,0.8) 0%, rgba(255,214,170,0) 60%)'],
-          day: ['linear-gradient(180deg,#b9e2fb 0%,#dff2fb 34%,#fff1da 68%,#e4f4cc 100%)', 'radial-gradient(circle, rgba(255,236,170,0.85) 0%, rgba(255,236,170,0) 60%)'],
-          dusk: ['linear-gradient(180deg,#8f9fe3 0%,#e5a9b9 40%,#ffd3a3 72%,#f2e3b9 100%)', 'radial-gradient(circle, rgba(255,200,160,0.7) 0%, rgba(255,200,160,0) 60%)'],
-          night: ['linear-gradient(180deg,#121735 0%,#2a2458 48%,#4a3768 78%,#3a2f5c 100%)', 'radial-gradient(circle, rgba(196,180,255,0.35) 0%, rgba(196,180,255,0) 60%)'],
+        // [sun at (ORB), its light, far banks, haze, sky stops (SKIES), vignette, dewdrop outline, glass]: src/app/splash/looks.ts
+        var L = {
+          dawn: ['22% 83%', 'rgba(255,248,220,.95) 0,rgba(255,214,150,.6) 8vmax,rgba(255,186,140,.24) 26vmax,transparent 52vmax', ['255,240,226,.8', '255,236,220,.75', '244,206,214,.6'], '255,246,226,.4', '#a9a3d8 0%,#d9b1cf 26%,#f7c4b6 50%,#ffdcb4 74%,#fff0cc 100%', '120,70,110,.2', '#2a6aa3', '.55'],
+          day: ['80% 12%', 'rgba(255,252,236,.95) 0,rgba(255,244,208,.55) 7vmax,rgba(255,238,190,.18) 24vmax,transparent 46vmax', ['255,255,255,.8', '255,255,255,.75', '255,255,255,.6'], '255,255,255,.38', '#80c0f0 0%,#a9d6f6 30%,#d4ecf8 56%,#f4f5e6 80%,#edf4d6 100%', '40,90,140,.16', '#1f6fa8', '.6'],
+          dusk: ['78% 83%', 'rgba(255,242,206,.95) 0,rgba(255,194,112,.65) 7vmax,rgba(255,140,92,.28) 26vmax,transparent 50vmax', ['255,196,170,.7', '214,128,150,.55', '255,206,160,.6'], '255,214,160,.3', '#4b4f9e 0%,#8a63a8 22%,#d9708a 44%,#f6875f 66%,#ffb06b 86%,#ffcf8a 100%', '60,20,70,.28', '#34479a', '.5'],
+          night: ['74% 13%', 'rgba(236,240,255,.55) 0,rgba(190,205,255,.22) 9vmax,rgba(150,170,255,.08) 26vmax,transparent 44vmax', ['92,112,196,.5', '80,98,180,.45', '110,124,200,.35'], '', '#081236 0%,#0f1d52 30%,#18306f 60%,#25418a 84%,#2f4c95 100%', '4,8,30,.5', '#a9d6ff', '.14'],
         }[tcp];
-        var tcr = document.documentElement;
+        var tcbg = 'radial-gradient(circle at ' + L[0] + ',' + L[1] + ')';
+        ['62% 12% at 10% 93%', '56% 10% at 64% 97%', '44% 9% at 100% 89%'].forEach(function (at, i) {
+          tcbg += ',radial-gradient(ellipse ' + at + ',rgba(' + L[2][i] + '),transparent 70%)';
+        });
+        if (L[3]) tcbg += ',linear-gradient(0deg,rgba(' + L[3] + '),transparent 24%)';
         tcr.dataset.daypart = tcp;
-        tcr.style.setProperty('--tc-boot-sky', tcsky[0]);
-        tcr.style.setProperty('--tc-boot-glow', tcsky[1]);
+        tcr.style.setProperty('--tc-boot-bg', tcbg + ',linear-gradient(180deg,' + L[4] + ')');
+        tcr.style.setProperty('--tc-boot-vig', 'radial-gradient(ellipse 125% 95% at 50% 44%,transparent 56%,rgba(' + L[5] + ') 100%)');
+        tcr.style.setProperty('--tc-boot-drop', L[6]);
+        tcr.style.setProperty('--tc-boot-glass', 'rgba(255,255,255,' + L[7] + ')');
       } catch (e) {}
     </script>
   </head>
   <body>
-    <div id="tc-boot" aria-hidden="true"></div>
+    <div id="tc-boot" aria-hidden="true"><svg viewBox="0 0 26 34"><path d="M13 1C19.3 9.05 24.38 15.53 24.38 21.65A11.38 11.38 0 0 1 1.63 21.65C1.63 15.53 6.7 9.05 13 1Z" style="fill: var(--tc-boot-glass, rgba(255, 255, 255, 0.6)); stroke: var(--tc-boot-drop, #1f6fa8)" stroke-width="1.6" /><ellipse cx="8.8" cy="19.7" rx="2.6" ry="4" transform="rotate(-18 8.8 19.7)" fill="#fff" opacity=".85" /></svg></div>
     <div id="root"></div>
     <noscript>Tiny Coach needs JavaScript to grow your garden.</noscript>
     <script type="module" src="/src/main.tsx"></script>

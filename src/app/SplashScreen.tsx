@@ -1,98 +1,47 @@
 /**
- * Splash — the first breath of the app (D-034, reworked after the 2026-11-29 audit).
+ * Splash — the first breath of the app (D-034, D-060; splash v3 look).
  *
- * - The sky matches the world it reveals: dawn, day, dusk or night from the same local hour the island uses
- *   (index.html paints the same sky before any script loads, so there's no plain cream first frame).
- * - It lifts only when the screen underneath is really there: the route's code has loaded and, on 3D screens,
- *   the world has drawn a frame. A slow world still lifts at SOFT_MAX_MS once the screen exists; HARD_MAX_MS is
- *   the last resort.
- * - First run: a short minimum so the logo can land. Returning launches (already onboarded) lift as soon as
- *   the world is ready.
- * - The lift is a 450 ms exit: the logo shrinks toward the companion while the sky fades and grows slightly.
- *   From the first frame of the exit it no longer takes taps, and while it's up the app behind is inert.
- * - Reduced motion: no clouds or drift, a quick fade.
- * - A world that can't run (no WebGL, its chunk failed: worldStatus.ts) counts as done; the static sky
- *   (WorldSky) is what the splash lifts onto, as it is on a slow network while the world is still loading.
+ * - **Sky:** the same time-of-day sky the world wakes into (dawn, day, dusk or night by the local hour; index.html
+ *   paints its first frame before any script loads, and this takes over pixel for pixel): a sun with soft light rays
+ *   by day, a low sun at dawn and dusk, a moon, stars and fireflies at night; shaded clouds that drift at three depths;
+ *   motes in the light; a vignette (splash/SplashArt.tsx, splash/looks.ts).
+ * - **Hero:** the person's own companion in its current form (the Sprout for someone new) on a little floating
+ *   island. Someone new sees it wake with a stretch; a returning companion bobs and blinks, or dozes if it's asleep in
+ *   the world.
+ * - **Progress:** a dewdrop fills with the same real signals the lift waits for (the app's code, the screen, the
+ *   world). "Growing your garden…" appears only after 2.2 s.
+ * - **Lift (unchanged rules, splash/lift.ts):** when the screen underneath really exists and, on 3D screens, the
+ *   world has drawn or can't run (D-075); soft cap 4.5 s, hard cap 12 s; minimum 1400 ms on the first run, 350 ms for
+ *   returning people; once per session; the app behind is inert while it shows; from the first frame of the lift it
+ *   takes no taps.
+ * - **Hand-off:** the clouds part, the sky opens and the companion flies to where the world's
+ *   companion settles, then dissolves into it (820 ms; returning people 480 ms; reduced motion: a still composition
+ *   and a 220 ms crossfade). Text and near clouds clear first, so nothing lingers over the app.
+ *   Then everything unmounts: nothing runs after it lifts.
+ * - All animation is CSS (transform and opacity, index.css "Splash v3"), so it stays smooth while the main thread
+ *   loads the world.
  */
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
-import { LogoMark, Wordmark } from '@/design-system/BrandLogo';
+import { useReducedMotion } from 'motion/react';
 import { useLayer } from '@/design-system/layers';
+import { companionAsleep } from '@/game/rules/care';
 import { useStage } from '@/game/scene/stageStore';
+import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
+import { usePet } from '@/stores/petStore';
+import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
-import { dayPartForHour, localHour } from '@/utils/time';
+import { localHour } from '@/utils/time';
 import { useWorldStatus } from './worldStatus';
+import { EXIT_MS, liftDue, loadLevel, WAITING_HINT_MS } from './splash/lift';
+import { SKIES, skyForHour, type SplashSky } from './splash/looks';
+import { Dewdrop, Hero, Lockup, SkyLayers, type HeroMode } from './splash/SplashArt';
 
-const FIRST_RUN_MIN_MS = 1400;
-const RETURNING_MIN_MS = 350;
-const SOFT_MAX_MS = 4500;
-const HARD_MAX_MS = 12000;
-/** "Growing your garden…" only appears if we're still waiting this long. */
-const WAITING_HINT_MS = 2200;
+export { SKIES, skyForHour, type SplashSky } from './splash/looks';
 
-export type SplashSky = 'dawn' | 'day' | 'dusk' | 'night';
-
-/** Sky gradient, glow and text tone per time of day (kept in step with index.html's boot sky). */
-export const SKIES: Record<SplashSky, { sky: string; glow: string; text: 'light' | 'brand'; cloud: string; cloudAlpha: number }> = {
-  dawn: {
-    sky: 'linear-gradient(180deg,#f3c6b6 0%,#fde1cd 36%,#fff1da 68%,#e8f3cb 100%)',
-    glow: 'radial-gradient(circle, rgba(255,214,170,0.8) 0%, rgba(255,214,170,0) 60%)',
-    text: 'brand',
-    cloud: '#ffffff',
-    cloudAlpha: 0.75,
-  },
-  day: {
-    sky: 'linear-gradient(180deg,#b9e2fb 0%,#dff2fb 34%,#fff1da 68%,#e4f4cc 100%)',
-    glow: 'radial-gradient(circle, rgba(255,236,170,0.85) 0%, rgba(255,236,170,0) 60%)',
-    text: 'brand',
-    cloud: '#ffffff',
-    cloudAlpha: 0.85,
-  },
-  dusk: {
-    sky: 'linear-gradient(180deg,#8f9fe3 0%,#e5a9b9 40%,#ffd3a3 72%,#f2e3b9 100%)',
-    glow: 'radial-gradient(circle, rgba(255,200,160,0.7) 0%, rgba(255,200,160,0) 60%)',
-    text: 'brand',
-    cloud: '#fff3ee',
-    cloudAlpha: 0.6,
-  },
-  night: {
-    sky: 'linear-gradient(180deg,#121735 0%,#2a2458 48%,#4a3768 78%,#3a2f5c 100%)',
-    glow: 'radial-gradient(circle, rgba(196,180,255,0.35) 0%, rgba(196,180,255,0) 60%)',
-    text: 'light',
-    cloud: '#8f86c9',
-    cloudAlpha: 0.18,
-  },
-};
-
-export function skyForHour(hour: number): SplashSky {
-  const part = dayPartForHour(hour);
-  if (part === 'dawn') return 'dawn';
-  if (part === 'evening') return 'dusk';
-  if (part === 'night') return 'night';
-  return 'day';
-}
-
-function Star({ x, y, s, d }: { x: string; y: string; s: number; d: number }) {
-  return (
-    <svg width={s} height={s} viewBox="0 0 20 20" className="tc-twinkle absolute" style={{ left: x, top: y, animationDelay: `${d}s` }} aria-hidden>
-      <path d="M10 0 Q11.2 8.8 20 10 Q11.2 11.2 10 20 Q8.8 11.2 0 10 Q8.8 8.8 10 0Z" fill="currentColor" />
-    </svg>
-  );
-}
-
-function Cloud({ top, scale, delay, duration, opacity, color }: { top: string; scale: number; delay: number; duration: number; opacity: number; color: string }) {
-  return (
-    <div className="absolute left-1/2" style={{ top, opacity, animation: `tc-drift ${duration}s ease-in-out ${delay}s infinite alternate` }} aria-hidden>
-      <div className="relative" style={{ transform: `translateX(-50%) scale(${scale})`, color }}>
-        <div className="absolute -top-6 left-6 size-16 rounded-full bg-current" />
-        <div className="absolute -top-10 left-16 size-20 rounded-full bg-current" />
-        <div className="absolute -top-5 left-32 size-14 rounded-full bg-current" />
-        <div className="h-10 w-48 rounded-full bg-current" />
-      </div>
-    </div>
-  );
-}
+type Phase = 'show' | 'leave' | 'gone';
+type Mode = keyof typeof EXIT_MS;
+type Vars = CSSProperties & Record<`--${string}`, string>;
 
 function seenThisSession(): boolean {
   try {
@@ -136,125 +85,100 @@ function screenMounted(): boolean {
   return !!document.querySelector('#root main, #root .ls-root');
 }
 
-function SplashBody({ sky, reduce, waiting }: { sky: SplashSky; reduce: boolean; waiting: boolean }) {
-  // From the first frame of the exit the splash stops taking taps (audit: it swallowed taps while invisible).
-  const present = useIsPresent();
-  const look = SKIES[sky];
-  const petScreen = useStage((s) => s.petScreen);
-  const ref = useRef<HTMLDivElement>(null);
-  // Where the logo drifts as it leaves: toward the companion when the world knows where it is.
-  const target = petScreen.visible ? { x: (petScreen.x - 0.5) * 100, y: (petScreen.y - 0.42) * 100 } : { x: 0, y: 6 };
-  return (
-    <motion.div
-      ref={ref}
-      key="splash"
-      role="status"
-      aria-label="Loading Tiny Coach"
-      className="fixed inset-0 z-[100] overflow-hidden"
-      style={{ background: look.sky, pointerEvents: present ? 'auto' : 'none' }}
-      initial={{ opacity: 1 }}
-      exit={
-        reduce
-          ? { opacity: 0, transition: { duration: 0.2 } }
-          : { opacity: 0, scale: 1.04, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] } }
-      }
-    >
-      <div className="absolute top-[18%] left-1/2 size-[min(120vw,720px)] -translate-x-1/2 rounded-full" style={{ background: look.glow }} aria-hidden />
-      {!reduce && (
-        <>
-          <Cloud top="12%" scale={1.1} delay={0} duration={9} opacity={look.cloudAlpha} color={look.cloud} />
-          <Cloud top="23%" scale={0.62} delay={1.5} duration={11} opacity={look.cloudAlpha * 0.85} color={look.cloud} />
-          <Cloud top="80%" scale={1.4} delay={0.8} duration={13} opacity={look.cloudAlpha} color={look.cloud} />
-        </>
-      )}
-      <div className={look.text === 'light' ? 'text-[#f3eaff]' : 'text-white'}>
-        <Star x="14%" y="22%" s={18} d={0} />
-        <Star x="82%" y="18%" s={14} d={0.6} />
-        <Star x="82%" y="70%" s={20} d={1.1} />
-        <Star x="20%" y="66%" s={12} d={0.3} />
-        <Star x="50%" y="10%" s={10} d={0.9} />
-      </div>
-
-      <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6">
-        <motion.div
-          initial={reduce ? { opacity: 0 } : { scale: 0.35, y: 30, rotate: -10, opacity: 0 }}
-          animate={reduce ? { opacity: 1 } : { scale: 1, y: 0, rotate: 0, opacity: 1 }}
-          exit={
-            reduce
-              ? { opacity: 0, transition: { duration: 0.2 } }
-              : { scale: 0.4, x: `${target.x}vw`, y: `${target.y}vh`, opacity: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] } }
-          }
-          transition={{ type: 'spring', stiffness: 260, damping: 14, mass: 0.9 }}
-        >
-          <motion.div animate={reduce ? undefined : { y: [0, -8, 0] }} transition={{ duration: 2.6, repeat: Infinity, ease: 'easeInOut', delay: 0.9 }}>
-            <span className="lg:hidden">
-              <LogoMark size={152} animated={!reduce} />
-            </span>
-            <span className="hidden lg:block">
-              <LogoMark size={184} animated={!reduce} />
-            </span>
-          </motion.div>
-        </motion.div>
-        <motion.div
-          initial={{ opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6, transition: { duration: 0.2 } }}
-          transition={{ delay: reduce ? 0 : 0.35, duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <span className="lg:hidden">
-            <Wordmark size={48} tone={look.text} />
-          </span>
-          <span className="hidden lg:block">
-            <Wordmark size={60} tone={look.text} />
-          </span>
-        </motion.div>
-        <motion.p
-          className="font-display text-lg font-medium"
-          style={{ color: look.text === 'light' ? '#e3dcff' : '#4f6455' }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, transition: { duration: 0.15 } }}
-          transition={{ delay: reduce ? 0 : 0.7, duration: 0.6 }}
-        >
-          Small steps. Big growth.
-        </motion.p>
-      </div>
-
-      <motion.div
-        className="absolute inset-x-0 bottom-[max(36px,calc(var(--safe-bottom)+24px))] flex flex-col items-center gap-2"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: waiting ? 1 : 0 }}
-        exit={{ opacity: 0, transition: { duration: 0.12 } }}
-        transition={{ duration: 0.4 }}
-        aria-hidden
-      >
-        <div className="flex gap-1.5">
-          {[0, 1, 2].map((i) => (
-            <span
-              key={i}
-              className="size-2.5 rounded-full"
-              style={{
-                background: look.text === 'light' ? '#cbb8ff' : '#5f9e3c',
-                animation: reduce ? undefined : `tc-bounce-dot 1.1s ease-in-out ${i * 0.15}s infinite`,
-              }}
-            />
-          ))}
-        </div>
-        <span className="text-sm font-semibold" style={{ color: look.text === 'light' ? '#cfc4f2' : '#4f6455' }}>
-          Growing your garden…
-        </span>
-      </motion.div>
-    </motion.div>
-  );
+/**
+ * Who stands on the island: someone new (or a child's session) meets the Sprout waking up; a returning person sees
+ * their own companion's current form, asleep if it's asleep in the world right now.
+ */
+function heroFor(returning: boolean, reduce: boolean, timeZone: string): { stage: number; mode: HeroMode } {
+  const child = useLittleSprouts.getState().session.active || (typeof location !== 'undefined' && /^\/(little-sprouts|parent)/.test(location.pathname));
+  const { hatched, stage } = useProgress.getState();
+  if (!returning || child || !hatched) return { stage: 1, mode: reduce || returning ? 'awake' : 'wake' };
+  const asleep = companionAsleep(usePet.getState(), useSettings.getState(), localHour(new Date(), timeZone), Date.now());
+  return { stage: Math.min(5, Math.max(1, stage)), mode: asleep ? 'asleep' : 'awake' };
 }
 
+/**
+ * Where the hand-off lands. On screens that frame the companion in their free band (Home, Focus) the world's camera is
+ * still settling when the splash lifts, so the hero aims at the framing the camera settles on: the middle of the band,
+ * 56% down it, at the size SkyCompanion gives the 2D form (measured within ~10% of the 3D one). Elsewhere it dives
+ * into the companion's head where the world shows it (the seed on the first run), shrinking as it goes in.
+ */
+function exitTarget(root: HTMLElement | null): Vars {
+  const { petScreen: pet, band, view } = useStage.getState();
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const box = root?.querySelector('.tcs-hero')?.getBoundingClientRect();
+  const body = root?.querySelector('.tcs-body')?.getBoundingClientRect();
+  if (!box || !body) return {};
+  const framed = !!band && (view === 'home' || view === 'focus') && body.height > 0;
+  const room = band ? band.bottom - band.top : 0;
+  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : 0.55;
+  // the point of the hero that should land: its middle when framed, its head otherwise
+  const px = body.left + body.width / 2;
+  const py = body.top + body.height * (framed ? 0.5 : 0.4);
+  const tx = framed ? ((band.left + band.right) / 2) * w : pet.visible ? pet.x * w : w / 2;
+  const ty = framed ? (band.top + room * 0.56) * h : pet.visible ? pet.y * h : h * 0.42;
+  // the dive scales about the hero's centre
+  const cx = box.left + box.width / 2;
+  const cy = box.top + box.height / 2;
+  return { '--dx': `${Math.round(tx - cx - (px - cx) * s)}px`, '--dy': `${Math.round(ty - cy - (py - cy) * s)}px`, '--ds': s.toFixed(2) };
+}
+
+interface BodyProps {
+  sky: SplashSky;
+  mode: Mode;
+  hero: { stage: number; mode: HeroMode };
+  level: 0 | 1 | 2 | 3;
+  waiting: boolean;
+  leaving: boolean;
+  target: Vars;
+  rootRef: RefObject<HTMLDivElement | null>;
+}
+
+// The art re-renders only when its own inputs change (the lift check ticks every 100 ms).
+const Sky = memo(SkyLayers);
+const Stage = memo(function Stage({ sky, stage, heroMode }: { sky: SplashSky; stage: number; heroMode: HeroMode }) {
+  return (
+    <div className="tcs-stage">
+      <Hero stage={stage} mode={heroMode} />
+      <Lockup sky={sky} />
+    </div>
+  );
+});
+
+const SplashBody = memo(function SplashBody({ sky, mode, hero, level, waiting, leaving, target, rootRef }: BodyProps) {
+  return (
+    <div
+      ref={rootRef}
+      role="status"
+      aria-label="Loading Tiny Coach"
+      data-sky={sky}
+      className={`tcs tcs-${mode}${leaving ? ' tcs-leave' : ''}`}
+      // From the first frame of the hand-off it takes no taps (audit: it swallowed taps while invisible).
+      style={{ ...target, pointerEvents: leaving ? 'none' : 'auto' }}
+    >
+      {/* The boot sky's own layers (index.html sets these variables for this sky), so nothing shifts at the hand-over. */}
+      <div className="tcs-l0 tcs-backdrop" style={{ background: `var(--tc-boot-bg,${SKIES[sky].sky})` }} />
+      <Sky sky={sky} />
+      <Stage sky={sky} stage={hero.stage} heroMode={hero.mode} />
+      <div className="tcs-l0 tcs-vignette" />
+      <Dewdrop level={level} waiting={waiting} sky={sky} />
+    </div>
+  );
+});
+
 export function SplashScreen() {
-  const reduce = !!useReducedMotion();
+  // The app's motion setting, else the OS (the same rule as useReduceMotion in ExpeditionCard; importing that module
+  // here would reshuffle the first-load chunks).
+  const motionPref = useSettings((s) => s.motion);
+  const osReduce = useReducedMotion();
+  const reduce = motionPref === 'reduced' || (motionPref === 'system' && !!osReduce);
   const ready = useStage((s) => s.ready);
   const worldFailed = useWorldStatus((s) => s.failed);
   const view = useStage((s) => s.view);
   const timeZone = useSettings((s) => s.timeZone);
-  const [show, setShow] = useState(() => !seenThisSession());
+  const [phase, setPhase] = useState<Phase>(() => (seenThisSession() ? 'gone' : 'show'));
+  const show = phase === 'show';
   const [returning] = useState(returningPerson);
   // index.html already chose the sky (same hour rule) before React loaded; keep it so nothing swaps.
   const [sky] = useState<SplashSky>(() => {
@@ -262,10 +186,15 @@ export function SplashScreen() {
     if (painted === 'dawn' || painted === 'day' || painted === 'dusk' || painted === 'night') return painted;
     return skyForHour(localHour(new Date(), timeZone));
   });
+  const [hero] = useState(() => heroFor(returning, reduce, timeZone));
+  const [booted, setBooted] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [mounted, setMounted] = useState(false);
+  const [target, setTarget] = useState<Vars>({});
   const startedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const mode: Mode = reduce ? 'calm' : returning ? 'quick' : 'full';
 
   // While the splash is up the app behind it is inert (no Tab into hidden onboarding buttons), and screens can
   // stage their entrance for the moment it lifts (stageStore.splashUp).
@@ -274,9 +203,10 @@ export function SplashScreen() {
     useStage.getState().setSplashUp(show);
   }, [show]);
 
-  // The static boot sky in index.html hands over to this component.
+  // The static boot sky in index.html hands over to this component (same pixels), and the dewdrop starts filling.
   useEffect(() => {
     document.getElementById('tc-boot')?.remove();
+    setBooted(true);
   }, []);
 
   // Tick while showing: how long we've waited, and whether the routed screen exists yet (two checks in a row,
@@ -294,18 +224,36 @@ export function SplashScreen() {
     return () => window.clearInterval(id);
   }, [show]);
 
-  useEffect(() => {
-    if (!show) return;
-    const min = returning ? (reduce ? 200 : RETURNING_MIN_MS) : reduce ? 700 : FIRST_RUN_MIN_MS;
-    // A world that can't run (no WebGL, its code failed) won't draw: the static sky stands in, so don't wait for it.
-    const worldDone = view === 'hidden' ? true : ready || worldFailed;
-    const lift = (elapsed >= min && mounted && worldDone) || (elapsed >= SOFT_MAX_MS && mounted) || elapsed >= HARD_MAX_MS;
-    if (!lift) return;
-    setShow(false);
-    markSplashSeen();
-  }, [show, elapsed, mounted, ready, worldFailed, view, returning, reduce]);
+  // A world that can't run (no WebGL, its code failed) won't draw: the static sky stands in, so don't wait for it.
+  const worldDone = view === 'hidden' ? true : ready || worldFailed;
 
-  if (typeof document === 'undefined') return null;
+  useEffect(() => {
+    if (!show || !liftDue({ elapsed, mounted, worldDone, returning, reduce })) return;
+    setTarget(exitTarget(rootRef.current));
+    setPhase('leave');
+    markSplashSeen();
+  }, [show, elapsed, mounted, worldDone, returning, reduce]);
+
+  // The hand-off plays out, then everything unmounts.
+  useEffect(() => {
+    if (phase !== 'leave') return;
+    const id = window.setTimeout(() => setPhase('gone'), EXIT_MS[mode] + 40);
+    return () => window.clearTimeout(id);
+  }, [phase, mode]);
+
+  if (typeof document === 'undefined' || phase === 'gone') return null;
   // Portaled outside #root: #root is inert while it shows (layers.ts).
-  return createPortal(<AnimatePresence>{show && <SplashBody key="splash" sky={sky} reduce={reduce} waiting={waiting} />}</AnimatePresence>, document.body);
+  return createPortal(
+    <SplashBody
+      sky={sky}
+      mode={mode}
+      hero={hero}
+      level={loadLevel(booted, mounted, worldDone)}
+      waiting={waiting}
+      leaving={phase === 'leave'}
+      target={target}
+      rootRef={rootRef}
+    />,
+    document.body,
+  );
 }

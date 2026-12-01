@@ -74,7 +74,7 @@ export default defineConfig({
         description: 'Small steps. Big growth. A cozy companion that grows with you.',
         theme_color: '#fff8ec',
         // The launch screen matches the splash's day sky (it hands straight over to it).
-        background_color: '#b9e2fb',
+        background_color: '#a9d6f6',
         display: 'standalone',
         // Tablets, desktop windows and landscape phones all have layouts; locking to portrait broke them.
         orientation: 'any',

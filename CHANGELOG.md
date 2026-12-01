@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — A splash worth waking up to (2026-12-01)
+- **The first breath of the app is a sky** that matches the hour the island wakes into: a lilac-and-apricot dawn, a
+  clear blue day with soft sunbeams, a warm orange dusk, and a deep blue night with a crescent moon, stars and
+  fireflies. Clouds drift at three depths and part at the end.
+- **Your companion greets you.** Someone new meets the Sprout waking up; when you come back it's your own companion in
+  its current form, on a little floating island (dozing, if it's asleep). As the splash lifts, the clouds part and it
+  flies to its place in the world.
+- **"Tiny Coach" lands letter by letter**, with a soft gloss, and the tagline is easy to read at every hour.
+- **An honest progress drop** fills as the app, your screen and the world get ready. Nothing is slowed down; returning
+  launches get a short version, and with reduced motion the splash is still and simply fades.
+
 ## Unreleased — A storage note, and Mallow without WebGL (2026-11-30)
 - **When saving doesn't work, Tiny Coach says so, calmly.** If the browser blocks saving, a note at the top of Today
   explains that the garden lasts until the tab closes and offers to save a backup file. If the device is out of

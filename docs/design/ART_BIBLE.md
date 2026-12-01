@@ -134,6 +134,22 @@ per unit; tapered trunks with roots that dip under the lawn, inside the old body
 piece (one kit draw plus its glass); the mailbox is a soft coral loaf; snow drifts follow the lawn. Footprints are
 kept, because the walk map (`world/walkMap.ts`) measures the meshes.
 
+## Splash (2026-12-01, D-083)
+`src/app/splash/` (looks.ts, SplashArt.tsx, lift.ts), the boot sky in `index.html`, and the "Splash v3" block in index.css.
+- **Skies** (also WorldSky's): dawn #a9a3d8 → #d9b1cf → #f7c4b6 → #ffdcb4 → #fff0cc with a low sun; day #80c0f0 → #a9d6f6 →
+  #d4ecf8 → #f4f5e6 → #edf4d6, sun top-right with six soft beams; dusk #4b4f9e → #8a63a8 → #d9708a → #f6875f → #ffb06b →
+  #ffcf8a with a low sun; night #081236 → #0f1d52 → #18306f → #25418a → #2f4c95 (saturated navy, never grey-purple), a
+  crescent moon, stars only above the lockup, fireflies only in the side margins.
+- **Clouds at three depths:** far banks (painted by the boot sky), mid clouds as one shaded silhouette with a rim of light
+  toward the sun or moon (kept out of the text band), soft near clouds at the edges.
+- **Hero:** StagePortrait of the current form on a floating islet (grass top, carved rock, a root and a vine) with
+  per-sky palettes (night: teal grass, periwinkle rock) and a soft halo; blinks by crossfading to its `sleeping` portrait.
+- **Lockup:** Fredoka 700, "Tiny" #2b6a3c and "Coach" #3e912f with a cream sticker rim and a white gloss; night #f3ffe6 /
+  #c9f09a with a navy rim. Tagline colours per sky (dawn #562b43, day #21463a, dusk #2e1230, night #eef0ff), each with a halo.
+- **Progress:** the brand Dewdrop at 26 × 34; its level is the real load signals.
+- **Motion:** CSS keyframes on transform and opacity only; hand-off 0.82 s (returning 0.48 s), reduced motion a still
+  frame and a 0.22 s crossfade.
+
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,
 `ui__icon__{name}`. Current assets are procedural (code) and SVG; generated assets (Tripo/Gemini) are not used because

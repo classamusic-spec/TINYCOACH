@@ -342,14 +342,6 @@
   0%, 100% { opacity: 0.35; transform: scale(0.8); }
   50% { opacity: 1; transform: scale(1.1); }
 }
-@keyframes tc-drift {
-  from { transform: translateX(-12vw); }
-  to { transform: translateX(12vw); }
-}
-@keyframes tc-bounce-dot {
-  0%, 80%, 100% { transform: translateY(0); opacity: 0.5; }
-  40% { transform: translateY(-8px); opacity: 1; }
-}
 .tc-leaf-l { animation: tc-leaf-sway-l 2.8s ease-in-out infinite; transform-box: view-box; }
 .tc-leaf-r { animation: tc-leaf-sway-r 2.8s ease-in-out infinite 0.2s; transform-box: view-box; }
 .tc-blink { animation: tc-blink-k 4.2s ease-in-out infinite 1.2s; transform-box: view-box; }
@@ -404,3 +396,156 @@
 @media (prefers-reduced-motion: reduce) {
   .tc-sky-breathe, .tc-sky-doze, .tc-sky-boing, .tc-sky-charge, .tc-sky-z { animation: none; }
 }
+
+/* ========================= Splash v3 (src/app/SplashScreen.tsx, src/app/splash/*) =========================
+ * Layers, per-sky colours and keyframes. Transform and opacity only, so it runs on the compositor while the main
+ * thread loads the world. Modes: .tcs-full (first run), .tcs-quick (returning), .tcs-calm (reduced motion: a still
+ * composition and a crossfade). .tcs-leave is the hand-off into the world: the clouds part, the sky opens and the
+ * companion dives to where the world's companion stands. */
+.tcs { position: fixed; inset: 0; z-index: 100; overflow: hidden; isolation: isolate; contain: strict; --to: .82s;
+  --hero: clamp(108px, min(max(19vh, 25vmin), 40vw), 280px); --word: clamp(38px, min(max(6.4vh, 8.2vmin), 12.6vw), 88px); }
+.tcs-quick { --to: .48s; }
+.tcs-l0 { position: absolute; inset: 0; pointer-events: none; }
+/* per sky: near clouds and their shade, light (rays, motes), the companion's halo, the islet
+   (grass, rock, ink, contact shadow) and the wordmark's sticker rim and shadow */
+.tcs[data-sky='day'] { --cn: #ffffffd9; --cs: #cedef6d9; --lt: 255,248,222;
+  --ha: #fffae8d9; --g1: #c6ea8f; --g2: #8fcb5c; --g3: #5c9e3b; --k1: #bc8d63; --k2: #7a5340; --ik: #2f5e2a;
+  --sh: #1e501e3d; --rm: #fffaf0; --ws: #28504647; }
+.tcs[data-sky='dawn'] { --cn: #ffeee4e6; --cs: #e2b6cecc; --lt: 255,236,200;
+  --ha: #ffe8c8cc; --g1: #d4e597; --g2: #9fc565; --g3: #6c9c47; --k1: #c38d70; --k2: #7b4f4f; --ik: #3a4e2c;
+  --sh: #50323c38; --rm: #fff8ef; --ws: #783c5042; }
+.tcs[data-sky='dusk'] { --cn: #ffba9ed9; --cs: #a06296b3; --lt: 255,214,160;
+  --ha: #ffd2aabf; --g1: #cfe08c; --g2: #96b85c; --g3: #66903f; --k1: #c27c64; --k2: #6a3f4a; --ik: #3a3328;
+  --sh: #501e3242; --rm: #fff4e6; --ws: #5a1e3c4d; }
+.tcs[data-sky='night'] { --cn: #3c4ea099; --cs: #1c2660b3; --lt: 200,210,255;
+  --ha: #b0c0ff6b; --g1: #86b9a0; --g2: #538e78; --g3: #386b5d; --k1: #5d6296; --k2: #33355f; --ik: #172f45;
+  --sh: #000a2852; --rm: #0c143ce6; --ws: #aabeff73; }
+
+/* sky */
+.tcs-stars, .tcs-mid { animation: tcs-in .9s ease both; }
+.tcs-star { position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 5px 1px #dce6ffb3; animation: tcs-twinkle 3s ease-in-out infinite; }
+.tcs-spark, .tcs-drop.is-full::after { border-radius: 0; box-shadow: none; background: radial-gradient(circle, #fff 0 10%, #fff0 42%),
+  linear-gradient(90deg, #fff0 44%, #fff 50%, #fff0 56%), linear-gradient(#fff0 44%, #fff 50%, #fff0 56%); }
+.tcs-orb { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); animation: tcs-in .8s ease both; }
+.tcs-sun { width: clamp(46px, 11vmin, 90px); border-radius: 50%; background: radial-gradient(circle, #fffef6 0 36%, #fffae0e6 50%, #fff0c44d 66%, #fff0c400 71%); }
+.tcs-low { width: clamp(64px, 15vmin, 120px); background: radial-gradient(circle, #fff8e4 0 20%, #ffe3a0e6 34%, #ffc070c7 46%, #ff9e5c40 60%, #ff9e5c00 70%); }
+.tcs-moon { width: clamp(44px, 10vmin, 84px); filter: drop-shadow(0 0 14px #dce4ff99); }
+.tcs-rays { animation: tcs-in 1.4s ease .2s both; }
+.tcs-beam { position: absolute; height: 125vmax; transform-origin: 50% 0; transform: translateX(-50%) rotate(var(--a)); opacity: .6; animation: tcs-beam 7s ease-in-out infinite;
+  background: radial-gradient(ellipse 50% 100% at 50% 0, rgba(var(--lt),.5), rgba(var(--lt),.14) 46%, rgba(var(--lt),0)); }
+.tcs-near { animation: tcs-in .7s ease both; }
+.tcs-cloud { position: absolute; width: calc(clamp(150px, 22vmax, 340px) * var(--s)); }
+.tcs-cloud svg { display: block; width: 100%; height: auto; overflow: visible; }
+.tcs-drift-a { animation: tcs-drift 9s ease-in-out -4s infinite alternate; }
+.tcs-drift-b { animation: tcs-drift 12s ease-in-out -7s infinite alternate-reverse; }
+.tcs-fog { position: absolute; width: min(78vmin, 440px); height: min(46vmin, 260px); }
+.tcs-fog-lo { width: min(96vmin, 560px); height: min(52vmin, 300px); }
+@media (min-aspect-ratio: 1/1) { .tcs-fog:not(.tcs-fog-lo) { display: none; } }
+.tcs-fog > i { position: absolute; inset: 0; animation: tcs-drift 11s ease-in-out -3s infinite alternate;
+  background: radial-gradient(closest-side, var(--cn) 50%, #0000) 0 42% / 46% 70%, radial-gradient(closest-side, var(--cn) 50%, #0000) 34% 0 / 52% 88%,
+    radial-gradient(closest-side, var(--cn) 50%, #0000) 100% 30% / 44% 74%, radial-gradient(closest-side, var(--cs) 40%, #0000) 50% 100% / 100% 56%;
+  background-repeat: no-repeat; }
+.tcs-motes { animation: tcs-in 1.4s ease .3s both; }
+.tcs-mote, .tcs-fly { position: absolute; border-radius: 50%; }
+.tcs-mote { background: radial-gradient(circle, rgba(var(--lt),1) 0 28%, rgba(var(--lt),0) 70%); animation: tcs-mote 10s linear infinite; }
+.tcs-fly { background: radial-gradient(circle, #f8ffd0 0 14%, #d6f678bf 30%, #beee6e00 70%); animation: tcs-wander 7s ease-in-out infinite alternate, tcs-glow 3s ease-in-out infinite; }
+.tcs-vignette { background: var(--tc-boot-vig, none); }
+
+/* companion on its islet */
+.tcs-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(var(--safe-top) + 12px) 16px calc(var(--safe-bottom) + 92px); pointer-events: none; }
+.tcs-hero { position: relative; width: var(--hero); }
+.tcs-enter { animation: tcs-hero-in .95s cubic-bezier(.25,.8,.3,1) .06s both; }
+.tcs-float { position: relative; animation: tcs-bob 3.6s ease-in-out .9s infinite; }
+.tcs-halo { position: absolute; left: 50%; top: 44%; width: calc(var(--hero) * 1.9); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ha), #0000); }
+.tcs-body { position: relative; z-index: 1; width: var(--hero); height: var(--hero); transform-origin: 50% 94%; animation: tcs-breathe 3.4s ease-in-out infinite; }
+.tcs-pose { position: relative; display: block; height: 100%; transform-origin: 50% 94%; }
+.tcs-body svg { display: block; width: 100%; height: 100%; }
+.tcs-body g { filter: none !important; } /* no dark-theme sticker rim here: the sky's halo carries the silhouette */
+.tcs-lids, .tcs-dozy { position: absolute; inset: 0; opacity: 0; }
+.tcs-lids { animation: tcs-blink 4.6s linear 1.4s infinite; }
+.tcs-wake .tcs-lids { animation-delay: 2.6s; }
+.tcs-wake .tcs-pose { animation: tcs-stretch 1.25s ease-in-out .1s both; }
+.tcs-dozy { animation: tcs-lids 1.3s linear both; }
+.tcs-zz { position: absolute; right: 6%; top: 0; color: #fff; font: 700 calc(var(--hero) * .15)/1 'Fredoka Variable', ui-rounded, sans-serif; text-shadow: 0 1px 3px #141e3c99; }
+.tcs-zz b { display: inline-block; animation: tcs-z 2.6s ease-out infinite; }
+.tcs-zz b + b { font-size: .7em; animation-delay: 1.2s; }
+.tcs-islet { position: relative; display: block; width: calc(var(--hero) * 1.22); margin: calc(var(--hero) * -.265) 0 0 calc(var(--hero) * -.11); transform-origin: 50% 24%; }
+
+/* lockup: letters land one by one with a sticker rim, a gloss sweeps through them */
+.tcs-lockup { display: flex; flex-direction: column; align-items: center; margin-top: calc(var(--hero) * .04); text-align: center; }
+.tcs-word { display: inline-flex; align-items: baseline; font-size: var(--word); font-weight: 700; line-height: 1.08; white-space: nowrap; user-select: none; }
+.tcs-coach { margin-left: .22em; }
+.tcs-ch { --r: var(--rm); position: relative; display: inline-block; animation: tcs-letter-in .7s cubic-bezier(.3,.7,.4,1) calc(var(--i) * 46ms + 320ms) both;
+  text-shadow: .05em 0 var(--r), -.05em 0 var(--r), 0 .05em var(--r), 0 -.05em var(--r), .036em .036em var(--r), -.036em .036em var(--r), .036em -.036em var(--r),
+    -.036em -.036em var(--r), 0 .1em .24em var(--ws); }
+.tcs-ch::after { content: attr(data-ch); position: absolute; left: 0; top: 0; color: #0000; text-shadow: none; opacity: .26; pointer-events: none;
+  background: linear-gradient(176deg, #fffffff2 16%, #fff0 52%); -webkit-background-clip: text; background-clip: text;
+  animation: tcs-gloss .9s ease-out calc(var(--i) * 52ms + 900ms) both; }
+.tcs-dot { position: absolute; left: 50%; top: -.06em; width: .44em; height: .44em; transform: translateX(-42%); }
+.tcs-tag { margin-top: .55em; font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; line-height: 1.3; letter-spacing: .01em; animation: tcs-in-up .6s cubic-bezier(.2,.8,.2,1) .8s both; }
+
+/* dewdrop: fills with the real load signals (lift.ts loadLevel); its empty state is the boot sky's drop */
+.tcs-drop { position: absolute; left: 50%; bottom: max(46px, calc(var(--safe-bottom) + 36px)); width: 26px; height: 34px; margin-left: -13px; }
+.tcs-drop svg { position: absolute; inset: 0; overflow: visible; }
+.tcs-drop path { fill: none; stroke: var(--tc-boot-drop, #1f6fa8); stroke-width: 1.6; }
+.tcs-drop ellipse { fill: #fff; opacity: .85; }
+.tcs-tank { position: absolute; inset: 0; background: var(--tc-boot-glass, #fff9);
+  clip-path: path('M13 1C19.3 9.05 24.38 15.53 24.38 21.65A11.38 11.38 0 0 1 1.63 21.65C1.63 15.53 6.7 9.05 13 1Z'); }
+.tcs-level { position: absolute; inset: 0; transform: translateY(100%); transition: transform .6s cubic-bezier(.3,1.3,.5,1); }
+.tcs-lv1 { transform: translateY(68%); } .tcs-lv2 { transform: translateY(38%); } .tcs-lv3 { transform: none; }
+.tcs-water { position: absolute; inset: 0 -40% -20%; transform-origin: 50% 0; animation: tcs-slosh 1s ease-out both;
+  background: linear-gradient(#b8ecff, #5cb9ec 45%, #2e90d6); box-shadow: inset 0 2px #ffffffbf; }
+.tcs-drop.is-full { animation: tcs-ding .7s ease-out both; }
+.tcs-drop.is-full::after { content: ''; position: absolute; right: -10px; top: -4px; width: 14px; height: 14px; animation: tcs-twinkle 1.6s ease-in-out infinite; }
+.tcs-hint { position: absolute; inset: auto 0 max(18px, calc(var(--safe-bottom) + 10px)); text-align: center; font-size: 14px; font-weight: 600; animation: tcs-in .4s ease both; }
+
+/* returning people: a short, classy version */
+.tcs-quick :is(.tcs-ch, .tcs-tag), .tcs-quick .tcs-ch::after { animation: none; }
+.tcs-quick .tcs-lockup { animation: tcs-in-up .34s cubic-bezier(.2,.8,.2,1) .04s both; }
+.tcs-quick :is(.tcs-enter, .tcs-stars, .tcs-orb, .tcs-rays, .tcs-mid, .tcs-near, .tcs-motes) { animation-duration: .4s; animation-delay: 0s; }
+
+/* the hand-off */
+.tcs-leave :is(.tcs-backdrop, .tcs-vignette) { animation: tcs-out calc(var(--to) * .58) cubic-bezier(.4,0,.2,1) calc(var(--to) * .14) both; }
+.tcs-leave :is(.tcs-stars, .tcs-orb, .tcs-rays, .tcs-motes) { animation: tcs-out calc(var(--to) * .42) ease both; }
+.tcs-leave :is(.tcs-mid, .tcs-near) :is(.tcs-left, .tcs-right) { animation: tcs-part var(--to) cubic-bezier(.5,0,.25,1) both; }
+.tcs-mid .tcs-left { --far: -38vw; } .tcs-mid .tcs-right { --far: 38vw; } .tcs-near .tcs-left { --far: -70vw; } .tcs-near .tcs-right { --far: 70vw; }
+.tcs-leave .tcs-hero { animation: tcs-dive var(--to) ease-out both; }
+.tcs-leave .tcs-islet { animation: tcs-islet-out var(--to) cubic-bezier(.4,0,.6,1) both; }
+.tcs-leave .tcs-halo { animation: tcs-out calc(var(--to) * .5) ease both; }
+.tcs-leave :is(.tcs-lockup, .tcs-drop, .tcs-hint) { animation: tcs-up-out calc(var(--to) * .22) ease-in both; }
+/* reduced motion: a still composition that fades in, and a crossfade out */
+.tcs-calm, .tcs-calm *, .tcs-calm *::after { animation: none !important; transition: none !important; }
+.tcs-calm :is(.tcs-sky, .tcs-stage) { animation: tcs-in .24s ease both !important; }
+.tcs-calm.tcs-leave { animation: tcs-out .22s ease both !important; }
+
+@keyframes tcs-in { from { opacity: 0; } }
+@keyframes tcs-in-up { from { opacity: 0; transform: translate3d(0, 14px, 0); } }
+@keyframes tcs-out { to { opacity: 0; } }
+@keyframes tcs-up-out { to { opacity: 0; transform: translate3d(0, -14px, 0); } }
+@keyframes tcs-twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: none; } }
+@keyframes tcs-beam { 0%, 100% { opacity: .35; transform: translateX(-50%) rotate(var(--a)); } 50% { opacity: .9; transform: translateX(-50%) rotate(calc(var(--a) + 2.5deg)); } }
+@keyframes tcs-drift { from { transform: translate3d(-2.4vmin, 0, 0); } to { transform: translate3d(2.4vmin, 0, 0); } }
+@keyframes tcs-mote { 0% { opacity: 0; transform: none; } 15% { opacity: .9; } 80% { opacity: .7; } 100% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0); } }
+@keyframes tcs-wander { to { transform: translate3d(var(--dx), var(--dy), 0); } }
+@keyframes tcs-glow { 50% { opacity: .25; } }
+@keyframes tcs-hero-in { 0% { opacity: 0; transform: translate3d(0, 44px, 0) scale(.82); } 45% { opacity: 1; transform: translate3d(0, -7px, 0) scale(1.03); }
+  72% { transform: translate3d(0, 2px, 0) scale(.995); } }
+@keyframes tcs-bob { 50% { transform: translate3d(0, -7px, 0); } }
+@keyframes tcs-breathe { 50% { transform: scale(1.018, .986); } }
+@keyframes tcs-stretch { 0%, 40%, 100% { transform: none; } 56% { transform: scale(.94, 1.08); } 71% { transform: scale(1.05, .95); } 85% { transform: scale(.99, 1.01); } }
+@keyframes tcs-lids { 0%, 58% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes tcs-blink { 0%, 93%, 98%, 100% { opacity: 0; } 94%, 97% { opacity: 1; } }
+@keyframes tcs-z { 0% { opacity: 0; transform: scale(.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate3d(16px, -30px, 0) scale(1.15); } }
+@keyframes tcs-letter-in { 0% { opacity: 0; transform: translate3d(0, .55em, 0) scale(.5) rotate(-8deg); } 50% { opacity: 1; transform: translate3d(0, -.09em, 0) scale(1.08) rotate(2deg); }
+  74% { transform: translate3d(0, .02em, 0) scale(.98) rotate(-.5deg); } }
+@keyframes tcs-gloss { 0% { opacity: 0; } 35% { opacity: .95; } }
+@keyframes tcs-slosh { 0% { transform: rotate(-8deg); } 35% { transform: rotate(5deg); } 65% { transform: rotate(-2deg); } }
+@keyframes tcs-ding { 40% { transform: scale(1.14); } }
+@keyframes tcs-part { 20% { opacity: 1; } 60%, 100% { opacity: 0; } 100% { transform: translate3d(var(--far), -5vh, 0) scale(1.3); } }
+@keyframes tcs-dive { 16% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.04); animation-timing-function: cubic-bezier(.45,0,.2,1); }
+  58% { opacity: 1; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); animation-timing-function: ease-out; }
+  100% { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); } }
+@keyframes tcs-islet-out { 30% { opacity: 0; } 100% { opacity: 0; transform: scale(1.2); } }
+/* ========================= end splash v3 ========================= */
