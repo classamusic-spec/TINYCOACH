@@ -9,10 +9,10 @@
  * Nothing here counts down or goes away: the lanterns come back next year, the trees stay.
  */
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import type { GroveTree } from '@/game/rules/calendarMoments';
-import { canopy, trunkGeometry, WORLD_TIME } from './foliage';
+import { trunkGeometry, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { GROVE } from './layout';
 import { noise3, seededRandom } from './noise';
@@ -73,14 +73,14 @@ export interface Lanterns {
   set: (lit: number, reduced: boolean) => void;
 }
 
-/** The motion both the lanterns and their glow share (GLSL): a slow bob and sway; `uRise` lifts them into place. */
+/**
+ * The motion both the lanterns and their glow share (GLSL): a slow bob and sway (`calm` 1 = still, for reduced motion);
+ * `rise` lifts them into place from below the island.
+ */
 const LANTERN_MOTION = /* glsl */ `
-  vec3 tcLanternOffset(float phase, float t, float rise) {
-    return vec3(
-      sin(t * 0.21 + phase * 6.2831) * 0.18,
-      sin(t * 0.47 + phase * 9.0) * 0.12 - rise * (2.6 + phase * 1.4),
-      cos(t * 0.17 + phase * 4.0) * 0.14
-    );
+  vec3 tcLanternOffset(float phase, float t, float rise, float calm) {
+    vec3 drift = vec3(sin(t * 0.21 + phase * 6.2831) * 0.18, sin(t * 0.47 + phase * 9.0) * 0.12, cos(t * 0.17 + phase * 4.0) * 0.14);
+    return drift * (1.0 - calm) - vec3(0.0, rise * (2.6 + phase * 1.4), 0.0);
   }
 `;
 
@@ -98,19 +98,19 @@ export function buildLanterns(): Lanterns {
   }
   geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
   geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 3));
-  const uniforms = { uTime: WORLD_TIME, uLit: { value: 0 }, uRise: { value: 1 } };
+  const uniforms = { uTime: WORLD_TIME, uLit: { value: 0 }, uRise: { value: 1 }, uCalm: { value: 0 } };
   const mat = new THREE.ShaderMaterial({
     uniforms,
     transparent: true,
     vertexShader: /* glsl */ `
       attribute float aPhase; attribute vec3 aTint;
-      uniform float uTime; uniform float uRise;
+      uniform float uTime; uniform float uRise; uniform float uCalm;
       varying vec3 vTint; varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vY;
       ${LANTERN_MOTION}
       void main(){
-        vec3 off = tcLanternOffset(aPhase, uTime, uRise);
+        vec3 off = tcLanternOffset(aPhase, uTime, uRise, uCalm);
         // a gentle sway about its own top
-        float tilt = sin(uTime * 0.6 + aPhase * 7.0) * 0.08;
+        float tilt = sin(uTime * 0.6 + aPhase * 7.0) * 0.08 * (1.0 - uCalm);
         vec3 p = position;
         p.x += p.y * tilt;
         vec4 w = modelMatrix * instanceMatrix * vec4(p, 1.0);
@@ -168,14 +168,14 @@ export function buildLanterns(): Lanterns {
     blending: THREE.AdditiveBlending,
     vertexShader: /* glsl */ `
       attribute float aPhase; attribute vec3 aTint;
-      uniform float uTime; uniform float uRise; uniform float uPointScale; uniform float uPointMax; uniform float uLit;
+      uniform float uTime; uniform float uRise; uniform float uCalm; uniform float uPointScale; uniform float uPointMax; uniform float uLit;
       varying vec3 vTint; varying float vA;
       ${LANTERN_MOTION}
       void main(){
-        vec3 p = position + tcLanternOffset(aPhase, uTime, uRise);
+        vec3 p = position + tcLanternOffset(aPhase, uTime, uRise, uCalm);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vTint = aTint;
-        vA = uLit * (0.8 + 0.2 * sin(uTime * 2.3 + aPhase * 30.0)) * smoothstep(1.5, 3.5, -mv.z);
+        vA = uLit * (0.8 + 0.2 * sin(uTime * 2.3 + aPhase * 30.0) * (1.0 - uCalm)) * smoothstep(1.5, 3.5, -mv.z);
         gl_PointSize = min(0.95 * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
       }`,
@@ -202,8 +202,9 @@ export function buildLanterns(): Lanterns {
     glow,
     set: (lit, reduced) => {
       uniforms.uLit.value = lit;
-      // they float up from below the island as dusk falls (reduced motion: they're simply there, fading in)
+      // they float up from below the island as dusk falls (reduced motion: they're simply there, still, fading in)
       uniforms.uRise.value = reduced ? 0 : 1 - THREE.MathUtils.smoothstep(lit, 0, 0.85);
+      uniforms.uCalm.value = reduced ? 1 : 0;
       mesh.visible = glow.visible = lit > 0.01;
     },
   };
@@ -257,6 +258,27 @@ export function onGroveSpot(x: number, z: number): boolean {
   return GROVE.some((g) => Math.hypot(x - g.x, z - g.z) < GROVE_CLEAR);
 }
 
+/**
+ * A year tree's crown: a few overlapping soft lumps (icospheres, detail 2, welded and smooth-shaded) — the meadow's
+ * canopy look at a fraction of its triangles (≈150 a lump).
+ */
+function miniCrown(seed: number, R: number, lumps: number): THREE.BufferGeometry {
+  const rand = seededRandom(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < lumps; i += 1) {
+    const r = R * (i === 0 ? 0.78 : 0.5 + rand() * 0.22);
+    const a = rand() * Math.PI * 2;
+    const d = i === 0 ? 0 : R * (0.38 + rand() * 0.22);
+    const g = new THREE.IcosahedronGeometry(r, 2);
+    g.translate(Math.cos(a) * d, i === 0 ? R * 0.1 : (rand() - 0.4) * R * 0.5, Math.sin(a) * d * 0.85);
+    parts.push(g);
+  }
+  const merged = mergeVertices(mergeGeometries(parts.map((p) => { p.deleteAttribute('uv'); p.deleteAttribute('normal'); return p; }))!, 1e-4);
+  merged.computeVertexNormals();
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
 /** A soft pillow leaf (origin at its stalk, growing up +y). */
 function sproutLeaf(len: number, w: number): THREE.BufferGeometry {
   const g = new THREE.SphereGeometry(1, 8, 6);
@@ -307,7 +329,7 @@ export function yearTreeGeometry(step: number, ribbons: number, year: number, se
     const trunk = trunkGeometry(H * 0.62, r0, r0 * 0.62, 0.02, r0 * 1.25, 4, seed);
     parts.push(paint(trunk, bark));
     const R = 0.075 + 0.17 * g;
-    const crown = canopy(seed + 3, R, '#000000', '#000000', step >= 8 ? 6 : 4);
+    const crown = miniCrown(seed + 3, R, step >= 8 ? 5 : 3);
     crown.translate(0, H - R * 0.85, 0);
     parts.push(paint(crown, (p, n) => leafTone(p, n, H - R * 1.8, H)));
   }
@@ -328,37 +350,36 @@ export function yearTreeGeometry(step: number, ribbons: number, year: number, se
 }
 
 export interface Grove {
-  mesh: THREE.Mesh;
   /**
-   * Show these trees in this season's leaves (`visible`: false where the place hides the cottage pad). Returns where a
-   * newly planted tree stands (for a sparkle), or null.
+   * These trees in this season's leaves: their geometry (rebuilt only when a tree grows, a year turns or the leaves
+   * change; null for none), whether it changed, and where a newly planted tree stands (for a sparkle), or null.
    */
-  set: (trees: readonly GroveTree[], season: Season | null, visible: boolean) => THREE.Vector3 | null;
+  set: (trees: readonly GroveTree[], season: Season | null) => { geo: THREE.BufferGeometry | null; changed: boolean; born: THREE.Vector3 | null };
+}
+
+/** Where the grove's trees are drawn: the island's one season-dressing mesh (seasonDressing.ts `SeasonalWorld`). */
+export interface GroveTarget {
+  setGrove: (geo: THREE.BufferGeometry | null, visible: boolean) => void;
 }
 
 export function buildGrove(): Grove {
-  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-  mesh.name = 'year-grove';
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.userData.dynamic = true;
-  mesh.visible = false;
   let key = '';
-  let any = false;
+  let geo: THREE.BufferGeometry | null = null;
   /** Years already on the island (a tree that appears later was just planted). null until the first look. */
   let known: Set<number> | null = null;
   return {
-    mesh,
-    set: (trees, season, visible) => {
+    set: (trees, season) => {
       const k = `${season}|${trees.map((t) => `${t.spot}:${t.step}:${t.ribbons}:${t.year}`).join(',')}`;
+      let changed = false;
       if (k !== key) {
         key = k;
+        changed = true;
         const parts = trees
           .filter((t) => t.spot < GROVE.length)
           .map((t) => {
             const spot = GROVE[t.spot]!;
-            const geo = yearTreeGeometry(t.step, t.ribbons, t.year, season, 7 + t.spot * 13);
-            return geo.applyMatrix4(
+            const g = yearTreeGeometry(t.step, t.ribbons, t.year, season, 7 + t.spot * 13);
+            return g.applyMatrix4(
               new THREE.Matrix4().compose(
                 new THREE.Vector3(spot.x, groundHeight(spot.x, spot.z) - 0.01, spot.z),
                 new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.6 + t.spot * 2.1),
@@ -366,19 +387,19 @@ export function buildGrove(): Grove {
               ),
             );
           });
-        const old = mesh.geometry;
-        mesh.geometry = parts.length ? mergeGeometries(parts)! : new THREE.BufferGeometry();
-        mesh.geometry.computeBoundingSphere();
+        geo = parts.length ? mergeGeometries(parts)! : null;
         for (const p of parts) p.dispose();
-        old.dispose();
-        any = parts.length > 0;
+        if (geo) {
+          // the dressing's wind sway: trees stand still
+          geo.setAttribute('aSway', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count), 1));
+          geo.computeBoundingSphere();
+        }
       }
-      mesh.visible = visible && any;
       let born: GroveTree | undefined;
       if (known) born = trees.find((t) => !known!.has(t.year));
       known = new Set(trees.map((t) => t.year));
       const spot = born ? GROVE[born.spot] : undefined;
-      return spot && visible ? new THREE.Vector3(spot.x, groundHeight(spot.x, spot.z) + 0.12, spot.z) : null;
+      return { geo, changed, born: spot ? new THREE.Vector3(spot.x, groundHeight(spot.x, spot.z) + 0.12, spot.z) : null };
     },
   };
 }
@@ -398,21 +419,24 @@ export const NO_MOMENTS: DatedInput = { solstice: false, fullMoon: false, grove:
 
 /**
  * The dated moments, per frame: lanterns lit with the night on the longest night, the full moon eased in and out
- * (its weight goes to the palette), and the grove. `onPlanted` hears where a new year tree just appeared.
+ * (its weight goes to the palette), and the year grove (drawn in the island's season-dressing mesh, `target`).
+ * Returns where a new year tree was just planted (for a sparkle), or null.
  */
 export class DatedMoments {
   readonly group = new THREE.Group();
   private lanterns = buildLanterns();
   private grove = buildGrove();
+  private groveGeo: THREE.BufferGeometry | null = null;
+  private groveShown: boolean | null = null;
   private lanternK = 0;
   /** 0..1 full moon (eased). */
   moon = 0;
   private first = true;
 
-  constructor() {
+  constructor(private target: GroveTarget) {
     this.group.name = 'dated-moments';
     this.group.userData.dynamic = true;
-    this.group.add(this.lanterns.mesh, this.lanterns.glow, this.grove.mesh);
+    this.group.add(this.lanterns.mesh, this.lanterns.glow);
   }
 
   /** `grove`: whether this place shows the cottage pad's trees (not Starlight grove or Prism isle). */
@@ -425,6 +449,14 @@ export class DatedMoments {
     this.first = false;
     // lit from dusk (night ≈ 0.15) to full night
     this.lanterns.set(this.lanternK * THREE.MathUtils.smoothstep(o.night, 0.12, 0.55), o.reduced);
-    return this.grove.set(input.grove, o.season, o.grove);
+    const g = this.grove.set(input.grove, o.season);
+    if (g.changed || o.grove !== this.groveShown) {
+      const old = this.groveGeo;
+      this.groveGeo = g.geo;
+      this.groveShown = o.grove;
+      this.target.setGrove(g.geo, o.grove);
+      if (old && old !== g.geo) old.dispose();
+    }
+    return o.grove ? g.born : null;
   }
 }

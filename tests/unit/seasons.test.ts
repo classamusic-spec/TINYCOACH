@@ -51,8 +51,8 @@ import { baseObstacles, buildWalkMap, cottageShown, HOME, isRealm, MAX_FRONT, MA
 import { visitorPlaces } from '@/game/world/visitors';
 import { gaitFor } from '@/game/pet/gait';
 import { GROVE, SEASON_NOOK, SNOWMAN, inPond, pathDistance } from '@/game/world/layout';
-import { seasonSetForTests } from '@/game/world/seasonDressing';
-import { buildGrove, buildLanterns, LANTERNS, onGroveSpot, treeHeight, yearTreeGeometry } from '@/game/world/datedMoments';
+import { SeasonalWorld, seasonSetForTests } from '@/game/world/seasonDressing';
+import { buildGrove, buildLanterns, DatedMoments, LANTERNS, onGroveSpot, treeHeight, yearTreeGeometry } from '@/game/world/datedMoments';
 import type { VisitorId } from '@/game/rules/visitors';
 
 const NORTH = 'Europe/Madrid';
@@ -568,14 +568,48 @@ describe('season dressing and dated moments (meshes)', () => {
     expect(treeHeight(1)).toBeGreaterThanOrEqual(0.2); // clear of the lawn's blades
     expect(treeHeight(12)).toBeLessThanOrEqual(0.82);
     const grove = buildGrove();
-    expect(grove.set([], null, true)).toBeNull();
-    const born = grove.set([{ spot: 0, year: 2027, step: 1, ribbons: 0 }], 'winter', true);
-    expect(born).not.toBeNull();
-    expect(born!.distanceTo(new THREE.Vector3(GROVE[0].x, born!.y, GROVE[0].z))).toBeLessThan(1e-6);
-    expect(grove.mesh.visible).toBe(true);
-    // growing a step, or a realm hiding it, is not a new planting
-    expect(grove.set([{ spot: 0, year: 2027, step: 2, ribbons: 0 }], 'winter', false)).toBeNull();
-    expect(grove.mesh.visible).toBe(false);
+    expect(grove.set([], null)).toEqual({ geo: null, changed: true, born: null });
+    const t1 = [{ spot: 0, year: 2027, step: 1, ribbons: 0 }];
+    const first = grove.set(t1, 'winter');
+    expect(first.changed).toBe(true);
+    expect(first.geo).not.toBeNull();
+    expect(first.geo!.getAttribute('aSway')).toBeDefined(); // it shares the dressing's mesh and material
+    expect(first.born!.distanceTo(new THREE.Vector3(GROVE[0].x, first.born!.y, GROVE[0].z))).toBeLessThan(1e-6);
+    // growing a step rebuilds it but is not a new planting; nothing new, nothing rebuilt
+    const t2 = [{ spot: 0, year: 2027, step: 2, ribbons: 0 }];
+    const grown = grove.set(t2, 'winter');
+    expect(grown.changed).toBe(true);
+    expect(grown.born).toBeNull();
+    expect(grove.set(t2, 'winter').changed).toBe(false);
+  });
+
+  it('draws the year grove in the season dressing’s one mesh (merged when both show; the grove alone in a realm)', () => {
+    const calls: [boolean, boolean][] = [];
+    const dated = new DatedMoments({ setGrove: (g, v) => calls.push([!!g, v]) });
+    const input = { solstice: false, fullMoon: false, grove: [{ spot: 0, year: 2027, step: 6, ribbons: 0 }] };
+    dated.update(0.016, input, { night: 0, reduced: false, season: 'spring', grove: true });
+    dated.update(0.016, input, { night: 0, reduced: false, season: 'spring', grove: true });
+    dated.update(0.016, input, { night: 0, reduced: false, season: 'spring', grove: false });
+    expect(calls).toEqual([
+      [true, true],
+      [true, false],
+    ]);
+    const world = new SeasonalWorld({ puffCrown: null, blossomCrown: null });
+    const fall = { setFall: () => undefined };
+    world.update(0.016, 'summer', { reduced: false, fall: true, atmosphere: fall });
+    const dressing = world.mesh.geometry.getAttribute('position').count;
+    expect(world.mesh.visible).toBe(true);
+    const tree = buildGrove().set(input.grove, 'summer').geo!;
+    world.setGrove(tree, true);
+    expect(world.mesh.geometry.getAttribute('position').count).toBe(dressing + tree.getAttribute('position').count);
+    world.setScene({ realm: true });
+    expect(world.mesh.geometry).toBe(tree);
+    world.setGrove(tree, false);
+    expect(world.mesh.visible).toBe(false);
+    world.dispose();
+  });
+
+  it('knows the year trees’ patches of soil', () => {
     expect(onGroveSpot(GROVE[0].x + 0.05, GROVE[0].z)).toBe(true);
     expect(onGroveSpot(0, 0)).toBe(false);
   });

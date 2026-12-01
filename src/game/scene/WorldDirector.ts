@@ -215,7 +215,7 @@ export class WorldDirector {
   private winterK = 0;
   /** The other seasons' dressing and the season weights (seasonDressing.ts); the dated moments (datedMoments.ts). */
   private seasonal: SeasonalWorld;
-  private dated = new DatedMoments();
+  private dated: DatedMoments;
   private grassMat: THREE.MeshStandardMaterial;
   private groundMat: THREE.MeshStandardMaterial | null = null;
   private windowColor = new THREE.Color();
@@ -394,6 +394,7 @@ export class WorldDirector {
     // Spring, summer and autumn: crown colours (the puff tree's crown, then the blossom tree's) and their props;
     // the solstice's lanterns and the year trees.
     this.seasonal = new SeasonalWorld({ puffCrown: crowns[0] ?? null, blossomCrown: crowns[1] ?? null });
+    this.dated = new DatedMoments(this.seasonal);
     this.root.add(this.seasonal.mesh, this.dated.group);
 
     // The companion's walk map needs the scenery's real shapes before batching merges them away: each place's own
@@ -625,7 +626,7 @@ export class WorldDirector {
       this.atmosphere.setFireflyBoost(input.environment === 'env-moonlight' || input.environment === 'env-woodland' ? 0.4 : 0);
       WIND.value = input.environment === 'env-greenhouse' ? 1.6 : 1;
       this.winter.setScene({ pines: input.environment === 'env-woodland', trees: this.meadowTrees.visible, roof: this.cottage.visible });
-      this.seasonal.setScene({ trees: this.meadowTrees.visible, realm: !!realm });
+      this.seasonal.setScene({ realm: !!realm });
     }
 
     // ---- season (seasonDressing.ts): each season's light, colours and fall (snow, petals, leaves) fade in with its

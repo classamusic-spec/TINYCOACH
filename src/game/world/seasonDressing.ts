@@ -1,11 +1,12 @@
 /**
- * The island dressed for its season (winter's snow, frost and snowman live in atmosphere.ts / palette.ts):
+ * The island dressed for its season (winter's snow, frost and snowman live in atmosphere.ts / palette.ts), drawn
+ * together with the year grove (datedMoments.ts):
  *  - the meadow's tree crowns take the season's colours in their own shaders (`seasonalCrown`): fresher in spring,
  *    deep and saturated in summer, amber, rust and gold in autumn (the blossom tree turns ember-red);
  *  - one vertex-coloured mesh per season (1 draw + 1 shadow draw while shown), built the first time that season
- *    shows: spring blossom puffs on the puff tree and the bushes, fallen petals and tulips; summer sunflowers and
- *    tall grass; autumn leaf litter, leafy bush tops, pumpkins and leaf piles. It is ordered [trees | ground], so a
- *    place without the meadow's trees draws only the ground slice. Tulips, sunflowers and grass sway in the wind;
+ *    shows: spring blossoms on the puff tree and the bushes, fallen petals and tulips; summer sunflowers and tall
+ *    grass; autumn leaf litter, leafy bush tops, pumpkins and leaf piles — merged with the year trees when both show.
+ *    Tulips, sunflowers and grass sway in the wind;
  *  - the season's fall through the atmosphere's one shared Points draw (spring petals, autumn leaves, winter snow)
  *    and summer's fireflies from dusk (the atmosphere's motes).
  * Realms keep their own look (nothing here shows there). Props stand at the snowman's spot by the cottage door and in
@@ -151,10 +152,10 @@ function tulip(h: number, petal: string, rand: () => number): THREE.BufferGeomet
   const stem = new THREE.CylinderGeometry(0.0075, 0.011, h, 5).translate(0, h / 2, 0).rotateZ(lean);
   parts.push(paint(stem, '#5aa043', { y0: 0, h, k: 0.5 }));
   for (const side of [-1, 1]) {
-    const leaf = new THREE.SphereGeometry(1, 6, 5).scale(0.02, h * 0.42, 0.007).translate(0, h * 0.36, 0).rotateZ(side * (0.32 + rand() * 0.2)).rotateY(rand() * Math.PI);
+    const leaf = new THREE.SphereGeometry(1, 5, 4).scale(0.02, h * 0.42, 0.007).translate(0, h * 0.36, 0).rotateZ(side * (0.32 + rand() * 0.2)).rotateY(rand() * Math.PI);
     parts.push(paint(leaf, (p) => lerpCol('#4e9a3c', '#86c95c', p.y / (h * 0.8)), { y0: 0, h, k: 0.4 }));
   }
-  const cup = new THREE.SphereGeometry(1, 12, 8);
+  const cup = new THREE.SphereGeometry(1, 10, 7);
   const cp = cup.getAttribute('position');
   for (let i = 0; i < cp.count; i += 1) {
     const x = cp.getX(i);
@@ -190,7 +191,7 @@ function tulipClump(x: number, z: number, r: number, n: number, seed: number, sc
 
 /** One small cookie blossom (puffy five petals), facing +z, pale petals around a rosy eye. */
 function blossomFlower(r: number, petal: string): THREE.BufferGeometry {
-  const g = puffyFlowerGeometry(r, r * 0.28, 5, 0.56, 3, 2);
+  const g = puffyFlowerGeometry(r, r * 0.28, 5, 0.56, 3, 1);
   const pale = col(petal);
   const eye = col('#f27aa2');
   return paint(g, (p) => eye.clone().lerp(pale, THREE.MathUtils.smoothstep(Math.hypot(p.x, p.y), r * 0.12, r * 0.42)));
@@ -288,21 +289,21 @@ function sunflower(h: number, rand: () => number): THREE.BufferGeometry {
   for (let i = 0; i < 3; i += 1) {
     const y = h * (0.3 + i * 0.17);
     const side = i % 2 ? 1 : -1;
-    const leaf = new THREE.SphereGeometry(1, 7, 5).scale(0.05, 0.012, 0.035).translate(side * 0.05, 0, 0).rotateZ(side * -0.35).translate(0, y, 0).rotateY(rand() * 0.6);
+    const leaf = new THREE.SphereGeometry(1, 6, 4).scale(0.05, 0.012, 0.035).translate(side * 0.05, 0, 0).rotateZ(side * -0.35).translate(0, y, 0).rotateY(rand() * 0.6);
     parts.push(paint(leaf, (p) => lerpCol('#4a8e36', '#7cbf52', (p.y - y + 0.02) / 0.04), { y0: 0, h, k: 0.35 }));
   }
   // the head: a green back, a ring of petals, a brown seed face
   const head: THREE.BufferGeometry[] = [];
   const R = 0.06 + h * 0.03;
-  head.push(paint(new THREE.SphereGeometry(R * 0.95, 14, 8).scale(1, 1, 0.4).translate(0, 0, -0.012), '#5a9a3a'));
+  head.push(paint(new THREE.SphereGeometry(R * 0.95, 12, 6).scale(1, 1, 0.4).translate(0, 0, -0.012), '#5a9a3a'));
   const petals = 14;
   for (let i = 0; i < petals; i += 1) {
     const a = (i / petals) * Math.PI * 2;
-    const pg = new THREE.SphereGeometry(1, 6, 4).scale(R * 0.32, R * 0.85, 0.008).translate(0, R * 1.18, 0.004).rotateZ(a);
+    const pg = new THREE.SphereGeometry(1, 5, 3).scale(R * 0.32, R * 0.85, 0.008).translate(0, R * 1.18, 0.004).rotateZ(a);
     head.push(paint(pg, (p) => lerpCol('#f5a91a', '#ffd84a', Math.hypot(p.x, p.y) / (R * 1.9))));
   }
   head.push(
-    paint(new THREE.SphereGeometry(R * 0.72, 14, 8).scale(1, 1, 0.34).translate(0, 0, 0.012), (p) =>
+    paint(new THREE.SphereGeometry(R * 0.72, 12, 6).scale(1, 1, 0.34).translate(0, 0, 0.012), (p) =>
       lerpCol('#5a3218', '#94602e', Math.hypot(p.x, p.y) / (R * 0.72)),
     ),
   );
@@ -350,7 +351,7 @@ function grassTuft(n: number, h: number, rand: () => number): THREE.BufferGeomet
 /** A ribbed pumpkin (origin on the ground) with a curly stem and a leaf. */
 function pumpkin(r: number, rand: () => number): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const body = new THREE.SphereGeometry(1, 20, 12);
+  const body = new THREE.SphereGeometry(1, 16, 10);
   const bp = body.getAttribute('position');
   for (let i = 0; i < bp.count; i += 1) {
     const x = bp.getX(i);
@@ -482,7 +483,7 @@ const DOOR = SNOWMAN;
 
 function springSet(src: SeasonSources): THREE.BufferGeometry[][] {
   const trees: THREE.BufferGeometry[] = [];
-  if (src.puffCrown) trees.push(...blossomsOn(src.puffCrown, 40, 11, ['#ffc6d8', '#ffe2ec', '#fff7fa'], [0.046, 0.066]));
+  if (src.puffCrown) trees.push(...blossomsOn(src.puffCrown, 34, 11, ['#ffc6d8', '#ffe2ec', '#fff7fa'], [0.046, 0.066]));
   if (src.blossomCrown) trees.push(...blossomsOn(src.blossomCrown, 10, 12, ['#ffffff', '#fff0f5'], [0.038, 0.052]));
   trees.push(...litter(TREE_B.x, TREE_B.z, 0.25, 0.95, 64, 13, ['#ffd6e4', '#ffb3cb', '#fff1f4'], 'petal'));
   trees.push(...litter(TREE_A.x, TREE_A.z, 0.3, 0.9, 34, 14, ['#ffd0df', '#ffe8ef', '#fff8fb'], 'petal'));
@@ -584,16 +585,22 @@ export interface FallTarget {
 
 /**
  * The seasons on the island, per frame: eases each season's weight in or out (1.6 s), shows that season's dressing
- * (its trees' slice only where the meadow's trees stand; nothing in the realms), and drives the shared fall.
+ * (nothing in the realms) together with the year grove (datedMoments.ts) in ONE mesh — 1 draw + 1 shadow draw for all
+ * of it —, and drives the shared fall.
  */
 export class SeasonalWorld {
   readonly mesh: THREE.Mesh;
   readonly weights: SeasonWeights = { spring: 0, summer: 0, autumn: 0, winter: 0 };
   private sets: Partial<Record<Season, SeasonSet | null>> = {};
-  private shown: Season | null | undefined = undefined;
+  private season: Season | null | undefined = undefined;
   private fallKind: FallKind = 'snow';
   private first = true;
-  private scene = { trees: true, realm: false };
+  private scene = { realm: false };
+  private groveGeo: THREE.BufferGeometry | null = null;
+  private groveVisible = false;
+  /** The dressing and the grove merged (owned), when both show. */
+  private merged: THREE.BufferGeometry | null = null;
+  private key = '';
 
   constructor(private src: SeasonSources) {
     if (src.puffCrown) seasonalCrown(src.puffCrown.material as THREE.MeshStandardMaterial, 'puff');
@@ -607,16 +614,39 @@ export class SeasonalWorld {
     this.mesh.frustumCulled = false;
   }
 
-  /** Which slice applies: the meadow's trees standing, or a realm (nothing shows). */
-  setScene(o: { trees: boolean; realm: boolean }): void {
+  /** A realm keeps its own look: no season dressing there (the year grove follows `setGrove`). */
+  setScene(o: { realm: boolean }): void {
     this.scene = o;
-    this.shown = undefined; // re-apply the draw range
+    this.refresh();
+  }
+
+  /** The year trees' geometry (datedMoments.ts; null for none), and whether this place shows them. */
+  setGrove(geo: THREE.BufferGeometry | null, visible: boolean): void {
+    this.groveGeo = geo;
+    this.groveVisible = visible;
+    this.refresh();
   }
 
   /** The season's set, built the first time it shows. */
   private set(season: Season): SeasonSet | null {
     if (!(season in this.sets)) this.sets[season] = buildSet(season, this.src);
     return this.sets[season] ?? null;
+  }
+
+  /** Point the mesh at what shows now: the season's set, the grove, both merged, or nothing. */
+  private refresh(): void {
+    const set = this.season && !this.scene.realm ? this.set(this.season) : null;
+    const grove = this.groveVisible ? this.groveGeo : null;
+    const key = `${set ? this.season : '-'}|${grove ? grove.uuid : '-'}`;
+    if (key === this.key) return;
+    this.key = key;
+    const old = this.merged;
+    this.merged = set && grove ? mergeGeometries([set.geo, grove])! : null;
+    this.merged?.computeBoundingSphere();
+    const geo = this.merged ?? set?.geo ?? grove;
+    this.mesh.visible = !!geo;
+    if (geo) this.mesh.geometry = geo;
+    old?.dispose();
   }
 
   /**
@@ -631,15 +661,9 @@ export class SeasonalWorld {
     }
     this.first = false;
     // the dressing is simply there for its season (like winter's snow caps)
-    if (season !== this.shown) {
-      this.shown = season;
-      const set = season && !this.scene.realm ? this.set(season) : null;
-      this.mesh.visible = !!set;
-      if (set) {
-        if (this.mesh.geometry !== set.geo) this.mesh.geometry = set.geo;
-        const from = this.scene.trees ? 0 : set.trees;
-        set.geo.setDrawRange(from, set.total - from);
-      }
+    if (season !== this.season) {
+      this.season = season;
+      this.refresh();
     }
     // the fall: the kind showing fades out before another fades in
     const cur = w[SEASON_OF_FALL[this.fallKind]];
@@ -656,6 +680,7 @@ export class SeasonalWorld {
 
   dispose(): void {
     for (const set of Object.values(this.sets)) set?.geo.dispose();
+    this.merged?.dispose();
     (this.mesh.material as THREE.Material).dispose();
   }
 }
