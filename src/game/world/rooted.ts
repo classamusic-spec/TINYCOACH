@@ -21,7 +21,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLANT_SPOTS as SPOT_COUNT, type PlantSpecies } from '@/game/rules/rooted';
 import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
-import { ISLAND_R } from './layout';
+import { inPond, ISLAND_R, pathX } from './layout';
 import { seededRandom } from './noise';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bakePart, bloomHead, emptyGeometry, Parts, post, puff, tube, vgrad } from './islandsKit';
@@ -57,25 +57,44 @@ export interface PlantView {
   bloom: boolean;
 }
 
-/** A plant spot in a place: the spot itself, or the nearest clear ground along the ring if a piece stands there. */
+/**
+ * A plant spot in a place: the spot itself, or the nearest clear ground along the ring if one of the place's pieces
+ * stands there (in a crowded corner, the roomiest ground nearby).
+ */
 export function placeSpot(spot: number, pieces: readonly Pick<Piece, 'x' | 'z' | 'r'>[] = []): { x: number; z: number } {
   const [x0, z0] = PLANT_SPOTS[spot] ?? PLANT_SPOTS[0]!;
   const r0 = Math.hypot(x0, z0);
   const a0 = Math.atan2(z0, x0);
-  const clear = (x: number, z: number) => pieces.every((p) => Math.hypot(x - p.x, z - p.z) > p.r + REACH + 0.04);
-  if (clear(x0, z0)) return { x: x0, z: z0 };
-  for (let step = 1; step <= 8; step += 1) {
+  /** How much room is left around (x, z): ≥ 0 when clear of every piece (with the plant's own reach and some air). */
+  const room = (x: number, z: number) => {
+    let m = Infinity;
+    for (const p of pieces) m = Math.min(m, Math.hypot(x - p.x, z - p.z) - (p.r + REACH + 0.04));
+    return m;
+  };
+  if (room(x0, z0) >= 0) return { x: x0, z: z0 };
+  let best = { x: x0, z: z0, m: room(x0, z0) };
+  for (let step = 1; step <= 14; step += 1) {
     for (const s of [1, -1]) {
-      for (const dr of [0, -0.15, 0.12]) {
+      for (const dr of [0, -0.15, 0.12, -0.3]) {
         const a = a0 + s * step * 0.07;
-        const r = Math.min(ISLAND_R - 0.4, r0 + dr);
+        const r = Math.max(MAX_STROLL + 0.25, Math.min(ISLAND_R - 0.4, r0 + dr));
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        if (clear(x, z)) return { x, z };
+        const m = room(x, z);
+        if (m >= 0 && !nearPath(x, z)) return { x, z };
+        if (m > best.m && !nearPath(x, z)) best = { x, z, m };
       }
     }
   }
-  return { x: x0, z: z0 };
+  return { x: best.x, z: best.z };
+}
+
+/** The stroll radius (walkMap MAX_RADIUS): plants stay outside it. */
+const MAX_STROLL = 2.0;
+/** Keep off the sandy path and the pond when stepping aside. */
+function nearPath(x: number, z: number): boolean {
+  if (z > 0.4 && Math.abs(x - pathX(z)) < 0.55) return true;
+  return inPond(x, z, 0.3);
 }
 
 /* ------------------------------------------------------------------ species (local: origin on the ground, +z to camera) */

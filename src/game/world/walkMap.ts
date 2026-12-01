@@ -355,7 +355,14 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
         tries.push([HOME.x + (ux * Math.cos(off) - uz * Math.sin(off)) * r, HOME.z + (uz * Math.cos(off) + ux * Math.sin(off)) * r]);
       }
     }
-    const at = firstFree(map, tries);
+    let at = firstFree(map, tries);
+    if (!at) {
+      // a big form hemmed in on that side (the pond, the trees): the open lawn that faces it best
+      const nodes = map.nodes
+        .filter((n) => Math.hypot(n.x - HOME.x, n.z - HOME.z) > 0.7)
+        .sort((a, b) => (b.x - HOME.x) * ux + (b.z - HOME.z) * uz - ((a.x - HOME.x) * ux + (a.z - HOME.z) * uz));
+      at = firstFree(map, nodes.map((n) => [n.x, n.z] as [number, number]));
+    }
     if (at) push(spotAt('islet', at, headingTo(at[0], at[1], input.islet.x, input.islet.z) * 0.55, 'sky', 0.7));
   }
 

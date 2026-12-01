@@ -51,16 +51,17 @@ const slotAt = (deg: number, r: number, top: number, radius: number): IsletSlot 
 /**
  * Where each arrival floats, by azimuth around the island (0° = +x, −90° = straight back): behind the bench (wide Home
  * views see it between the big tree's trunk and the companion; the Garden behind the companion), the back-left, behind
- * the blossom tree, the far left, the right, and the left by the pond. Never in front (+z), where an islet would stand
- * between the camera and the companion.
+ * the blossom tree, the far left, further back on the left, and the left past the pond — a little archipelago on the
+ * Garden view's open side (the right rim is the cottage's, the fence's and a bush's). Never in front of the island,
+ * where an islet would stand between the camera and the companion.
  */
 export const ISLET_SLOTS: readonly IsletSlot[] = [
   slotAt(-104, 5.2, 0.3, 0.74),
   slotAt(-146, 5.05, 0.22, 0.72),
-  slotAt(-72, 5.35, 0.32, 0.72),
-  slotAt(-178, 5.1, 0.16, 0.7),
-  slotAt(-26, 5.05, 0.2, 0.72),
-  slotAt(168, 5.1, 0.14, 0.7),
+  slotAt(-76, 5.35, 0.32, 0.72),
+  slotAt(-170, 5.1, 0.16, 0.7),
+  slotAt(-126, 5.45, 0.34, 0.7),
+  slotAt(156, 5.2, 0.14, 0.7),
 ];
 
 /** What stands at the island's rim in every place (a bridge steps along the rim around it): x, z, reach. */
