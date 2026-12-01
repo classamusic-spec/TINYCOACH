@@ -8,16 +8,30 @@
  * Sprouts.
  *
  * QA (`window.__TC_MOMENTS__`, also on production builds like the world's test hooks): `say(text)`, `wake()`, and
- * previews that change nothing saved: `visitor(id)`, `collection(key, ...more)`, `anniversary(days)`.
+ * previews that change nothing saved: `visitor(id)`, `collection(key, ...more)`, `anniversary(days)`. `away(days)`
+ * does change the save: it reloads as if your last visit was `days` ago, with the week's card, the weekly gift and the
+ * monthly fresh start all unmarked (3 → the gift and its pressed flower, 9 → Week in bloom too, 20 → "A fresh start?").
  */
 import { useEffect, useState } from 'react';
 import { ANNIVERSARIES, COLLECTION_KEYS, type CollectionKey } from '@/game/rules/moments';
+import { addDays } from '@/utils/time';
 import { VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
 import { AnniversaryCard, AnniversaryMoment } from './AnniversaryMoment';
 import { CollectionCard, CollectionMoment, type CollectionShow } from './CollectionMoment';
 import { setHost, type MomentsHost } from './host';
 import { MorningWake, wakeUp } from './MorningWake';
 import { greetVisitor, VisitorArrivals } from './VisitorArrivals';
+
+/** QA: edit the saved envelopes directly (no store is mid-write on a QA call), then start Home again. */
+function away(days: number, today: string) {
+  const edit = (key: string, patch: Record<string, unknown>) => {
+    const env = JSON.parse(localStorage.getItem(key) ?? 'null') as { state?: object } | null;
+    if (env?.state) localStorage.setItem(key, JSON.stringify({ ...env, state: { ...env.state, ...patch } }));
+  };
+  edit('tc.profile.v1', { lastActiveDay: addDays(today, -Math.max(2, Math.floor(days) || 2)), welcomedOn: null, freshStartOn: null });
+  edit('tc.memories.v1', { weekCardWeek: null });
+  window.location.assign('/');
+}
 
 interface Preview {
   collection: CollectionShow | null;
@@ -38,6 +52,7 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
       collection: (key: CollectionKey, ...more: CollectionKey[]) =>
         COLLECTION_KEYS.includes(key) && setPreview((p) => ({ ...p, collection: { lead: key, keys: [key, ...more] } })),
       anniversary: (days: number) => ANNIVERSARIES.includes(days) && setPreview((p) => ({ ...p, anniversary: days })),
+      away: (days: number) => away(Number(days), host.todayKey()),
     };
     return () => {
       delete w.__TC_MOMENTS__;
