@@ -279,9 +279,9 @@ function IsletReveal({ say, reduce, today: todayKey, childMode }: IslandMomentsP
               {one ? 'A little islet drifted close in the night — and someone built a bridge!' : 'While the island slept, little islets drifted close — and someone built bridges!'}
             </p>
             {one ? (
-              <p className="mt-2 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">{one.line}</p>
+              <p className="mt-2 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime hc:text-ink">{one.line}</p>
             ) : (
-              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">
+              <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime hc:text-ink">
                 {ids.map((id) => (
                   <li key={id}>{isletDef(id).name}</li>
                 ))}
@@ -389,7 +389,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
               {bloom ? PLANT_SPECIES[species].bloom : planted ? `It’s a ${PLANT_SPECIES[species].name} on the island now.` : 'It joins your rooted habits in the Garden.'}
             </p>
             {cs.length > 1 && (
-              <ul className="mt-2 flex flex-col gap-1 text-[0.9rem] font-bold text-[#5f7035] dark:text-lime">
+              <ul className="mt-2 flex flex-col gap-1 text-[0.9rem] font-bold text-[#5f7035] dark:text-lime hc:text-ink">
                 {cs.slice(1).map((c) => (
                   <li key={`${c.kind}-${c.habitId}`}>{c.kind === 'bloom' ? `“${nameOf(c.habitId)}” is in bloom too.` : `“${nameOf(c.habitId)}” took root too.`}</li>
                 ))}

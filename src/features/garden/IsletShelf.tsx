@@ -64,7 +64,7 @@ export function IsletShelf({ className }: { className?: string }) {
         {next && (
           <li className="relative flex list-none flex-col items-center rounded-2xl border-2 border-dashed border-line bg-surface-2/70 p-3 text-center">
             <span className="grid" aria-hidden>
-              <IsletArt id={next} size={64} className="opacity-[0.16] brightness-0 grayscale dark:opacity-[0.2] dark:invert" />
+              <IsletArt id={next} size={64} className="opacity-[0.16] brightness-0 grayscale dark:opacity-[0.2] dark:invert hc:opacity-40" />
             </span>
             <span className="mt-1 font-display text-[0.95rem] leading-tight font-semibold text-ink">Next islet</span>
             <span className="mt-0.5 text-xs font-bold text-ink-soft">{nextText}</span>

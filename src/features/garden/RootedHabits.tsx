@@ -43,7 +43,7 @@ export function RootedHabits({ className }: { className?: string }) {
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="min-w-0 truncate font-display text-base leading-tight font-semibold text-ink">{r.name}</span>
                   {status && (
-                    <span className={clsx('rounded-full px-2 py-0.5 text-[0.7rem] font-extrabold', r.stage === 'bloom' ? 'bg-[#ffe3ee] text-[#8a2d55] dark:bg-[#4a2738] dark:text-[#ffc4dc]' : 'bg-mint text-[#244b3a]')}>
+                    <span className={clsx('rounded-full px-2 py-0.5 text-[0.7rem] font-extrabold hc:bg-transparent hc:text-ink hc:ring-1 hc:ring-ink', r.stage === 'bloom' ? 'bg-[#ffe3ee] text-[#8a2d55] dark:bg-[#4a2738] dark:text-[#ffc4dc]' : 'bg-mint text-[#244b3a]')}>
                       {status}
                     </span>
                   )}
