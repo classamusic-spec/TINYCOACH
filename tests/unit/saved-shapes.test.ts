@@ -207,6 +207,24 @@ describe('real saves from before this change still load, unchanged (build 400cd9
   });
 });
 
+// explore (flavor pass): trips gained an island place (tc.expeditions v3) and finds stand on the island (tc.finds v2).
+// A save from 6699d8a — expeditions v2, finds v1 — loads unchanged: its trips keep their world's name, every find it
+// had is placed, and Mallow's one line about it is due.
+describe('explore: a save from 6699d8a with trips and finds', () => {
+  it('loads expeditions v2 and finds v1 unchanged', async () => {
+    const trip = { id: 'trip-2026-12-01-4', kind: 'trip', world: 'env-woodland', storyId: 'trip-woodland-echo', postcardId: 'pc-acorn', keepsakeId: null, tripNumber: 4, dateKey: '2026-12-01', packedAt: 1, departedAt: 2, departedDay: '2026-12-01', returnedAt: 3, toldAt: 4 };
+    const expeditions = { current: null, stories: [], history: [trip], keepsakes: [], tripsTaken: 4, tripsByWorld: { 'env-woodland': 4 }, dreamsDreamt: 1, storiesSeen: ['trip-woodland-echo'] };
+    const finds = { found: [{ id: 'conker', expeditionId: trip.id, at: 4, dateKey: '2026-12-01' }], unseen: [], since: 1, baseTrips: 3, completeShownOn: null };
+    seed({ ...(onboarded as Save), 'tc.expeditions.v1': JSON.stringify({ state: expeditions, version: 2 }), 'tc.finds.v1': JSON.stringify({ state: finds, version: 1 }) });
+    const s = await loadStores();
+    expect(s.expeditions.history).toEqual([trip]);
+    expect(s.expeditions.history[0]).not.toHaveProperty('place');
+    const f = (await import('@/stores/findsStore')).useFinds.getState();
+    expect(f.found).toEqual(finds.found);
+    expect(f.islandNote).toBe('due');
+  });
+});
+
 describe('sound volumes (bug 10)', () => {
   it('a saved sound setting missing a category gets its default volume', async () => {
     seed(onboarded as Save, 'tc.settings.v1', (s) => (s.sound = { muted: false, master: 0.8, categories: { ui: 0.5, pet: 0.9, reward: 0.9, ambient: 0.45, voice: 1, toddler: 0.6 }, ambient: true, voice: false }));

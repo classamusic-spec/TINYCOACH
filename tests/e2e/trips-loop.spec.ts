@@ -9,6 +9,8 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { finishTour } from './helpers';
+// explore: trips go to a named place on the island (relative import: the spec runner has no '@/…' alias)
+import { tripPlaceById } from '../../src/game/rules/tripPlaces';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -38,6 +40,8 @@ async function seed(page: Page, at: Date, o: TripSeed = {}) {
       sessionStorage.setItem('tc.splash.seen', '1');
       localStorage.clear();
       const put = (k: string, state: unknown, version = 1) => localStorage.setItem(k, JSON.stringify({ state, version }));
+      // flavor pass: everything shown, no introductions (shared contract 1's test override)
+      put('tc.disclosure.v1', { all: true });
       const iso = new Date(now).toISOString();
       const today = '2026-12-01';
       const hatchDay = o.tourToCome ? today : '2026-11-28';
@@ -163,7 +167,7 @@ type Qa = {
 
 const trips = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('tc.expeditions.v1') ?? '{"state":{}}').state as {
-    current: { kind: string; postcardId: string | null; tripNumber: number | null } | null;
+    current: { kind: string; postcardId: string | null; tripNumber: number | null; place?: string } | null;
     stories: { readLaterAt?: number; toldAt: number | null }[];
     history: unknown[];
   });
@@ -179,11 +183,15 @@ test('a partial day packs a bag; a full Sunbeam adds the postcard; hours later t
   await expect(packing).toContainText('Your first tiny step today');
   await expect(packing).toContainText('Back this evening with a story for you.');
   await expect(packing).not.toContainText('postcard');
+  // explore: the bag names the place on the island it explores
+  const place = tripPlaceById((await trips(page)).current?.place)!;
+  expect(place).toBeTruthy();
+  await expect(packing.getByTestId('trip-destination')).toHaveText(`Off ${place.to}`);
   // The first packing card ever: a hello tomorrow, through the calendar (no "Not now": closing skips it).
   const offer = packing.getByTestId('trip-reminder-offer');
   await expect(offer).toContainText('Want a hello from Mochi tomorrow morning?');
   await expect(packing.getByRole('button', { name: /not now/i })).toHaveCount(0);
-  await offer.getByRole('button', { name: 'Yes, please' }).click();
+  await offer.getByRole('button', { name: 'Set it up' }).click();
   await expect(offer.getByRole('link', { name: /Add to my calendar/ })).toHaveAttribute('href', '/reminders/daily-0900.ics');
   await shots(page, '01-packing-offer');
   await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
@@ -193,12 +201,12 @@ test('a partial day packs a bag; a full Sunbeam adds the postcard; hours later t
   // The other two steps: the one that fills the Sunbeam puts its postcard in the bag.
   await page.getByRole('button', { name: 'Complete Read a page' }).first().click();
   await page.getByRole('button', { name: 'Complete Stretch for a minute' }).first().click();
-  const ride = page.getByRole('dialog', { name: 'A postcard rides along' });
+  const ride = page.getByRole('dialog', { name: 'The postcard is in the bag' });
   await expect(ride).toBeVisible({ timeout: 10_000 });
   await expect(ride).toContainText('Today’s Sunbeam is full!');
   await expect(ride).toContainText('+15');
   await shots(page, '02-ride-along');
-  await ride.getByRole('button', { name: 'Lovely' }).click();
+  await ride.getByRole('button', { name: 'Close' }).click();
   const riding = (await trips(page)).current;
   expect(riding?.postcardId).toMatch(/^pc-/);
 
@@ -221,7 +229,8 @@ test('after the first week a story waits in the mailbox: the Today notice, Read 
   await seed(page, ny(9), { told: 7, waiting: { storyId: 'trip-woodland-acorn-trade', postcardId: 'pc-acorn' } });
   await page.goto('/');
   const notice = page.getByTestId('mailbox-notice');
-  await expect(notice).toContainText('Mochi’s home — there’s a story in the mailbox.');
+  // (a trip saved before places existed keeps its world's name)
+  await expect(notice).toContainText('Mochi is back from the Sunny meadow. Its story is in the mailbox.');
   // No story over Home by itself any more.
   await page.waitForTimeout(2500);
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -262,7 +271,7 @@ test('a story told before is one short page and its postcard: two taps', async (
   await page.goto('/');
   await page.getByTestId('mailbox-notice').getByRole('button', { name: 'Read it' }).click();
   const story = page.getByRole('dialog', { name: 'Mochi is home!' });
-  await expect(story).toContainText('The far hill, again! The meadow’s still sunny.');
+  await expect(story).toContainText('The far side: it happened again. I didn’t mind.');
   await shots(page, '04-repeat');
   await story.getByRole('button', { name: 'Next' }).click();
   await expect(story).toContainText('A postcard for you');

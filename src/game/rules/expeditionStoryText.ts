@@ -7,9 +7,12 @@
  * - Each panel is ≤ PANEL_MAX_CHARS characters in the companion's own voice; `{name}` is its name (filled by
  *   `fillName`). A panel names its drawn art by key (`sticker`, STORY_STICKERS); its `emoji` stays for share text and
  *   as a fallback.
- * - Copy rules (tests/unit/expeditions.test.ts, stories.test.ts): a gentle, varied picture book. Small adventures,
+ * - Copy rules (tests/unit/expeditions.test.ts, stories.test.ts): a gentle, varied picture book. Small explorations,
  *   kindness and curiosity, each world's own landmarks, now and then a light nod to rest, water, moving or breathing.
  *   Never peril or sadness, never guilt, never a hint that anyone was away too long.
+ * - Explore (flavor pass): trips explore the island itself (rules/tripPlaces.ts), so no trip story leaves it; the few
+ *   that did (a far hill, a cave, hopping planets to the moon) were anchored to the island with the smallest edit, and
+ *   "planet" (another product's word) is gone. Dreams stay dreams.
  */
 import type { StorySticker } from '@/design-system/stickers/story';
 import type { ExpeditionStory, StoryMeta, StoryPanel } from './expeditionStories';
@@ -24,10 +27,10 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🧺', 'basket', 'So I had a picnic with a beetle. He brought one crumb.'],
     ['🌤️', 'sun', 'We shared it twice. Somehow there was plenty for both.'],
   ]],
-  'trip-meadow-far-hill': ['The far hill', [
-    ['⛰️', 'mountain', 'I hiked all the way to the far hill. Four hundred tiny steps!'],
+  'trip-meadow-far-hill': ['The far side', [
+    ['⛰️', 'mountain', 'I hiked up the far side of our island. Four hundred tiny steps!'],
     ['🐞', 'ladybug', 'A ladybug rode on my leaf the whole way. Very good company.'],
-    ['🧁', 'cupcake', 'From the top, our island looked like a cupcake. A cozy one.'],
+    ['🧁', 'cupcake', 'From the top, the cottage looked like a cupcake. A cozy one.'],
   ]],
   'trip-meadow-butterfly-school': ['Butterfly school', [
     ['🦋', 'butterfly', 'I visited butterfly school. Today’s lesson: floating.'],
@@ -117,7 +120,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌟', 'star', 'It’s due back whenever. Owls are very relaxed about that.'],
   ]],
   'trip-moonlight-glow-map': ['The glowworm map', [
-    ['🐛', 'caterpillar', 'Glowworms spelled out a map across the cave ceiling.'],
+    ['🐛', 'caterpillar', 'Glowworms spelled out a map on the rocks under the island.'],
     ['🗺️', 'map', 'It led {name} to a soft patch of moss. Real treasure.'],
     ['😴', 'pillow', 'I counted glowworms there. I got to seven. Then: nap.'],
   ]],
@@ -302,7 +305,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   ]],
   'trip-woodland-tall-pine': ['The tallest pine', [
     ['🌲', 'pine', 'I climbed the tallest pine, one branch at a time.'],
-    ['🏝️', 'sunny-meadow', 'From the top, I could see our island, tiny and cozy.'],
+    ['🏝️', 'sunny-meadow', 'From the top, I could see the whole island, tiny and cozy.'],
     ['💛', 'heart-gold', 'Climbing down took longer. A lovely stretch, top to toe.'],
   ]],
 
@@ -399,9 +402,9 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌠', 'shooting-star', 'I slid all the way down, then climbed up to go again.'],
     ['💚', 'heart-green', 'Eleven times! My leaves are still a little bit wavy.'],
   ]],
-  'trip-starbloom-telescope': ['A far-off wave', [
-    ['🔭', 'telescope', 'I peeked through a crystal telescope at a faraway planet.'],
-    ['🪐', 'planet', 'Something on the planet waved back. So I waved bigger.'],
+  'trip-starbloom-telescope': ['A wave from a star', [
+    ['🔭', 'telescope', 'I peeked through a crystal telescope at a small, far star.'],
+    ['⭐', 'star', 'Something on the star waved back. So I waved bigger.'],
     ['👋', 'envelope-heart', 'I think we’re pen pals now. It writes very slowly.'],
   ]],
   'trip-starbloom-star-chimes': ['Star chimes', [
@@ -424,10 +427,10 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌬️', 'breeze', 'So I breathed with them. In… twinkle. Out… twinkle.'],
     ['💙', 'gem-blue', 'After ten twinkles, I felt calm and sparkly inside.'],
   ]],
-  'trip-starbloom-planet-hop': ['Planet hopscotch', [
-    ['🪐', 'planet', 'Tiny planets floated in a line, like stepping stones.'],
+  'trip-starbloom-planet-hop': ['Star hopscotch', [
+    ['⭐', 'star', 'Tiny stars floated low over the lawn, like stepping stones.'],
     ['🌠', 'shooting-star', 'I hopped from one to the next. One, two, three, wheee!'],
-    ['🌙', 'moon', 'I landed on the moon’s edge. Soft, like a cushion.'],
+    ['🌙', 'moon', 'I landed back on the grass. Soft, like a cushion.'],
   ]],
   'trip-starbloom-aurora-scarf': ['The aurora scarf', [
     ['🌈', 'rainbow', 'The aurora rippled low across the sky like a long scarf.'],

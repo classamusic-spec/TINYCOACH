@@ -13,8 +13,15 @@ import { FindLayer, stageFor, type FindView } from '@/game/world/finds';
 import { findSpotIn } from '@/game/world/findSpots';
 import { NIGHT } from '@/game/world/palette';
 import { todayKey } from '@/game/services/progression';
+import { comeHome, depart, packTrip, RETURN_AFTER_MS } from '@/game/services/expeditions';
+import { isTripPlaceId } from '@/game/rules/tripPlaces';
+import { isletsArrived } from '@/game/rules/islets';
+import { useExpeditions } from '@/stores/expeditionStore';
 import { useFinds } from '@/stores/findsStore';
+import { usePet } from '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
+import { useSettings } from '@/stores/settingsStore';
+import { localHour } from '@/utils/time';
 import { resolveFocus, useIslandFocus } from './islandFocus';
 import type { DirectorInput, WorldDirector } from './WorldDirector';
 
@@ -67,12 +74,38 @@ export function findsFrame(director: WorldDirector, dt: number, input: DirectorI
 }
 
 /**
+ * Dev-only QA (never in production builds: it writes the trip record): `trip=packed` packs today's bag now (its place
+ * from this person's order), `trip=away` sets it off, `trip=home` or `trip=home:<place>` brings a trip home with its
+ * story waiting in the mailbox (packing one first if none is out; `<place>` a rules/tripPlaces.ts id).
+ */
+function tripQa(v: string): void {
+  if (!import.meta.env.DEV) return;
+  const [what, place] = v.split(':');
+  const now = Date.now();
+  const s = useSettings.getState();
+  const p = useProgress.getState();
+  const today = todayKey();
+  const clock = { now, today, hour: localHour(new Date(now), s.timeZone), sleep: { bedtimeHour: s.bedtimeHour, wakeHour: s.wakeHour } };
+  useExpeditions.getState().apply((d) => {
+    let next = d.current ? d : packTrip(d, { dateKey: today, world: usePet.getState().environment, seed: p.deckSeed, islets: isletsArrived(p.stage, p.showedUpDays, today), places: usePet.getState().owned }, now);
+    if (place && isTripPlaceId(place) && next.current?.kind === 'trip') next = { ...next, current: { ...next.current, place } };
+    if (what === 'packed') return next;
+    next = depart(next, clock);
+    if (what === 'away') return next;
+    return comeHome(next, { ...clock, now: now + RETURN_AFTER_MS + 60_000 });
+  });
+}
+
+/**
  * QA (`__THREE_GAME_TEST_HOOKS__.setState`): `finds=<n>|all|auto` (the first n finds of this person's order; seeds
- * grown), `findStage=0…3|auto` (every seed's stage while `finds=` shows), `findGrow` (play the arrival again). Returns
- * true when the key was one of these.
+ * grown), `findStage=0…3|auto` (every seed's stage while `finds=` shows), `findGrow` (play the arrival again), and, in
+ * dev builds, `trip=packed|away|home|home:<place>`. Returns true when the key was one of these.
  */
 export function findsQa(k: string, v: string | undefined, reduced: boolean): boolean {
   switch (k) {
+    case 'trip':
+      if (v) tripQa(v);
+      return true;
     case 'finds':
       if (!v || v === 'auto') delete qa.n;
       else qa.n = v === 'all' ? FIND_IDS.length : Math.max(0, Math.min(FIND_IDS.length, Math.floor(Number(v) || 0)));

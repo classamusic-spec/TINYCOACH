@@ -153,7 +153,7 @@ const MODELS: Record<FindId, Model> = {
       const t = i / 5;
       const a = t * Math.PI * 2.4;
       const r = 0.016 * (1 - t * 0.75);
-      p.add(ball(r, [Math.cos(a) * 0.009 * (1 - t), 0.015 + t * 0.012, Math.sin(a) * 0.009 * (1 - t)], [1, 1, 1], 1), i % 2 ? '#e8cfa0' : '#c99a62');
+      p.add(ball(r, [Math.cos(a) * 0.009 * (1 - t), 0.015 + t * 0.012, Math.sin(a) * 0.009 * (1 - t)], [1, 1, 1], i < 3 ? 1 : 0), i % 2 ? '#e8cfa0' : '#c99a62');
     }
   },
   lavender: (p) => {

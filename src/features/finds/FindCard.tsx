@@ -111,7 +111,8 @@ export function FindCard() {
     let calmSince = 0;
     const id = window.setInterval(() => {
       const asked = canSurprise('finds-island'); // calm: one-time moments wait behind the Today note
-      if (!asked || busy()) {
+      // (like every moment, it waits while a story is in the mailbox)
+      if (!asked || busy() || useExpeditions.getState().stories.length > 0) {
         calmSince = 0;
         return;
       }

@@ -3,11 +3,20 @@
  * one (a walk-map sweep for every form's body in every place); spots keep clear of everything else on the island
  * (plants in every place's nudge, decor slots, the path, the pond, the cottage, the mailbox and lantern, the week bed,
  * the season corners and drifts, the year trees, visitors, the fence, the islets' bridges, the pond's stones and lily
- * pads, every place's own pieces) and of each other.
+ * pads, every place's own pieces) and of each other. The layer: one merged mesh, light models that fit their spots,
+ * grow-in on arrival (a fade under reduced motion), the "Show me where" resolver, seeds that sprout by days showed up
+ * and never un-sprout, and placing derived from the finds themselves (the same in every tab, after a reload, and for a
+ * save from before finds stood on the island).
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { FIND_AREA, FIND_IDS, type FindId } from '@/game/rules/finds';
+import { emptyFinds, FIND_AREA, FIND_IDS, findOrder, isSeedFind, sproutStage, SPROUT_STAGES, type FindId } from '@/game/rules/finds';
+import { buildFind, FindLayer } from '@/game/world/finds';
+import { FIND_FOCUS_R } from '@/game/world/findSpots';
+import { resolveFocus } from '@/game/scene/islandFocus';
+import { findsInput } from '@/game/scene/findsBridge';
+import { FINDS_PERSIST, FINDS_STORE_KEY, pickFindsData, useFinds } from '@/stores/findsStore';
+import { useProgress } from '@/stores/progressStore';
 import { FIND_SPOTS, FIND_SPOTS_IN, findSpotIn, type FindSpot } from '@/game/world/findSpots';
 import { BENCH, BUSHES, GROVE, HOUSE, ISLAND_R, LANTERN, MAILBOX, SEASON_NOOK, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, pathDistance } from '@/game/world/layout';
 import { DECOR_RESERVED, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
@@ -208,5 +217,124 @@ describe('finds on the island: spots', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------------ the 3D layer */
+
+describe('finds on the island: the layer', () => {
+  const tris = (g: THREE.BufferGeometry) => g.getAttribute('position').count / 3;
+
+  it('every model fits its spot’s footprint and stays light (seeds grown included)', () => {
+    let total = 0;
+    for (const id of FIND_IDS) {
+      for (const stage of isSeedFind(id) ? [0, 1, 2, 3] : [0]) {
+        const g = buildFind({ id, stage }, 0, 0, 0, false, false);
+        const p = g.getAttribute('position');
+        let reach = 0;
+        for (let i = 0; i < p.count; i += 1) reach = Math.max(reach, Math.hypot(p.getX(i), p.getZ(i)));
+        expect(reach, `${id} at stage ${stage}`).toBeLessThanOrEqual(FIND_SPOTS[id].r);
+        expect(tris(g), `${id} at stage ${stage}`).toBeLessThanOrEqual(isSeedFind(id) ? 700 : 420);
+        if (stage === (isSeedFind(id) ? 3 : 0)) total += tris(g);
+        g.dispose();
+      }
+    }
+    expect(total).toBeLessThanOrEqual(8000);
+  });
+
+  it('is one merged mesh with one shadow, rebuilt only when what it shows changes', () => {
+    const layer = new FindLayer();
+    expect(layer.mesh.isMesh).toBe(true);
+    expect(layer.mesh.castShadow).toBe(true);
+    expect(layer.mesh.visible).toBe(false);
+    const all = FIND_IDS.map((id) => ({ id, stage: isSeedFind(id) ? 3 : 0 }));
+    layer.set(all, 'env-meadow', false);
+    expect(layer.mesh.visible).toBe(true);
+    const v = layer.version;
+    layer.set([...all], 'env-meadow', false); // same finds, a new array: no rebuild
+    expect(layer.version).toBe(v);
+    layer.set(all, 'env-blossom', false); // another place: rebuilt (a few finds stand elsewhere there)
+    expect(layer.version).toBe(v + 1);
+    const duck = layer.info().find((f) => f.id === 'rubber-duck')!;
+    expect(duck.y).toBeLessThan(0); // on the water
+    layer.dispose();
+  });
+
+  it('a find that arrives grows in (fades in under reduced motion); on first sight everything is simply there', () => {
+    const layer = new FindLayer();
+    const u = (layer as unknown as { uniforms: { uNewK: { value: number }; uNewShow: { value: number } } }).uniforms;
+    layer.set([{ id: 'conker' }], 'env-meadow', false);
+    expect(u.uNewK.value).toBe(1);
+    layer.set([{ id: 'conker' }, { id: 'button' }], 'env-meadow', false);
+    expect(u.uNewK.value).toBeLessThan(0.01);
+    for (let i = 0; i < 20; i += 1) layer.update(0.1, 0, false);
+    expect(u.uNewK.value).toBe(1);
+    layer.set([{ id: 'conker' }, { id: 'button' }, { id: 'thimble' }], 'env-meadow', true);
+    expect(u.uNewK.value).toBe(1);
+    expect(u.uNewShow.value).toBe(0);
+    for (let i = 0; i < 20; i += 1) layer.update(0.1, 0, true);
+    expect(u.uNewShow.value).toBe(1);
+    // a seed's new stage grows in too
+    layer.set([{ id: 'conker' }, { id: 'button' }, { id: 'thimble' }, { id: 'maple-key', stage: 1 }], 'env-meadow', false);
+    for (let i = 0; i < 20; i += 1) layer.update(0.1, 0, false);
+    layer.set([{ id: 'conker' }, { id: 'button' }, { id: 'thimble' }, { id: 'maple-key', stage: 2 }], 'env-meadow', false);
+    expect(u.uNewK.value).toBeLessThan(0.01);
+    layer.dispose();
+  });
+
+  it('answers "Show me where" (shared contract 4) with the find’s spot in the place shown', () => {
+    const layer = new FindLayer();
+    layer.set([{ id: 'acorn-cap' }], 'env-meadow', false);
+    expect(resolveFocus({ kind: 'find', id: 'acorn-cap' })).toEqual({ x: FIND_SPOTS['acorn-cap'].x, z: FIND_SPOTS['acorn-cap'].z, r: FIND_FOCUS_R });
+    layer.set([{ id: 'acorn-cap' }], 'env-blossom', false);
+    const moved = findSpotIn('acorn-cap', 'env-blossom');
+    expect(moved).not.toEqual(FIND_SPOTS['acorn-cap']);
+    expect(resolveFocus({ kind: 'find', id: 'acorn-cap' })).toMatchObject({ x: moved.x, z: moved.z });
+    expect(resolveFocus({ kind: 'find', id: 'not-a-find' })).toBeNull();
+    layer.dispose();
+  });
+});
+
+describe('finds on the island: seeds and placing', () => {
+  it('a seed grows a step after each day showed up (past days only), up to grown, and never back', () => {
+    const days = ['2026-12-01', '2026-12-02', '2026-12-04', '2026-12-05', '2026-12-07'];
+    expect(sproutStage('2026-12-02', days, '2026-12-02')).toBe(0); // the day it arrived: a seed
+    expect(sproutStage('2026-12-02', days, '2026-12-03')).toBe(1); // it arrived on a day showed up
+    expect(sproutStage('2026-12-02', days, '2026-12-05')).toBe(2); // (today never counts yet)
+    expect(sproutStage('2026-12-02', days, '2026-12-08')).toBe(SPROUT_STAGES);
+    expect(sproutStage('2026-12-02', [...days, '2026-12-09', '2026-12-10'], '2026-12-30')).toBe(SPROUT_STAGES);
+    // an undone step un-counts today only, which a seed never counted: nothing un-sprouts
+    expect(sproutStage('2026-12-02', days.slice(0, -1), '2026-12-07')).toBe(sproutStage('2026-12-02', days, '2026-12-07'));
+    expect(sproutStage('', days, '2026-12-08')).toBe(0);
+  });
+
+  it('places every find that has been shown, derived from the finds themselves: the same in every tab and after a reload', async () => {
+    useProgress.setState({ deckSeed: 'placing', showedUpDays: ['2026-12-01', '2026-12-02'] });
+    const first = findOrder('placing').slice(0, 3);
+    useFinds.setState({
+      ...emptyFinds(),
+      since: 1,
+      found: first.map((id, i) => ({ id, expeditionId: `trip-${i}`, at: i, dateKey: '2026-12-01' })),
+      unseen: [first[2]!],
+    });
+    const shown = findsInput('2026-12-03');
+    expect(shown.map((v) => v.id)).toEqual(first.slice(0, 2)); // the third waits for its card
+    expect(findsInput('2026-12-03')).toBe(shown); // memoized: an ordinary frame allocates nothing
+    // another tab writes the same finds, and a reload rehydrates them: the island shows exactly the same
+    const raw = JSON.stringify({ state: pickFindsData(useFinds.getState()), version: FINDS_PERSIST.version });
+    useFinds.setState(emptyFinds());
+    localStorage.setItem(FINDS_STORE_KEY, raw);
+    await useFinds.persist.rehydrate();
+    expect(findsInput('2026-12-03').map((v) => v.id)).toEqual(shown.map((v) => v.id));
+  });
+
+  it('a save from before finds stood on the island: every find already found is placed, and Mallow says so once', () => {
+    const v1 = { found: [{ id: 'conker', expeditionId: 'trip-a', at: 1, dateKey: '2026-11-20' }, { id: 'thimble', expeditionId: 'trip-b', at: 2, dateKey: '2026-11-21' }], unseen: [], since: 1, baseTrips: 0, completeShownOn: null };
+    const migrated = FINDS_PERSIST.migrate(v1, 1);
+    expect(migrated.islandNote).toBe('due');
+    useFinds.setState(migrated);
+    expect(findsInput('2026-12-03').map((v) => v.id)).toEqual(['conker', 'thimble']);
+    expect(FINDS_PERSIST.migrate({ ...v1, found: [] }, 1).islandNote).toBeNull(); // nothing to say
+    expect(FINDS_PERSIST.migrate({ ...v1, islandNote: null }, 2).islandNote).toBeNull(); // already v2
   });
 });
