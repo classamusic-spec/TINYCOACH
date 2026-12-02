@@ -32,6 +32,8 @@ import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
 import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
+import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
+import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -59,6 +61,12 @@ export function HomeScreen() {
   useEffect(() => {
     if (!expanded) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
   }, [expanded]);
+  // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside.
+  useEffect(() => {
+    const rest = () => setExpanded(false);
+    window.addEventListener(TODAY_REST_EVENT, rest);
+    return () => window.removeEventListener(TODAY_REST_EVENT, rest);
+  }, []);
   const [hudBottom, setHudBottom] = useState(96);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
   const hudRef = useRef<HTMLDivElement>(null);
@@ -166,6 +174,9 @@ export function HomeScreen() {
         transition={{ duration: 0.5 }}
       >
         <HomeHud hour={hour} showGreeting={desktop} />
+        {/* focus batch: a running timer's pill (part of the HUD, so the dock, toasts and lines stay below it; it asks
+            for the HUD to be measured again as it comes and goes) */}
+        <TimerPillSlot />
       </motion.div>
 
       <motion.div
@@ -250,6 +261,8 @@ export function HomeScreen() {
       <SeasonMomentSlot />
       {/* calm: Calm mode's Today notes — what's waiting ("Show me"), an evolution to watch, resets added to today */}
       <CalmNotesSlot />
+      {/* focus batch: Today's helpers (steps, timers, the brain dump) and the quick timer's watcher */}
+      <TodayToolsHost where="home" />
     </main>
   );
 }

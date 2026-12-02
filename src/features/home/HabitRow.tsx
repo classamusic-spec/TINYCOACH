@@ -15,6 +15,8 @@ import { burstAt, flyOrbs } from './flyOrb';
 import { usePetLine } from './ThoughtBubble';
 import { afterStepLine } from './petLines';
 import { BigCheck, RewardChips } from './TodayBits';
+import { useTodayTools } from '@/features/focus/todayTools';
+import { Extra } from '@/features/focus/TodaySlots';
 
 export { CheckCircle } from './TodayBits';
 
@@ -52,21 +54,30 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
   const xp = HABIT_XP[habit.size];
   const stepChecks = useHabits((s) => s.stepChecks);
   const toggleStep = useHabits((s) => s.toggleStep);
+  // "Pick one for me" highlights its pick; while its steps are written inline they show once, in the editor (focus batch).
+  const picked = useTodayTools((s) => s.picked === habit.id);
+  const editing = useTodayTools((s) => s.editing === habit.id);
   // Only steps the habit still has count: an edit that removes or replaces steps leaves their old ids in today's
   // checks (the row read "3/2" and could never complete).
   const isStep = (id: string) => habit.steps.some((s) => s.id === id);
   const checked = (stepChecks[`${habit.id}:${day}`] ?? []).filter(isStep);
-  const expandable = habit.steps.length > 0 || (!!habit.lowEnergy && !done);
+  // Every open task has helpers (steps, a timer); a done one keeps its steps list.
+  const expandable = habit.steps.length > 0 || !done;
 
   return (
     <motion.li
+      data-picked={picked || undefined}
       layout="position"
       transition={{ type: 'spring', stiffness: 380, damping: 34 }}
       className={clsx(
-        'relative list-none rounded-[1.4rem] ring-1 transition-[background-color,box-shadow] duration-300',
+        'relative list-none rounded-[1.4rem] transition-[background-color,box-shadow] duration-300',
+        picked ? 'ring-2 ring-[#d9a92e] dark:ring-[#c9a443] hc:ring-ink' : 'ring-1',
         done
           ? 'bg-[linear-gradient(180deg,#f0f9e4,#e5f3d3)] ring-[#cfe7b4] dark:bg-[linear-gradient(180deg,#1f3426,#1b2e21)] dark:ring-[#2f4a37]'
-          : 'bg-surface ring-line shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_10px_22px_-18px_rgb(var(--tc-shadow)/0.55)] dark:bg-surface-2 dark:shadow-none',
+          : clsx(
+              'bg-surface shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_10px_22px_-18px_rgb(var(--tc-shadow)/0.55)] dark:bg-surface-2 dark:shadow-none',
+              !picked && 'ring-line',
+            ),
       )}
     >
       <div className="flex items-center gap-3 py-2 pr-1.5 pl-2.5">
@@ -129,7 +140,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            {habit.steps.length > 0 && (
+            {habit.steps.length > 0 && !editing && (
               <ul className="px-4 pb-2">
                 {habit.steps.map((s) => {
                   const on = checked.includes(s.id);
@@ -155,6 +166,8 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
                 })}
               </ul>
             )}
+            {/* focus batch: break it down (its steps) and a quick timer */}
+            {!done && <Extra name="RowTools" props={{ habit }} h={106} />}
             {!done && habit.lowEnergy && (
               <div className="px-2.5 pb-2.5">
                 <button

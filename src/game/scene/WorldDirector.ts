@@ -99,7 +99,15 @@ export interface DirectorInput {
   islands?: IslandsInput | null;
   /** calm: Calm mode's low stimulation (features/calm) — a third of the particles, no camera sway, a soft flash at most. */
   lowStim?: boolean;
+  /**
+   * Focus batch: a focus timer is running while Home shows (a quick timer from Today): the companion goes home and
+   * keeps the Focus screen's calm focus pose, working alongside (no new clip). Never while asleep or in a cinematic.
+   */
+  focusAlong?: boolean;
 }
+
+/** Focus batch: working alongside a timer on Home (awake). */
+const alongHome = (input: DirectorInput) => !!input.focusAlong && input.view === 'home' && !input.asleep;
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
 const NO_VISITORS: readonly VisitorId[] = [];
@@ -698,7 +706,8 @@ export class WorldDirector {
     const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && (this.pet.stage > 0 || input.view === 'onboarding');
     const base = this.pet.getBase();
     const atHome = this.wander.frame.atHome;
-    if (input.view === 'focus') {
+    // (focus batch: a quick timer on Home keeps the focus pose too)
+    if (input.view === 'focus' || (alongHome(input) && !this.cine.active)) {
       if (atHome && base !== 'focus') this.pet.setBase('focus');
       else if (!atHome && base !== 'idle') this.pet.setBase('idle');
     } else if (shouldSleep && base !== 'sleep') {
@@ -794,7 +803,8 @@ export class WorldDirector {
     c.reduced = input.reduced;
     c.cinematic = !!input.cinematic || this.cine.active;
     c.asleep = input.asleep;
-    c.roam = input.roam;
+    // (focus batch: no strolls while it works alongside a quick timer: it walks home and stays)
+    c.roam = alongHome(input) ? false : input.roam;
     c.force = input.wander ?? null;
     c.preview = input.preview;
     const w = this.wanderIn;

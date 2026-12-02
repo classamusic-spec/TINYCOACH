@@ -28,6 +28,8 @@ import {
   startFocus,
 } from '@/game/services/focusService';
 import { sound } from '@/sound/soundEngine';
+import { openTool } from './todayTools';
+import { NotepadIcon, TodayToolsHost } from './TodaySlots';
 
 const PRESET_HINT: Record<number, string> = { 2: 'Tiny start', 5: 'Warm-up', 10: 'Steady', 25: 'Deep' };
 
@@ -120,22 +122,28 @@ export default function FocusScreen() {
     // and the panel opt back in.
     <main className="pointer-events-none relative z-10 flex min-h-dvh flex-col" aria-label="Focus timer">
       <div className="safe-px pt-[calc(var(--safe-top)+10px)]">
-        <header className="mx-auto flex w-full max-w-md items-center justify-between [&>*]:pointer-events-auto">
-          <IconButton label="Close focus" tone="glass" onClick={close}>
+        <header className="mx-auto grid w-full max-w-md grid-cols-[1fr_auto_1fr] items-center [&>*]:pointer-events-auto">
+          <IconButton label="Close focus" tone="glass" onClick={close} className="justify-self-start">
             <X size={22} />
           </IconButton>
           <span className="glass inline-flex h-11 items-center gap-2 rounded-full px-4 font-display font-semibold text-ink">
             {phase === 'break' ? <Coffee size={18} /> : <Sparkles size={18} />}
             {phase === 'break' ? 'Break' : 'Focus'}
           </span>
-          <IconButton
-            label={ambient ? 'Turn ambient garden sound off' : 'Turn ambient garden sound on'}
-            tone="glass"
-            aria-pressed={ambient}
-            onClick={() => setSound({ ambient: !ambient })}
-          >
-            {ambient ? <Music2 size={20} /> : <VolumeX size={20} />}
-          </IconButton>
+          <span className="flex gap-2 justify-self-end">
+            {/* focus batch: park a thought without leaving the timer */}
+            <IconButton label="Brain dump: write down what’s in your head" tone="glass" onClick={() => openTool({ kind: 'dump' })}>
+              <NotepadIcon size={20} />
+            </IconButton>
+            <IconButton
+              label={ambient ? 'Turn ambient garden sound off' : 'Turn ambient garden sound on'}
+              tone="glass"
+              aria-pressed={ambient}
+              onClick={() => setSound({ ambient: !ambient })}
+            >
+              {ambient ? <Music2 size={20} /> : <VolumeX size={20} />}
+            </IconButton>
+          </span>
         </header>
       </div>
 
@@ -219,6 +227,7 @@ export default function FocusScreen() {
       >
         You’ve already focused for a bit — those minutes can still count.
       </Dialog></Portal>
+      <TodayToolsHost where="focus" />
     </main>
   );
 }

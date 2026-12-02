@@ -42,7 +42,16 @@ export function hasRunOut(a: ActiveFocus, now: number = Date.now()): boolean {
   return end !== null && now >= end;
 }
 
-export function startFocus(task: string, minutes: number, now: number = Date.now()): ActiveFocus {
+/**
+ * Start a focus session. A quick timer from Today passes `remember: false` (the Focus screen keeps its own last
+ * length) and, in Calm mode, a softer start sound (`volume`).
+ */
+export function startFocus(
+  task: string,
+  minutes: number,
+  now: number = Date.now(),
+  { remember = true, volume = 1 }: { remember?: boolean; volume?: number } = {},
+): ActiveFocus {
   const mins = Math.max(1, Math.min(MAX_FOCUS_MINUTES, Math.round(minutes)));
   const active: ActiveFocus = {
     id: uid('focus'),
@@ -54,8 +63,8 @@ export function startFocus(task: string, minutes: number, now: number = Date.now
     pausedTotalMs: 0,
   };
   useFocus.getState().setActive(active);
-  useFocus.getState().setPrefs({ lastMinutes: mins });
-  sound.play('focus_start');
+  if (remember) useFocus.getState().setPrefs({ lastMinutes: mins });
+  sound.play('focus_start', { volume });
   gameEvents.emit('focus:started', { minutes: mins });
   useStage.getState().trigger('focus');
   return active;

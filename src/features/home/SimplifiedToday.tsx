@@ -1,6 +1,7 @@
 /**
- * Simplified (ADHD-friendly) Today: one task at a time, big targets, a
- * tiny version for low-energy days, "not now" without penalty, and a one-tap focus timer.
+ * Simplified Today ("One thing at a time"): one task at a time, big targets, a tiny version for low-energy days,
+ * "not now" without penalty, and a one-tap focus timer. Focus batch: its steps or a 2-minute timer under the card,
+ * an "Up next" preview line, "Pick one for me" (the pick shows in the card's place) and the brain dump.
  * An interface preference — not a diagnosis or treatment.
  */
 import { useState } from 'react';
@@ -20,6 +21,9 @@ import { ReminderNudge } from './ReminderNudge';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
+import { useReduceMotion } from './ExpeditionCard';
+import { useTodayTools } from '@/features/focus/todayTools';
+import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 
 export function SimplifiedToday() {
   const today = useToday();
@@ -27,28 +31,44 @@ export function SimplifiedToday() {
   const sunbeam = useProgress((s) => s.sunbeam[today.day]);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const [skipped, setSkipped] = useState<string[]>([]);
+  const reduce = useReduceMotion();
+  const stage = useProgress((s) => s.stage);
+  const picking = useTodayTools((s) => s.pick !== null);
+  // A task started from "Pick one for me" comes first (until it's done or set aside with "Not now").
+  const front = useTodayTools((s) => s.front);
   const open = today.scheduled.filter((h) => !today.isDone(h));
-  const queue = [...open.filter((h) => !skipped.includes(h.id)), ...open.filter((h) => skipped.includes(h.id))];
+  const rest = open.filter((h) => h.id !== front);
+  const queue = [...open.filter((h) => h.id === front), ...rest.filter((h) => !skipped.includes(h.id)), ...rest.filter((h) => skipped.includes(h.id))];
   const current = queue[0] ?? null;
+  const upNext = queue[1] ?? null;
 
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
-        <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-xs font-extrabold text-ink-soft dark:bg-surface-3">
-          {today.doneCount}/{today.total} today
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-xs font-extrabold text-ink-soft dark:bg-surface-3">
+            {today.doneCount}/{today.total} today
+          </span>
+          {/* Brain dump (focus batch); its 44 px reach overlaps the space around the header, so the card stays put */}
+          <BrainDumpButton className="-mt-1 -mb-3 size-11" />
         </span>
       </header>
       {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
       <StorageNotice />
       <div id="tc-today-notice" className="empty:hidden" />
       <AnimatePresence mode="wait">
-        {current ? (
+        {picking ? (
+          <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <Extra name="SimplifiedPick" props={{}} h={208} />
+          </motion.div>
+        ) : current ? (
           <motion.section
             key={current.id}
-            initial={{ opacity: 0, x: 40 }}
+            // (reduced motion: fades only)
+            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 40 }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -40 }}
+            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -40 }}
             className="rounded-[1.8rem] bg-[linear-gradient(160deg,#eef9df,#d8f0bd)] p-4 text-center ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#243a2b,#1d3124)] dark:ring-[#2f4a37]"
             id="tc-next-step"
             aria-label="Current tiny step"
@@ -75,7 +95,10 @@ export function SimplifiedToday() {
                 variant="secondary"
                 size="md"
                 icon={<SkipForward size={18} />}
-                onClick={() => setSkipped((s) => [...s.filter((x) => x !== current.id), current.id])}
+                onClick={() => {
+                  setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]);
+                  if (front === current.id) useTodayTools.setState({ front: null });
+                }}
               >
                 Not now
               </Button>
@@ -92,6 +115,8 @@ export function SimplifiedToday() {
           </motion.section>
         )}
       </AnimatePresence>
+      {/* Focus batch: start it step by step or with a timer; what's after it; let the companion pick. */}
+      {current && !picking && <Extra name="SimplifiedExtras" props={{ current, upNext, open: open.length, stage }} h={44} />}
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
       {/* After-a-win offer of a calendar reminder (on at most three days, as on the standard Today). */}
       <ReminderNudge />

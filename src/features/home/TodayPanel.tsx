@@ -1,7 +1,8 @@
 /**
  * Today sheet (standard experience). Reads top-down like a cosy journal:
- * greeting + "+" → the companion's suggestion → Sunbeam trail → routines
- * (open steps first; finished ones sink to the bottom) → gentle extras.
+ * greeting + brain dump + "+" → the companion's suggestion → Sunbeam trail → "Pick one for me" and the
+ * Now / Next / Later header (focus batch) → routines (open steps first; finished ones sink to the bottom) →
+ * gentle extras.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -28,8 +29,22 @@ import { ReminderNudge } from './ReminderNudge';
 import { WeekStrip } from './WeekStrip';
 import { StorageNotice } from '@/features/safety/StorageNotice';
 import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
+import type { DayFilter, DayPart } from '@/features/focus/nowNext';
+import { todayExtras } from '@/features/focus/todayTools';
+import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
+
+/** "Thu, Dec 3": the header's short date on phones (the full one on desktop). */
+function shortDay(key: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${key}T12:00:00Z`));
+  } catch {
+    return key;
+  }
+}
+
+const listHeaderHeight = (pick: boolean, bar: boolean) => (pick || bar ? 4 + (pick ? 48 : 0) + (bar ? 52 : 0) + (pick && bar ? 10 : 0) : 0);
 
 /** How long a just-finished suggestion stays (checked, inert) before the next one appears. */
 const SUGGESTION_HOLD_MS = 600;
@@ -72,41 +87,56 @@ export function TodayPanel() {
     complete(habit, el, lowEnergy);
   };
   const card = held ?? rec;
+  // Now / Next / Later: All by default (the list exactly as before); a segment filters it. Not saved.
+  const [filter, setFilter] = useState<DayFilter>('all');
+  const part = today.part as DayPart;
+  // (a segment can only be chosen once the header's chunk is here, so its rule comes from there)
+  const inFilter = todayExtras.get()?.inFilter;
+  const groups = filter === 'all' || !inFilter ? today.groups : today.groups.filter((g) => inFilter(g.part, part, filter));
 
   return (
     <div className="flex flex-col gap-3.5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          {/* The greeting is never cut short: when it and the week strip don't fit side by side (a long name, the
-              night greeting on a small phone), the strip moves onto its own line below it. */}
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            {/* desktop shows the greeting in the HUD card already */}
-            <p className="min-w-0 text-[0.82rem] font-extrabold break-words text-ink-soft lg:hidden">
+          {/* The greeting and the date share the small top line, and the week strip sits beside "Today": the brain
+              dump and "+" fit on the right without the header growing (focus batch), so the next step still rests
+              above the nav. The greeting is never cut short (a long name wraps onto a second line). Desktop shows
+              the greeting in the HUD card already. */}
+          <p className="text-[0.82rem] font-extrabold break-words text-ink-soft">
+            <span className="lg:hidden">
               {greetingForHour(worldHour ?? today.hour)}
               {name ? `, ${name}` : ''}
-            </p>
-            <WeekStrip today={today.day} className="lg:-ml-1.5" />
-          </div>
+            </span>
+            <span className="lg:hidden" aria-hidden>
+              {' · '}
+            </span>
+            <span className="lg:hidden">{shortDay(today.day)}</span>
+            <span className="hidden lg:inline">{prettyDayKey(today.day)}</span>
+          </p>
           {gentleUntil && gentleUntil >= today.day && (
-            <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
               <HabitIcon emoji="🍃" size={18} /> Gentle week · tiny versions first
             </p>
           )}
-          <h2 className="mt-0.5 flex items-baseline gap-2 leading-none">
-            <span className="text-[1.65rem] font-semibold text-ink">Today</span>
-            <span className="truncate text-sm font-bold text-ink-faint">{prettyDayKey(today.day)}</span>
-          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <h2 className="text-[1.65rem] leading-none font-semibold text-ink">Today</h2>
+            <WeekStrip today={today.day} />
+          </div>
         </div>
-        <Link
-          to="/habits/new"
-          aria-label="Add a tiny habit"
-          className={clsx(
-            'grid size-12 shrink-0 place-items-center rounded-full shadow-[0_6px_14px_-6px_rgba(37,106,60,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.4)_inset] transition active:scale-90',
-            ctaGreen,
-          )}
-        >
-          <Plus size={24} strokeWidth={3} />
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Brain dump (focus batch): write down what's in your head, sort it later */}
+          <BrainDumpButton className="size-12" />
+          <Link
+            to="/habits/new"
+            aria-label="Add a tiny habit"
+            className={clsx(
+              'grid size-12 shrink-0 place-items-center rounded-full shadow-[0_6px_14px_-6px_rgba(37,106,60,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.4)_inset] transition active:scale-90',
+              ctaGreen,
+            )}
+          >
+            <Plus size={24} strokeWidth={3} />
+          </Link>
+        </div>
       </header>
 
       {/* One-time notes that belong above today's steps (WelcomeBack's gift card) render here, in the sheet's flow,
@@ -240,7 +270,17 @@ export function TodayPanel() {
       {/* One-time, after-a-win offer of a calendar reminder (D-050); renders nothing otherwise. */}
       <ReminderNudge />
 
-      {today.groups.map((g) => {
+      {/* Choosing and the day's shape (focus batch): "Pick one for me" (its card shows here), Now / Next / Later. */}
+      {today.total > 0 && (
+        <Extra
+          name="ListHeader"
+          props={{ habits: today.scheduled, isDone: today.isDone, part, filter, onFilter: setFilter, stage, shownGroups: groups.length }}
+          // (its height while it arrives: the pick button 48, the segments 52, the gap 10, the top margin 4)
+          h={listHeaderHeight(today.total - today.doneCount >= 2, today.total >= 3)}
+        />
+      )}
+
+      {groups.map((g) => {
         const sorted = [...g.items].sort((a, b) => Number(today.isDone(a)) - Number(today.isDone(b)));
         return (
           <section key={g.part} aria-label={`${TIME_OF_DAY_LABEL[g.part]} routine`} className="mt-1">
