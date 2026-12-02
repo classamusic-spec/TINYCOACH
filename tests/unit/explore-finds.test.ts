@@ -335,6 +335,9 @@ describe('finds on the island: seeds and placing', () => {
     useFinds.setState(migrated);
     expect(findsInput('2026-12-03').map((v) => v.id)).toEqual(['conker', 'thimble']);
     expect(FINDS_PERSIST.migrate({ ...v1, found: [] }, 1).islandNote).toBeNull(); // nothing to say
+    // only finds still waiting for their card (which says where each went): nothing to add
+    expect(FINDS_PERSIST.migrate({ ...v1, unseen: ['conker', 'thimble'] }, 1).islandNote).toBeNull();
+    expect(FINDS_PERSIST.migrate({ ...v1, unseen: ['thimble'] }, 1).islandNote).toBe('due');
     expect(FINDS_PERSIST.migrate({ ...v1, islandNote: null }, 2).islandNote).toBeNull(); // already v2
   });
 });

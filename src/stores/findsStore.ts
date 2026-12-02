@@ -60,11 +60,14 @@ export const FINDS_VERSION = 2;
 
 /**
  * v1 → v2: nothing is lost or moved; every find already found stands at its spot on the island from now on, and a
- * save that had any gets Mallow's one quiet line about it (`islandNote: 'due'`).
+ * save that had any the person had already seen in the cabinet gets Mallow's one quiet line about it
+ * (`islandNote: 'due'`). Finds still waiting for their card don't count: that card says where each one went
+ * (lead, at merge: otherwise the line followed a brand-new find's card as one more waiting moment).
  */
 export function migrateFinds(state: unknown, version: number): FindsData {
   const d = normalizeFinds(state);
-  return version < 2 ? { ...d, islandNote: d.found.length > 0 ? 'due' : null } : d;
+  const seen = d.found.some((f) => !d.unseen.includes(f.id));
+  return version < 2 ? { ...d, islandNote: seen ? 'due' : null } : d;
 }
 
 export const FINDS_PERSIST: PersistSpec<FindsData> = { name: FINDS_STORE_KEY, version: FINDS_VERSION, normalize: normalizeFinds, migrate: migrateFinds };
