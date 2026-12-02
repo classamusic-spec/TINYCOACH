@@ -130,8 +130,10 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
       ref={dockRef}
       className={clsx(
         'pointer-events-auto',
-        // button size and gap (rem: they grow with larger text; the five's own size on short phones is in index.css)
-        '[--b:3.25rem] [--g:0.5rem] [@media(max-height:760px)]:[--b:3rem] [@media(max-height:760px)]:[--g:0.375rem]',
+        // button size and gap, in px: the buttons hold icons only (D-097), so larger text leaves them as they are and
+        // the dock doesn't crowd the companion; 48 px up to 880 px tall (a column of five then still ends above the
+        // island's mailbox on a 390 × 844 phone); the five's 44 px on short phones is in index.css
+        '[--b:52px] [--g:8px] [@media(max-height:880px)]:[--b:48px] [@media(max-height:880px)]:[--g:6px]',
         layout === 'row' && 'flex flex-row gap-[var(--g)]',
         layout === 'column' && 'flex flex-col gap-[var(--g)]',
         // the five: two, one, two, each row tucked into the one above like a flower (index.css `.tc-dock-five`)

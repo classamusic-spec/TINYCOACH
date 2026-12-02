@@ -410,7 +410,7 @@
 .tc-dock-five > button:nth-of-type(5) { left: calc(var(--b) + var(--g)); top: calc(2 * var(--p)); }
 /* short phones: 44 px buttons (still a full touch target), so the five stays clear of a wide crown (Blossom's ears) */
 @media (max-height: 720px) {
-  .tc-dock-five { --b: 2.75rem; }
+  .tc-dock-five { --b: 44px; }
 }
 
 /* Care batch: the 2D companion's munch (a snack from the tray): three chews, a little wiggle; the snack pops in by its

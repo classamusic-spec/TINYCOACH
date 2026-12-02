@@ -37,8 +37,10 @@ const INK_W = 0.0065;
 const FLIGHT = 0.6;
 /** Seconds the toy plays (the play clip's length). */
 const TOY_TIME = 2.4;
-/** The toy ball's tilt in screen space (the dock icon's −20°). */
-const TOY_TILT = THREE.MathUtils.degToRad(-20);
+/** The toy ball's tilt on screen, as the dock icon has it (SVG's −20°: the top leans left, counter-clockwise). */
+const TOY_TILT_DEG = -20;
+/** The same turn about the camera's forward axis (three.js: positive is counter-clockwise on screen). */
+const TOY_TILT = THREE.MathUtils.degToRad(-TOY_TILT_DEG);
 /** The snack's size against its geometry (≈0.25 across in the world: a quarter of the companion's head). */
 const SNACK_SIZE = 1.55;
 /** Seconds a bite takes (the snack goes up to the mouth and back down to the hands). */
@@ -144,6 +146,22 @@ function blade(len: number, wid: number, thick: number): THREE.BufferGeometry {
   const g = new THREE.ExtrudeGeometry(s, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.5, bevelSize: thick * 0.45, bevelSegments: 2, curveSegments: 10 });
   g.translate(0, 0, -thick / 2);
   return g;
+}
+
+/**
+ * The props' material: the world kit's soft PBR on vertex colours, with a little of the colour added back as light
+ * (a vinyl toy's own glow), so a small prop held by the toon-shaded companion keeps its candy colours in any light.
+ */
+function propMaterial(o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
+  m.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * 0.24;',
+    );
+  };
+  m.customProgramCacheKey = () => 'care-prop';
+  return m;
 }
 
 /* ------------------------------------------------------------------ the toy ball */
@@ -423,12 +441,12 @@ export class CareProps {
 
   constructor(private camera: THREE.Camera) {
     const toy = buildToyBall();
-    this.toy = new THREE.Mesh(toy.geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38 }));
+    this.toy = new THREE.Mesh(toy.geometry, propMaterial({ roughness: 0.38 }));
     this.toy.name = 'care-toy-ball';
     this.toy.castShadow = true;
     this.toyTilt.add(this.toy);
     this.toyTilt.visible = false;
-    this.snackMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, transparent: true, depthWrite: true });
+    this.snackMat = propMaterial({ roughness: 0.45, transparent: true, depthWrite: true });
     this.snack = new THREE.Mesh(new THREE.BufferGeometry(), this.snackMat);
     this.snack.name = 'care-snack';
     this.snack.castShadow = true;
@@ -548,7 +566,9 @@ export class CareProps {
     if (this.state === 'off') return;
     this.t += dt;
     const t = this.t;
-    const s = SNACK_SIZE * scale;
+    // sized to the companion's head (a later form's wider head holds a bigger snack), at the form's scale
+    const headR = pet.body ? pet.body.radiusAt(Math.max(0, pet.faceY)) : 0.48;
+    const s = SNACK_SIZE * scale * Math.min(1.5, Math.max(0.9, headR / 0.48));
     const cam = this.camera;
     // it faces you (a small playful tilt), spinning while it flies
     this.qTilt.setFromAxisAngle(this.axis.set(0, 0, 1), -0.25);
@@ -645,7 +665,7 @@ export class CareProps {
   /** QA / diagnostics. */
   info() {
     return {
-      toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: Math.round(THREE.MathUtils.radToDeg(TOY_TILT)), spin: +this.toySpin.toFixed(2) },
+      toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: TOY_TILT_DEG, spin: +this.toySpin.toFixed(2) },
       snack: { visible: this.snack.visible, id: this.snackId, state: this.state, bites: this.bites, calm: this.calm, favorite: this.favorite, opacity: +this.snackMat.opacity.toFixed(2) },
       lastEvent: this.lastEvent,
     };
