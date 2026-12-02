@@ -1,7 +1,7 @@
 /**
  * Bond — a quiet friendship meter that only ever grows.
  *
- * Every care moment (water, sunshine, play, tuck in, pat) is counted. Bond points are paced by the same
+ * Every care moment (water, sunshine, a snack, play, tuck in, pat) is counted. Bond points are paced by the same
  * cooldowns as joy (care.ts), so a flurry of taps is always welcome but grows the bond once. Nothing decays,
  * nothing is lost, no number ever goes down, and nothing here is ever about a day you weren't around.
  * Milestones unlock small surprises: a special reaction to your favorite kind of care, new tricks
@@ -111,6 +111,7 @@ export const FAVORITE_LINES: Record<CareAction, readonly string[]> = {
   play: ['Playing with you is my favorite thing ever!', 'Best game. My favorite game!'],
   tuck: ['Tuck-ins are my favorite. So snug…', 'My favorite way to say good night.'],
   pat: ['Your pats are my favorite. Hehe!', 'My favorite! More pats, please.'],
+  feed: ['Snack time with you is my favorite.', 'My favorite! A snack from you.'],
 };
 
 /** Said when a happy memory is waiting after a heavy check-in. */
@@ -119,8 +120,10 @@ export const HAPPY_MEMORY_LINE = 'I found a happy memory in our jar.';
 /**
  * How long each care animation plays (PetRig ACTIONS: water 2.6s, sunlight 2.8s, play 2.4s, the tap 0.75s),
  * so a follow-up reaction waits for it instead of cutting it short. Tuck is special: see services/bond.ts.
+ * Feed covers the whole little meal (the toss and the 3.2 s eat clip) and then the line Mallow says about the
+ * snack (features/care/feed.ts), so a heart hug never talks over it.
  */
-export const CARE_CLIP_MS: Record<CareAction, number> = { water: 2700, sunlight: 2900, play: 2500, tuck: 0, pat: 850 };
+export const CARE_CLIP_MS: Record<CareAction, number> = { water: 2700, sunlight: 2900, play: 2500, tuck: 0, pat: 850, feed: 5800 };
 
 // ------------------------------------------------------------------ the bond itself
 
@@ -140,7 +143,7 @@ export interface BondSnapshot {
 }
 
 export function emptyCounts(): Record<CareAction, number> {
-  return { water: 0, sunlight: 0, play: 0, tuck: 0, pat: 0 };
+  return { water: 0, sunlight: 0, play: 0, tuck: 0, pat: 0, feed: 0 };
 }
 
 export function emptyBond(): BondSnapshot {
@@ -267,9 +270,9 @@ export function bondLines(milestones: readonly number[]): string[] {
   return BOND_MILESTONES.filter((m) => milestones.includes(m.at)).flatMap((m) => m.lines);
 }
 
-/** The label people see for a kind of care ("Sunshine", "Tuck in"). */
+/** The name people see for a kind of care ("Sunshine", "Tuck in", "Snacks"). */
 export function careLabel(action: CareAction): string {
-  return CARE[action].label;
+  return CARE[action].noun ?? CARE[action].label;
 }
 
 /** Fill `{pet}` / `{favorite}` in milestone copy. */

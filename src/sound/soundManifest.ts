@@ -240,6 +240,17 @@ const ROWS: Record<SoundEventKey, Row> = {
   }),
   level_up_soft: R('reward', 'levelUp', 900, 'soft level up bells, bright', { priority: 6 }),
   sunbeam_full: R('reward', 'sunbeam', 1400, 'warm golden sunbeam swell, major chord, gentle', { priority: 6 }),
+
+  // ---------- V8 (care batch: feeding) ----------
+  pet_snack_toss: R('pet', 'snackToss', 400, 'soft airy whoosh of a tiny snack tossed in an arc, gentle, cozy', {
+    defaultGain: 0.5,
+    cooldownMs: 300,
+  }),
+  pet_munch: R('pet', 'munch', 250, 'tiny soft crunchy nibble of a little plant creature eating a cookie, cute, quiet', {
+    defaultGain: 0.55,
+    cooldownMs: 120,
+  }),
+  pet_gulp: R('pet', 'gulp', 260, 'tiny cute gulp, soft descending boop, satisfied', { defaultGain: 0.5, cooldownMs: 200 }),
 };
 
 export const SOUND_MANIFEST: Record<SoundEventKey, SoundManifestEntry> = Object.fromEntries(

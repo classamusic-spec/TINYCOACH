@@ -18,6 +18,8 @@ import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, 
 import { buildCottage, buildFence, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
 // trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
 import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
+// care: the striped toy ball (play) and the snacks (feed) live in their own module (world/careProps.ts)
+import { CareProps } from '@/game/world/careProps';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
@@ -223,6 +225,8 @@ export class WorldDirector {
   private bedSeen = false;
   /** Garden visitors (one merged mesh). */
   readonly visitors: VisitorLayer;
+  /** Care props: the toy ball the play clip throws, the snack a feed tosses (world/careProps.ts). */
+  readonly care: CareProps;
   /** Islets and rooted plants (two merged meshes, never batched). */
   readonly islands: IslandsLayer;
   /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
@@ -241,12 +245,10 @@ export class WorldDirector {
   private canAnim = -1;
   private sunbeam: THREE.Mesh;
   private sunbeamAnim = -1;
-  private ball: THREE.Mesh;
   private ring: THREE.Mesh;
   private rays: THREE.Mesh;
   private studioStage = -1;
   private ringAnim = -1;
-  private ballAnim = -1;
   private time = 0;
   private hourSmoothed = -1;
   private currentStage = -1;
@@ -510,21 +512,9 @@ export class WorldDirector {
     this.ring.position.y = 0.03;
     this.ring.visible = false;
     this.root.add(this.ring);
-    // Striped play ball (care: Play)
-    const ballGeo = new THREE.SphereGeometry(0.13, 28, 20);
-    const bc = new Float32Array(ballGeo.getAttribute('position').count * 3);
-    const bp = ballGeo.getAttribute('position');
-    const stripe = [new THREE.Color('#ff8f7a'), new THREE.Color('#fff6e8'), new THREE.Color('#ffd23f'), new THREE.Color('#7fd6f2')];
-    for (let i = 0; i < bp.count; i += 1) {
-      const a = Math.atan2(bp.getZ(i), bp.getX(i));
-      const col = stripe[(Math.floor(((a + Math.PI) / (Math.PI * 2)) * 6) % 4)]!;
-      bc.set([col.r, col.g, col.b], i * 3);
-    }
-    ballGeo.setAttribute('color', new THREE.BufferAttribute(bc, 3));
-    this.ball = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }));
-    this.ball.castShadow = true;
-    this.ball.visible = false;
-    this.root.add(this.ball);
+    // Care props (care batch): the striped toy ball (play) and the snack (feed), one merged draw each while shown
+    this.care = new CareProps(camera);
+    this.root.add(this.care.group);
     this.root.add(this.vfx.points);
 
     camera.near = 0.1;
@@ -542,6 +532,11 @@ export class WorldDirector {
 
   /** Map a rig event (from an action clip) to VFX + sounds. */
   private onRigEvent(name: string) {
+    // care: the toy ball and the snack's toss, bites, gulp and hearts (world/careProps.ts)
+    if (this.care.rigEvent(name, this.pet, this.vfx, this.stageScale())) {
+      this.onEvent?.({ type: 'rig', name });
+      return;
+    }
     const head = this.pet.root.localToWorld(this.tmp.set(0, this.pet.height * this.stageScale() * 0.85, 0)).clone();
     switch (name) {
       case 'burst':
@@ -559,9 +554,6 @@ export class WorldDirector {
         break;
       case 'sun':
         this.sunbeamAnim = 0;
-        break;
-      case 'ball':
-        this.ballAnim = 0;
         break;
       case 'chime':
         this.vfx.burst('sparkle', head, { count: 10, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.8, size: 0.1, life: 0.9 });
@@ -766,6 +758,7 @@ export class WorldDirector {
     this.atmosphere.update(t, dt);
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
+    this.care.update(dt, this.pet, this.stageScale(), input.reduced);
 
     // ---- camera
     this.updateCamera(dt, input);
@@ -998,26 +991,6 @@ export class WorldDirector {
       this.ring.scale.setScalar(0.3 + k * 2.6);
       (this.ring.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.75;
       if (k >= 1) this.ringAnim = -1;
-    }
-    if (this.ballAnim >= 0) {
-      this.ballAnim += dt;
-      const k = this.ballAnim / 2.4;
-      const h = this.pet.height * this.stageScale();
-      this.ball.visible = k < 1;
-      if (k < 0.85) {
-        const phase = k * Math.PI * 4;
-        this.ball.position.set(P.x + 0.62 * Math.cos(phase), P.y + h * 0.95 + 0.42 * Math.abs(Math.sin(phase)), P.z + 0.38);
-      } else {
-        const f = (k - 0.85) / 0.15;
-        this.ball.position.set(P.x + 0.62 + f * 0.9, P.y + Math.max(0.13, h * 0.95 * (1 - f * f)), P.z + 0.38 + f * 0.4);
-        this.ball.scale.setScalar(1 - f * 0.6);
-      }
-      this.ball.rotation.z -= dt * 9;
-      if (k >= 1) {
-        this.ballAnim = -1;
-        this.ball.visible = false;
-        this.ball.scale.setScalar(1);
-      }
     }
     if (this.sunbeamAnim >= 0) {
       this.sunbeamAnim += dt;

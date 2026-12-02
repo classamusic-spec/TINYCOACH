@@ -10,6 +10,8 @@
  *   it's asleep; on the hatch step a tap is a breath toward hatching. It gives a little bounce.
  * - **Anchors the UI:** it publishes its head position as `petScreen`, so thought bubbles and the evolution glow sit
  *   by it.
+ * - **Fed** (care batch): a simple munch — three chews and a wiggle, the snack popping in by its mouth and getting
+ *   smaller with each bite (the 3D eat clip's 2D cousin). Reduced motion: only the snack fades in and out.
  * - **Reduced motion:** still, with no breathing, bounce or drift.
  */
 import { useEffect, useState } from 'react';
@@ -24,6 +26,22 @@ import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+import { snackCue } from '@/game/world/careCue';
+import type { SnackId } from '@/game/rules/snacks';
+
+/** The snack art (lazy; the tray has already fetched it by the time a snack is eaten). */
+const snackArt = lazyModule(() => import('@/design-system/stickers/snacks'));
+
+function MealSnack({ snack, size, calm }: { snack: SnackId; size: number; calm: boolean }) {
+  const m = snackArt.use();
+  if (!m) return null;
+  return (
+    <span aria-hidden className={clsx('pointer-events-none absolute top-[60%] left-1/2 block', calm ? 'tc-sky-snack-calm' : 'tc-sky-snack')}>
+      <m.SnackArt snack={snack} size={size} />
+    </span>
+  );
+}
 
 type View = StageState['view'];
 type Band = StageState['band'];
@@ -72,6 +90,20 @@ export function SkyCompanion({ hour }: { hour: number }) {
   const reduced = useReduceMotion();
   const { w, h } = useViewport();
   const [bounce, setBounce] = useState(0);
+  // care: a snack from the tray (features/care/feed.ts cues it, then says care:done)
+  const [meal, setMeal] = useState<{ seq: number; snack: SnackId | null } | null>(null);
+  useEffect(
+    () =>
+      gameEvents.on('care:done', ({ action }) => {
+        if (action === 'feed') setMeal({ seq: snackCue.seq, snack: snackCue.snack });
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!meal) return;
+    const id = window.setTimeout(() => setMeal(null), 2100);
+    return () => window.clearTimeout(id);
+  }, [meal]);
 
   const stage = overrideStage ?? (hatched ? progressStage : 0);
   const asleep = hatched && companionAsleep({ asleep: petAsleep, wokeAt }, { bedtimeHour, wakeHour }, hour, Date.now());
@@ -128,15 +160,16 @@ export function SkyCompanion({ hour }: { hour: number }) {
       style={{ left: `${frame.x * 100}%`, top: `${frame.y * 100}%`, width: size, height: size }}
     >
       <span
-        key={bounce}
+        key={`${bounce}-${meal?.seq ?? 0}`}
         className={clsx(
           'block',
-          !reduced && (charging ? 'tc-sky-charge' : bounce ? 'tc-sky-boing' : asleep ? 'tc-sky-doze' : 'tc-sky-breathe'),
+          !reduced && (charging ? 'tc-sky-charge' : meal ? 'tc-sky-munch' : bounce ? 'tc-sky-boing' : asleep ? 'tc-sky-doze' : 'tc-sky-breathe'),
           asleep && 'tc-sky-asleep',
         )}
       >
         <StagePortrait stage={stage} size={size} sleeping={asleep} />
       </span>
+      {meal?.snack && <MealSnack key={meal.seq} snack={meal.snack} size={Math.round(size * 0.3)} calm={reduced} />}
       {asleep && (
         <span aria-hidden className="pointer-events-none absolute top-[4%] right-[10%] font-display text-[1.7rem] leading-none font-bold text-white drop-shadow-[0_1px_2px_rgba(20,30,60,0.6)]">
           <span className={clsx('inline-block', !reduced && 'tc-sky-z')}>z</span>

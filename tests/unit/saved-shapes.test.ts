@@ -192,8 +192,13 @@ describe('real saves from before this change still load, unchanged (build 400cd9
         const env = JSON.parse(raw) as Envelope;
         const once = spec.normalize(env.state);
         expect(spec.normalize(JSON.parse(JSON.stringify(once)))).toEqual(once);
-        // Shapes that grew since then (moments, 2026-12-01) add their new fields, empty: nothing else changes.
-        const grown: Record<string, Record<string, unknown>> = { 'tc.profile.v1': { freshStartOn: null, pressedFlowers: [] }, 'tc.visitors.v1': { greeted: [] } };
+        // Shapes that grew since then (moments, 2026-12-01) add their new fields, empty: nothing else changes. The bond
+        // counts a new kind of care since the care batch (snacks), at 0.
+        const grown: Record<string, Record<string, unknown>> = {
+          'tc.profile.v1': { freshStartOn: null, pressedFlowers: [] },
+          'tc.visitors.v1': { greeted: [] },
+          'tc.bond.v1': { counts: { ...((env.state as { counts?: object }).counts ?? {}), feed: 0 } },
+        };
         if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual({ ...env.state, ...grown[key] });
       }
     }

@@ -23,7 +23,7 @@ import { dateKey } from '@/utils/time';
 import { MemoryPaper } from './MemoryJar';
 import { YEAR_DAYS, yearSummary } from './year';
 
-const CARE_ART: Record<CareAction, StorySticker> = { water: 'watering-can', sunlight: 'sun', play: 'balloon', tuck: 'moon', pat: 'hearts' };
+const CARE_ART: Record<CareAction, StorySticker> = { water: 'watering-can', sunlight: 'sun', play: 'balloon', tuck: 'moon', pat: 'hearts', feed: 'strawberry' };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (

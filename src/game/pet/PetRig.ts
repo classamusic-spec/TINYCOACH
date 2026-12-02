@@ -4,7 +4,7 @@
  * Hierarchy:  root → yaw → hop → squash(pivot at feet) → body(tilt) → {mesh, face, head attachments, arms}
  * Animation = base state (idle / sleep / focus) + one-shot action clip
  * (happy, celebrate, tap, water, sunlight, play, comfort, curious, excited,
- * wave, yawn, wake; bond tricks adore, twirl, peekaboo, sniff, bow) + blink + look-at + spring-driven secondary motion on
+ * wave, yawn, wake; bond tricks adore, twirl, peekaboo, sniff, bow; care's eat and nibble) + blink + look-at + spring-driven secondary motion on
  * every leaf/ear/flower/crystal. Evolution uses `setCharge`/`flash`.
  */
 import * as THREE from 'three';
@@ -72,6 +72,8 @@ interface Pose {
   float: number;
   /** Uniform scale (breathing seed, held breath). */
   swell: number;
+  /** Care (feed): puffed cheeks while chewing, 0..1 (the blush grows into round full cheeks). */
+  cheeks: number;
 }
 
 interface Appendage {
@@ -471,6 +473,110 @@ const ACTIONS: Record<CoreClip, ActionDef> = {
       p.sy *= h.sy;
     },
   },
+
+  // ---- Care (feed), care batch: a snack from the tray (features/care/feed.ts). Events drive the snack prop
+  // (world/careProps.ts): 'snack' tosses it, 'catch' lands it in its hands, three 'munch' bites, 'gulp', 'yum'
+  // (a favorite's hearts). New keys only; the clips above are unchanged.
+
+  /** Catches the snack (mouth open, arms up), chews three times with puffed cheeks, swallows, a happy wiggle. */
+  eat: {
+    duration: 3.2,
+    events: [
+      [0.0, 'snack'],
+      [0.19, 'catch'],
+      [0.25, 'munch'],
+      [0.39, 'munch-2'],
+      [0.53, 'munch-3'],
+      [0.67, 'gulp'],
+      [0.76, 'yum'],
+    ],
+    apply: (k, s, p) => {
+      if (k < 0.19) {
+        // here it comes: a look up toward the dock's side, mouth wide open, arms ready to catch
+        const a = easeInOut(seg(k, 0, 0.16));
+        p.tiltX -= 0.12 * a;
+        p.lookX += 0.45 * a;
+        p.lookY += 0.35 * a;
+        p.armFwd += 0.75 * a;
+        p.armL += 0.35 * a;
+        p.armR += 0.35 * a;
+        p.perk += 0.45 * a;
+        p.eyes = k < 0.08 ? 'wide' : 'open';
+        p.mouth = 'o';
+        p.mouthScale = 0.6 + 0.7 * a;
+        p.blush = Math.max(p.blush, 0.8);
+        return;
+      }
+      // caught: a little squash, then the snack held in both hands
+      const caught = Math.sin(Math.PI * seg(k, 0.19, 0.26));
+      p.sy *= 1 - 0.08 * caught;
+      p.blush = 1;
+      if (k < 0.62) {
+        // three chews: cheeks puffed, the mouth working, a small bob and sway with each
+        const c = (k - 0.25) / 0.123;
+        const chew = k < 0.25 ? 0 : Math.max(0, Math.sin(Math.PI * (c - Math.floor(c))));
+        const n = Math.max(0, Math.floor(c));
+        p.cheeks = Math.min(1, seg(k, 0.22, 0.3)) * (0.9 + 0.1 * chew);
+        p.sx *= 1 + 0.045 * p.cheeks;
+        p.sy *= 1 - 0.035 * chew - 0.015 * p.cheeks;
+        p.tiltX += 0.05 * chew;
+        p.tiltZ += 0.06 * chew * (n % 2 ? -1 : 1);
+        p.armFwd += 0.6;
+        p.armL -= 0.12;
+        p.armR -= 0.12;
+        p.eyes = 'happy';
+        p.mouth = chew > 0.5 ? 'o' : 'small';
+        p.mouthScale = 0.35 + 0.1 * chew;
+        p.perk += 0.25 * chew;
+        return;
+      }
+      if (k < 0.74) {
+        // the swallow: cheeks go down, chin up, a little gulp-stretch
+        const sw = seg(k, 0.62, 0.74);
+        p.cheeks = 1 - easeInOut(Math.min(1, sw * 1.6));
+        p.sx *= 1 + 0.045 * p.cheeks;
+        const gulp = Math.sin(Math.PI * sw);
+        p.tiltX -= 0.09 * gulp;
+        p.sy *= 1 - 0.05 * Math.sin(Math.PI * seg(k, 0.62, 0.68)) + 0.05 * Math.sin(Math.PI * seg(k, 0.68, 0.74));
+        p.armFwd += 0.6 * (1 - sw);
+        p.eyes = 'closed';
+        p.mouth = 'small';
+        return;
+      }
+      // a happy wiggle and a hop
+      const w = seg(k, 0.74, 1);
+      const fade = 1 - easeInOut(seg(k, 0.86, 1));
+      p.tiltZ += 0.13 * Math.sin(s * 22) * fade;
+      p.armL += (1.15 + 0.4 * Math.sin(s * 20)) * fade;
+      p.armR += (1.15 - 0.4 * Math.sin(s * 20)) * fade;
+      p.perk += 0.6 * fade;
+      p.glow += 0.08 * Math.sin(Math.PI * w);
+      p.eyes = 'happy';
+      p.mouth = 'open';
+      p.mouthScale = 0.85;
+      const h = hop(seg(k, 0.82, 1), 0.1);
+      p.hop += h.y;
+      p.sy *= h.sy;
+    },
+  },
+  /** The calm version (reduced motion, low stimulation): the snack fades in by the mouth, one small nod, content. */
+  nibble: {
+    duration: 2.4,
+    events: [
+      [0.0, 'snack'],
+      [0.3, 'nibble'],
+    ],
+    apply: (k, _s, p) => {
+      const nod = Math.sin(Math.PI * seg(k, 0.22, 0.62));
+      p.tiltX += 0.1 * nod;
+      p.cheeks = 0.45 * Math.sin(Math.PI * seg(k, 0.25, 0.85));
+      p.eyes = k < 0.18 ? 'open' : 'happy';
+      p.mouth = k < 0.2 ? 'o' : 'small';
+      p.mouthScale = 0.5;
+      p.blush = 1;
+      p.lookY += 0.15 * (1 - seg(k, 0.15, 0.3));
+    },
+  },
 };
 
 /** Every one-shot clip, bond tricks included (the Studio previews them all). */
@@ -811,6 +917,8 @@ export class PetRig {
   private mouthBy: Record<MouthState, THREE.Object3D | null> = { smile: null, open: null, o: null, small: null, grin: null };
   private blushMeshes: THREE.Mesh[] = [];
   private blushBase = 0.75;
+  /** The blush discs' size at rest (care's puffed cheeks scale them up). */
+  private blushSize: [number, number] = [0.05, 0.03];
   private facePivotY = 0;
   private facePivot = new THREE.Vector3();
   private toonMats: ToonGlossMaterial[] = [];
@@ -1164,6 +1272,7 @@ export class PetRig {
       this.faceGroup.add(b);
       this.blushMeshes.push(b);
     }
+    this.blushSize = [f.blushW, f.blushH ?? f.blushW * 0.62];
     this.blushBase = f.blushBase;
     this.facePivotY = f.y;
     // mouths — the resting smile is a shallow curve hugging the face, like the refs
@@ -2019,6 +2128,7 @@ export class PetRig {
       glow: 0,
       float: 0,
       swell: 1,
+      cheeks: 0,
     };
     const calm = this.reducedMotion ? 0.35 : 1;
 
@@ -2167,10 +2277,13 @@ export class PetRig {
     }
     const m = this.mouthBy[p.mouth];
     if (m && (p.mouth === 'o' || p.mouth === 'open')) m.scale.setScalar(p.mouthScale);
+    // (care: puffed cheeks grow the blush into round, full cheeks)
+    const puff = 1 + 0.6 * clamp01(p.cheeks);
     for (const b of this.blushMeshes) {
-      const op = 0.85 * clamp01(p.blush);
+      const op = Math.min(1, 0.85 * clamp01(p.blush) + 0.12 * p.cheeks);
       (b.material as THREE.MeshBasicMaterial).opacity = op;
       b.visible = op > 0.01;
+      b.scale.set(this.blushSize[0] * puff, this.blushSize[1] * (1 + 0.85 * (puff - 1)), 1);
     }
 
     // Glow + flash

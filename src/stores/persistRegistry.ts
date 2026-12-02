@@ -20,6 +20,8 @@ import { PROFILE_PERSIST } from './profileStore';
 import { PROGRESS_PERSIST } from './progressStore';
 import { SEASONS_PERSIST } from './seasonStore';
 import { SETTINGS_PERSIST } from './settingsStore';
+// care: the Snack book
+import { SNACKS_PERSIST } from './snackStore';
 import { SUPPORT_PERSIST } from './supportStore';
 import { VISITORS_PERSIST } from './visitorStore';
 import { LITTLE_SPROUTS_PERSIST } from '@/game/toddler/local-storage/toddlerStore';
@@ -46,6 +48,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       METRICS_PERSIST,
       MOMENTS_PERSIST,
       SEASONS_PERSIST,
+      SNACKS_PERSIST,
       LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),

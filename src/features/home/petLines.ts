@@ -287,6 +287,8 @@ export const CARE_LINES: Record<CareAction, readonly string[]> = {
   play: ['Again! Again!', 'Best. Game. Ever.', 'Wheee! You’re so fun.', 'Tag! You’re it!', 'I did a spin! Did you see?'],
   tuck: ['Sweet dreams…', 'Night night…', 'So snug. Thank you.', 'Dreaming of dewdrops already…', 'See you in the morning light.'],
   pat: ['Hehe, that tickles!', 'Pat pat pat!', 'Aww, more please.', 'Best pats on the island.', 'My leaves are doing a happy wiggle.'],
+  // (a snack's own line comes from features/home/lines/care.ts; these are for any snack)
+  feed: ['Yum! Thank you.', 'Munch munch. Delicious.', 'That was a tasty snack.', 'My tummy feels happy.', 'Thank you for the snack!'],
 };
 
 /** Every line and template above, for counting and copy checks. */

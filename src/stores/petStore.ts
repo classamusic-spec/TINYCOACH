@@ -9,6 +9,7 @@ import { migrateDecorV1, normalizeDecor, placeDecor, removeDecor, isPlaced } fro
 export interface PetData {
   joy: number;
   joyUpdatedAt: number;
+  /** When each kind of care last grew joy (v3: may hold 'feed', a snack from the tray). */
   lastCare: Partial<Record<CareAction, number>>;
   careCount: number;
   asleep: boolean;
@@ -73,15 +74,22 @@ export function normalizePet(raw: unknown): PetData {
  * v2 (island decor): `decor` lists the pieces placed on the island. v1 saves held 'decor-lanterns' there (the
  * lanterns that were always on), which is now the lantern slot's free default, so it leaves the list; `owned` is
  * kept as it was.
+ * v3 (care: feed): `lastCare` may hold 'feed', the last snack that grew joy. Older saves have simply never had a
+ * snack, so nothing moves; the version tells an older build (another tab, a restored backup) that this save holds a
+ * kind of care it doesn't know.
  */
+export function migratePet(state: unknown, version: number): PetData {
+  let s = normalizePet(state);
+  if (version < 2) s = { ...s, decor: migrateDecorV1(rec(state).decor) };
+  // v2 → v3: no field changes; an absent `lastCare.feed` means "never fed", which is right for every older save.
+  return s;
+}
+
 export const PET_PERSIST: PersistSpec<PetData> = {
   name: 'tc.pet.v1',
-  version: 2,
+  version: 3,
   normalize: normalizePet,
-  migrate: (state, version) => {
-    const s = normalizePet(state);
-    return version < 2 ? { ...s, decor: migrateDecorV1(rec(state).decor) } : s;
-  },
+  migrate: migratePet,
 };
 
 export const usePet = create<PetState>()(

@@ -414,6 +414,20 @@ export const RECIPES: Record<string, SynthRecipe> = {
     return 3;
   },
   sleepPad: (v, t) => pad(v, t, [semis(-15), semis(-8), semis(-3)], { dur: 3.2, gain: 0.05, attack: 0.9, cutoff: 900 }),
+  // Care batch (feeding): all short and soft (lowStim plays them at a lower volume).
+  snackToss: (v, t) => {
+    noise(v, t, { dur: 0.32, gain: 0.035, type: 'bandpass', freq: 700, freqEnd: 2600, q: 0.7, attack: 0.1, wet: 0.25 });
+    return pluck(v, t + 0.22, semis(12), { dur: 0.16, gain: 0.05 });
+  },
+  munch: (v, t) => {
+    noise(v, t, { dur: 0.035, gain: 0.07, freq: 2300, q: 1.3, wet: 0.05 });
+    noise(v, t + 0.07, { dur: 0.03, gain: 0.05, freq: 1900, q: 1.3, wet: 0.05 });
+    return 0.1 + blip(v, t + 0.02, 330, 230, { dur: 0.08, gain: 0.04, type: 'triangle', wet: 0.05 });
+  },
+  gulp: (v, t) => {
+    blip(v, t, 520, 250, { dur: 0.13, gain: 0.07, type: 'triangle', wet: 0.08 });
+    return 0.12 + bell(v, t + 0.12, semis(16), { dur: 0.3, gain: 0.035, index: 0.6 });
+  },
   moodSoft: (v, t) => {
     bell(v, t, semis(4), { dur: 0.8, gain: 0.08, index: 0.8 });
     return 0.18 + bell(v, t + 0.18, semis(0), { dur: 0.9, gain: 0.08, index: 0.8 });
