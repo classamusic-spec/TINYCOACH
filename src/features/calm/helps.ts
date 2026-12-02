@@ -15,8 +15,8 @@ export type HelpId = 'fewer-surprises' | 'calm-visuals' | 'short-steps' | 'timer
 export const HELPS: readonly { id: HelpId; label: string; body: string }[] = [
   { id: 'fewer-surprises', label: 'Fewer surprises', body: 'New things wait until you tap to see them.' },
   { id: 'calm-visuals', label: 'Calm visuals', body: 'Softer colours. Fewer sparkles. No flashing.' },
-  { id: 'short-steps', label: 'Short steps', body: 'Start with the smallest version of a step.' },
-  { id: 'timers', label: 'Timers help me', body: 'Offer a timer with each step.' },
+  { id: 'short-steps', label: 'Short steps', body: '“Pick one for me” starts with small tasks.' },
+  { id: 'timers', label: 'Timers help me', body: '“Pick one for me” starts with a timer.' },
   { id: 'reminders', label: 'Reminders help me', body: 'Offer a daily reminder in your calendar.' },
   { id: 'quiet-sounds', label: 'Quiet sounds', body: 'Lower volume. Garden music off.' },
   { id: 'one-thing', label: 'One thing at a time', body: 'Today shows one step at a time.' },

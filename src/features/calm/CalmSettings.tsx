@@ -21,9 +21,9 @@ export const CALM_SETTINGS_COPY = {
   helpsTitle: 'What helps you',
   helpsDescription: 'Saved on this device. Change them any time.',
   shortSteps: 'Short steps',
-  shortStepsBody: 'Start with the smallest version of a step.',
+  shortStepsBody: '“Pick one for me” starts with small tasks.',
   timers: 'Timers help me',
-  timersBody: 'Offer a timer with each step.',
+  timersBody: '“Pick one for me” starts with a timer.',
 } as const;
 
 const C = CALM_SETTINGS_COPY;

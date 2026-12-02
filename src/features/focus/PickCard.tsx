@@ -18,6 +18,7 @@ import { TIME_OF_DAY_LABEL, useHabits } from '@/stores/habitStore';
 import { useMood } from '@/stores/moodStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
+import { usePrefs } from '@/stores/prefsStore';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { useToday } from '@/features/home/useToday';
 import type { DayPart } from './nowNext';
@@ -38,7 +39,11 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
   const gentleUntil = useProfile((s) => s.gentleUntil);
   const moods = useMood((s) => s.entries);
   const completions = useHabits((s) => s.completions);
-  const low = lowEnergyDay({ day: today.day, moods, gentleUntil, completions });
+  // "Short steps" (What helps you?, calm batch): small, easy tasks first every day, as on a low-energy day.
+  const shortSteps = usePrefs((s) => s.shortSteps);
+  // "Timers help me": Start opens a 2-minute timer first.
+  const timersFirst = usePrefs((s) => s.timers);
+  const low = shortSteps || lowEnergyDay({ day: today.day, moods, gentleUntil, completions });
   const part = today.part as DayPart;
   // The picks shown so far in this round (the newest is the one on the card).
   const [shown, setShown] = useState<string[]>([]);
@@ -94,7 +99,7 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
     if (!current) return;
     endPick();
     if (simplified) useTodayTools.setState({ front: current.id });
-    openTool(current.steps.length ? { kind: 'steps', habitId: current.id } : { kind: 'timer', habitId: current.id });
+    openTool(current.steps.length && !timersFirst ? { kind: 'steps', habitId: current.id } : { kind: 'timer', habitId: current.id });
   };
 
   return (
