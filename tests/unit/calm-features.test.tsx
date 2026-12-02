@@ -241,7 +241,7 @@ describe('the sensory check-in', () => {
     render(createElement(ResetGuide, { idea: 'dim', onClose: () => {} }));
     expect(useSettings.getState()).toMatchObject({ theme: 'dark', calm: { lowStim: true }, sessionDim: { theme: 'light', lowStim: false } });
     expect(JSON.parse(localStorage.getItem('tc.settings.v1')!).state).toMatchObject({ theme: 'light', calm: { lowStim: false } });
-    expect(screen.getByText('The dark theme and Calm visuals are on until you close the app.')).toBeInTheDocument();
+    expect(screen.getByText('The dark theme and Low stimulation are on until you close the app.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(useSettings.getState()).toMatchObject({ theme: 'light', calm: { lowStim: false }, sessionDim: null });
     expect(screen.getByText('Your usual look is back.')).toBeInTheDocument();

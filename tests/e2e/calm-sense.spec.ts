@@ -30,12 +30,12 @@ test('"Too bright" → "Dim the screen" → "Do it now": dimmed for this session
   await expect(page.getByText('Saved with today’s check-in.')).toBeVisible();
   expect((await saved(page, 'tc.mood.v1')).entries[0]).toMatchObject({ mood: 'calm', sense: 'bright' });
   const dim = page.getByRole('listitem').filter({ hasText: 'Dim the screen' });
-  await expect(dim).toContainText('Turns on Calm visuals and the dark theme until you close the app.');
+  await expect(dim).toContainText('Turns on Low stimulation and the dark theme until you close the app.');
   await dim.getByRole('button', { name: 'Do it now' }).click();
 
   const guide = page.getByRole('alertdialog', { name: 'Dim the screen' });
   await expect(guide).toBeVisible();
-  await expect(guide).toContainText('The dark theme and Calm visuals are on until you close the app.');
+  await expect(guide).toContainText('The dark theme and Low stimulation are on until you close the app.');
   expect(await page.evaluate(() => [document.documentElement.dataset.theme, document.documentElement.dataset.calm])).toEqual(['dark', 'low']);
   // never saved: the person's own settings stay
   expect((await saved(page, 'tc.settings.v1')).theme).toBe('light');

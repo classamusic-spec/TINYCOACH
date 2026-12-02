@@ -53,7 +53,7 @@ export const RESETS: Readonly<Record<ResetId, ResetIdea>> = {
   dim: {
     id: 'dim',
     title: 'Dim the screen',
-    body: 'Turns on Calm visuals and the dark theme until you close the app.',
+    body: 'Turns on Low stimulation and the dark theme until you close the app.',
     seconds: 60,
     guide: 'The screen is darker now. Rest your eyes and breathe with the circle.',
     breathe: true,

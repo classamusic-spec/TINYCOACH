@@ -23,7 +23,7 @@ export const CALM_SETTINGS_COPY = {
   shortSteps: 'Short steps',
   shortStepsBody: 'Start with the smallest version of a step.',
   timers: 'Timers help me',
-  timersBody: 'Offer a timer next to steps.',
+  timersBody: 'Offer a timer with each step.',
 } as const;
 
 const C = CALM_SETTINGS_COPY;

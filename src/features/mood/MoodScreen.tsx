@@ -20,6 +20,15 @@ import { SenseCheck } from '@/features/calm/SenseCheck';
 
 type Tab = 'checkin' | 'history';
 
+/** Literal language (calm batch): each suggestion's button says exactly what it does (it used to be "Try it"). */
+const ACTION_LABEL: Record<string, string> = {
+  'focus-breathe': 'Breathe for 2 minutes',
+  'focus-2': 'Start a 2-minute timer',
+  coach: 'Open Coach',
+  water: 'Open Habits',
+  habits: 'Open Habits',
+};
+
 export default function MoodScreen() {
   const goBack = useGoBack('/');
   const [tab, setTab] = useState<Tab>('checkin');
@@ -245,12 +254,12 @@ function Response({
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-semibold text-ink">{meta.suggestion.title}</p>
           <p className="text-sm text-ink-soft">{meta.suggestion.body}</p>
+          {meta.suggestion.action !== 'none' && (
+            <Button size="sm" className="mt-2.5" onClick={act}>
+              {ACTION_LABEL[meta.suggestion.action] ?? 'Try it'}
+            </Button>
+          )}
         </div>
-        {meta.suggestion.action !== 'none' && (
-          <Button size="sm" onClick={act}>
-            Try it
-          </Button>
-        )}
       </section>
 
       {low && (

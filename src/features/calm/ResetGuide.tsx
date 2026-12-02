@@ -24,7 +24,7 @@ export const GUIDE_COPY = {
   done: 'Done for now',
   more: 'Add 1 minute',
   finished: (minutes: string) => `That was ${minutes}. Well done for taking a break.`,
-  dimmed: 'The dark theme and Calm visuals are on until you close the app.',
+  dimmed: 'The dark theme and Low stimulation are on until you close the app.',
   undoDim: 'Undo',
   undone: 'Your usual look is back.',
   in: 'Breathe in',
