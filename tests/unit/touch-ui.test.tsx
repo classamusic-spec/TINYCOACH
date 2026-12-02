@@ -1,5 +1,5 @@
 /**
- * Touch UI: the Garden's "Ways to play" card (count, found and not-found ways, the hint, Try it as the button
+ * Touch UI: the Island journal's "Ways to play" page (found ways, one hint at a time, Try it as the button
  * alternative to every gesture) and the 2D companion on the no-WebGL sky answering real pointer gestures (a swipe up
  * jumps; a tap still pats; a double tap boops without a second pat; asleep it only stirs; the seed only wobbles).
  */
@@ -31,12 +31,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-describe('Ways to play (Garden → Keepsakes)', () => {
-  it('counts what was found: none yet, every way a soft outline', () => {
+// journal track (flavor pass): Ways to play is an Island journal page. Only the ways found are cards (no "x of 9", no
+// soft outlines); "Show a hint" gives one hint at a time with its own Try it, which counts as finding the way, so every
+// gesture still has a button alternative.
+describe('Ways to play (the Island journal page)', () => {
+  it('none found yet: no outlines or totals, just a plain line and the way to a hint', () => {
     render(<WaysToPlay />);
-    expect(screen.getByRole('heading', { name: 'Ways to play' })).toBeInTheDocument();
-    expect(screen.getByText('0 of 9 found')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /^Way \d of 9: not found yet$/ })).toHaveLength(9);
+    expect(screen.getByText('Touch Mallow in different ways to find them, or ask for a hint.')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button', { name: /not found yet/ })).toHaveLength(0);
+    expect(document.body.textContent).not.toMatch(/of 9/);
+    expect(screen.getByRole('button', { name: 'Show a hint' })).toBeInTheDocument();
   });
 
   it('a found way: its drawing, what it does, how, the day it was found, and Try it plays it', () => {
@@ -48,36 +52,48 @@ describe('Ways to play (Garden → Keepsakes)', () => {
       played.push(`${r}:${source}`);
       return true;
     });
-    render(<WaysToPlay />);
-    expect(screen.getByText('6 of 9 found')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Squish' }));
-    expect(screen.getByRole('button', { name: 'Squish' })).toHaveAttribute('aria-expanded', 'true');
-    const detail = screen.getByRole('heading', { name: 'Squish', level: 3 }).parentElement!;
-    expect(detail).toHaveTextContent('Squishes flat like a pancake, then pops back.');
-    expect(detail).toHaveTextContent('How: Drag quickly downward on Mallow.');
-    expect(detail).toHaveTextContent(/Found Dec 3/);
-    fireEvent.click(within(detail).getByRole('button', { name: 'Try it: Squish' }));
-    expect(played).toEqual(['squish:try']);
-    off();
+    try {
+      render(<WaysToPlay />);
+      expect(within(screen.getByRole('list', { name: 'Ways found' })).getAllByRole('listitem')).toHaveLength(6);
+      fireEvent.click(screen.getByRole('button', { name: 'Squish' }));
+      expect(screen.getByRole('button', { name: 'Squish' })).toHaveAttribute('aria-expanded', 'true');
+      const detail = screen.getByRole('heading', { name: 'Squish', level: 3 }).parentElement!;
+      expect(detail).toHaveTextContent('Squishes flat like a pancake, then pops back.');
+      expect(detail).toHaveTextContent('How: Drag quickly downward on Mallow.');
+      expect(detail).toHaveTextContent(/Found Dec 3/);
+      fireEvent.click(within(detail).getByRole('button', { name: 'Try it: Squish' }));
+      expect(played).toEqual(['squish:try']);
+    } finally {
+      off();
+    }
   });
 
-  it('a way not found yet: a hint only if asked, and its Try it counts as finding it', () => {
+  it('a hint only if asked, one at a time; its Try it counts as finding the way', () => {
     const played: string[] = [];
     const off = setReactionPlayer((r) => {
       played.push(r);
       return true;
     });
-    render(<WaysToPlay />);
-    fireEvent.click(screen.getByRole('button', { name: 'Way 7 of 9: not found yet' }));
-    expect(screen.getByText('You can find this one by playing with Mallow.')).toBeInTheDocument();
-    expect(screen.queryByText(/Tap Mallow twice/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show a hint' }));
-    expect(screen.getByText(/Tap Mallow twice, quickly\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Try it: Boop' }));
-    expect(played).toEqual(['boop']);
-    expect(useTricks.getState().found.map((f) => [f.id, f.day])).toEqual([['boop', '2026-12-03']]);
-    expect(screen.getByText('1 of 9 found')).toBeInTheDocument();
-    off();
+    try {
+      useTricks.getState().discover('spin', '2026-12-01');
+      render(<WaysToPlay />);
+      expect(screen.queryByText(/Hint:/)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Show a hint' }));
+      // the next way not found yet (the big jump), named only once it's found
+      expect(screen.getByText(/Drag quickly upward from Mallow\./)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Big jump' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Try it' }));
+      expect(played).toEqual(['jump']);
+      expect(useTricks.getState().found.map((f) => [f.id, f.day])).toEqual([
+        ['spin', '2026-12-01'],
+        ['jump', '2026-12-03'],
+      ]);
+      // now it's a card, with its detail open below
+      expect(screen.getByRole('button', { name: 'Big jump' })).toHaveAttribute('aria-expanded', 'true');
+      expect(screen.getByRole('heading', { name: 'Big jump', level: 3 })).toBeInTheDocument();
+    } finally {
+      off();
+    }
   });
 
   it('says so plainly when the companion is not ready to play yet', () => {

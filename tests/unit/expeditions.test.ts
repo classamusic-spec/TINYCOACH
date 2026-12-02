@@ -780,6 +780,8 @@ describe('cards', () => {
     expect(screen.getByRole('dialog', { name: 'Mallow is home!' })).toBeInTheDocument();
   });
 
+  // journal track (flavor pass): the shelf is the Island journal's "Keepsakes & stories" page — only the keepsakes you
+  // have (no "1 of 18", no "Still out there" outlines), then every told story
   it('the keepsake shelf lists keepsakes and past trips (read again)', () => {
     useExpeditions.getState().apply((d) => {
       let next = tripHome({ ...d, tripsTaken: 2 }, '2026-03-10', 'env-blossom', 'pc-bee');
@@ -791,9 +793,10 @@ describe('cards', () => {
     const keepsake = KEEPSAKES.find((k) => k.id === told.keepsakeId)!;
     const { unmount } = render(createElement(KeepsakeShelf));
     expect(screen.getByRole('heading', { name: 'Keepsake shelf' })).toBeInTheDocument();
-    expect(screen.getByText(`1 of ${KEEPSAKES.length} keepsakes found`)).toBeInTheDocument();
+    expect(screen.getByText('1 keepsake')).toBeInTheDocument();
+    expect(screen.queryByText(new RegExp(`of ${KEEPSAKES.length}`))).toBeNull();
     expect(screen.getByRole('button', { name: `${keepsake.name}, look closer` })).toBeInTheDocument();
-    expect(screen.getAllByText('Still out there')).toHaveLength(KEEPSAKES.length - 1);
+    expect(screen.queryAllByText('Still out there')).toHaveLength(0);
     expect(screen.getByText('3 trips · 0 dreams')).toBeInTheDocument();
     const row = screen.getByRole('button', { name: new RegExp(story.title) });
     expect(row).toHaveAttribute('aria-expanded', 'false');

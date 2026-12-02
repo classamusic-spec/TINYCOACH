@@ -1,14 +1,18 @@
 /**
- * Garden → Wardrobe → Island: things for the island, bought with Dewdrops (decorCatalog.ts) and placed one per slot
- * (game/rules/decor.ts) — benches, lanterns, a flower bed, cottage paint, little extras, and a free framed set for
- * every postcard set you complete. Works like the hats above it: a drawn sticker per piece, the price, a confirm with
- * a large preview and your balance, then tap to place or take off ("Placed" marks what is out). The Garden camera
+ * Island → Wardrobe → Island pieces: things for the island, bought with Dewdrops (decorCatalog.ts) and placed one per
+ * slot (game/rules/decor.ts) — benches, lanterns, a flower bed, cottage paint, little extras, and a free framed set
+ * for every postcard set you complete. Works like the hats above it: a drawn sticker per piece, the price, a confirm
+ * with a large preview and your balance, then tap to place or take off ("Placed" marks what is out). The island camera
  * frames the slot you last chose while the shelf is on screen (game/scene/decorFocus.ts), so every change shows on
- * the island, on a phone too. Self-contained: mounted with one line in GardenScreen.
+ * the island, on a phone too.
+ *
+ * Hidden until earned (flavor pass): only pieces you own and pieces you can get now show (journal/pages.ts
+ * `wardrobeShows`: the form reached and within `budget`, the Dewdrops the Wardrobe opened with); a frame shows once its
+ * postcard set is complete; a slot with nothing to show is left out. No padlocks, no "0/9 found".
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Check, Lock } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { Button, Dialog, DewdropIcon, haptic, toast } from '@/design-system';
 import { DECOR_STICKERS } from '@/design-system/stickers/decorLazy';
 import { usePet } from '@/stores/petStore';
@@ -16,29 +20,22 @@ import { useProgress } from '@/stores/progressStore';
 import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import { useStage } from '@/game/scene/stageStore';
 import { setDecorFocus } from '@/game/scene/decorFocus';
-import { STAGES } from '@/game/rules/evolution';
-import { setProgress, withoutRiding } from '@/game/rules/postcards';
+import { withoutRiding } from '@/game/rules/postcards';
 import { framedSetsUnlocked, isPlaced } from '@/game/rules/decor';
 import { sound } from '@/sound/soundEngine';
 import { itemById } from './catalog';
 import { DECOR_SECTIONS, decorShowsIn, showsLabel, type DecorItem } from './decorCatalog';
+import { wardrobeShows } from './journal/pages';
 
 function DecorArt({ item, size, className }: { item: DecorItem; size: number; className?: string }) {
   const Art = DECOR_STICKERS[item.sticker];
   return <Art size={size} className={className} />;
 }
 
-type CardState =
-  | { kind: 'placed' }
-  | { kind: 'owned' }
-  | { kind: 'free' }
-  | { kind: 'price' }
-  | { kind: 'locked'; label: string }
-  | { kind: 'frame'; owned: number; total: number };
+type CardState = { kind: 'placed' } | { kind: 'owned' } | { kind: 'free' } | { kind: 'price' };
 
 function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState; onPress: () => void }) {
   const placed = state.kind === 'placed';
-  const quiet = state.kind === 'locked' || state.kind === 'frame';
   return (
     <button
       type="button"
@@ -46,10 +43,10 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
       aria-pressed={placed}
       className={clsx(
         'relative flex min-h-36 flex-col items-center justify-between gap-1 rounded-[1.4rem] p-3 text-center ring-2 transition active:scale-[0.97] reduced:active:scale-100',
-        placed ? 'bg-mint/70 ring-primary dark:bg-[#22382a] hc:ring-ink' : quiet ? 'bg-surface-2 ring-line' : 'bg-surface ring-line',
+        placed ? 'bg-mint/70 ring-primary dark:bg-[#22382a] hc:ring-ink' : 'bg-surface ring-line',
       )}
     >
-      <DecorArt item={item} size={56} className={clsx('mt-0.5 shrink-0', quiet && 'opacity-55 grayscale-[60%]')} />
+      <DecorArt item={item} size={56} className="mt-0.5 shrink-0" />
       <span className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{item.name}</span>
       {state.kind === 'placed' ? (
         <span className="flex items-center gap-1 rounded-full bg-primary-strong px-2.5 py-1 text-xs font-extrabold text-on-primary">
@@ -59,14 +56,6 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
         <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">Owned</span>
       ) : state.kind === 'free' ? (
         <span className="rounded-full bg-[#e3f3e6] px-2.5 py-1 text-xs font-extrabold text-[#235c35] dark:bg-[#1f3a28] dark:text-[#a7e2b4] hc:bg-surface hc:text-ink hc:ring-1 hc:ring-ink">Free</span>
-      ) : state.kind === 'locked' ? (
-        <span className="flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-extrabold text-ink-soft">
-          <Lock size={12} aria-hidden /> {state.label}
-        </span>
-      ) : state.kind === 'frame' ? (
-        <span className="flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-xs font-extrabold text-ink-soft tabular-nums">
-          <Lock size={12} aria-hidden /> {state.owned}/{state.total} found
-        </span>
       ) : (
         <span className="flex items-center gap-1 rounded-full bg-[#e6f4fb] px-2.5 py-1 font-display text-sm font-semibold text-[#1f6fa8] dark:bg-[#1d3340] dark:text-[#9fd8f5] hc:bg-surface hc:text-ink hc:ring-1 hc:ring-ink">
           <DewdropIcon size={16} /> {item.price}
@@ -76,7 +65,7 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
   );
 }
 
-export function IslandShelf() {
+export function IslandShelf({ budget: budgetProp, className }: { budget?: number; className?: string } = {}) {
   const owned = usePet((s) => s.owned);
   const placedIds = usePet((s) => s.decor);
   const env = usePet((s) => s.environment);
@@ -86,8 +75,10 @@ export function IslandShelf() {
   // A postcard still riding home in a packed bag is revealed by the trip story, so it doesn't count yet (D-051).
   const riding = useExpeditions(ridingPostcardId);
   const album = useMemo(() => withoutRiding(postcards, riding).map((p) => p.id), [postcards, riding]);
-  const sets = useMemo(() => new Map(setProgress(album).map((p) => [p.id, p])), [album]);
   const framesOffered = useMemo(() => new Set(framedSetsUnlocked(album)), [album]);
+  // what the person could spend: the Dewdrops the shelf opened with (or the Wardrobe's own snapshot), or more
+  const [openedWith] = useState(() => useProgress.getState().dew);
+  const budget = budgetProp ?? Math.max(openedWith, dew);
   const trigger = useStage((s) => s.trigger);
   const [confirm, setConfirm] = useState<DecorItem | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -113,14 +104,12 @@ export function IslandShelf() {
   const stateOf = (item: DecorItem): CardState => {
     if (isPlaced(placedIds, item.id)) return { kind: 'placed' };
     if (isOwned(item)) return item.isDefault ? { kind: 'free' } : { kind: 'owned' };
-    if (item.set) {
-      if (framesOffered.has(item.id)) return { kind: 'free' };
-      const p = sets.get(item.set);
-      return { kind: 'frame', owned: p?.owned ?? 0, total: p?.total ?? 0 };
-    }
-    if (item.minStage && stage < item.minStage) return { kind: 'locked', label: STAGES[item.minStage]?.name ?? '' };
+    if (item.set) return { kind: 'free' };
     return { kind: 'price' };
   };
+  const shows = (item: DecorItem) =>
+    wardrobeShows({ id: item.id, price: item.price, minStage: item.minStage, isDefault: item.isDefault, set: item.set }, { owned, stage, budget, framesOffered });
+  const sections = DECOR_SECTIONS.map((s) => ({ ...s, items: s.items.filter(shows) })).filter((s) => s.items.length > 0);
 
   const toggle = (item: DecorItem) => {
     const pet = usePet.getState();
@@ -145,17 +134,6 @@ export function IslandShelf() {
   const press = (item: DecorItem) => {
     setSlot(item.slot);
     const state = stateOf(item);
-    if (state.kind === 'locked') {
-      sound.play('ui_error_gentle');
-      toast({ icon: <DecorArt item={item} size={34} />, title: `Unlocks at ${state.label}`, body: 'Keep growing together — no rush.' });
-      return;
-    }
-    if (state.kind === 'frame') {
-      sound.play('ui_tap_soft');
-      const label = sets.get(item.set!)?.label ?? 'the set';
-      toast({ icon: <DecorArt item={item} size={34} />, title: `Complete ${label} to frame it`, body: `${state.owned} of ${state.total} found so far. Each full Sunbeam brings a postcard.` });
-      return;
-    }
     if (state.kind === 'price') {
       setConfirm(item);
       return;
@@ -194,10 +172,10 @@ export function IslandShelf() {
   const boughtAny = owned.some((id) => DECOR_SECTIONS.some((s) => s.items.some((i) => i.id === id && !i.isDefault)));
 
   return (
-    <section ref={ref} aria-labelledby="island-shelf-title" className="mt-7">
+    <section ref={ref} aria-labelledby="island-shelf-title" className={className}>
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <h2 id="island-shelf-title" className="font-display text-lg font-semibold text-ink">
-          Island
+          Island pieces
         </h2>
         <span className="text-sm font-bold text-ink-soft tabular-nums">{placedCount === 0 ? 'Nothing placed yet' : `${placedCount} placed`}</span>
       </div>
@@ -210,7 +188,7 @@ export function IslandShelf() {
         </p>
       )}
       <div className="flex flex-col gap-5">
-        {DECOR_SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.id} role="group" aria-labelledby={`island-${section.id}`}>
             <div className="mb-2">
               <h3 id={`island-${section.id}`} className="font-display text-base font-semibold text-ink">

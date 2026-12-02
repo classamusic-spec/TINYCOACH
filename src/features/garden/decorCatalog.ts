@@ -103,7 +103,7 @@ export const DECOR_SECTIONS: readonly { id: DecorSection; title: string; blurb: 
   { id: 'bed', title: 'Flower bed', blurb: 'In the front garden, by the lantern.', items: DECOR_ITEMS.filter((i) => i.slot === 'bed') },
   { id: 'paint', title: 'Cottage paint', blurb: 'Walls and roof, wherever your cottage stands.', items: DECOR_ITEMS.filter((i) => i.slot === 'paint') },
   { id: 'extras', title: 'Little extras', blurb: 'Each one has a spot of its own.', items: DECOR_ITEMS.filter((i) => i.slot.startsWith('decor-')) },
-  { id: 'frames', title: 'Framed sets', blurb: 'Complete a postcard set and its frame is yours, free.', items: FRAME_ITEMS },
+  { id: 'frames', title: 'Framed sets', blurb: 'A finished postcard set gives you its frame, free.', items: FRAME_ITEMS },
 ];
 
 const BY_ID = new Map(ALL_DECOR.map((i) => [i.id, i]));

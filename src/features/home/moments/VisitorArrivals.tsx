@@ -38,16 +38,9 @@ export function pendingArrivals(firstVisits: Partial<Record<VisitorId, string>>,
 const worldShowing = () => host().useStage.getState().ready;
 const noToasts = () => host().useToasts.getState().toasts.length === 0;
 
-/** Garden → Keepsakes, scrolled to the Visitor book once it's there. */
+/** The Island journal's Visitors page (flavor pass, journal track: each collection is its own page). */
 export function openVisitorBook(navigate: (to: string) => void): void {
-  navigate('/garden?tab=keepsakes');
-  let tries = 0;
-  const id = window.setInterval(() => {
-    const el = document.getElementById('visitor-book-title');
-    tries += 1;
-    if (el || tries > 40) window.clearInterval(id);
-    el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, 100);
+  navigate('/island/journal/visitors');
 }
 
 /** The hello: the companion's line, a little reaction, and the toast. `preview` (QA) changes nothing saved. */

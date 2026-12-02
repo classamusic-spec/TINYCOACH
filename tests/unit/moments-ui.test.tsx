@@ -3,7 +3,7 @@
  * rhythm's return on a Monday and on a Wednesday, and Home's lazy moments (morning wake, a visitor's first arrival, a
  * set complete, an anniversary) through the host Home lends them.
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -333,6 +333,7 @@ describe('in Garden and Memories', () => {
     (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
   });
 
+  // (journal track: the Island journal's page template gives the page its title; the body is the flowers)
   it('Pressed flowers: only the flowers you have (no empty slots), each with its day and note', async () => {
     const { PressedFlowers } = await import('@/features/garden/PressedFlowers');
     const { container } = render(<PressedFlowers />);
@@ -340,20 +341,20 @@ describe('in Garden and Memories', () => {
     cleanup();
     useProfile.setState({ pressedFlowers: [{ id: 'forget-me-not', day: '2026-11-20' }, { id: 'daisy', day: '2026-12-03' }] });
     render(<PressedFlowers />);
-    expect(screen.getByRole('heading', { name: 'Pressed flowers' })).toBeTruthy();
-    expect(screen.getByText('2 pressed')).toBeTruthy();
+    expect(within(screen.getByRole('list', { name: 'Pressed flowers' })).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.queryByText(/of 16|\?/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Meadow daisy, pressed/ }));
     expect(screen.getByRole('alertdialog', { name: 'Meadow daisy' }).textContent).toMatch(/sunny middle/);
   });
 
-  it('Garden keeps a "complete" rosette on a finished set', async () => {
-    const GardenScreen = (await import('@/features/garden/GardenScreen')).default;
+  // (journal track: the album is the Island journal's Postcards page; only sets you have cards from show)
+  it('the journal keeps a "complete" rosette on a finished set', async () => {
+    const { PostcardAlbum } = await import('@/features/garden/PostcardAlbum');
     hatch(10);
     useProgress.setState({ postcards: POSTCARDS.filter((p) => p.set === 'sky').map((p) => ({ id: p.id, at: '2026-12-01T12:00:00Z', dateKey: '2026-12-01' })) });
-    render(createElement(MemoryRouter, { initialEntries: ['/garden?tab=keepsakes'] }, createElement(GardenScreen)));
+    render(<PostcardAlbum />);
     expect(screen.getByRole('heading', { name: /Sky notes\s+Complete/ })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: /Pond friends\s+Complete/ })).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Pond friends/ })).toBeNull();
   });
 
   it('Our year: "Our first weeks", the months you showed up, the first paper', async () => {

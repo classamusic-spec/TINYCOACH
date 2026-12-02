@@ -34,18 +34,18 @@ describe('Garden islands sections', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('list the islets found with the day each arrived, and the next one as a silhouette', () => {
+  // journal track (flavor pass): only the islets found (no "1 of 6", no silhouette); the next one is one plain line
+  it('list the islets found with the day each arrived, and the next one as one plain line', () => {
     useProgress.setState({ stage: 5, showedUpDays: days(66, '2026-12-19'), deckSeed: 'g' });
     const [first, second] = isletOrder('g');
     useIslands.setState({ islets: [{ id: first!, day: '2026-12-03' }] });
     render(<IsletShelf />);
     const section = screen.getByRole('region', { name: 'Islets' });
-    expect(section).toHaveTextContent('1 of 6 found');
+    expect(section).not.toHaveTextContent(/of 6/);
     expect(within(section).getByText(isletDef(first!).name)).toBeInTheDocument();
     expect(within(section).getByText('Arrived Dec 3')).toBeInTheDocument();
-    expect(within(section).getByText('Next islet')).toBeInTheDocument();
-    expect(within(section).getByText('In 9 days you show up')).toBeInTheDocument();
-    expect(within(section).queryByText(isletDef(second!).name)).toBeNull(); // a silhouette, not a spoiler
+    expect(within(section).getByText('Next islet: in 9 days you show up.')).toBeInTheDocument();
+    expect(within(section).queryByText(isletDef(second!).name)).toBeNull(); // no spoiler
   });
 
   it('list rooted habits first, then gentle progress for the others', () => {

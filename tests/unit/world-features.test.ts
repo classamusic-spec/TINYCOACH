@@ -263,38 +263,43 @@ describe('screens', () => {
     setSeasonOverride(null);
   });
 
-  const garden = () => render(createElement(MemoryRouter, null, createElement(GardenScreen)));
+  // journal track (flavor pass): the Garden is the Island screen, its Wardrobe at /island/wardrobe (a lazy chunk)
+  const garden = async () => {
+    render(createElement(MemoryRouter, { initialEntries: ['/island/wardrobe'] }, createElement(GardenScreen)));
+    await screen.findByRole('heading', { name: 'Hats' }, { timeout: 5000 });
+  };
 
-  it('the Garden card rests winter hats out of season and sells them in winter', () => {
+  // Hidden until earned (journal track): a seasonal hat you don't have isn't on the shelf out of its season (one plain
+  // line says seasonal hats come back); in its season it is sold like any other.
+  it('the Wardrobe leaves winter hats out of season and sells them in winter', async () => {
     useProgress.setState({ dew: 100 });
     setSeasonOverride('summer');
-    garden();
-    const card = screen.getByRole('button', { name: /Snowflake bobble hat/ });
-    expect(card).toHaveTextContent('Returns next winter');
-    expect(card).not.toHaveTextContent(/limited/i);
-    fireEvent.click(card);
-    expect(screen.queryByRole('button', { name: /Unlock for/ })).toBeNull();
+    await garden();
+    expect(screen.queryByRole('button', { name: /Snowflake bobble hat/ })).toBeNull();
+    expect(screen.getByText(/Seasonal hats come back in their own season\./)).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/limited|Returns next/i);
     cleanup();
     setSeasonOverride('winter');
-    garden();
+    await garden();
     const open = screen.getByRole('button', { name: /Snowflake bobble hat/ });
-    expect(open).not.toHaveTextContent('Returns next winter');
     expect(open).toHaveTextContent('45');
     fireEvent.click(open);
     expect(screen.getByRole('button', { name: /Unlock for 45/ })).toBeInTheDocument();
   });
 
-  it('an owned winter hat stays wearable all year', () => {
+  it('an owned winter hat stays wearable all year', async () => {
     usePet.setState({ owned: ['env-meadow', 'decor-lanterns', 'hat-earmuffs'], equippedHat: null });
     setSeasonOverride('summer');
-    garden();
+    await garden();
     const card = screen.getByRole('button', { name: /Cloud earmuffs/ });
     expect(card).toHaveTextContent('Owned');
     fireEvent.click(card);
     expect(usePet.getState().equippedHat).toBe('hat-earmuffs');
   });
 
-  it('the Visitor book lists everyone, silhouettes the unmet, and records who is visiting', () => {
+  // journal track (flavor pass): the Visitors page shows only visitors met (no silhouettes, no "???"), and one plain
+  // line says what brings the others
+  it('the Visitors page lists the visitors met, records who is visiting, and says what brings the others', () => {
     useProgress.getState().hatch();
     const s = useSettings.getState();
     const today = dateKey(new Date(), s.timeZone, s.dayStartHour);
@@ -303,17 +308,16 @@ describe('screens', () => {
       useHabits.getState().setCompletion(`habit:${water.id}:${d}`, { key: `habit:${water.id}:${d}`, habitId: water.id, dateKey: d, at: `${d}T08:00:00.000Z`, xp: 5, lowEnergy: false });
     }
     render(createElement(VisitorBook));
-    expect(screen.getByRole('heading', { name: 'Visitor book' })).toBeInTheDocument();
-    const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(7);
-    const frog = items.find((li) => li.textContent?.includes('Frog'))!;
-    expect(within(frog).getByText('Visiting now')).toBeInTheDocument();
-    expect(frog).toHaveTextContent('First visit:');
     expect(useVisitors.getState().firstVisits.frog).toBe(today);
-    // not met yet: a silhouette, no name, but the plain-language way to invite them
-    const unmet = items.filter((li) => li.textContent?.includes('Not met yet'));
-    expect(unmet).toHaveLength(6);
-    for (const li of unmet) expect(li).toHaveTextContent('???');
-    expect(screen.getByText(/Perches nearby after 2 focus sessions/)).toBeInTheDocument();
+    const items = screen.getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText('Frog')).toBeInTheDocument();
+    expect(within(items[0]!).getByText('Here today')).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/\?\?\?|Not met yet/);
+    // what brings the others, in plain words (no names, no silhouettes)
+    expect(screen.getByText('Others come by when your week has focus sessions, a rest day, mood check-ins, moving your body, tidying or tiny versions.')).toBeInTheDocument();
+    // tap a visitor: what brings it, and the day it first came
+    fireEvent.click(screen.getByRole('button', { name: /^Frog, here today/ }));
+    expect(screen.getByRole('alertdialog', { name: 'Frog' })).toHaveTextContent(/Hops over when you’ve had some water/);
   });
 });

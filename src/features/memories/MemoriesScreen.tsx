@@ -40,7 +40,7 @@ export default function MemoriesScreen() {
       title="Memories"
       subtitle="Little papers, monthly pages and our year, just for you."
       actions={
-        <IconButton label="Close memories" tone="surface" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/garden?tab=keepsakes'))}>
+        <IconButton label="Close memories" tone="surface" onClick={() => (location.key !== 'default' ? navigate(-1) : navigate('/island'))}>
           <X size={22} />
         </IconButton>
       }

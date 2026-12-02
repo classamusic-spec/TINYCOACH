@@ -83,16 +83,9 @@ function sayWhenFree(text: string, tries = 0): void {
   line.say(text, LINE_MS);
 }
 
-/** Garden → Keepsakes, scrolled to the Snack book. */
+/** The Island journal's Snacks page (flavor pass, journal track: each collection is its own page). */
 export function openSnackBook(navigate: (to: string) => void): void {
-  navigate('/garden?tab=keepsakes');
-  let tries = 0;
-  const id = window.setInterval(() => {
-    const el = document.getElementById('snack-book-title');
-    tries += 1;
-    if (el || tries > 40) window.clearInterval(id);
-    el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, 100);
+  navigate('/island/journal/snacks');
 }
 
 /** Give the companion one snack. Returns what happened, or null while a cinematic holds the stage (or in Little Sprouts). */

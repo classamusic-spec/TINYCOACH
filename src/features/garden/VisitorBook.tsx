@@ -1,11 +1,10 @@
 /**
- * Visitor book — every little garden visitor, how to invite them (their visit condition, in plain words),
- * and the day each one first came. Each visitor is drawn art (its rule's `sticker`); visitors you haven't met yet
- * show as a silhouette. Self-contained: it reads the user's own data read-only and the first-visit store
- * (`tc.visitors.v1`); drop it in anywhere.
+ * Island journal → Visitors (the page body; journal/kit.tsx adds the title, sentence and back control): the little
+ * visitors you have met, each drawn (its rule's `sticker`) with the day it first came and whether it's here today;
+ * tap one for what brings it. Visitors not met yet don't appear (no silhouettes, no "???"): one plain line says what
+ * brings the others. It also records who is visiting today (first visits are never overwritten), like the 3D world.
  */
-import { useEffect, useMemo } from 'react';
-import clsx from 'clsx';
+import { useEffect, useMemo, useState } from 'react';
 import { StoryArt } from '@/design-system/stickers/story';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
@@ -13,20 +12,25 @@ import { useMood } from '@/stores/moodStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { useVisitors } from '@/stores/visitorStore';
-import { MAX_VISITORS, pickVisitors, VISITORS } from '@/game/rules/visitors';
-import { dateKey, type DateKey } from '@/utils/time';
+import { pickVisitors, VISITORS, type VisitorId } from '@/game/rules/visitors';
+import { dateKey } from '@/utils/time';
+import { dayLabel, ItemCard, ItemGrid, JournalDetail, PageNote } from './journal/kit';
 
-/** "Nov 29" (this year) or "Nov 29, 2025". DateKeys are calendar days, so format them in UTC. */
-function dayLabel(day: DateKey, today: DateKey): string {
-  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
-  const sameYear = day.slice(0, 4) === today.slice(0, 4);
-  try {
-    return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC', ...(sameYear ? {} : { year: 'numeric' }) }).format(
-      new Date(Date.UTC(y, m - 1, d)),
-    );
-  } catch {
-    return day;
-  }
+/** What brings each visitor, as a short plain phrase (for the line about the ones not met yet). */
+const CUE: Record<VisitorId, string> = {
+  frog: 'water',
+  owl: 'focus sessions',
+  hedgehog: 'a rest day',
+  songbird: 'mood check-ins',
+  bunny: 'moving your body',
+  ladybug: 'tidying',
+  snail: 'tiny versions',
+};
+
+/** "a, b or c" */
+function orList(items: readonly string[]): string {
+  if (items.length <= 1) return items[0] ?? '';
+  return `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`;
 }
 
 export function VisitorBook({ className }: { className?: string }) {
@@ -40,6 +44,7 @@ export function VisitorBook({ className }: { className?: string }) {
   const timeZone = useSettings((s) => s.timeZone);
   const dayStartHour = useSettings((s) => s.dayStartHour);
   const today = dateKey(new Date(), timeZone, dayStartHour);
+  const [open, setOpen] = useState<VisitorId | null>(null);
 
   const visiting = useMemo(
     () =>
@@ -53,43 +58,39 @@ export function VisitorBook({ className }: { className?: string }) {
     if (visiting.length) useVisitors.getState().recordVisits(visiting, today);
   }, [visiting, today]);
 
-  const met = VISITORS.filter((v) => firstVisits[v.id]).length;
+  const met = VISITORS.filter((v) => firstVisits[v.id]);
+  const unmet = VISITORS.filter((v) => !firstVisits[v.id]);
+  const sel = open ? VISITORS.find((v) => v.id === open) : undefined;
+  const selFirst = sel ? firstVisits[sel.id] : undefined;
+  if (met.length === 0) return null;
   return (
-    <section aria-labelledby="visitor-book-title" className={className}>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h2 id="visitor-book-title" className="font-display text-lg font-semibold text-ink">
-          Visitor book
-        </h2>
-        <span className="text-sm font-bold text-ink-soft tabular-nums">
-          {met} of {VISITORS.length} met
-        </span>
-      </div>
-      <p className="mb-3 text-sm font-semibold text-ink-soft">
-        Little friends drop by because of your own rhythm this week — up to {MAX_VISITORS} at a time. There’s always someone around.
-      </p>
-      <ul className="flex flex-col gap-2">
-        {VISITORS.map((v) => {
-          const first = firstVisits[v.id];
+    <div className={className}>
+      <ItemGrid label="Visitors met">
+        {met.map((v) => {
           const here = visiting.includes(v.id);
           return (
-            <li key={v.id} className="flex list-none items-start gap-3 rounded-2xl bg-surface p-3 ring-1 ring-line">
-              <span className="relative grid size-12 shrink-0 place-items-center rounded-xl bg-surface-2" aria-hidden>
-                <StoryArt sticker={v.sticker} size={42} className={clsx(!first && 'opacity-[0.16] brightness-0 grayscale dark:opacity-[0.2] dark:invert')} />
-                {!first && <span className="absolute font-display text-lg font-semibold text-ink-faint">?</span>}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-display text-base leading-tight font-semibold text-ink">{first ? v.name : '???'}</span>
-                  {here && <span className="rounded-full bg-mint px-2 py-0.5 text-[0.7rem] font-extrabold text-[#244b3a]">Visiting now</span>}
-                </span>
-                <span className="mt-0.5 block text-sm leading-snug text-ink-soft">{v.condition}</span>
-                <span className="mt-1 block text-xs font-bold text-ink-soft">{first ? `First visit: ${dayLabel(first, today)}` : 'Not met yet'}</span>
-              </span>
-            </li>
+            <ItemCard
+              key={v.id}
+              art={<StoryArt sticker={v.sticker} size={48} />}
+              name={v.name}
+              meta={here ? 'Here today' : `First came ${dayLabel(firstVisits[v.id]!)}`}
+              label={`${v.name}, ${here ? 'here today' : `first came ${dayLabel(firstVisits[v.id]!)}`}, look closer`}
+              onOpen={() => setOpen(v.id)}
+            />
           );
         })}
-      </ul>
-    </section>
+      </ItemGrid>
+      {unmet.length > 0 && <PageNote>Others come by when your week has {orList(unmet.map((v) => CUE[v.id]))}.</PageNote>}
+      <JournalDetail
+        open={!!sel}
+        onClose={() => setOpen(null)}
+        title={sel?.name ?? ''}
+        art={sel && <StoryArt sticker={sel.sticker} size={96} />}
+        note={sel?.condition}
+        meta={sel && selFirst && `First came ${dayLabel(selFirst)}${visiting.includes(sel.id) ? ' · Here today' : ''}`}
+        backLabel="Back to the visitors"
+      />
+    </div>
   );
 }
 
