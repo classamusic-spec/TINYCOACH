@@ -9,6 +9,8 @@ import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { localHour } from '@/utils/time';
 import { host } from './host';
+// calm: fewer surprises (Calm mode) — the gate loads with this chunk, never with Home's first load
+import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 
 /** The companion is awake (not tucked in, not napping through bedtime): reactions and lines can be seen. */
 export function awake(): boolean {
@@ -28,7 +30,8 @@ export function calmNow(): boolean {
     !st.splashUp &&
     useProfile.getState().tutorialDone &&
     useProgress.getState().pendingEvolution === null &&
-    h.useExpeditions.getState().stories.length === 0 &&
+    // calm: a moment the person asked to see (fewer surprises) doesn't wait for a story in the mailbox
+    (h.useExpeditions.getState().stories.length === 0 || showingWaiting()) &&
     !h.modalLayerOpen()
   );
 }
@@ -37,12 +40,13 @@ const TICK_MS = 250;
 
 /**
  * Run `fn` once it has been calm for `settleMs` (and `extra()` agrees), looking from `afterMs` on, while `active`.
- * Leaving Home or a change of `active` starts over.
+ * Leaving Home or a change of `active` starts over. `gate` names a one-time moment: with fewer surprises (Calm mode)
+ * it waits on the Today note until the person asks to see it (features/calm/momentGate.ts).
  */
 export function useWhenCalm(
   active: boolean,
   fn: () => void,
-  { afterMs = 0, settleMs = 1200, extra }: { afterMs?: number; settleMs?: number; extra?: () => boolean } = {},
+  { afterMs = 0, settleMs = 1200, extra, gate }: { afterMs?: number; settleMs?: number; extra?: () => boolean; gate?: string } = {},
 ): void {
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -54,7 +58,8 @@ export function useWhenCalm(
     let calmSince = 0;
     const id = window.setInterval(() => {
       const now = Date.now();
-      if (now < start || !calmNow() || (extraRef.current && !extraRef.current())) {
+      const asked = gate === undefined || canSurprise(gate); // calm: asked every tick, so it's listed while due
+      if (now < start || !asked || !calmNow() || (extraRef.current && !extraRef.current())) {
         calmSince = 0;
         return;
       }
@@ -64,5 +69,5 @@ export function useWhenCalm(
       fnRef.current();
     }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [active, afterMs, settleMs]);
+  }, [active, afterMs, settleMs, gate]);
 }

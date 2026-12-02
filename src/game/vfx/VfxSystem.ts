@@ -4,7 +4,7 @@
  * leaves, glow orbs, music notes. One Points draw call, CPU-simulated.
  *
  * Every burst is tied to a state change (care action, habit, evolution,
- * hatch, sleep) and is short-lived; reduced motion scales counts down.
+ * hatch, sleep) and is short-lived; reduced motion scales counts down, and so does low stimulation (Calm mode).
  */
 import * as THREE from 'three';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
@@ -161,6 +161,8 @@ export interface BurstOptions {
 }
 
 const MAX = 480;
+/** Low stimulation (Calm mode, features/calm): about a third of the particles, everywhere in the world. */
+export const LOW_STIM_SHARE = 1 / 3;
 
 export class VfxSystem {
   readonly points: THREE.Points;
@@ -173,6 +175,9 @@ export class VfxSystem {
   private aColor: Float32Array;
   private aAlpha: Float32Array;
   reduced = false;
+  /** Low stimulation (Calm mode): a third of every burst and of the single emits; sparkles don't twinkle. */
+  lowStim = false;
+  private emitted = 0;
 
   constructor() {
     this.aPos = new Float32Array(MAX * 3);
@@ -246,7 +251,7 @@ export class VfxSystem {
   }
 
   burst(kind: VfxKind, at: THREE.Vector3, o: BurstOptions = {}): void {
-    const count = Math.max(1, Math.round((o.count ?? 16) * (this.reduced ? 0.35 : 1)));
+    const count = Math.max(1, Math.round((o.count ?? 16) * (this.reduced ? 0.35 : 1) * (this.lowStim ? LOW_STIM_SHARE : 1)));
     const colors = Array.isArray(o.color) ? o.color : [o.color ?? '#ffffff'];
     let spawned = 0;
     for (const part of this.parts) {
@@ -278,6 +283,9 @@ export class VfxSystem {
 
   /** Spawn one particle with an explicit velocity (e.g. stardust converging on the pet). */
   emit(kind: VfxKind, at: THREE.Vector3, velocity: THREE.Vector3, o: BurstOptions = {}): void {
+    // low stimulation: one in three
+    this.emitted += 1;
+    if (this.lowStim && this.emitted % 3 !== 0) return;
     const part = this.parts.find((p) => !p.alive);
     if (!part) return;
     part.alive = true;
@@ -314,8 +322,8 @@ export class VfxSystem {
       this.aPos[n * 3] = part.p.x;
       this.aPos[n * 3 + 1] = part.p.y;
       this.aPos[n * 3 + 2] = part.p.z;
-      // sparkles twinkle (still under reduced motion)
-      this.aSize[n] = part.size * (0.4 + 0.6 * pop) * (part.cell === 0 && !this.reduced ? 0.8 + 0.4 * Math.sin(part.life * 20) : 1);
+      // sparkles twinkle (still under reduced motion and low stimulation)
+      this.aSize[n] = part.size * (0.4 + 0.6 * pop) * (part.cell === 0 && !this.reduced && !this.lowStim ? 0.8 + 0.4 * Math.sin(part.life * 20) : 1);
       this.aRot[n] = part.rot;
       this.aCell[n] = part.cell;
       this.aColor[n * 3] = part.color.r;

@@ -32,6 +32,8 @@ import { deleteAllLocalData, sealAppStorage } from './dataTools';
 import { CalendarReminder } from './CalendarReminder';
 import { LegacySproutsRow } from './LegacySproutsRow';
 import { LinkRow, SectionCard, Portal } from './chrome';
+// calm: Settings → Calm mode and What helps you (features/calm)
+import { CalmSettings } from '@/features/calm/CalmSettings';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
   { id: 'ui', label: 'Taps & buttons', test: 'ui_tap_confirm' },
@@ -75,7 +77,7 @@ export default function SettingsScreen() {
   const setSeasonsOn = useSeasons((x) => x.setIsland);
 
   return (
-    <Page title="Settings" subtitle="Make Tiny Coach feel just right.">
+    <Page title="Settings" subtitle="Change how Tiny Coach looks, sounds and works.">
       <div className="space-y-5">
         <SectionCard title="Appearance" icon={<Palette size={18} />}>
           <div className="space-y-4">
@@ -123,6 +125,8 @@ export default function SettingsScreen() {
             />
           </div>
         </SectionCard>
+
+        <CalmSettings />
 
         <SectionCard title="3D world quality" icon={<Brush size={18} />} description="Lower settings save battery on older phones.">
           <div className="space-y-4">

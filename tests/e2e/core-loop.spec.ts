@@ -35,10 +35,13 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
 
-  await expect(page.getByRole('progressbar', { name: 'Step 1 of 6' })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: 'Step 1 of 7' })).toBeVisible();
   await page.getByLabel('Your name').fill('Sam');
   await page.getByRole('button', { name: 'Nice to meet you, Sam!' }).click();
   await page.getByRole('button', { name: /Practice self.care/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // calm batch: the optional "What helps you?" step (nothing picked changes nothing)
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   // Suggestions are tailored to the goal: self-care pre-picks water, labelled by when and how long.

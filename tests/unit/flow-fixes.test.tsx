@@ -161,6 +161,14 @@ describe('Replay welcome never traps or changes a garden', () => {
     renderFlow('/welcome?replay=1&step=goals');
     fireEvent.click(screen.getByRole('button', { name: /Improve focus/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByTestId('where')).toHaveTextContent('step=helps');
+    cleanup();
+
+    // calm batch: the "What helps you?" step — picks in a replay stay on the card
+    renderFlow('/welcome?replay=1&step=helps');
+    fireEvent.click(screen.getByRole('button', { name: /Fewer surprises/ }));
+    fireEvent.click(screen.getByRole('button', { name: /One thing at a time/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByTestId('where')).toHaveTextContent('step=experience');
     cleanup();
 

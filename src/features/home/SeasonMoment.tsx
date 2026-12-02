@@ -33,6 +33,8 @@ import { usePetLineStore } from './ThoughtBubble';
 import { seasonMomentsDue, type SeasonMomentPlan } from './seasonMoments';
 import { ARRIVALS, FULL_MOON_LINE, SEASON_AMBIENT, SOLSTICE_LINE, seedMoment } from './lines/seasons';
 import { setSeasonLineProvider } from './lines/seasonHook';
+// calm: with fewer surprises each season moment waits on the Today note until it's asked for (features/calm)
+import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 
 /** Home settles first (the welcome back's wave and line go first). */
 const SETTLE_MS = 3500;
@@ -88,7 +90,7 @@ function calm(): boolean {
   const stage = useStage.getState();
   if (stage.view !== 'home' || stage.cinematic || useProgress.getState().pendingEvolution !== null) return false;
   if (document.visibilityState === 'hidden' || document.querySelector('[aria-modal="true"]') !== null) return false;
-  if (useExpeditions.getState().stories.length > 0 || useToasts.getState().toasts.length > 0) return false;
+  if ((useExpeditions.getState().stories.length > 0 && !showingWaiting()) || useToasts.getState().toasts.length > 0) return false;
   const line = usePetLineStore.getState();
   if (line.text && !line.ambient) return false;
   const settings = useSettings.getState();
@@ -146,7 +148,8 @@ export function SeasonMoment() {
         if (queue.length) preloadStoryStickers();
         return;
       }
-      if (now - started < SETTLE_MS || (last && now - last < GAP_MS) || !calm()) return;
+      const asked = queue.map((m) => canSurprise(`season:${m.kind}`))[0]; // calm: every one listed, the first asked for
+      if (now - started < SETTLE_MS || (last && now - last < GAP_MS) || !asked || !calm()) return;
       // (another tab may have said it already: what's still due, in order)
       const next = planNow().find((m) => m.kind === queue[0]!.kind);
       queue = queue.slice(1);

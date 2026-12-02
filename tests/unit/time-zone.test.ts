@@ -35,7 +35,7 @@ describe('the time zone follows the device unless one is picked (bug 4)', () => 
     const { todayKey } = await import('@/game/services/progression');
     useSettings.getState().set({ theme: 'dark' });
     expect(savedSettings().state.timeZone).toBeNull();
-    expect(savedSettings().version).toBe(3); // v3 (2026-12-01): the Today reminder card counts its days
+    expect(savedSettings().version).toBe(4); // v3 (2026-12-01): the Today reminder card counts its days; v4: Calm mode
     expect(useSettings.getState().timeZone).toBe('America/New_York');
     const at = new Date('2026-12-02T03:30:00Z'); // Tue 22:30 in New York, Wed 12:30 in Tokyo
     expect(todayKey(at)).toBe('2026-12-01');
@@ -88,7 +88,7 @@ describe('the time zone follows the device unless one is picked (bug 4)', () => 
       deviceIn('America/New_York');
       const { useSettings } = await import('@/stores/settingsStore');
       expect(useSettings.getState()).toMatchObject({ chosenTimeZone: null, timeZone: 'America/New_York', theme: 'light', dayStartHour: 2, bedtimeHour: 23 });
-      expect(savedSettings()).toMatchObject({ version: 3, state: { timeZone: null } });
+      expect(savedSettings()).toMatchObject({ version: 4, state: { timeZone: null } });
     });
 
     it('a different zone is kept (it may have been picked) until the device is back in it, then the device leads', async () => {

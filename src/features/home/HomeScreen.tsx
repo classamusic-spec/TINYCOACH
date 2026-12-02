@@ -31,6 +31,7 @@ import { useToastSlot } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
+import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -247,6 +248,8 @@ export function HomeScreen() {
       </QuietBoundary>
       <IslandMoments />
       <SeasonMomentSlot />
+      {/* calm: Calm mode's Today notes — what's waiting ("Show me"), an evolution to watch, resets added to today */}
+      <CalmNotesSlot />
     </main>
   );
 }

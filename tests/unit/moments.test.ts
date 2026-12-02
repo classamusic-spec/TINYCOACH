@@ -273,7 +273,7 @@ describe('saved shapes and migrations', () => {
   });
 
   it('settings v3: the Today card counts at most three days; older saves start counting now', () => {
-    expect(SETTINGS_PERSIST.version).toBe(3);
+    expect(SETTINGS_PERSIST.version).toBe(4); // v4 (calm batch): Calm mode joins, both switches off
     expect(CALENDAR_NUDGE_DAYS).toBe(3);
     const n = normalizeSettings({ notifications: { calendarNudgeDays: ['2026-12-03', 'nope', '2026-12-01', '2026-12-02', '2026-12-04', '2026-12-01'] } }).notifications;
     expect(n.calendarNudgeDays).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);

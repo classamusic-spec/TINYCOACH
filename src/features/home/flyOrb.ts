@@ -1,6 +1,7 @@
 /**
  * DOM-level XP/Dewdrop orbs that fly from where you tapped to the HUD,
- * along a curved path, then pulse the target. Reduced motion: instant.
+ * along a curved path, then pulse the target. Reduced motion: instant. Low stimulation (Calm mode, `data-calm`): a
+ * third of the orbs and sparkles, with a softer glow.
  */
 import { sound } from '@/sound/soundEngine';
 
@@ -16,6 +17,9 @@ export interface FlyOptions {
 export function flyOrbs({ from, targetId, count = 3, color = '#a6e07a', glyph, onArrive }: FlyOptions): void {
   const target = document.getElementById(targetId);
   const reduced = document.documentElement.dataset.motion === 'reduced';
+  // calm: low stimulation — a third of the orbs (at least one), a softer glow
+  const low = document.documentElement.dataset.calm === 'low';
+  if (low) count = Math.max(1, Math.round(count / 3));
   if (!target || reduced) {
     onArrive?.();
     target?.dispatchEvent(new CustomEvent('tc:pulse'));
@@ -28,7 +32,7 @@ export function flyOrbs({ from, targetId, count = 3, color = '#a6e07a', glyph, o
     const el = document.createElement('div');
     el.setAttribute('aria-hidden', 'true');
     el.style.cssText = `position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:999px;z-index:90;pointer-events:none;display:grid;place-items:center;font-size:13px;
-      background:radial-gradient(circle at 35% 30%, #fff 0%, ${color} 45%, ${color}00 72%);box-shadow:0 0 18px 6px ${color}88;`;
+      background:radial-gradient(circle at 35% 30%, #fff 0%, ${color} 45%, ${color}00 72%);box-shadow:0 0 ${low ? '8px 2px' : '18px 6px'} ${color}88;`;
     if (glyph) el.textContent = glyph;
     document.body.appendChild(el);
     const dx = to.x - from.x;
@@ -65,10 +69,12 @@ export function burstAt(x: number, y: number, color = '#7bc043'): void {
   document.body.appendChild(ring);
   ring.animate([{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(5.5)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () =>
     ring.remove();
-  for (let i = 0; i < 8; i += 1) {
+  // calm: low stimulation — three sparkles instead of eight
+  const sparkles = document.documentElement.dataset.calm === 'low' ? 3 : 8;
+  for (let i = 0; i < sparkles; i += 1) {
     const s = document.createElement('div');
     s.setAttribute('aria-hidden', 'true');
-    const a = (i / 8) * Math.PI * 2;
+    const a = (i / sparkles) * Math.PI * 2;
     const d = 34 + Math.random() * 18;
     s.textContent = i % 2 ? '✦' : '•';
     s.style.cssText = `position:fixed;left:${x}px;top:${y}px;margin:-8px 0 0 -5px;font-size:${i % 2 ? 14 : 18}px;line-height:1;color:${i % 3 === 0 ? '#ffd23f' : color};z-index:89;pointer-events:none;`;

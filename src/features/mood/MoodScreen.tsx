@@ -15,8 +15,19 @@ import { sound } from '@/sound/soundEngine';
 import { addDays, weekdayOfKey } from '@/utils/time';
 import { MoodFace } from './MoodFace';
 import { INTENSITY_LABELS, MOODS } from './moods';
+// calm: the optional sensory check-in after a mood check-in (features/calm)
+import { SenseCheck } from '@/features/calm/SenseCheck';
 
 type Tab = 'checkin' | 'history';
+
+/** Literal language (calm batch): each suggestion's button says exactly what it does (it used to be "Try it"). */
+const ACTION_LABEL: Record<string, string> = {
+  'focus-breathe': 'Breathe for 2 minutes',
+  'focus-2': 'Start a 2-minute timer',
+  coach: 'Open Coach',
+  water: 'Open Habits',
+  habits: 'Open Habits',
+};
 
 export default function MoodScreen() {
   const goBack = useGoBack('/');
@@ -61,7 +72,7 @@ function CheckIn({ onSeeHistory }: { onSeeHistory: () => void }) {
   return (
     <div className="space-y-5">
       <section className="card-soft p-5">
-        <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">How’s your heart right now?</h1>
+        <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">How do you feel right now?</h1>
         <p className="mt-1 text-ink-soft">No right answers. Just notice.</p>
         <div className="mt-4 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Mood">
           {MOOD_IDS.map((id) => {
@@ -234,6 +245,8 @@ function Response({
         </div>
       </section>
 
+      <SenseCheck entryId={result.entry.id} />
+
       <section className="card-soft flex items-center gap-4 p-5">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[radial-gradient(circle_at_35%_30%,#fff,#e9f6d6)] dark:bg-[radial-gradient(circle_at_35%_30%,#35513d,#22382a)]" aria-hidden>
           <UiArt name="sprout" size={36} />
@@ -241,12 +254,12 @@ function Response({
         <div className="min-w-0 flex-1">
           <p className="font-display text-lg font-semibold text-ink">{meta.suggestion.title}</p>
           <p className="text-sm text-ink-soft">{meta.suggestion.body}</p>
+          {meta.suggestion.action !== 'none' && (
+            <Button size="sm" className="mt-2.5" onClick={act}>
+              {ACTION_LABEL[meta.suggestion.action] ?? 'Try it'}
+            </Button>
+          )}
         </div>
-        {meta.suggestion.action !== 'none' && (
-          <Button size="sm" onClick={act}>
-            Try it
-          </Button>
-        )}
       </section>
 
       {low && (

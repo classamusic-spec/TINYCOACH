@@ -16,6 +16,7 @@ import { METRICS_PERSIST } from './metricsStore';
 import { MOMENTS_PERSIST } from './momentsStore';
 import { MOOD_PERSIST } from './moodStore';
 import { PET_PERSIST } from './petStore';
+import { PREFS_PERSIST } from './prefsStore';
 import { PROFILE_PERSIST } from './profileStore';
 import { PROGRESS_PERSIST } from './progressStore';
 import { QUESTS_PERSIST } from './questStore';
@@ -47,6 +48,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       MOMENTS_PERSIST,
       SEASONS_PERSIST,
       QUESTS_PERSIST,
+      PREFS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );

@@ -366,6 +366,9 @@
   .tc-shimmer::after { animation: none; opacity: 0; }
 }
 [data-motion='reduced'] .tc-shimmer::after { animation: none; opacity: 0; }
+/* calm: low stimulation (Calm mode, app/SettingsSync.tsx sets data-calm) — no sheen sweeping, no twinkling */
+[data-calm='low'] .tc-shimmer::after { animation: none; opacity: 0; }
+[data-calm='low'] .tc-twinkle { animation: none; }
 
 /* The 2D companion on the static sky when the 3D world can't run (SkyCompanion, D-082). */
 @keyframes tc-sky-breathe {

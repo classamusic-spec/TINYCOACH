@@ -27,6 +27,8 @@ import { useFinds } from '@/stores/findsStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { sound } from '@/sound/soundEngine';
+// calm: with fewer surprises the card waits on the Today note until it's asked for (features/calm)
+import { canSurprise } from '@/features/calm/momentGate';
 
 /** Calm time on Home before the card opens (longer than the story card's 900 ms, so a waiting story goes first). */
 export const FIND_AFTER_MS = 1600;
@@ -55,7 +57,9 @@ export function FindCard() {
     if (!ready) return;
     let calmSince = 0;
     const id = window.setInterval(() => {
+      const asked = canSurprise('find'); // calm: asked every tick, so it's listed while due
       const busy =
+        !asked ||
         littleSproutsActive(window.location.pathname) ||
         window.location.pathname !== '/' ||
         document.visibilityState === 'hidden' ||
