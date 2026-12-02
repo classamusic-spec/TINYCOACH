@@ -8,7 +8,7 @@ import { lazyModule } from '@/design-system/stickers/lazyModule';
 const care = lazyModule(() => import('./index'));
 
 /** Garden → Keepsakes: the Snack book (features/care/SnackBook.tsx). */
-export function LazySnackBook() {
+export function LazySnackBook(props: { className?: string; heading?: boolean }) {
   const mod = care.use();
-  return mod ? <mod.SnackBook /> : null;
+  return mod ? <mod.SnackBook {...props} /> : null;
 }

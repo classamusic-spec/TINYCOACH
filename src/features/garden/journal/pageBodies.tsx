@@ -47,7 +47,8 @@ function pageParts(id: PageId, name: string): { intro: ReactNode; body: ReactNod
     case 'visitors':
       return { intro: 'Little visitors come by because of what you did this week.', body: <VisitorBook /> };
     case 'snacks':
-      return { intro: null, body: <LazySnackBook /> };
+      // care: the page template carries the "Snacks" title; the book keeps its sentence and lists only what was tried
+      return { intro: null, body: <LazySnackBook heading={false} /> };
     case 'play':
       return { intro: `Ways ${name} reacts to your touch, kept as you find them.`, body: <WaysToPlay /> };
     case 'forms':

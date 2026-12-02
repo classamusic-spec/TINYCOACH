@@ -163,9 +163,11 @@ test('feed: the tray, a snack, the eat clip, care:done and the Snack book', asyn
   expect((await saved(page, 'tc.snacks.v1')).state.tried).toEqual([{ id: 'pollen-puff', day: TODAY }]);
   await expect(page.getByText('A pollen puff. It made me sneeze once.').first()).toBeVisible({ timeout: 8000 });
   await openIsland(page, 'snacks'); // (journal track: the Snack book is the Island journal's Snacks page)
-  const book = page.getByRole('region', { name: 'Snack book' });
+  // (lead, at merge: the page template is the region; the book lists only what was tried, with no "x of 24")
+  const book = page.getByTestId('snack-book');
   await book.scrollIntoViewIfNeeded();
-  await expect(book).toContainText('1 of 24');
+  await expect(book.getByRole('listitem')).toHaveCount(1);
+  await expect(book).not.toContainText('of 24');
   await expect(book).toContainText('Pollen puff, First tried Dec 3');
 });
 

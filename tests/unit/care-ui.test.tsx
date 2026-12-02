@@ -267,16 +267,17 @@ describe('the Snack book card', () => {
     vi.useRealTimers();
   });
 
-  it('starts empty and says how to give a snack, with soft outlines and no pressure', () => {
+  it('starts empty and says how to give a snack, with no outlines and no pressure', () => {
     render(createElement(SnackBook));
     const book = screen.getByRole('region', { name: 'Snack book' });
     expect(book).toHaveTextContent('Snacks Mallow tries show up here. Tap Feed on Home to give Mallow one.');
     expect(book).toHaveTextContent('0 of 24 snacks tried');
-    expect(book.querySelectorAll('li[aria-hidden]').length).toBe(24);
+    // (flavor pass: the journal shows what you have, never empty slots)
+    expect(book.querySelectorAll('li').length).toBe(0);
     expect(book).not.toHaveTextContent('???');
   });
 
-  it('lists the snacks tried with their day, favorites as hearts, outlines for the rest', () => {
+  it('lists the snacks tried with their day and favorites as hearts, and nothing for the rest', () => {
     useSnackBook.getState().record('honey-drop', '2026-12-01', true);
     useSnackBook.getState().record('berry', '2026-12-02', false);
     render(createElement(SnackBook));
@@ -285,7 +286,7 @@ describe('the Snack book card', () => {
     expect(book).toHaveTextContent('1 favorite found');
     expect(book).toHaveTextContent(/Honey drop, First tried Dec 1, one of the favorites/);
     expect(book).toHaveTextContent(/Berry, First tried Dec 2/);
-    expect(book.querySelectorAll('li[aria-hidden]').length).toBe(22);
+    expect(book.querySelectorAll('li').length).toBe(2);
     expect(book).toHaveTextContent('Seasonal snacks show up in their own season.');
   });
 });
