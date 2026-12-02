@@ -47,6 +47,8 @@ export interface TouchInfo {
   holding: 'hug' | 'pull' | 'none';
   /** The clip playing now (any clip). */
   clip: string | null;
+  /** The rig's transforms are all numbers (a NaN would make the companion vanish). */
+  sane: boolean;
 }
 
 export interface TouchBridge {
@@ -480,7 +482,11 @@ export function createTouchBridge(director: WorldDirector, camera: THREE.Camera)
     update,
     rigEvent,
     qa,
-    info: () => ({ last: last && { ...last }, count, holding: holdMode, clip: rig().clip }),
+    info: () => {
+      const pet = rig();
+      const sane = [pet.yawGroup.rotation.y, pet.bodyGroup.rotation.x, pet.bodyGroup.rotation.z, pet.squashGroup.scale.y, pet.hopGroup.position.y].every(Number.isFinite);
+      return { last: last && { ...last }, count, holding: holdMode, clip: pet.clip, sane };
+    },
     petScreen: () => {
       measure();
       return { x: frame.body.x / frame.width, y: frame.body.y / frame.height, r: Math.round(frame.body.r) };

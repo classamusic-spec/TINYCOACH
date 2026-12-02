@@ -161,6 +161,19 @@ describe('the 2D companion on the no-WebGL sky', () => {
     expect(useTricks.getState().found).toEqual([]);
   });
 
+  it('on the seed a quick second tap is still a tap: its click breathes on the hatch step (nothing is swallowed)', async () => {
+    useProgress.setState({ hatched: false, stage: 0 });
+    useStage.setState({ view: 'onboarding', hatchArmed: true, hatchProgress: 0 });
+    render(<SkyCompanion hour={12} />);
+    const pet = await ready();
+    drag(pet, [[0, 0]]);
+    fireEvent.click(pet);
+    drag(pet, [[1, 1]]);
+    fireEvent.click(pet);
+    expect(pet).toHaveAttribute('data-gesture', 'double-tap');
+    expect(useStage.getState().hatchProgress).toBe(2);
+  });
+
   it('Try it plays on the 2D companion too', async () => {
     render(<SkyCompanion hour={12} />);
     const pet = await ready();

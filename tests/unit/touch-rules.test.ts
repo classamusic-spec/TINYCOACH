@@ -332,6 +332,11 @@ describe('the reaction clips', () => {
               def.apply(k, k * d, p, d);
               return p;
             };
+            // (the rig's last frame runs a little past the clip's length: s > d at k = 1 must be just as safe)
+            const overshoot = rest();
+            def.apply(1, d * 1.08 + 0.03, overshoot, d);
+            for (const key of NUM) if (!Number.isFinite(overshoot[key])) problems.push(`${label} ${key} is not a number past the end`);
+            if (!Number.isFinite(overshoot.yaw) || !Number.isFinite(overshoot.lookX) || !Number.isFinite(overshoot.lookY)) problems.push(`${label} yaw/look not a number past the end`);
             for (const k of [0, 1]) {
               const p = at(k);
               if (Math.abs(p.hop) + Math.abs(p.float) >= 0.012) problems.push(`${label} hop at k=${k}`);
@@ -345,6 +350,7 @@ describe('the reaction clips', () => {
             const steps = Math.ceil(d * 120);
             for (let i = 1; i <= steps; i += 1) {
               const p = at(i / steps);
+              if (!Number.isFinite(p.yaw) || !Number.isFinite(p.lookX) || !Number.isFinite(p.lookY) || !Number.isFinite(p.glow) || !Number.isFinite(p.mouthScale)) problems.push(`${label} yaw/look/glow/mouth not a number`);
               for (const key of NUM) {
                 if (!Number.isFinite(p[key])) problems.push(`${label} ${key} is not a number`);
                 else if (Math.abs(p[key] - prev[key]) >= limit(key)) problems.push(`${label} ${key} pops at k=${(i / steps).toFixed(3)}`);
@@ -406,6 +412,13 @@ describe('the reaction clips', () => {
     const calmPose = rest();
     touchHold(calmPose, r, 1 / 60, true);
     expect(Math.abs(calmPose.tiltZ)).toBeLessThan(Math.abs(p.tiltZ) * 0.5);
+  });
+
+  it('a safety net: a pose channel that is not a number rests instead of poisoning the rig', () => {
+    const p = rest();
+    Object.assign(p, { tiltZ: Number.NaN, yaw: Number.POSITIVE_INFINITY, lookX: Number.NaN, sy: Number.NaN, glow: Number.NaN });
+    touchHold(p, createTouchRig(), 1 / 60, false);
+    expect([p.tiltZ, p.yaw, p.lookX, p.sy, p.glow]).toEqual([0, 0, 0, 1, 0]);
   });
 
   it('a reaction that cuts in eases over from where the body was, the short way round', () => {

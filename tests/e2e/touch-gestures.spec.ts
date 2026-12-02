@@ -12,7 +12,7 @@ test.use({ timezoneId: 'UTC' });
 
 type Diag = {
   petScreen: () => { x: number; y: number; r: number };
-  touch: { last: { kind: string; reaction: string | null; clip: string | null; source: string } | null; count: number };
+  touch: { last: { kind: string; reaction: string | null; clip: string | null; source: string; turns: number } | null; count: number; sane: boolean };
   wander: { clip: string | null };
 };
 type QaWindow = { __THREE_GAME_DIAGNOSTICS__?: Diag; __THREE_GAME_TEST_HOOKS__?: { setState: (s: string) => void } };
@@ -101,10 +101,14 @@ test('a flick spins, and a swipe up jumps', async ({ page }) => {
   expect((await touchInfo(page)).last).toMatchObject({ reaction: 'spin-right', source: 'gesture' });
   expect(await clip(page)).toBe('spin-right');
 
+  // a quick flick spins three or four times and ends dizzy; afterwards the companion is still all there
   await page.waitForTimeout(1900);
+  expect((await touchInfo(page)).sane).toBe(true);
   b = await body(page);
   await drag(page, along(b.x, b.y, -b.r * 2.4, 2));
   await expect.poll(async () => (await touchInfo(page)).last?.reaction).toBe('spin-left');
+  await page.waitForTimeout(1900);
+  expect((await touchInfo(page)).sane).toBe(true);
 
   await page.waitForTimeout(1900);
   b = await body(page);

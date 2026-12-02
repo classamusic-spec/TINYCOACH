@@ -275,12 +275,13 @@ export function attachSkyTouch(el: HTMLElement): () => void {
     el.style.transform = t ?? '';
   };
 
+  /** Hearts, stars and notes start beside the head, not above it (on a short phone the speech chip sits over the crown). */
   function sparkle(clip: TouchClip): void {
     if (quiet()) return;
     if (clip === 'hug') {
       for (let i = 0; i < 5; i += 1) {
-        const x = 30 + i * 9;
-        particle(el, HEART, i % 2 ? '#ffb3c7' : '#ff8fb0', x, 18, [{ opacity: 0, transform: 'translateY(0) scale(0.6)' }, { opacity: 1, transform: 'translateY(-40%) scale(1)', offset: 0.25 }, { opacity: 0, transform: `translate(${(i - 2) * 30}%, -180%) scale(0.9)` }], 1500, 120 + i * 90);
+        const x = 10 + i * 17;
+        particle(el, HEART, i % 2 ? '#ffb3c7' : '#ff8fb0', x, 34 + (i % 2) * 8, [{ opacity: 0, transform: 'translateY(0) scale(0.6)' }, { opacity: 1, transform: 'translateY(-40%) scale(1)', offset: 0.25 }, { opacity: 0, transform: `translate(${(i - 2) * 40}%, -170%) scale(0.9)` }], 1500, 120 + i * 90);
       }
     } else if (clip === 'dizzy' || clip === 'spin-left' || clip === 'spin-right') {
       for (let i = 0; i < 4; i += 1) {
@@ -289,11 +290,11 @@ export function attachSkyTouch(el: HTMLElement): () => void {
           const a = ((k / 8) * 2 + i / 4) * Math.PI * 2;
           frames.push({ opacity: k === 0 || k === 8 ? 0 : 1, transform: `translate(${(Math.cos(a) * 190).toFixed(0)}%, ${(Math.sin(a) * 50).toFixed(0)}%)` });
         }
-        particle(el, STAR, i % 2 ? '#fff6c8' : '#ffe27a', 42, 2, frames, 1300, clip === 'dizzy' ? 40 : 1000);
+        particle(el, STAR, i % 2 ? '#fff6c8' : '#ffe27a', 42, 28, frames, 1300, clip === 'dizzy' ? 40 : 1000);
       }
     } else if (clip === 'content') {
       for (let i = 0; i < 3; i += 1) {
-        particle(el, NOTE, ['#7a5ab8', '#4f8fd8', '#2f7a45'][i]!, 62 + i * 6, 20, [{ opacity: 0, transform: 'translate(0, 0)' }, { opacity: 1, transform: 'translate(20%, -60%)', offset: 0.3 }, { opacity: 0, transform: 'translate(60%, -220%)' }], 1800, 200 + i * 350);
+        particle(el, NOTE, ['#7a5ab8', '#4f8fd8', '#2f7a45'][i]!, 66 + i * 6, 36, [{ opacity: 0, transform: 'translate(0, 0)' }, { opacity: 1, transform: 'translate(20%, -60%)', offset: 0.3 }, { opacity: 0, transform: 'translate(60%, -220%)' }], 1800, 200 + i * 350);
       }
     }
   }
@@ -320,11 +321,12 @@ export function attachSkyTouch(el: HTMLElement): () => void {
     lastTurns = o.turns;
   }
 
-  function react(g: Gesture, from: 'hug' | 'pull' | 'none'): void {
+  /** Play what the gesture asks for; true when a reaction played (false: it was a plain tap after all, or nothing). */
+  function react(g: Gesture, from: 'hug' | 'pull' | 'none'): boolean {
     el.dataset.gesture = g.kind;
     const plan = planTouch(g.kind, g.dir, moment());
-    if (!plan) return;
-    if (plan.kind === 'tap') return; // SkyCompanion's own click pats, wakes or breathes, as before
+    if (!plan) return false;
+    if (plan.kind === 'tap') return false; // SkyCompanion's own click pats, wakes or breathes, as before
     let turns = g.kind === 'flick' ? spinTurns(g.speed) : clip2turns(plan.clip, g);
     const spinning = lastClip === plan.clip && performance.now() - lastAt < 1100;
     if (spinning && (plan.clip === 'spin-left' || plan.clip === 'spin-right')) turns = Math.min(4, Math.max(turns, lastTurns + 1));
@@ -333,6 +335,7 @@ export function attachSkyTouch(el: HTMLElement): () => void {
     if (plan.trick) noteTrick(plan.trick);
     if (plan.line === 'sleepy') murmur();
     else if (plan.line) sayTouchLine(plan.line === 'spin' && turns >= 3 ? 'dizzy' : plan.line);
+    return true;
   }
 
   const clip2turns = (clip: TouchClip, g: Gesture) => (clip === 'wobble' && g.kind === 'flick' ? 2 : 1);
@@ -376,18 +379,16 @@ export function attachSkyTouch(el: HTMLElement): () => void {
     window.clearInterval(holdTimer);
     const from = holdMode;
     holdMode = 'none';
+    const moved = tracker.moved;
     const g = tracker.up(e.pointerId, e.clientX, e.clientY, e.timeStamp || performance.now());
-    if (!g) {
-      el.style.transform = '';
-      return;
-    }
-    if (g.kind !== 'tap') {
-      // the click that may follow belongs to this gesture, not to a pat
+    if (g?.kind === 'tap') el.dataset.gesture = 'tap';
+    const played = !!g && g.kind !== 'tap' && react(g, from);
+    // the click a mouse sends after a drag, or after a double tap's boop, belongs to the gesture, not to a pat (a
+    // double tap on the seed or a sleeping companion is two taps: its click still breathes or wakes, as before)
+    if (moved || played) {
       swallowClick = true;
       swallowTimer = window.setTimeout(() => (swallowClick = false), 450);
     }
-    if (g.kind === 'tap') el.dataset.gesture = 'tap';
-    else react(g, from);
     el.style.transform = '';
   };
   const onCancel = (e: PointerEvent) => {

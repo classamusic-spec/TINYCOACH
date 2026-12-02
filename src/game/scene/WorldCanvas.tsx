@@ -565,9 +565,15 @@ export default function WorldCanvas() {
       )}
       data-testid="world-canvas"
       aria-hidden="true"
-      // touch: a swipe that starts on the companion is a gesture, never a browser pan or pull-to-refresh (the page never
-      // scrolls through the world anyway); pinch-zoom still works, and a long press is a hug, not a callout
-      style={{ background: 'linear-gradient(180deg,#bfe3f7 0%,#fff1dc 60%,#f6d9c8 100%)', touchAction: 'pinch-zoom', WebkitTouchCallout: 'none', userSelect: 'none' }}
+      // touch: a swipe that starts on the companion is a gesture, never a browser pan or pull-to-refresh (Home, Garden
+      // and onboarding never scroll the page through the world); pinch-zoom still works, and a long press is a hug, not
+      // a callout. Focus's page can scroll on a short phone, so there the browser keeps its pans.
+      style={{
+        background: 'linear-gradient(180deg,#bfe3f7 0%,#fff1dc 60%,#f6d9c8 100%)',
+        touchAction: view === 'focus' ? 'auto' : 'pinch-zoom',
+        WebkitTouchCallout: 'none',
+        userSelect: 'none',
+      }}
     >
       <Canvas
         frameloop={visible ? 'always' : 'never'}

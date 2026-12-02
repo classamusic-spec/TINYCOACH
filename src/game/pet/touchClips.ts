@@ -161,7 +161,8 @@ const spin = (sign: 1 | -1): ActionDef => ({
       p.mouth = 'grin';
       p.blush = 1;
     } else {
-      const g = (s - end) / Math.max(0.01, d - end);
+      // (the last frame may run a little past the clip's length: never a negative base below)
+      const g = Math.min(1, (s - end) / Math.max(0.01, d - end));
       p.armL += 0.3 * (1 - g);
       p.armR += 0.3 * (1 - g);
       if (T >= 3) {
@@ -560,8 +561,33 @@ export function releaseHold(r: TouchRig): void {
   r.x = r.y = r.s = r.h = 0;
 }
 
-/** PetRig.update, after the action clip: lean, stretch or hug toward a finger that holds it (smoothed). */
+/** A number, or the resting value (NaN ≠ NaN). */
+const sane = (v: number, rest: number) => (v === v && v !== Infinity && v !== -Infinity ? v : rest);
+
+/**
+ * PetRig.update, after the action clip: lean, stretch or hug toward a finger that holds it (smoothed). First a safety
+ * net: a clip that ever produced a NaN would poison the rig's gaze and springs for good (the companion would vanish),
+ * so any channel that isn't a number rests instead.
+ */
 export function touchHold(p: Pose, r: TouchRig, step: number, reduced: boolean): void {
+  p.hop = sane(p.hop, 0);
+  p.float = sane(p.float, 0);
+  p.sx = sane(p.sx, 1);
+  p.sy = sane(p.sy, 1);
+  p.swell = sane(p.swell, 1);
+  p.tiltX = sane(p.tiltX, 0);
+  p.tiltZ = sane(p.tiltZ, 0);
+  p.yaw = sane(p.yaw, 0);
+  p.offsetX = sane(p.offsetX, 0);
+  p.armL = sane(p.armL, 0);
+  p.armR = sane(p.armR, 0);
+  p.armFwd = sane(p.armFwd, 0);
+  p.perk = sane(p.perk, 0);
+  p.lookX = sane(p.lookX, 0);
+  p.lookY = sane(p.lookY, 0);
+  p.glow = sane(p.glow, 0);
+  p.blush = sane(p.blush, 0);
+  p.mouthScale = sane(p.mouthScale, 1);
   const k = Math.min(1, step * 12);
   r.x += (r.tx - r.x) * k;
   r.y += (r.ty - r.y) * k;
