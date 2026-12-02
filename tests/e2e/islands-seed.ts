@@ -76,6 +76,8 @@ export function seedEntries(o: { days: number; lastDay?: string; stage: number; 
   // the islands' own cards only.
   e['tc.moments.v1'] = { state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 };
   if (o.islands) e['tc.islands.v1'] = { state: o.islands, version: 1 };
+  // flavor pass (shell): everything shown, no introductions or "what moved" note (these specs aren't about day one)
+  e['tc.disclosure.v1'] = { state: { all: true }, version: 1 };
   return Object.fromEntries(Object.entries(e).map(([k, v]) => [k, JSON.stringify(v)]));
 }
 

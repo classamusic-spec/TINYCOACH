@@ -12,7 +12,7 @@ import { useEffect, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { create } from 'zustand';
 import { useStage } from '@/game/scene/stageStore';
-import { useToastSlot } from '@/design-system';
+import { useToasts, useToastSlot } from '@/design-system';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
 import { useHabits } from '@/stores/habitStore';
@@ -115,7 +115,10 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
   const toastBottom = useToastSlot((s) => s.stackBottom);
   // The short-phone lane holds one thing at a time: while a toast is there, a reply waits and idle chatter skips.
-  const laneBusy = short && toastBottom !== null;
+  // (read from the toasts themselves: the stack's measured bottom can lag behind a toast's exit)
+  const anyToast = useToasts((s) => s.toasts.length > 0);
+  const topLane = useToastSlot((s) => s.slot?.edge === 'top');
+  const laneBusy = short && anyToast && topLane;
   const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (short || pos.visible);
   const hold = laneBusy && wantLine && !ambient;
   useEffect(() => {

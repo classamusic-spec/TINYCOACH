@@ -28,8 +28,11 @@ test('the 60-day islet arrives on the next open, rises by the island, and the HU
   await card.getByRole('button', { name: 'Lovely!' }).click();
   await expect(card).toHaveCount(0);
   // the next islet, counted in days you show up (never days missed)
-  await expect(page.getByText(/^Next islet in 15 days · Lv \d+$/)).toBeVisible();
+  // (flavor pass, shell: the HUD shows no numbers; its details sheet says them)
   await expect(page.getByRole('progressbar', { name: 'Growth: 60 of 75 days showed up toward the next islet' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show growth details' }).click();
+  await expect(page.getByTestId('hud-details')).toContainText('Next isletAfter 15 more days showed up');
+  await page.keyboard.press('Escape');
   // saved as shown: the next open doesn't bring the card again, and the islet stays
   await page.reload();
   await page.waitForTimeout(4000);
@@ -45,7 +48,7 @@ test('the 60-day islet arrives on the next open, rises by the island, and the HU
 
 test('the day the threshold is reached, the islet is on its way tonight (no card yet)', async ({ page }) => {
   await openSeeded(page, seedEntries({ days: 60, lastDay: TODAY, stage: 5 }));
-  await expect(page.getByText(/^An islet drifts close tonight · Lv \d+$/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('progressbar', { name: 'A new islet drifts close tonight' })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(4000);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect((await islands(page)).islets).toHaveLength(0);
@@ -53,7 +56,7 @@ test('the day the threshold is reached, the islet is on its way tonight (no card
 
 test('before Prism nothing changes: the next form is still the goal', async ({ page }) => {
   await openSeeded(page, seedEntries({ days: 40, lastDay: addDays(TODAY, -1), stage: 4 }));
-  await expect(page.getByText(/40\/45 days to Prism Guardian/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('progressbar', { name: 'Growth: 40 of 45 days showed up toward Prism Guardian' })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(4000);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/islet/i)).toHaveCount(0);

@@ -371,6 +371,7 @@ export function ToastViewport() {
   const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
 
   // Tell the companion's thought bubble where a top stack ends, so it can sit just below it.
+  const remeasure = useRef<() => void>(() => undefined);
   useEffect(() => {
     const el = ref.current;
     if (!el || !top) {
@@ -378,6 +379,7 @@ export function ToastViewport() {
       return;
     }
     const measure = () => setStackBottom(el.childElementCount > 0 ? Math.round(el.getBoundingClientRect().bottom) : null);
+    remeasure.current = measure;
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(measure);
@@ -400,7 +402,8 @@ export function ToastViewport() {
       aria-live="polite"
       role="status"
     >
-      <AnimatePresence initial={false} mode={slot?.single ? 'popLayout' : 'sync'}>
+      {/* (a popped-out toast leaving no longer resizes the stack, so it's measured again once it's gone) */}
+      <AnimatePresence initial={false} mode={slot?.single ? 'popLayout' : 'sync'} onExitComplete={() => remeasure.current()}>
         {shown.map((t) => (
           <motion.div
             key={t.id}

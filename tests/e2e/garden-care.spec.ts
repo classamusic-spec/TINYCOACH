@@ -32,8 +32,9 @@ async function joy(page: Page): Promise<number> {
 
 test('garden: buy + equip with Dewdrops, unaffordable never charges', async ({ page }) => {
   await startDemo(page);
-  await page.getByRole('link', { name: 'Garden', exact: true }).click();
-  await expect(page).toHaveURL(/\/garden/);
+  // (flavor pass: the Garden's tab is the Island tab now; the demo shows it from the start)
+  await page.getByRole('link', { name: 'Island', exact: true }).click();
+  await expect(page).toHaveURL(/\/island/);
   const before = await dew(page);
   expect(before).toBeGreaterThanOrEqual(20);
 

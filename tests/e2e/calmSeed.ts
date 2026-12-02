@@ -27,6 +27,8 @@ export function calmSave(o: CalmSeed = {}): Record<string, string> {
   save['tc.settings.v1'] = env({ ...settings.state, calm: { lowStim: false, fewerSurprises: false, ...o.calm } }, 4);
   // the once-ever anniversary cards (50, 100… days together) already seen: these saves open on their own moments only
   save['tc.moments.v1'] = env({ celebrated: [], anniversaries: [50, 100, 200, 365] }, 1);
+  // flavor pass (shell): everything shown, no introductions or "what moved" note (it would be one more waiting thing)
+  save['tc.disclosure.v1'] = env({ all: true }, 1);
   if (o.find) {
     const day = addDays(TODAY, -1);
     const at = nyAt(day, 18).getTime();

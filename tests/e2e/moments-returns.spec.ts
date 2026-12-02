@@ -22,20 +22,16 @@ test('speech chip: at 390×664 the lines show under the HUD, left of the care do
   const dock = (await page.locator('#tc-care-dock').boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(hud.y + hud.height);
   expect(box.x + box.width).toBeLessThanOrEqual(dock.x);
-  // A real step: its "+XP · Undo" toast sits under the HUD and the companion's line goes below it.
+  // A real step: its "+XP · Undo" toast sits under the HUD first, and the companion's line waits for it (flavor pass,
+  // shell: together they covered Mallow's face at 390×664), then shows in the same place for its full time.
   await page.getByRole('button', { name: /^Complete / }).first().click();
   const toast = page.locator('[data-toast]').filter({ hasText: 'Undo' });
   await expect(toast).toBeVisible();
   const after = page.locator('[data-chip]').filter({ hasNotText: 'There you are' });
+  await expect(after).toHaveCount(0);
+  await expect(toast).toHaveCount(0, { timeout: 10_000 });
   await expect(after).toBeVisible();
-  // (the chip slides down below the toast as it lands)
-  await expect
-    .poll(async () => {
-      const t = await toast.boundingBox();
-      const c = await after.boundingBox();
-      return !!t && !!c && c.y >= t.y + t.height - 1;
-    })
-    .toBe(true);
+  expect((await after.boundingBox())!.y).toBeGreaterThanOrEqual(hud.y + hud.height);
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-chip.png` });
 });
 

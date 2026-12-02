@@ -36,23 +36,35 @@ export async function skipTour(page: Page) {
 }
 
 /**
- * Walk the whole first-run tour. In the evening (or the bedtime window) it ends with one more tip, a tuck-in for a
- * dream (trips batch): `night: 'tuck'` takes it, otherwise "Not tonight" closes the tour there.
+ * Walk the whole first-run tour. Day one's tour is two tips (flavor pass, calm by design: the next step and care); once
+ * trips are shown (a demo, a garden from before) the Sunbeam's tip follows, and in the evening (or the bedtime window)
+ * the tour ends with one more tip, a tuck-in for a dream (trips batch): `night: 'tuck'` takes it, otherwise "Not
+ * tonight" closes the tour there. Returns how many tips it had.
  */
-export async function finishTour(page: Page, { night = 'later' }: { night?: 'tuck' | 'later' } = {}) {
+export async function finishTour(page: Page, { night = 'later' }: { night?: 'tuck' | 'later' } = {}): Promise<number> {
   const tour = page.getByRole('dialog');
   await expect(tour).toBeVisible({ timeout: 15_000 });
-  await expect(tour).toContainText('One tiny step at a time');
-  await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour).toContainText('Care, whenever you like');
-  await tour.getByRole('button', { name: 'Next' }).click();
-  await expect(tour).toContainText('Fill today’s Sunbeam');
-  const last = tour.getByRole('button', { name: /^(Got it|Next)$/ });
-  const evening = (await last.textContent())?.trim() === 'Next';
-  await last.click();
-  if (evening) {
-    await expect(tour).toContainText('It’s late');
-    await tour.getByRole('button', { name: night === 'tuck' ? /^Tuck .+ in$/ : 'Not tonight' }).click();
+  const tips = ['One tiny step at a time', 'Care, whenever you like', 'Fill today’s Sunbeam'];
+  let seen = 0;
+  for (const tip of tips) {
+    await expect(tour).toContainText(tip);
+    seen += 1;
+    const button = tour.getByRole('button', { name: /^(Got it|Next)$/ });
+    const last = (await button.textContent())?.trim() === 'Got it';
+    await button.click();
+    if (last) {
+      await expect(tour).toHaveCount(0);
+      return seen;
+    }
   }
+  await expect(tour).toContainText('It’s late');
+  await tour.getByRole('button', { name: night === 'tuck' ? /^Tuck .+ in$/ : 'Not tonight' }).click();
   await expect(tour).toHaveCount(0);
+  return seen + 1;
 }
+
+/**
+ * Flavor pass (shell): what's shown yet. The override shows everything with no introductions (`tc.disclosure.v1`);
+ * add it to a seeded save when a spec isn't about the first days.
+ */
+export const SHOW_EVERYTHING = { 'tc.disclosure.v1': '{"state":{"all":true},"version":1}' } as const;

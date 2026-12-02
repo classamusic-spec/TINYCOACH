@@ -247,17 +247,23 @@ describe('the short-phone lane: one thing at a time', () => {
     document.body.appendChild(hud);
   });
   const chip = () => document.querySelector('[data-chip]')?.textContent ?? null;
+  // Home's toast lane under the HUD, and a toast in it (or gone)
+  const toastIn = () => {
+    useToastSlot.setState({ slot: { edge: 'top', offset: 100, left: 16, right: 100, single: true } });
+    useToasts.setState({ toasts: [{ id: 1, title: 'Winter on the island' }] });
+  };
+  const toastGone = () => useToasts.setState({ toasts: [] });
 
   it('while a toast is in the lane, Mallow’s line waits (screen readers hear it at once), then gets its full time', () => {
     setViewport(390, 664);
     render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
-    act(() => useToastSlot.setState({ stackBottom: 150 })); // a toast under the HUD
+    act(() => toastIn()); // a toast under the HUD
     act(() => usePetLineStore.getState().say('Snow. The island went quiet.', 5200));
     expect(chip()).toBeNull();
     expect(screen.getByText('Snow. The island went quiet.', { selector: 'p.sr-only' })).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(6000)); // longer than the line's own time: it waited, untouched
     expect(usePetLineStore.getState().text).toBe('Snow. The island went quiet.');
-    act(() => useToastSlot.setState({ stackBottom: null })); // the toast is gone
+    act(() => toastGone()); // the toast is gone
     expect(chip()).toBe('Snow. The island went quiet.');
     act(() => vi.advanceTimersByTime(5000));
     expect(chip()).toBe('Snow. The island went quiet.');
@@ -268,21 +274,21 @@ describe('the short-phone lane: one thing at a time', () => {
   it('idle chatter skips its turn while a toast is there; taller phones keep the bubble beside a toast', () => {
     setViewport(390, 664);
     const { unmount } = render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
-    act(() => useToastSlot.setState({ stackBottom: 150 }));
+    act(() => toastIn());
     act(() => usePetLineStore.getState().say('The pond is flat today.', undefined, true));
     expect(chip()).toBeNull();
     expect(usePetLineStore.getState().waiting).toBe(false);
     unmount();
     setViewport(390, 844);
     render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
-    act(() => usePetLineStore.getState().say('Hello.'));
+    act(() => usePetLineStore.getState().say('Hello.')); // (the toast is still there: a tall phone shows both)
     expect(screen.getAllByText('Hello.').length).toBeGreaterThan(1); // the bubble and the screen-reader line
   });
 
   it('a line still waiting when Home closes is not said later', () => {
     setViewport(390, 664);
     const { unmount } = render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
-    act(() => useToastSlot.setState({ stackBottom: 150 }));
+    act(() => toastIn());
     act(() => usePetLineStore.getState().say('Done. I will tell the reeds.'));
     unmount();
     expect(usePetLineStore.getState().text).toBeNull();
