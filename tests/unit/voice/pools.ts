@@ -39,6 +39,9 @@ import { COACH_INTRO, NO_NEW_HABIT_REPLY, respondDeterministic, type CoachContex
 import { TRIP_COPY } from '@/features/home/lines/trips';
 import { FIND_COPY, FINDS, SEED_GROWN } from '@/game/rules/finds';
 import { STORY_TEXT } from '@/game/rules/expeditionStoryText';
+// …and plants' island lines
+import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine, stageUpLine, tendLine } from '@/features/home/lines/islands';
+import { PLANT_SPECIES, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -173,6 +176,22 @@ export function otherScopePools(): VoicePool[] {
     pool('trips.TRIP_COPY.repeatLine', `${LINES}trips.ts`, 'card', [TRIP_COPY.repeatLine(title, 'trip'), TRIP_COPY.repeatLine(title, 'dream')]),
     pool('finds.FINDS.note', 'game/rules/finds.ts', 'card', FINDS.map((f) => f.note)),
     pool('finds.SEED_GROWN', 'game/rules/finds.ts', 'card', Object.values(SEED_GROWN).filter((l): l is string => !!l)),
+    // plants: islets, rooted and blooming plants, a new stage, a tend — templates filled with a short, a typical and a
+    // very long habit name (a long one switches to the plant's kind), across every species and stage
+    pool('islands.ISLET_LINES', `${LINES}islands.ts`, 'spoken', Object.values(ISLET_LINES)),
+    pool('islands.static', `${LINES}islands.ts`, 'spoken', [ISLETS_LINE, ROOTED_MANY_LINE]),
+    pool(
+      'islands.templates',
+      `${LINES}islands.ts`,
+      'spoken',
+      ['Read', 'Drink a glass of water', 'Take my vitamins with breakfast before the school run'].flatMap((habit) =>
+        (Object.keys(PLANT_SPECIES) as PlantSpecies[]).flatMap((species) => [
+          rootedLine(habit, species),
+          bloomLine(habit, species),
+          ...PLANT_STAGES.flatMap((stage) => [stageUpLine(habit, species, stage), ...[0, 1, 2, 3].map((pick) => tendLine(habit, species, stage, pick))]),
+        ]).filter((l): l is string => !!l),
+      ),
+    ),
     pool(
       'stories.STORY_TEXT.panels',
       'game/rules/expeditionStoryText.ts',

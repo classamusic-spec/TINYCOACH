@@ -24,7 +24,7 @@ import { useSettings } from '@/stores/settingsStore';
  * Other scopes' pools (plants' islands.ts, explore's trips.ts, watch's watch.ts) are rewritten in their own branches.
  * Off in fp/voice; after merging, the lead adds their samples to `otherScopePools()` and turns this on.
  */
-const CHECK_OTHER_SCOPES = true; // lead, at merge: explore registered (plants and watch join as they merge)
+const CHECK_OTHER_SCOPES = true; // lead, at merge: explore and plants registered (watch joins when it merges)
 
 const problemsOf = (pools: readonly VoicePool[]) =>
   pools.flatMap((p) => p.lines.flatMap((line) => lintLine(line, p.kind, p.cap).map((x) => `${p.id}: “${line}” → ${x.rule}: ${x.detail}`)));
