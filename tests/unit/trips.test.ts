@@ -10,7 +10,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { gameEvents } from '@/game/core/events';
-import { TRIP_STORIES, type WorldId } from '@/game/rules/expeditionStories';
+import { TRIP_STORIES } from '@/game/rules/expeditionStories';
+import { tripPlaceById } from '@/game/rules/tripPlaces';
 import { POSTCARDS } from '@/game/rules/postcards';
 import {
   attachPostcard,
@@ -225,7 +226,7 @@ describe('saved shape v2', () => {
     const n = normalizeExpeditions(JSON.parse(JSON.stringify(d)));
     expect(n.stories[0]?.readLaterAt).toBe(5);
     expect(normalizeExpeditions({ ...d, history: [{ ...d.stories[0], toldAt: 9 }], stories: [] }).history[0]).not.toHaveProperty('readLaterAt');
-    expect(EXPEDITIONS_PERSIST.version).toBe(2);
+    expect(EXPEDITIONS_PERSIST.version).toBe(3); // explore: trips carry their island place (v3)
 
     // A v1 save (5ce3fec): a trip away with its postcard, and a story waiting.
     const v1 = home(emptyExpeditions(), '2026-03-08', 'env-greenhouse', 'pc-snail');
@@ -456,14 +457,14 @@ describe('cards', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     step(c!.id);
     await advanceAndSettle(2400);
-    const ride = screen.getByRole('dialog', { name: 'A postcard rides along' });
+    const ride = screen.getByRole('dialog', { name: 'The postcard is in the bag' });
     expect(ride).toHaveTextContent('Today’s Sunbeam is full!');
-    expect(ride).toHaveTextContent('Mallow tucked it in the little bag. It comes home with the story.');
+    expect(ride).toHaveTextContent('Mallow put it in the little bag. It comes home with the story.');
     expect(ride).toHaveTextContent('+15');
     const postcard = POSTCARDS.find((p) => p.id === useProgress.getState().postcards.at(-1)!.id)!;
     expect(ride).not.toHaveTextContent(postcard.title); // still a surprise
     act(() => {
-      fireEvent.click(within(ride).getByRole('button', { name: 'Lovely' }));
+      fireEvent.click(within(ride).getByRole('button', { name: 'Close' }));
     });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -509,7 +510,7 @@ describe('cards', () => {
     expect(offer).toHaveTextContent('Want a hello from Mallow tomorrow morning?');
     expect(within(dialog).queryByRole('button', { name: /not now/i })).toBeNull();
     await act(async () => {
-      fireEvent.click(within(offer).getByRole('button', { name: 'Yes, please' }));
+      fireEvent.click(within(offer).getByRole('button', { name: 'Set it up' }));
     });
     await act(async () => {
       await vi.dynamicImportSettled();
@@ -591,7 +592,8 @@ describe('the mailbox', () => {
     act(() => vi.advanceTimersByTime(5000));
     expect(screen.queryByRole('dialog')).toBeNull();
     const notice = within(screen.getByTestId('slot')).getByTestId('mailbox-notice');
-    expect(notice).toHaveTextContent('Mallow’s home — there’s a story in the mailbox.');
+    // explore: the notice names where the trip went
+    expect(notice).toHaveTextContent(`Mallow is back from ${tripPlaceById(story.place)!.from}. Its story is in the mailbox.`);
     act(() => {
       fireEvent.click(within(notice).getByRole('button', { name: 'Read it' }));
     });
@@ -635,7 +637,8 @@ describe('the mailbox', () => {
     d = home(d, '2026-03-09');
     waiting(d);
     homeCards();
-    expect(screen.getByTestId('mailbox-notice')).toHaveTextContent('Mallow’s home — there are 2 stories in the mailbox.');
+    const first = useExpeditions.getState().stories[0]!;
+    expect(screen.getByTestId('mailbox-notice')).toHaveTextContent(`Mallow has 2 stories in the mailbox, the first from ${tripPlaceById(first.place)!.from}.`);
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Read it' }));
     });
@@ -643,7 +646,7 @@ describe('the mailbox', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close the story' }));
     });
     expect(useExpeditions.getState().history.at(-1)?.dateKey).toBe('2026-03-08');
-    expect(screen.getByTestId('mailbox-notice')).toHaveTextContent('there’s a story in the mailbox');
+    expect(screen.getByTestId('mailbox-notice')).toHaveTextContent('Its story is in the mailbox.');
   });
 
   it('a repeat story is one short page (plus its postcard): two taps instead of five', () => {
@@ -662,7 +665,7 @@ describe('the mailbox', () => {
     });
     const dialog = screen.getByRole('dialog', { name: 'Mallow is home!' });
     expect(within(dialog).getByText('Page 1 of 2')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(`${story.title}, again! The meadow’s still sunny.`);
+    expect(dialog).toHaveTextContent(`${story.title}: it happened again. I didn’t mind.`);
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
     });
@@ -689,7 +692,7 @@ describe('the mailbox', () => {
     });
     const dialog = screen.getByRole('dialog', { name: 'Mallow had a dream' });
     expect(within(dialog).getByText('Page 1 of 1')).toBeInTheDocument();
-    expect(dialog).toHaveTextContent(`${storyWithText(dream)!.title}, again! Still just as dreamy.`);
+    expect(dialog).toHaveTextContent(`${storyWithText(dream)!.title}: I dreamed it again. Same dream, same ending.`);
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Read later' }));
     });
@@ -846,7 +849,13 @@ describe('trip copy', () => {
     add(TRIP_COPY.nightBody(name));
     add(TRIP_COPY.nightTuck(name));
   }
-  for (const w of [...Object.keys(TRIP_STORIES), 'dream'] as (WorldId | 'dream')[]) add(TRIP_COPY.repeatLine('Mushroom stepping stones', w));
+  // explore: the repeat page is in Mallow's words (a trip or a dream); the mailbox names the oldest trip's place
+  for (const kind of ['trip', 'dream'] as const) add(TRIP_COPY.repeatLine('Mushroom stepping stones', kind));
+  for (const from of ['the reeds', 'under the island', 'the toadstool ring', null]) {
+    add(TRIP_COPY.mailbox('Mallow', 1, from));
+    add(TRIP_COPY.mailbox('Mallow', 2, from));
+  }
+  add(TRIP_COPY.mailbox('Mallow', 1, null, true));
 
   const BANNED = ['miss', 'fail', 'streak', 'lost', 'sad', 'lonely', 'hurry', 'expire', 'last chance', 'too late', 'sorry', 'guilt', 'don’t forget', 'come back later', 'waiting for you', 'left'];
 
@@ -858,7 +867,8 @@ describe('trip copy', () => {
     expect(lines.filter((l) => l.includes("'"))).toEqual([]);
     expect(lines.filter((l) => (l.match(/!/g) ?? []).length > 1)).toEqual([]);
     for (const l of lines) expect(l.length).toBeLessThanOrEqual(72);
-    expect(TRIP_COPY.mailbox('Mallow', 1)).toBe('Mallow’s home — there’s a story in the mailbox.');
+    expect(TRIP_COPY.mailbox('Mallow', 1)).toBe('Mallow is home. Its story is in the mailbox.');
+    expect(TRIP_COPY.mailbox('Mallow', 1, 'the reeds')).toBe('Mallow is back from the reeds. Its story is in the mailbox.');
     expect(TRIP_COPY.offer('Mallow', true)).toBe('Want a hello from Mallow tomorrow morning?');
   });
 

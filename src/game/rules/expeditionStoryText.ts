@@ -7,9 +7,12 @@
  * - Each panel is ≤ PANEL_MAX_CHARS characters in the companion's own voice; `{name}` is its name (filled by
  *   `fillName`). A panel names its drawn art by key (`sticker`, STORY_STICKERS); its `emoji` stays for share text and
  *   as a fallback.
- * - Copy rules (tests/unit/expeditions.test.ts, stories.test.ts): a gentle, varied picture book. Small adventures,
+ * - Copy rules (tests/unit/expeditions.test.ts, stories.test.ts): a gentle, varied picture book. Small explorations,
  *   kindness and curiosity, each world's own landmarks, now and then a light nod to rest, water, moving or breathing.
  *   Never peril or sadness, never guilt, never a hint that anyone was away too long.
+ * - Explore (flavor pass): trips explore the island itself (rules/tripPlaces.ts), so no trip story leaves it; the few
+ *   that did (a far hill, a cave, hopping planets to the moon) were anchored to the island with the smallest edit, and
+ *   "planet" (another product's word) is gone (the planet hop's stepping stones are tiny moons). Dreams stay dreams.
  */
 import type { StorySticker } from '@/design-system/stickers/story';
 import type { ExpeditionStory, StoryMeta, StoryPanel } from './expeditionStories';
@@ -20,14 +23,14 @@ type StoryWords = [title: string, panels: [PanelSeed, PanelSeed, PanelSeed]];
 export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   /* ------------------------------------------------------------ Sunny meadow */
   'trip-meadow-dandelion': ['The dandelion clock', [
-    ['🌼', 'dandelion', 'I found a dandelion clock and blew. It said: snack o’clock.'],
+    ['🌼', 'dandelion', 'I found a dandelion clock and blew. It said: snack time.'],
     ['🧺', 'basket', 'So I had a picnic with a beetle. He brought one crumb.'],
     ['🌤️', 'sun', 'We shared it twice. Somehow there was plenty for both.'],
   ]],
-  'trip-meadow-far-hill': ['The far hill', [
-    ['⛰️', 'mountain', 'I hiked all the way to the far hill. Four hundred tiny steps!'],
+  'trip-meadow-far-hill': ['The far side', [
+    ['⛰️', 'mountain', 'I hiked up the far side of our island. Four hundred tiny steps!'],
     ['🐞', 'ladybug', 'A ladybug rode on my leaf the whole way. Very good company.'],
-    ['🧁', 'cupcake', 'From the top, our island looked like a cupcake. A cozy one.'],
+    ['🧁', 'cupcake', 'From the top, the cottage looked like a cupcake. A small one.'],
   ]],
   'trip-meadow-butterfly-school': ['Butterfly school', [
     ['🦋', 'butterfly', 'I visited butterfly school. Today’s lesson: floating.'],
@@ -42,7 +45,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'trip-meadow-bee-choir': ['The bee choir', [
     ['🐝', 'bee', 'The bees were practicing a song, so I hummed the low part.'],
     ['🎶', 'notes', 'They said I was a bit flat, but wonderfully enthusiastic.'],
-    ['🍯', 'honey', 'They paid me one drop of honey. Best show {name} ever did.'],
+    ['🍯', 'honey', 'They paid me one drop of honey. My first paid show.'],
   ]],
   'trip-meadow-ribbon-stream': ['The ribbon stream', [
     ['💧', 'dew', 'I followed a stream no wider than a ribbon.'],
@@ -117,7 +120,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌟', 'star', 'It’s due back whenever. Owls are very relaxed about that.'],
   ]],
   'trip-moonlight-glow-map': ['The glowworm map', [
-    ['🐛', 'caterpillar', 'Glowworms spelled out a map across the cave ceiling.'],
+    ['🐛', 'caterpillar', 'Glowworms spelled out a map on the rocks under the island.'],
     ['🗺️', 'map', 'It led {name} to a soft patch of moss. Real treasure.'],
     ['😴', 'pillow', 'I counted glowworms there. I got to seven. Then: nap.'],
   ]],
@@ -164,8 +167,8 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
 
   /* -------------------------------------------------------- Rainy greenhouse */
   'trip-greenhouse-raindrop-race': ['Raindrop races', [
-    ['🌧️', 'rain-cloud', 'I watched raindrops race down the glass. I cheered for all.'],
-    ['🏁', 'dew', 'The littlest one won by a whisker. It was very proud.'],
+    ['🌧️', 'rain-cloud', 'I watched raindrops race down the glass. I clapped for all.'],
+    ['🏁', 'dew', 'The littlest one won by a whisker. It was very pleased.'],
     ['☕', 'teacup', 'We celebrated with tea in a thimble. {name} had two.'],
   ]],
   'trip-greenhouse-snail-post': ['The snail post', [
@@ -201,7 +204,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'trip-greenhouse-fern': ['The fern that unrolled', [
     ['🌿', 'fern', 'A curly fern was rolled up tight, like a sleepy snail.'],
     ['👀', 'peek', 'I sat with it all morning. It unrolled one whole curl.'],
-    ['🎉', 'sparkles', 'That’s fast, for a fern. We were both very proud.'],
+    ['🎉', 'sparkles', 'That’s fast, for a fern. We were both very pleased.'],
   ]],
   'trip-greenhouse-rain-drum': ['The rain drum', [
     ['🌧️', 'rain-cloud', 'Rain on the glass roof sounds like a soft, slow drum.'],
@@ -225,7 +228,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   ]],
   'trip-greenhouse-snail-race': ['The great snail race', [
     ['🐌', 'snail', 'Three snails had a race from the pots to the door.'],
-    ['🍃', 'leaves', 'It took all afternoon. I cheered the whole time.'],
+    ['🍃', 'leaves', 'It took all afternoon. I clapped the whole time.'],
     ['🏆', 'rosette-5', 'They crossed the line together, so everyone won a ribbon.'],
   ]],
   'trip-greenhouse-rainbow': ['The rainbow through the glass', [
@@ -302,7 +305,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   ]],
   'trip-woodland-tall-pine': ['The tallest pine', [
     ['🌲', 'pine', 'I climbed the tallest pine, one branch at a time.'],
-    ['🏝️', 'sunny-meadow', 'From the top, I could see our island, tiny and cozy.'],
+    ['🏝️', 'sunny-meadow', 'From the top, I could see the whole island, tiny and green.'],
     ['💛', 'heart-gold', 'Climbing down took longer. A lovely stretch, top to toe.'],
   ]],
 
@@ -335,7 +338,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'trip-blossom-golden-hour': ['Golden hour', [
     ['🌅', 'sunrise', 'At golden hour, the whole garden glows like warm honey.'],
     ['🍃', 'leaves', 'I sat on a leaf and watched the petals drift down.'],
-    ['💭', 'heart', 'I thought about you and all our tiny steps. So cozy.'],
+    ['💭', 'heart', 'I thought about you and all our tiny steps. So warm.'],
   ]],
   'trip-blossom-petal-snow': ['Petal snow', [
     ['🌸', 'petal', 'A breeze shook the big blooms, and petals fell like snow.'],
@@ -375,7 +378,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'trip-blossom-sky-bloom': ['The sky-blue bloom', [
     ['💙', 'flower-cookie', 'One giant bloom is as blue as the sky and soft as a cushion.'],
     ['☁️', 'cloud', 'I lay in it and looked up. I couldn’t tell where it ended.'],
-    ['😴', 'pillow', 'Half sky, half flower, all cozy. I rested a long while.'],
+    ['😴', 'pillow', 'Half sky, half flower, all soft. I rested a long while.'],
   ]],
 
   /* --------------------------------------------------------- Starlight grove */
@@ -399,9 +402,9 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌠', 'shooting-star', 'I slid all the way down, then climbed up to go again.'],
     ['💚', 'heart-green', 'Eleven times! My leaves are still a little bit wavy.'],
   ]],
-  'trip-starbloom-telescope': ['A far-off wave', [
-    ['🔭', 'telescope', 'I peeked through a crystal telescope at a faraway planet.'],
-    ['🪐', 'planet', 'Something on the planet waved back. So I waved bigger.'],
+  'trip-starbloom-telescope': ['A wave from a star', [
+    ['🔭', 'telescope', 'I peeked through a crystal telescope at a small, far star.'],
+    ['⭐', 'star', 'Something on the star waved back. So I waved bigger.'],
     ['👋', 'envelope-heart', 'I think we’re pen pals now. It writes very slowly.'],
   ]],
   'trip-starbloom-star-chimes': ['Star chimes', [
@@ -424,10 +427,10 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌬️', 'breeze', 'So I breathed with them. In… twinkle. Out… twinkle.'],
     ['💙', 'gem-blue', 'After ten twinkles, I felt calm and sparkly inside.'],
   ]],
-  'trip-starbloom-planet-hop': ['Planet hopscotch', [
-    ['🪐', 'planet', 'Tiny planets floated in a line, like stepping stones.'],
-    ['🌠', 'shooting-star', 'I hopped from one to the next. One, two, three, wheee!'],
-    ['🌙', 'moon', 'I landed on the moon’s edge. Soft, like a cushion.'],
+  'trip-starbloom-planet-hop': ['Moon hopscotch', [
+    ['🌙', 'moon', 'Tiny moons floated in a line, like stepping stones.'],
+    ['🌠', 'shooting-star', 'I hopped from one to the next. One, two, three, hop!'],
+    ['🌙', 'moon', 'I landed back on the grass. Soft, like a cushion.'],
   ]],
   'trip-starbloom-aurora-scarf': ['The aurora scarf', [
     ['🌈', 'rainbow', 'The aurora rippled low across the sky like a long scarf.'],
@@ -487,7 +490,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
     ['🌟', 'star', 'Now the whole tree twinkles. It looks very pleased.'],
   ]],
   'trip-prism-drifting-gem': ['A gem came to visit', [
-    ['💠', 'gem-blue', 'The gems on the far side usually drift far away.'],
+    ['💠', 'gem-blue', 'The gems on the far side usually drift a long way out.'],
     ['👀', 'peek', 'But one floated over today, just to peek at me.'],
     ['💜', 'gem-violet', 'We bobbed together a while. It hummed. I hummed back.'],
   ]],
@@ -503,7 +506,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   ]],
   'trip-prism-amber-warmth': ['The warm amber gem', [
     ['🟠', 'gem-amber', 'One amber gem stays warm all day, like a sunbeam.'],
-    ['😴', 'pillow', 'I curled up next to it for a cozy little rest.'],
+    ['😴', 'pillow', 'I curled up next to it for a warm little rest.'],
     ['🌤️', 'sun', 'When I woke, I felt toasty all the way to my leaves.'],
   ]],
   'trip-prism-diamond-light': ['The diamond’s morning light', [
@@ -561,14 +564,14 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'trip-winter-cocoa': ['Cocoa with a bunny', [
     ['🐰', 'bunny', 'A bunny with frosty whiskers asked if I’d like some cocoa.'],
     ['☕', 'mug', 'We sipped it slowly, all warm and quiet, by the lantern.'],
-    ['😴', 'pillow', 'Then we had a cozy rest. Winter is very good at those.'],
+    ['😴', 'pillow', 'Then we had a slow rest. Winter is very good at those.'],
   ]],
 
   /* ------------------------------------------------------------------ Dreams */
   'dream-cloud-bed': ['The cloud bed', [
     ['☁️', 'cloud', 'I dreamed I slept on a cloud drifting over the sea.'],
     ['🐋', 'whale', 'A whale sang me a lullaby. It was very, very low.'],
-    ['🎶', 'notes', 'I woke up humming it. Want to hear? Mmmmmmm.'],
+    ['🎶', 'notes', 'I woke up humming it. It goes: mmmmmmm.'],
   ]],
   'dream-tall-tree': ['Tall as a tree', [
     ['🌳', 'round-tree', 'I dreamed {name} was as tall as the tallest tree.'],
@@ -663,7 +666,7 @@ export const STORY_TEXT: Readonly<Record<string, StoryWords>> = {
   'dream-reading-book': ['The book that read to me', [
     ['📖', 'book', 'I dreamed of a book that read itself aloud, very softly.'],
     ['🦉', 'owl', 'It told a story about an owl who loved bedtime.'],
-    ['😴', 'pillow', 'I fell asleep inside my dream. Double cozy.'],
+    ['😴', 'pillow', 'I fell asleep inside my dream. Double sleepy.'],
   ]],
 };
 

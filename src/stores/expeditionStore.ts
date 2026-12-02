@@ -1,5 +1,5 @@
 /**
- * Little Expeditions — persisted record of every trip and dream (`tc.expeditions.v1`, saved shape v2).
+ * Little Expeditions — persisted record of every trip and dream (`tc.expeditions.v1`, saved shape v3).
  *
  * A plain container: the state machine lives in `src/game/services/expeditions.ts`, which hands `apply` pure
  * transitions. Nothing here ever expires or is taken away; old told stories beyond HISTORY_LIMIT are trimmed
@@ -13,6 +13,7 @@ import { persist } from 'zustand/middleware';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { simpleSpec } from '@/stores/shape';
+import { isTripPlaceId, type TripPlaceId } from '@/game/rules/tripPlaces';
 
 export const EXPEDITIONS_STORE_KEY = 'tc.expeditions.v1';
 
@@ -30,6 +31,11 @@ export interface Expedition {
   kind: ExpeditionKind;
   /** Environment id of the world it went to (the companion's world when it packed). */
   world: string;
+  /**
+   * Trips (explore, saved shape v3): the place on the island it explores (rules/tripPlaces.ts). Absent on trips
+   * packed before places existed (they keep their world's name) and on dreams.
+   */
+  place?: TripPlaceId | null;
   storyId: string;
   /**
    * Trips: the postcard from that day's Sunbeam (already in the album), revealed when the story is told. Null until
@@ -128,6 +134,7 @@ function toExpedition(v: unknown): Expedition | null {
     id: v.id,
     kind: v.kind,
     world: v.world,
+    ...(v.kind === 'trip' && isTripPlaceId(v.place) ? { place: v.place } : {}),
     storyId: v.storyId,
     postcardId: v.kind === 'trip' ? optStr(v.postcardId) : null,
     keepsakeId: v.kind === 'trip' ? optStr(v.keepsakeId) : null,
@@ -177,8 +184,10 @@ export function normalizeExpeditions(raw: unknown): ExpeditionData {
  * Saved shape v2 (trips batch): a waiting story may carry `readLaterAt`, and a trip's `postcardId` is null until its
  * Sunbeam fills. A v1 save needs no change: its packed or away trip still carries its postcard and comes home with
  * it, and its waiting stories simply have no "Read later" mark.
+ * Saved shape v3 (explore): a trip may carry the island place it explores (`place`). v1 and v2 saves need no change:
+ * their trips have no place and keep their world's name; the next bag packs with a place.
  */
-export const EXPEDITIONS_VERSION = 2;
+export const EXPEDITIONS_VERSION = 3;
 
 export const EXPEDITIONS_PERSIST = simpleSpec(EXPEDITIONS_STORE_KEY, EXPEDITIONS_VERSION, normalizeExpeditions);
 

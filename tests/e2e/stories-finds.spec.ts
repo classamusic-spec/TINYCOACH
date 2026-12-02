@@ -28,6 +28,8 @@ async function seedWaitingStory(page: Page) {
     sessionStorage.setItem('tc.e2e.seeded', '1');
     sessionStorage.setItem('tc.splash.seen', '1');
     localStorage.clear();
+    // flavor pass: everything shown, no introductions (shared contract 1's test override)
+    localStorage.setItem('tc.disclosure.v1', JSON.stringify({ state: { all: true }, version: 1 }));
     const pad = (n: number) => String(n).padStart(2, '0');
     const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     const now = new Date();
@@ -167,30 +169,32 @@ test('a cold start opens straight into the waiting story; telling it brings a fi
   await expect(card).toBeVisible({ timeout: 30_000 });
   const name = ((await card.locator('h3').textContent()) ?? '').trim();
   expect(name.length).toBeGreaterThan(2);
-  await expect(card).toContainText('It’s in the Curiosity cabinet now.');
+  // explore: it says where the find went on the island
+  await expect(card.getByTestId('find-where')).toHaveText(/^It’s (by|on|in|under|at) .+ now\.$/);
   expect(await savedFinds(page)).toMatchObject({ found: 1, unseen: 1 });
-  await card.getByRole('button', { name: 'Into the cabinet' }).click();
+  await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toHaveCount(0);
   const first = await savedFinds(page);
   expect(first).toMatchObject({ found: 1, unseen: 0 });
 
-  // The cabinet shows it, with its note and the trip it came from (journal track: the journal's Finds page).
+  // The journal's Finds page shows it, with its note and the trip it came from (journal: openIsland; explore: the page
+  // lists only what you have; the page template carries the "Finds" title, the cabinet mounts with heading={false}).
   await openIsland(page, 'finds');
-  await expect(page.getByRole('heading', { name: 'Curiosity cabinet' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('1 of 36 finds on the shelves')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Finds', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('1 find on the island')).toHaveCount(1);
   const tile = page.getByRole('button', { name: `${name}, look closer` });
   await tile.scrollIntoViewIfNeeded();
   await expect(tile).toBeVisible();
   await tile.click();
   const detail = page.getByRole('alertdialog', { name });
-  await expect(detail).toContainText('Found on a trip to the Sunny meadow');
-  await detail.getByRole('button', { name: 'Back to the cabinet' }).click();
+  await expect(detail).toContainText('Found on the trip to the Sunny meadow');
+  await detail.getByRole('button', { name: 'Back to finds' }).click();
   await expect(detail).toHaveCount(0);
 
   // A reload never brings that trip's find again, on Garden or back on Home.
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Curiosity cabinet' })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('1 of 36 finds on the shelves')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: 'Finds', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('1 find on the island')).toHaveCount(1);
   await page.goto('/');
   await page.clock.runFor(8_000);
   await expect(page.getByRole('dialog', { name: /found something/ })).toHaveCount(0);

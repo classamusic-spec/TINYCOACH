@@ -1,23 +1,43 @@
 /**
- * Curiosity cabinet (Garden → Keepsakes): the small things trips bring home, one per trip (rules/finds.ts).
- * Wooden shelves fill in the order the finds arrived; each find shows its drawn art and name, and a tap shows its
- * note and the day it was found. Spots still to fill are soft outlines with no labels and no "???". When every shelf
- * is full the cabinet says so quietly (the find card carried the moment itself).
+ * The journal's Finds page (explore, flavor pass; the journal mounts it — keep this module's exports). Every find
+ * trips have brought home stands at its own spot on the island (rules/finds.ts `FIND_AREA`); this page lists the
+ * finds you have — only those, no empty outlines and no "???" — grouped by where they sit, each with **Show me
+ * where** (the island camera frames its spot: features/finds/showMe.ts). A tap on a find shows its note, the trip it
+ * came from and, for a seed, what it grew into. When all of them are here the quiet "complete" line stays.
  *
- * Self-contained (mounted with one line in KeepsakeShelf.tsx, which renders nothing in Little Sprouts): it reads the
- * finds and the expedition record, and installs the award listener so a trip told in an earlier session is caught up.
+ * Self-contained: it reads the finds and the expedition record, and installs the award listener so a trip told in an
+ * earlier session is caught up. `heading={false}` leaves the title to the page around it.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { Button, Dialog } from '@/design-system';
 import { FindArt } from '@/design-system/stickers/finds';
-import { placeOf } from '@/features/home/ExpeditionCard';
-import { cabinetComplete, FIND_COPY as COPY, FIND_IDS, findById, type FoundItem } from '@/game/rules/finds';
+import { tripPlace } from '@/features/home/ExpeditionCard';
+import {
+  cabinetComplete,
+  FIND_AREA,
+  FIND_AREAS,
+  FIND_COPY as COPY,
+  FIND_IDS,
+  findById,
+  findWhere,
+  isSeedFind,
+  SEED_GROWN,
+  sproutStage,
+  SPROUT_STAGES,
+  type FindArea,
+  type FoundItem,
+} from '@/game/rules/finds';
+import { placeWorld } from '@/game/rules/tripPlaces';
 import { installFinds } from '@/game/services/finds';
+import { todayKey } from '@/game/services/progression';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useFinds } from '@/stores/findsStore';
+import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
+import { useProgress } from '@/stores/progressStore';
 import { sound } from '@/sound/soundEngine';
+import { releaseFindFocus, showFindOnIsland } from './showMe';
 
 /** "Dec 1" this year, "Dec 1, 2025" otherwise. Day keys are calendar days, so format them in UTC. */
 function dayLabel(day: string): string {
@@ -33,120 +53,170 @@ function dayLabel(day: string): string {
   }
 }
 
-/** Finds per shelf (the grid's four columns): nine shelves hold all 36. */
-const PER_SHELF = 4;
+/** The areas in the page's order: the ones near the companion first, then round the island. */
+const AREA_ORDER: readonly FindArea[] = ['toadstools', 'pond', 'pond-water', 'bench', 'mailbox', 'lantern', 'stones', 'reeds', 'big-tree', 'blossom-tree', 'fence', 'far-side'];
 
-export function CuriosityCabinet({ className }: { className?: string }) {
+export function CuriosityCabinet({ className, heading = true }: { className?: string; heading?: boolean }) {
   useEffect(() => {
     installFinds();
+    // leaving the page ends its "Show me where"
+    return () => releaseFindFocus();
   }, []);
   const name = useProfile((s) => s.petName) || 'Mallow';
   const found = useFinds((s) => s.found);
-  const history = useExpeditions((s) => s.history);
+  const unseen = useFinds((s) => s.unseen);
+  const trees = usePet((s) => placeWorld(s.environment).trees);
   const [viewing, setViewing] = useState<FoundItem | null>(null);
   const [open, setOpen] = useState(false);
 
   const total = FIND_IDS.length;
   const complete = cabinetComplete({ found });
-  const slots: (FoundItem | null)[] = [...found.slice(0, total), ...Array.from({ length: Math.max(0, total - found.length) }, () => null)];
-  const shelves: (FoundItem | null)[][] = [];
-  for (let i = 0; i < slots.length; i += PER_SHELF) shelves.push(slots.slice(i, i + PER_SHELF));
+  // (a find whose card hasn't been shown yet is still on its way to its spot: it joins the page with the card)
+  const shown = useMemo(() => found.filter((f) => !unseen.includes(f.id)), [found, unseen]);
+  const groups = useMemo(() => {
+    const by = new Map<FindArea, FoundItem[]>();
+    for (const f of shown) {
+      const a = FIND_AREA[f.id];
+      by.set(a, [...(by.get(a) ?? []), f]);
+    }
+    return AREA_ORDER.filter((a) => by.has(a)).map((a) => ({ area: a, items: by.get(a)! }));
+  }, [shown]);
   const lastDay = complete ? (found.at(-1)?.dateKey ?? '') : '';
-  const viewingFind = viewing ? findById(viewing.id) : undefined;
-  const viewingTrip = viewing ? history.find((e) => e.id === viewing.expeditionId) : undefined;
 
   return (
-    <section aria-labelledby="cabinet-title" className={className}>
+    <section aria-labelledby={heading ? 'finds-title' : undefined} aria-label={heading ? undefined : COPY.cabinetTitle} className={className} data-testid="finds-page">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h2 id="cabinet-title" className="font-display text-lg font-semibold text-ink">
-          {COPY.cabinetTitle}
-        </h2>
-        <span className="flex items-center gap-1.5 text-sm font-bold text-ink-soft tabular-nums">
+        {heading && (
+          <h2 id="finds-title" className="font-display text-lg font-semibold text-ink">
+            {COPY.cabinetTitle}
+          </h2>
+        )}
+        <span className="ml-auto flex items-center gap-1.5 text-sm font-bold text-ink-soft tabular-nums">
           {complete && (
             <span className="rounded-full bg-[#fff3cf] px-2 py-0.5 text-[0.7rem] font-extrabold text-[#6b4f00] ring-1 ring-[#f1d27a] dark:bg-[#3e3420] dark:text-[#ffe7a6] dark:ring-[#6b5a2c] hc:bg-surface hc:text-ink hc:ring-ink">
               {COPY.cabinetComplete}
             </span>
           )}
-          <span aria-hidden>{COPY.cabinetCount(found.length, total)}</span>
-          <span className="sr-only">{COPY.cabinetCountLabel(found.length, total)}</span>
+          {shown.length > 0 && (
+            <>
+              <span aria-hidden>{COPY.cabinetCount(shown.length)}</span>
+              <span className="sr-only">{COPY.cabinetCountLabel(shown.length)}</span>
+            </>
+          )}
         </span>
       </div>
       <p className="mb-3 text-sm font-semibold text-ink-soft">
-        {found.length === 0 ? COPY.cabinetEmpty(name) : complete ? COPY.cabinetCompleteNote(dayLabel(lastDay)) : COPY.cabinetIntro(name)}
+        {shown.length === 0 ? COPY.cabinetEmpty(name) : complete ? COPY.cabinetCompleteNote(total, dayLabel(lastDay)) : COPY.cabinetIntro(name)}
       </p>
 
-      <div className="rounded-[1.4rem] bg-[#f4e4c6] p-2 shadow-[inset_0_2px_8px_rgba(110,70,20,0.18)] ring-1 ring-[#dcbc8c] dark:bg-[#2b2418] dark:ring-[#5a4a30] hc:bg-surface hc:ring-2 hc:ring-ink">
-        {shelves.map((shelf, i) => (
-          <ul
-            key={i}
-            className="grid grid-cols-4 gap-1.5 border-b-[5px] border-[#c48e57] px-1 pt-2 pb-1.5 shadow-[0_3px_0_-1px_rgba(90,55,20,0.18)] last:mb-0 dark:border-[#7a5a35] hc:border-ink"
-          >
-            {shelf.map((slot, j) =>
-              slot ? (
-                <li key={slot.expeditionId} className="list-none">
-                  <FindTile
-                    item={slot}
-                    onOpen={() => {
-                      sound.play('ui_tap_soft');
-                      setViewing(slot);
-                      setOpen(true);
-                    }}
-                  />
-                </li>
-              ) : (
-                <li key={`open-${i}-${j}`} className="list-none" aria-hidden>
-                  <span className="block aspect-[4/5] w-full rounded-xl border-2 border-dashed border-[#d6b88e] dark:border-[#5c4b31] hc:border-ink-soft" />
-                </li>
-              ),
-            )}
-          </ul>
+      <div className="flex flex-col gap-3">
+        {groups.map(({ area, items }) => (
+          <section key={area} aria-label={findWhere(items[0]!.id, trees).label} className="rounded-[1.2rem] bg-surface-2 p-2 ring-1 ring-line hc:ring-2 hc:ring-ink">
+            <h3 className="px-1.5 pt-0.5 pb-1.5 text-[0.72rem] font-extrabold tracking-wider text-ink-soft uppercase">
+              {area === 'big-tree' || area === 'blossom-tree' ? findWhere(items[0]!.id, trees).label : FIND_AREAS[area].label}
+            </h3>
+            <ul className="flex flex-col gap-1.5">
+              {items.map((item) => (
+                <FindRow
+                  key={item.expeditionId}
+                  item={item}
+                  onOpen={() => {
+                    sound.play('ui_tap_soft');
+                    setViewing(item);
+                    setOpen(true);
+                  }}
+                />
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
 
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        title={viewingFind?.name ?? ''}
-        actions={
-          <Button block variant="secondary" onClick={() => setOpen(false)}>
-            {COPY.back}
-          </Button>
-        }
-      >
-        {viewing && viewingFind && (
-          <>
-            <div className="mt-1 grid h-36 place-items-center rounded-2xl bg-[linear-gradient(160deg,#fff0cf,var(--tc-surface))] ring-1 ring-black/5 dark:bg-[linear-gradient(160deg,#3e3420,var(--tc-surface))] dark:ring-white/5">
-              <FindArt find={viewing.id} size={96} className="drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" />
-            </div>
-            <p className="mt-3 font-semibold text-ink">{viewingFind.note}</p>
-            <p className="mt-2 text-sm font-bold text-ink-soft">
-              {viewingTrip
-                ? COPY.foundOnTrip(placeOf(viewingTrip.world).name, dayLabel(viewing.dateKey))
-                : COPY.foundOn(dayLabel(viewing.dateKey))}
-            </p>
-          </>
-        )}
-      </Dialog>
+      <FindDetail item={viewing} open={open} trees={trees} onClose={() => setOpen(false)} />
     </section>
   );
 }
 
-function FindTile({ item, onOpen }: { item: FoundItem; onOpen: () => void }) {
+function FindRow({ item, onOpen }: { item: FoundItem; onOpen: () => void }) {
   const find = findById(item.id);
   if (!find) return null;
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={COPY.look(find.name)}
-      className={clsx(
-        'flex aspect-[4/5] w-full flex-col items-center justify-center gap-1 rounded-xl bg-[#fffaf0] px-1 pt-1.5 pb-1 text-center shadow-[0_4px_10px_-8px_rgba(60,40,10,0.7)] ring-1 ring-[#e7cfa6] transition active:scale-95',
-        'dark:bg-[#3a3122] dark:ring-[#5a4a30] hc:bg-surface hc:ring-2 hc:ring-ink',
-      )}
+    <li className="flex list-none items-center gap-1.5 rounded-2xl bg-surface pr-1.5 shadow-[0_4px_10px_-9px_rgba(40,50,30,0.6)] hc:ring-1 hc:ring-ink">
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-label={COPY.look(find.name)}
+        className={clsx('flex min-h-14 min-w-0 flex-1 items-center gap-2.5 rounded-2xl py-1.5 pl-2 text-left transition active:scale-[0.98]')}
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#fff6e4] ring-1 ring-[#efdcb6] dark:bg-[#3a3122] dark:ring-[#5a4a30]" aria-hidden>
+          <FindArt find={item.id} size={36} />
+        </span>
+        <span className="min-w-0">
+          <span className="line-clamp-2 font-display leading-tight font-semibold text-ink">{find.name}</span>
+          <span className="line-clamp-2 text-xs leading-snug font-bold text-ink-soft">{find.note}</span>
+        </span>
+      </button>
+      <Button
+        size="sm"
+        variant="secondary"
+        className="shrink-0"
+        aria-label={COPY.showMeLabel(find.name)}
+        onClick={() => {
+          sound.play('ui_tap_soft');
+          showFindOnIsland(item.id);
+        }}
+      >
+        {COPY.showMe}
+      </Button>
+    </li>
+  );
+}
+
+function FindDetail({ item, open, trees, onClose }: { item: FoundItem | null; open: boolean; trees: boolean; onClose: () => void }) {
+  const find = item ? findById(item.id) : undefined;
+  const trip = useExpeditions((s) => (item ? [...s.history, ...s.stories].find((e) => e.id === item.expeditionId) : undefined));
+  const showedUpDays = useProgress((s) => s.showedUpDays);
+  const to = trip ? tripPlace(trip)?.to : undefined;
+  const stage = item && isSeedFind(item.id) ? sproutStage(item.dateKey, showedUpDays, todayKey()) : 0;
+  const grew = item && stage >= SPROUT_STAGES ? SEED_GROWN[item.id] : stage > 0 ? COPY.sprouted : undefined;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={find?.name ?? ''}
+      actions={
+        <div className="flex w-full items-center gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {COPY.back}
+          </Button>
+          {item && (
+            <Button
+              className="min-w-0 flex-1"
+              onClick={() => {
+                onClose();
+                showFindOnIsland(item.id);
+              }}
+            >
+              {COPY.showMe}
+            </Button>
+          )}
+        </div>
+      }
     >
-      <FindArt find={item.id} size={40} className="shrink-0" />
-      <span className="line-clamp-2 text-[0.68rem] leading-tight font-bold text-[#4d3b24] dark:text-[#f3e4c8] hc:text-ink">{find.name}</span>
-    </button>
+      {item && find && (
+        <>
+          <div className="mt-1 grid h-32 place-items-center rounded-2xl bg-[linear-gradient(160deg,#fff0cf,var(--tc-surface))] ring-1 ring-black/5 dark:bg-[linear-gradient(160deg,#3e3420,var(--tc-surface))] dark:ring-white/5">
+            <FindArt find={item.id} size={88} className="drop-shadow-[0_8px_8px_rgba(0,0,0,0.15)]" />
+          </div>
+          <p className="mt-3 font-semibold text-ink">{find.note}</p>
+          <p className="mt-2 font-bold text-ink">
+            {COPY.sits(findWhere(item.id, trees).where)}
+            {grew ? ` ${grew}` : ''}
+          </p>
+          <p className="mt-1 text-sm font-bold text-ink-soft">{to ? COPY.foundOnTrip(to, dayLabel(item.dateKey)) : COPY.foundOn(dayLabel(item.dateKey))}</p>
+        </>
+      )}
+    </Dialog>
   );
 }
 

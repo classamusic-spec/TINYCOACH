@@ -12,7 +12,7 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from '@/design-system';
 import { StampArt } from '@/design-system/stickers/stamps';
 import { StoryArt } from '@/design-system/stickers/story';
-import { LOOK_BG, lookStyle, placeOf } from '@/features/home/ExpeditionCard';
+import { LOOK_BG, lookStyle, placeOf, tripPlace } from '@/features/home/ExpeditionCard';
 import { EXPEDITION_COPY as COPY, fillName, keepsakeById, KEEPSAKES, normalizeWorld, type Keepsake } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
 import { phaseOf } from '@/game/services/expeditions';
@@ -57,7 +57,10 @@ export function KeepsakeShelf({ className }: { className?: string }) {
   const listed = showAll ? told : told.slice(0, FIRST_STORIES);
   const note = (() => {
     if (current) {
-      return phaseOf(current) === 'packed' && current.kind === 'trip' ? COPY.packedNote(name, placeOf(current.world).name) : COPY.awayNote(name);
+      // explore (flavor pass): a trip names the island place it went to; a dream keeps the plain note
+      const trip = tripPlace(current);
+      if (!trip) return COPY.awayNote(name);
+      return phaseOf(current) === 'packed' ? COPY.packedNoteTo(name, trip.to) : COPY.awayNoteTo(name, trip.to);
     }
     return waitingStories.length > 0 ? COPY.waitingNote(name) : null;
   })();
@@ -149,7 +152,8 @@ export function KeepsakeShelf({ className }: { className?: string }) {
 
 function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedition; name: string; open: boolean; onToggle: () => void }) {
   const story = useStory(e); // words in their own chunk (services/storyText.ts): a brief "…" until they land
-  const place = placeOf(e.world);
+  // explore (flavor pass): the island place a trip went to (trips saved before places name their world); null for a dream
+  const trip = tripPlace(e);
   const dream = e.kind === 'dream';
   const postcard = e.postcardId ? postcardById(e.postcardId) : undefined;
   const keepsake = e.keepsakeId ? keepsakeById(e.keepsakeId) : undefined;
@@ -172,12 +176,12 @@ function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedit
           style={lookStyle(dream ? 'dream' : normalizeWorld(e.world))}
           aria-hidden
         >
-          <StoryArt sticker={dream ? 'moon' : place.sticker} size={36} />
+          <StoryArt sticker={trip ? trip.sticker : 'moon'} size={36} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display font-semibold text-ink">{story?.title ?? '…'}</span>
           <span className="block truncate text-xs font-bold text-ink-soft">
-            {dream ? COPY.dreamLine : place.name}
+            {trip ? trip.label : COPY.dreamLine}
             {day && ` · ${day}`}
           </span>
         </span>

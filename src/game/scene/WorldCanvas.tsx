@@ -37,6 +37,8 @@ import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
 import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
+// explore: finds on the island (one merged mesh) — its frame, QA keys and diagnostics live in findsBridge.ts
+import { clearFindsQa, findsDiagnostics, findsFrame, findsQa } from './findsBridge';
 // calm: low stimulation (features/calm) — the share of sky particles drawn, for diagnostics
 import { particleDensity } from '@/game/world/atmosphere';
 // care: the feed's sounds and QA (a snack tossed to the companion, the toy ball)
@@ -321,6 +323,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get islands() {
         return islandsDiagnostics(director, camera);
       },
+      /** explore: finds on the island — where each stands, on screen, and the "Show me where" focus (findsBridge.ts). */
+      get finds() {
+        return findsDiagnostics(camera, lastInput.current?.environment ?? 'env-meadow');
+      },
       /**
        * Seasonal dressing (the season the island wears, null when seasons are off), the dated moments, this week's
        * bed (Mon→Sun) and who is visiting.
@@ -399,6 +405,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           const [k, v] = part.split('=').map((x) => x?.trim());
           if (!k) continue;
           if (islandsQa(director, k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
+          // explore: "finds=<n>|all|auto", "findStage=0…3", "findGrow" (findsBridge.ts)
+          if (findsQa(k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
           if (touch.qa(k, v)) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
@@ -443,6 +451,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
         setSeasonOverride(null);
         clearIslandsQa();
+        clearFindsQa(); // explore
         setSeasonDayOverride(null);
       },
     };
@@ -547,6 +556,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    findsFrame(director, dt, input); // explore: finds on the island
     touch.update(dt, input.reduced);
     pollIslandMoments(director);
 

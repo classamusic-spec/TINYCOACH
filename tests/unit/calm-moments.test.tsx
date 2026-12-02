@@ -219,7 +219,8 @@ describe('with fewer surprises, each one-time moment waits for "Show me"', () =>
     render(createElement('div', null, createElement('div', { id: 'tc-today-notice', 'data-testid': 'slot' }), createElement(ExpeditionCard)));
     wait(LONG);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(within(screen.getByTestId('slot')).getByTestId('mailbox-notice')).toHaveTextContent('there’s a story in the mailbox');
+    // (explore reworded the notice: "… Its story is in the mailbox.", naming the place when the trip has one)
+    expect(within(screen.getByTestId('slot')).getByTestId('mailbox-notice')).toHaveTextContent('Its story is in the mailbox');
     // fewer surprises off: the first week's story opens by itself again
     act(() => useSettings.getState().setCalm({ fewerSurprises: false }));
     await waitAsync(3000);

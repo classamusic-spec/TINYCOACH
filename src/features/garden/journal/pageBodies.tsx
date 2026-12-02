@@ -35,7 +35,8 @@ function pageParts(id: PageId, name: string): { intro: ReactNode; body: ReactNod
     case 'plants':
       return { intro: null, body: <RootedHabits /> };
     case 'finds':
-      return { intro: null, body: <LazyCuriosityCabinet /> };
+      // explore: the page template carries the "Finds" title; the cabinet keeps its count and its one sentence
+      return { intro: null, body: <LazyCuriosityCabinet heading={false} /> };
     case 'keepsakes':
       return { intro: `The keepsakes ${name} brought home, and every story told.`, body: <KeepsakeShelf /> };
     case 'postcards':

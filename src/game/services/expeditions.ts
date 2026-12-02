@@ -24,6 +24,8 @@
  *   when it was packed; so does a bag still packed from an earlier day (the app stayed open across midnight). A
  *   packed trip follows the companion to a new world (an evolution's new home).
  * - Keepsakes ride home with every KEEPSAKE_EVERY-th trip and land on the shelf the moment the trip is home.
+ * - Explore (flavor pass): every trip explores a named place on the island (rules/tripPlaces.ts), the next one in this
+ *   person's fixed order that the world has; a bag packs only once trips are shown (`isUnlocked('trips')`).
  * - Little Sprouts: nothing is read from or written to this store while a child session is active or on
  *   /little-sprouts.
  *
@@ -48,6 +50,9 @@ import { usePresence } from '@/game/services/presence';
 import { todayKey } from '@/game/services/progression';
 import { storyWithText } from '@/game/services/storyText';
 import { currentSeason } from '@/game/world/seasons';
+// explore: where each trip goes on the island, and the disclosure gate for packing (shared contract 1)
+import { firstIsletArrived, placeExists, placeWorld, tripPlaceFor } from '@/game/rules/tripPlaces';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import {
   HISTORY_LIMIT,
   useExpeditions,
@@ -124,6 +129,9 @@ export interface TripInput {
   season?: string;
   /** Places the companion knows (environment ids): an exhausted world borrows an untold story from one of them. */
   places?: readonly string[];
+  /** Explore: this person's deck seed (the order of island places) and how many islets have arrived. */
+  seed?: string;
+  islets?: number;
 }
 
 /** Steps that pack a day's bag: every Sunbeam step of the day except the hatch's head start. */
@@ -149,10 +157,13 @@ export function packTrip(d: ExpeditionData, input: TripInput, now: number): Expe
   const world = story.world ?? home;
   const earlierThere = d.tripsByWorld[world] ?? 0;
   const keepsakeId = earnsKeepsake(tripNumber) ? nextKeepsakeId(d.keepsakes.map((k) => k.id), world) : null;
+  // explore: the place on the island, judged by the island as it stands now (the companion's own world)
+  const place = tripPlaceFor(input.seed ?? '', tripNumber, placeWorld(input.world, input.islets ?? 0));
   const current: Expedition = {
     id: `trip-${input.dateKey}-${tripNumber}`,
     kind: 'trip',
     world,
+    place,
     storyId: story.id,
     postcardId: input.postcardId ?? null,
     keepsakeId,
@@ -201,13 +212,16 @@ export function postcardRides(d: Pick<ExpeditionData, 'current'>, dateKey: DateK
 
 /**
  * The companion moved to another world before its bag set off (an evolution moves it into the place made for its
- * new form in the same moment the Sunbeam fills): the trip explores the new home instead.
+ * new form in the same moment the Sunbeam fills): the trip explores the new home instead. Its island place stays,
+ * unless the new world doesn't have it (no trees in a realm): then the next place in the order that it has.
  */
-export function retargetTrip(d: ExpeditionData, world: string): ExpeditionData {
+export function retargetTrip(d: ExpeditionData, world: string, explore: { seed?: string; islets?: number } = {}): ExpeditionData {
   const c = d.current;
   if (!c || c.kind !== 'trip' || c.departedAt !== null) return d;
   const to = normalizeWorld(world);
-  if (to === c.world) return d;
+  const there = placeWorld(world, explore.islets ?? 0);
+  const place = c.place && !placeExists(c.place, there) ? tripPlaceFor(explore.seed ?? '', c.tripNumber ?? 1, there) : c.place;
+  if (to === c.world) return place === c.place ? d : { ...d, current: { ...c, place } };
   const tripsByWorld = { ...d.tripsByWorld };
   const left = (tripsByWorld[c.world] ?? 1) - 1;
   if (left > 0) tripsByWorld[c.world] = left;
@@ -216,7 +230,7 @@ export function retargetTrip(d: ExpeditionData, world: string): ExpeditionData {
   tripsByWorld[to] = earlierThere + 1;
   const keepsakeId = c.keepsakeId ? nextKeepsakeId(d.keepsakes.map((k) => k.id), to) : null;
   const storyId = tripStoryFor(to, earlierThere, { taken: takenStoryIds({ ...d, current: null }) }).id;
-  return { ...d, current: { ...c, world: to, storyId, keepsakeId }, tripsByWorld };
+  return { ...d, current: { ...c, world: to, storyId, keepsakeId, ...(c.place ? { place } : {}) }, tripsByWorld };
 }
 
 /** A tuck-in at night starts a dream, which sets off straight away (no postcard, no keepsake). */
@@ -455,6 +469,11 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
   };
   const open = () => write((d, c) => comeHome(settleStaleTrip(d, c), c));
   const leave = () => write(depart);
+  // explore: the island places this person's trips go to (their deck seed, and islets once one has arrived)
+  const explore = (c: Clock) => {
+    const p = useProgress.getState();
+    return { seed: p.deckSeed, islets: firstIsletArrived(p.stage, p.showedUpDays, c.today) ? 1 : 0 };
+  };
   // A bag un-packed by an undo remembers the postcard it carried, so the same day's next step packs it again with
   // the postcard still riding along (this session only; otherwise the postcard simply waits in the album).
   let unpacked: { dateKey: DateKey; postcardId: string } | null = null;
@@ -475,8 +494,10 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
         }
         const postcardId = unpacked?.dateKey === dateKey ? unpacked.postcardId : null;
         const earlier = d.current !== null && d.current.dateKey !== c.today ? comeHome(settleStaleTrip(d, c), c) : d;
+        // explore: no bag packs until trips are shown (shell's disclosure; a bag already out still comes home)
+        if (!isUnlocked('trips')) return earlier;
         const pet = usePet.getState();
-        const next = packTrip(earlier, { dateKey, world: pet.environment, postcardId, season: currentSeason(new Date(c.now)), places: pet.owned }, c.now);
+        const next = packTrip(earlier, { dateKey, world: pet.environment, postcardId, season: currentSeason(new Date(c.now)), places: pet.owned, ...explore(c) }, c.now);
         if (next.current?.dateKey === dateKey && next.current !== d.current) unpacked = null;
         return next;
       }),
@@ -488,7 +509,7 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
     }),
     // A new world before the bag sets off (an evolution's new home): the trip goes there.
     usePet.subscribe((s, prev) => {
-      if (s.environment !== prev.environment) write((d) => retargetTrip(d, s.environment));
+      if (s.environment !== prev.environment) write((d, c) => retargetTrip(d, s.environment, explore(c)));
     }),
     // A new day while the app is open (lifecycle.ts): a bag left packed across midnight comes home.
     usePresence.subscribe((s, prev) => {
