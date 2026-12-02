@@ -110,7 +110,7 @@ function heroFor(returning: boolean, reduce: boolean, timeZone: string): { stage
  * into the companion's head where the world shows it (the seed on the first run), shrinking as it goes in.
  */
 function exitTarget(root: HTMLElement | null, deep: boolean): Vars {
-  const { petScreen: pet, band, view } = useStage.getState();
+  const { petScreen: pet, band, view, onboardingProgress } = useStage.getState();
   const w = window.innerWidth;
   const h = window.innerHeight;
   const box = root?.querySelector('.tcs-hero')?.getBoundingClientRect();
@@ -118,8 +118,10 @@ function exitTarget(root: HTMLElement | null, deep: boolean): Vars {
   if (!box || !body) return {};
   const framed = !!band && (view === 'home' || view === 'focus') && body.height > 0;
   const room = band ? band.bottom - band.top : 0;
-  // (a first run's world camera waits high above the island, so the seed is small and far: the dive goes deeper)
-  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : deep && view === 'onboarding' ? 0.3 : 0.55;
+  // (on the intro card a first run's world camera waits high above the island, so the seed is small and far: the dive
+  // goes deeper; the same conditions as game/scene/introCamera.ts, and never over the 2D seed of a world that can't run)
+  const far = deep && view === 'onboarding' && !(onboardingProgress! > 0) && !useWorldStatus.getState().failed;
+  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : far ? 0.3 : 0.55;
   // the point of the hero that should land: its middle when framed, its head otherwise
   const px = body.left + body.width / 2;
   const py = body.top + body.height * (framed ? 0.5 : 0.4);

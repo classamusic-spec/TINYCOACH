@@ -33,7 +33,7 @@ beforeEach(() => {
   useProfile.getState().reset();
   useProgress.getState().reset();
   usePet.getState().reset();
-  useStage.setState({ view: 'hidden', ready: false, splashUp: false, band: null, petScreen: { x: 0.5, y: 0.3, visible: false } });
+  useStage.setState({ view: 'hidden', ready: false, splashUp: false, band: null, onboardingProgress: null, petScreen: { x: 0.5, y: 0.3, visible: false } });
   useWorldStatus.setState({ failed: false });
   root = document.createElement('div');
   root.id = 'root';
@@ -87,6 +87,24 @@ describe('the hand-off', () => {
     tick(1500);
     expect(splash()).toHaveClass('tcs-leave');
     expect(splash()!.style.getPropertyValue('--ds')).toBe('0.30');
+  });
+
+  it('a later onboarding step, or a world that cannot run, keeps the v3 dive (the camera is not up in the clouds)', () => {
+    fake();
+    render(<SplashScreen />);
+    screenArrives('onboarding');
+    act(() => useStage.setState({ ready: true, onboardingProgress: 3 / 7 }));
+    tick(1500);
+    expect(splash()!.style.getPropertyValue('--ds')).toBe('0.55');
+    cleanup();
+    __resetLayers();
+    sessionStorage.clear();
+    useStage.setState({ onboardingProgress: 0, ready: false });
+    useWorldStatus.setState({ failed: true });
+    render(<SplashScreen />);
+    act(() => useStage.setState({ ready: true }));
+    tick(1500);
+    expect(splash()!.style.getPropertyValue('--ds')).toBe('0.55');
   });
 
   it('returning people (a replayed welcome) keep the v3 dive', () => {
