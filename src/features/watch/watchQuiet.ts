@@ -6,7 +6,8 @@
  *   when a timer ends) is held and shown when Watch mode ends, so no moment is lost. Only an Undo offer is let go: it
  *   is done with once the person looks away, as when an evolution starts.
  * - **Lines.** Whatever Mallow would say by itself (idle chatter, a trick's line, a timer's line, a good morning) is
- *   left unsaid while watched. Watch mode speaks only its own rare lines, through `say`.
+ *   left unsaid while watched, and idle chatter showing as Watch mode starts goes too (a reply to something the person
+ *   just did finishes as usual). Watch mode speaks only its own rare lines, through `say`.
  *
  * Both use the stores' own subscriptions, so nothing outside features/watch changes for it. The line store is handed
  * in (WatchButton passes ThoughtBubble's): importing it here would pull Home's stores into the Watch chunk's graph and
@@ -45,6 +46,7 @@ export function quietWatch(lines: LineStore): WatchQuiet {
     useToasts.setState({ toasts: s.toasts.filter((t) => !fresh.includes(t)) });
   });
 
+  if (lines.getState().text && lines.getState().ambient) lines.setState({ text: null });
   let speaking = false;
   const offLines = lines.subscribe((s, prev) => {
     if (speaking || s.id === prev.id || !s.text) return;

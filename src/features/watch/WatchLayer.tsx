@@ -29,7 +29,7 @@ import { useSettings } from '@/stores/settingsStore';
 import { localHour } from '@/utils/time';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { watchLine } from '@/features/home/lines/watch';
-import { isWatching, setWatching, useWatch, WATCH_BUTTON_ID } from './watchStore';
+import { isWatching, setWatching, useWatch, WATCH_BUTTON_ID, WATCH_LINE_EVENT } from './watchStore';
 import {
   endsAfterAway,
   isTap,
@@ -292,7 +292,16 @@ function WatchOverlay({ lines }: { lines: LineStore }) {
       timer = window.setTimeout(tick, line ? nextLineIn(Math.random, { first: false, lowStim: !!settings.calm?.lowStim }) : RETRY_MS);
     };
     timer = window.setTimeout(tick, nextLineIn(Math.random, { first: true, lowStim }));
-    return () => window.clearTimeout(timer);
+    // QA: the next line now
+    const now = () => {
+      window.clearTimeout(timer);
+      tick();
+    };
+    window.addEventListener(WATCH_LINE_EVENT, now);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener(WATCH_LINE_EVENT, now);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

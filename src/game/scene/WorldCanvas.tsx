@@ -46,7 +46,7 @@ import { isSnackId, type SnackId } from '@/game/rules/snacks';
 // touch: gestures on the companion (swipes, circles, a hug…) replace the plain tap; taps still pat, wake and hatch
 import { createTouchBridge } from './touchBridge';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
-import { isWatching, setWatchDoing, setWatching } from '@/features/watch/watchStore';
+import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 
 interface Quality {
   dpr: [number, number];
@@ -393,7 +393,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * "plants=<n>|<n>:bloom|<n>:rooted|auto", "plantGrow=<spot>".
        * Touch (touchBridge.ts): "gesture=spin-left|spin-right|jump|squish|dizzy|giggle|hug|boop|content|boing".
        * Watch mode (flavor pass): "watch=on|off" (the real mode: the interface hides), "watchT=<seconds into the drift's
-       * loop>|play" (stills), "nap=on|off|auto", "potterSeed=<n>".
+       * loop>|play" (stills), "nap=on|off|auto", "potterSeed=<n>", "watchLine=now" (its next line, now).
        */
       setState: (spec: string) => {
         // (the decor list may use commas, so it is read before the rest is split)
@@ -446,6 +446,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'watchT') director.watchCam.hold(!v || v === 'play' ? null : Number(v));
           if (k === 'nap') director.watchPotter.force(v === 'on' || v === '1' ? true : v === 'off' || v === '0' ? false : null);
           if (k === 'potterSeed') director.watchPotter.seed(Number(v) || 1);
+          if (k === 'watchLine') window.dispatchEvent(new Event(WATCH_LINE_EVENT));
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }

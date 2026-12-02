@@ -11,6 +11,8 @@ import { create } from 'zustand';
 
 /** The Watch button's id: focus comes back to it when Watch mode ends. */
 export const WATCH_BUTTON_ID = 'tc-watch-button';
+/** QA (`setState('watchLine=now')`): Watch mode says its next line now. */
+export const WATCH_LINE_EVENT = 'tc:watch-line';
 
 /** What the companion is up to while watched (the 3D world publishes it; Watch's lines follow it). */
 export type WatchDoing = 'nap' | 'pond' | 'snail' | 'sky' | 'sit' | 'walk' | null;

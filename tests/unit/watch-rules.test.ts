@@ -253,6 +253,16 @@ describe('the quiet while watched', () => {
     expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(['Level 4!', 'Later']);
   });
 
+  it('lets idle chatter showing as it starts go, but a reply finishes as usual', () => {
+    usePetLineStore.getState().say('Idle chatter before.', undefined, true);
+    quietWatch(usePetLineStore).release();
+    expect(usePetLineStore.getState().text).toBeNull();
+    usePetLineStore.getState().say('A reply to a tap.');
+    const q = quietWatch(usePetLineStore);
+    expect(usePetLineStore.getState().text).toBe('A reply to a tap.');
+    q.release();
+  });
+
   it('leaves every line unsaid but its own, and lines are as usual again after', () => {
     const q = quietWatch(usePetLineStore);
     usePetLineStore.getState().say('Oh, a frog!');
