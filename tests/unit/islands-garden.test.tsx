@@ -1,9 +1,10 @@
 /**
  * Garden: the islets found (name and arrival day) with the next one as a soft silhouette, only after Prism; and the
- * rooted habits list (every rooted habit, then gentle progress for the others: days done, never days missed).
+ * Plants page (plants batch: every habit's plant — on the island, waiting for a spot, resting; days done, never missed).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { IsletShelf } from '@/features/garden/IsletShelf';
 import { RootedHabits } from '@/features/garden/RootedHabits';
 import { isletDef, isletOrder } from '@/game/rules/islets';
@@ -20,7 +21,7 @@ describe('Garden islands sections', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-20T10:00:00Z'));
     useSettings.setState({ dayStartHour: 0 });
-    useIslands.setState({ islets: [], plants: [] });
+    useIslands.setState({ islets: [], plants: [], young: [] });
     useHabits.setState({ habits: [], completions: {} });
   });
   afterEach(() => {
@@ -48,21 +49,26 @@ describe('Garden islands sections', () => {
     expect(within(section).queryByText(isletDef(second!).name)).toBeNull(); // a silhouette, not a spoiler
   });
 
-  it('list rooted habits first, then gentle progress for the others', () => {
+  it('list every plant: rooted first, then young ones by stage and days done (never days missed)', () => {
     const habits = useHabits.getState();
     const water = habits.addHabit({ title: 'Drink water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'morning', schedule: { kind: 'daily' } });
     const walk = habits.addHabit({ title: 'Walk', emoji: '🚶', category: 'movement', size: 'small', timeOfDay: 'anytime', schedule: { kind: 'daily' } });
     for (const d of days(34, '2026-12-19')) habits.setCompletion(`habit:${water.id}:${d}`, { key: `habit:${water.id}:${d}`, habitId: water.id, dateKey: d, at: '', xp: 5, lowEnergy: false });
     for (const d of days(12, '2026-12-19')) habits.setCompletion(`habit:${walk.id}:${d}`, { key: `habit:${walk.id}:${d}`, habitId: walk.id, dateKey: d, at: '', xp: 5, lowEnergy: true });
     useIslands.setState({ plants: [{ habitId: water.id, name: 'Drink water', species: 'reeds', spot: 0, rootedOn: '2026-12-06', bloomedOn: null }] });
-    render(<RootedHabits />);
-    const items = within(screen.getByRole('region', { name: 'Rooted habits' })).getAllByRole('listitem');
+    useIslands.getState().placeAll();
+    render(
+      <MemoryRouter>
+        <RootedHabits />
+      </MemoryRouter>,
+    );
+    const items = within(screen.getByRole('region', { name: 'On the island' })).getAllByRole('listitem');
     expect(items[0]).toHaveTextContent('Drink water');
     expect(items[0]).toHaveTextContent('Rooted');
-    expect(items[0]).toHaveTextContent('34 of 66 days');
+    expect(items[0]).toHaveTextContent('reed pond · rooted · 34 days done');
     expect(items[1]).toHaveTextContent('Walk');
-    expect(items[1]).toHaveTextContent('12 of 21 days');
-    expect(screen.getByRole('progressbar', { name: 'Walk: 12 of 21 days done' })).toBeInTheDocument();
+    expect(items[1]).toHaveTextContent('young birch · leafy · 12 days done');
+    expect(screen.getByRole('button', { name: 'Show me “Walk” on the island' })).toBeInTheDocument();
     expect(screen.queryByText(/missed/i)).toBeNull();
   });
 });

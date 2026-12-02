@@ -5,8 +5,10 @@
  * - Pages call `setIslandFocus({ kind, id })`, and `setIslandFocus(null)` when they leave or are done.
  * - Each kind's owner says where its things stand by calling `registerFocusResolver` from its own world module:
  *   plants (`'plant'`, id = the habit's id) and finds (`'find'`, id = the find's id).
- * - The camera side (frame the resolved spot, hold, then let go) is built once, by the plants track. Until it exists,
- *   a request does nothing.
+ * - The camera side (scene/focusCamera.ts, plants): frames the resolved spot on Home or the Island screen, holds it
+ *   for about 6 s, then lets go and clears the request (so asking again is new). A soft glide; a cut under reduced
+ *   motion. Never during a cinematic, the first-run tour or Watch mode. A request that can't be shown within a few
+ *   seconds (no such thing on the island, another screen) is dropped, so nothing moves later by surprise.
  */
 import { create } from 'zustand';
 
@@ -24,13 +26,16 @@ export interface FocusTarget {
   r: number;
 }
 
-/** `n` counts requests, so asking for the same thing again (after it was cleared) is still seen as new. */
-export const useIslandFocus = create<{ focus: IslandFocus | null; n: number }>(() => ({ focus: null, n: 0 }));
+/**
+ * `n` counts requests, so asking for the same thing again (after it was cleared) is still seen as new; `at` is when
+ * it was asked (Date.now()), so a request nobody could show soon is never acted on later.
+ */
+export const useIslandFocus = create<{ focus: IslandFocus | null; n: number; at: number }>(() => ({ focus: null, n: 0, at: 0 }));
 
 export function setIslandFocus(focus: IslandFocus | null): void {
   const cur = useIslandFocus.getState().focus;
   if (cur?.kind === focus?.kind && cur?.id === focus?.id) return;
-  useIslandFocus.setState((s) => ({ focus, n: s.n + 1 }));
+  useIslandFocus.setState((s) => ({ focus, n: s.n + 1, at: Date.now() }));
 }
 
 const resolvers = new Map<FocusKind, (id: string) => FocusTarget | null>();

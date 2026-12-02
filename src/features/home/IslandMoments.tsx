@@ -9,15 +9,20 @@ import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
 import { useReduceMotion } from './ExpeditionCard';
-import { usePetLine } from './ThoughtBubble';
+import { usePetLine, usePetLineStore } from './ThoughtBubble';
 
 const body = lazyModule(() => import('./islandMomentsBody'));
 const childMode = () => littleSproutsActive(window.location.pathname);
 const today = () => todayKey();
+/** plants: another line is showing (a reply, not idle chatter): a plant's line waits for it to end. */
+const lineBusy = () => {
+  const l = usePetLineStore.getState();
+  return !!l.text && !l.ambient;
+};
 
 export function IslandMoments() {
   const m = body.use();
   const say = usePetLine();
   const reduce = useReduceMotion();
-  return m ? <m.IslandMomentsBody say={say} reduce={reduce} today={today} childMode={childMode} /> : null;
+  return m ? <m.IslandMomentsBody say={say} reduce={reduce} today={today} childMode={childMode} lineBusy={lineBusy} /> : null;
 }

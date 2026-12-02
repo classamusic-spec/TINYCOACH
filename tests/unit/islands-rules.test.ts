@@ -22,7 +22,7 @@ import {
   plantName,
   plantSpecies,
   ROOT_DAYS,
-  rootedRows,
+  plantRows,
   rootStage,
   shownDays,
   type DoneRecord,
@@ -167,9 +167,9 @@ describe('rooted habits', () => {
     expect(plantName(plants[0]!, [habit('h', { title: 'Drink a glass of water' })])).toBe('Drink a glass of water');
     expect(plantName(plants[0]!, [])).toBe('Drink water'); // deleted: the kept name
     const c = done('h', days(30, '2026-12-01'));
-    // archived: still listed as rooted; deleted: still listed (its completions are kept)
-    expect(rootedRows([habit('h', { archived: true })], c, plants).map((r) => [r.habitId, r.stage, r.days])).toEqual([['h', 'rooted', 30]]);
-    expect(rootedRows([], c, plants).map((r) => [r.name, r.stage])).toEqual([['Drink water', 'rooted']]);
+    // archived: still on the island, rooted; deleted: still there too (its completions are kept)
+    expect(plantRows([habit('h', { archived: true })], c, plants, []).map((r) => [r.habitId, r.stage, r.days, r.place])).toEqual([['h', 'rooted', 30, 'island']]);
+    expect(plantRows([], c, plants, []).map((r) => [r.name, r.stage, r.habitGone])).toEqual([['Drink water', 'rooted', 'deleted']]);
     // a deleted habit's plant still blooms once its (kept) days reach 66
     expect(pendingCeremonies([], done('h', days(66, '2026-12-01')), plants)).toEqual([{ kind: 'bloom', habitId: 'h', day: '2026-12-01' }]);
   });
@@ -181,14 +181,19 @@ describe('rooted habits', () => {
     expect(shownDays(5, null)).toBe(5);
   });
 
-  it('list every rooted habit, then gentle progress (days done) for the others; resting unrooted habits rest', () => {
+  it('list every plant (plants batch): rooted first, then young ones by stage and days done; an archived young one rests', () => {
     const habits = [habit('a', { title: 'A' }), habit('b', { title: 'B' }), habit('z', { title: 'Z', archived: true })];
     const plants: RootedPlant[] = [{ habitId: 'a', name: 'A', species: 'shrub', spot: 0, rootedOn: '2026-11-01', bloomedOn: null }];
+    const young = [
+      { habitId: 'b', name: 'B', species: 'shrub' as const, spot: 1 },
+      { habitId: 'z', name: 'Z', species: 'shrub' as const, spot: -1 },
+    ];
     const c = { ...done('a', days(40, '2026-12-01')), ...done('b', days(12, '2026-12-01')), ...done('z', days(3, '2026-12-01')) };
-    const rows = rootedRows(habits, c, plants);
-    expect(rows.map((r) => [r.habitId, r.stage, r.days, r.goal])).toEqual([
-      ['a', 'rooted', 40, 66],
-      ['b', 'growing', 12, 21],
+    const rows = plantRows(habits, c, plants, young);
+    expect(rows.map((r) => [r.habitId, r.stage, r.days, r.place])).toEqual([
+      ['a', 'rooted', 40, 'island'],
+      ['b', 'leafy', 12, 'island'],
+      ['z', 'seedling', 3, 'resting'],
     ]);
   });
 

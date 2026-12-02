@@ -17,6 +17,8 @@ import { afterStepLine } from './petLines';
 import { BigCheck, RewardChips } from './TodayBits';
 import { useTodayTools } from '@/features/focus/todayTools';
 import { Extra } from '@/features/focus/TodaySlots';
+// plants: the habit's plant on its row (a lazy sticker on the icon tile's corner)
+import { PlantChipSlot } from '@/features/plants/PlantChipSlot';
 
 export { CheckCircle } from './TodayBits';
 
@@ -91,6 +93,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
         >
           <HabitIcon emoji={habit.emoji} size={38} />
         </div>
+        <PlantChipSlot habit={habit} />
         <button
           type="button"
           className="min-w-0 flex-1 py-1 text-left"

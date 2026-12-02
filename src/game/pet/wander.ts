@@ -307,6 +307,14 @@ export class WanderBrain {
     return this.planTo(spot);
   }
 
+  // plants: walk to a spot that isn't on the walk map (Mallow tends a habit's plant: world/plantTend.ts,
+  // scene/plantsBridge.ts). Like `walkTo`: one visit and its activity, then home (or one more spot now and then).
+  visit(spot: Spot): boolean {
+    this.strollSpots = 1;
+    this.resume = null;
+    return this.planTo(spot);
+  }
+
   // ------------------------------------------------------------------ update
 
   update(dt: number, input: WanderInput): WanderFrame {
