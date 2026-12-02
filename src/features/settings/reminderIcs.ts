@@ -20,18 +20,22 @@
 
 export const REMINDER_SLOT_MINUTES = 15;
 export const REMINDER_TITLE = 'One tiny step 🌱';
-/** The .ics: one kind line per weekday, Monday first (never "waiting", never about anything missed). */
+/**
+ * The .ics: one line per weekday, Monday first, in Mallow's voice (docs/design/VOICE.md): its hello from your
+ * calendar, one small fact from the island, then the step as an offer. Never "waiting", never about anything
+ * missed, never the companion's name (the file is the same for everyone). ≤ 64 characters, no semicolons.
+ */
 export const REMINDER_LINES: readonly string[] = [
-  'A fresh week. One tiny step, whenever it suits you.',
-  'Your garden says hi. Something small and kind today?',
-  'A midweek hello. One small step is plenty.',
-  'A little sunshine for your Thursday. Tiny counts.',
-  'Friday hello. A tiny step, then something nice for you.',
-  'A slow Saturday step, if you like.',
-  'A gentle Sunday hello. Rest counts too.',
+  'Monday. The snail is out early. One tiny step is enough.',
+  'Hello from the pond. One small step is plenty today.',
+  'A cloud like a teapot went by. One tiny step, if it suits you.',
+  'Thursday. I counted the bees: four. A tiny step, if you like.',
+  'Friday. The pebbles are lined up. A small step, any time.',
+  'Saturday. The pond is very still. One small step, if you like.',
+  'Sunday. A rest counts too. The snail agrees.',
 ];
-/** The Google Calendar event stays a single daily event, with one kind line. */
-export const REMINDER_BODY = 'One small step today, if you like. Your garden says hi.';
+/** The Google Calendar event stays a single daily event, with one line. */
+export const REMINDER_BODY = 'Hello from the island. One tiny step today, if you like.';
 /** For people who added the app to their Home Screen: the calendar's link opens the browser instead. */
 export const HOME_SCREEN_HINT = 'Open Tiny Coach from your Home Screen';
 const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;

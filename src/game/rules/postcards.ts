@@ -112,7 +112,7 @@ export const POSTCARDS: readonly Postcard[] = [
   { id: 'pc-shell', set: 'pond', title: 'A spiral shell', emoji: '🐚', stamp: 'shell', text: 'If you listen closely it sounds like a nap.', tint: '#F7E7DF' },
   { id: 'pc-dew', set: 'pond', title: 'Morning dew', emoji: '💧', stamp: 'dew', text: 'Each drop had a tiny sunrise inside.', tint: '#DDF0F8' },
   { id: 'pc-moon', set: 'pond', title: 'Moon puddle', emoji: '🌙', stamp: 'moon', text: 'The moon took a bath in the pond tonight.', tint: '#E1E1F6' },
-  { id: 'pc-firefly', set: 'pond', title: 'A firefly hello', emoji: '✨', stamp: 'firefly', text: 'It blinked twice. That means “good job” in firefly.', tint: '#FFF4CC' },
+  { id: 'pc-firefly', set: 'pond', title: 'A firefly hello', emoji: '✨', stamp: 'firefly', text: 'It blinked twice. In firefly, that means hello.', tint: '#FFF4CC' },
   { id: 'pc-pond-frog', set: 'pond', title: 'Lily pad nap', emoji: '🐸', stamp: 'frog', text: 'A frog shared its lily pad. We said nothing. Perfect.', tint: '#DDF1DC' },
   { id: 'pc-pond-duck', set: 'pond', title: 'Duck hello', emoji: '🦆', stamp: 'duck', text: 'It said “quack.” I said “quack.” Instant friends.', tint: '#E4F1EA' },
   { id: 'pc-pond-bubbles', set: 'pond', title: 'Pond bubbles', emoji: '🫧', stamp: 'bubbles', text: 'A fish said hello in bubbles. I think it meant you.', tint: '#DCEFF5' },
@@ -145,7 +145,7 @@ export const POSTCARDS: readonly Postcard[] = [
   { id: 'pc-star-telescope', set: 'starlight', title: 'Telescope peek', emoji: '🔭', stamp: 'planet', text: 'I looked at the moon. The moon looked back. We both blinked.', tint: '#DDE3F2' },
   { id: 'pc-star-owl', set: 'starlight', title: 'Night owl', emoji: '🦉', stamp: 'owl', text: 'An owl asked “who?” and I said “me!” Good chat.', tint: '#E6E0D8' },
   { id: 'pc-star-moonbeam', set: 'starlight', title: 'Moonbeam slide', emoji: '🌛', stamp: 'moon', text: 'Slid down a moonbeam. Landed softly in the moss.', tint: '#E4E2F6' },
-  { id: 'pc-star-planet', set: 'starlight', title: 'Tiny planet', emoji: '🪐', stamp: 'planet', text: 'It spun by with its little ring, like a hula hoop.', tint: '#F2E3D9' },
+  { id: 'pc-star-planet', set: 'starlight', title: 'A ball with a ring', emoji: '🪐', stamp: 'planet', text: 'It spun by with its little ring, like a hula hoop.', tint: '#F2E3D9' },
   { id: 'pc-star-chimes', set: 'starlight', title: 'Crystal chimes', emoji: '🎐', stamp: 'gem-cyan', text: 'The crystals chimed in the breeze. It sounded like good news.', tint: '#DDF0F3' },
   // Prism isle (opens with Prism Guardian)
   { id: 'pc-prism-rainbow', set: 'prism', title: 'The other half', emoji: '🌈', stamp: 'rainbow', text: 'Remember half a rainbow? Found the rest. It fits!', tint: '#F3E5F5' },

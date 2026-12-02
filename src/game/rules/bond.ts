@@ -8,6 +8,8 @@
  * (one-shot clips in src/game/pet/PetRig.ts ACTIONS) and new things to say.
  *
  * Pure rules (tests/unit/bond-memories.test.ts). State: stores/bondStore.ts. Wiring: services/bond.ts.
+ * The lines Mallow says (tricks, `line`, `lines`, favorite care, the happy memory) follow docs/design/VOICE.md; the
+ * bond's names and its toasts' titles and bodies are interface copy.
  */
 import type { StorySticker } from '@/design-system/stickers/story';
 import type { PetAction } from '@/game/core/events';
@@ -24,11 +26,11 @@ export const IDLE_TRICKS: readonly BondTrick[] = ['twirl', 'peekaboo', 'sniff', 
 
 /** Each trick's name, lines and drawn art (`sticker`, src/design-system/stickers/story.tsx; `emoji` is a fallback). */
 export const TRICKS: Record<BondTrick, { name: string; emoji: string; sticker: StorySticker; lines: readonly string[] }> = {
-  adore: { name: 'Heart hug', emoji: '💞', sticker: 'hearts', lines: ['Hehe. Happy hearts!', 'That one made my heart do a little hop.'] },
-  twirl: { name: 'Twirl', emoji: '💫', sticker: 'twirl', lines: ['Watch this! Wheee!', 'A twirl, just for you.'] },
-  peekaboo: { name: 'Peekaboo', emoji: '👀', sticker: 'peek', lines: ['Peekaboo! I see you!', 'Where did I go? Here I am!'] },
-  sniff: { name: 'Flower sniff', emoji: '🌸', sticker: 'flower-pink', lines: ['Mmm. This flower smells like sunshine.', 'Stopping to smell the flowers. Join me?'] },
-  bow: { name: 'Thank-you bow', emoji: '🎀', sticker: 'ribbon-bow', lines: ['A little bow, just for you.', 'Thank you kindly!'] },
+  adore: { name: 'Heart hug', emoji: '💞', sticker: 'hearts', lines: ['Hearts. That is my favorite kind of care.', 'My favorite. The hearts came out by themselves.'] },
+  twirl: { name: 'Twirl', emoji: '💫', sticker: 'twirl', lines: ['A twirl. I practiced this one.', 'One twirl. My leaves went out flat.'] },
+  peekaboo: { name: 'Peekaboo', emoji: '👀', sticker: 'peek', lines: ['Peekaboo. My leaves were over my eyes.', 'I hid. Now I am here again.'] },
+  sniff: { name: 'Flower sniff', emoji: '🌸', sticker: 'flower-pink', lines: ['This flower smells like honey. I checked twice.', 'I am smelling the flowers. One at a time.'] },
+  bow: { name: 'Thank-you bow', emoji: '🎀', sticker: 'ribbon-bow', lines: ['A small bow. That means thank you.', 'I bowed. My leaves bowed too.'] },
 };
 
 /** Tricks travel through the companion's action queue (`useStage.trigger`, drained into `PetRig.play`). */
@@ -63,8 +65,8 @@ export const BOND_MILESTONES: readonly BondMilestone[] = [
     unlock: { kind: 'favorite' },
     title: 'Good friends!',
     body: '{pet} has a favorite kind of care now: {favorite}. Watch for little hearts.',
-    line: 'You always know just what I like.',
-    lines: ['I feel so cozy when you’re around.', 'You’re my favorite gardener.', 'I like our little routines together.'],
+    line: 'I have a favorite kind of care now. You found it.',
+    lines: ['I like it here with you. And with the snail.', 'I told the snail about you. It said nothing. Nicely.', 'Our routine is nice. Same pond, same pebbles.'],
   },
   {
     at: 25,
@@ -72,8 +74,8 @@ export const BOND_MILESTONES: readonly BondMilestone[] = [
     unlock: { kind: 'trick', trick: 'twirl' },
     title: 'Cozy buddies!',
     body: '{pet} learned a new trick: a twirl.',
-    line: 'I’ve been practicing! Ta-da, a twirl!',
-    lines: ['I saved you the softest patch of grass.', 'Our island feels extra warm today.', 'Want to see my twirl? Wheee!'],
+    line: 'I learned a twirl. I practiced by the pond.',
+    lines: ['The softest grass is by the bench. I tested it.', 'The island is warm today. All of it.', 'I can twirl now. I do it when nobody is looking.'],
   },
   {
     at: 50,
@@ -81,8 +83,8 @@ export const BOND_MILESTONES: readonly BondMilestone[] = [
     unlock: { kind: 'trick', trick: 'peekaboo' },
     title: 'Garden pals!',
     body: '{pet} learned peekaboo.',
-    line: 'Peekaboo! Hehe, found you.',
-    lines: ['I told the bees all about you. Nice things only.', 'Every bit of care makes my leaves glow.', 'Hide and seek later? I’m very good at the seek part.'],
+    line: 'I learned peekaboo. I hide under my leaves.',
+    lines: ['I told the bees about you. Only nice things.', 'Care makes my leaves a bit shinier. I checked.', 'I am good at the seek part of hide and seek.'],
   },
   {
     at: 100,
@@ -90,8 +92,8 @@ export const BOND_MILESTONES: readonly BondMilestone[] = [
     unlock: { kind: 'trick', trick: 'sniff' },
     title: 'Kindred spirits!',
     body: '{pet} learned to stop and smell the flowers.',
-    line: 'Mmm. Flowers smell even nicer with you here.',
-    lines: ['I think the flowers know your name now.', 'Being friends with you feels like sunshine.', 'Slow moments are my favorite moments.'],
+    line: 'I smell every flower now. One at a time.',
+    lines: ['I think the flowers know you now. They lean a bit.', 'Being friends is nice. It is warm, like sun.', 'Slow is my favorite speed. Like the snail.'],
   },
   {
     at: 200,
@@ -99,19 +101,19 @@ export const BOND_MILESTONES: readonly BondMilestone[] = [
     unlock: { kind: 'trick', trick: 'bow' },
     title: 'Forever friends!',
     body: '{pet} learned a thank-you bow.',
-    line: 'Thank you for every little bit of care.',
-    lines: ['Forever friends. That’s us.', 'Thank you for growing with me.', 'I’ll always save you a sunny spot.'],
+    line: 'I learned a bow. It means thank you. For the care.',
+    lines: ['Friends for a long time now. I counted.', 'Thank you for the water, the sun and the snacks.', 'The sunny spot by the pond is yours. I keep it warm.'],
   },
 ];
 
 /** What the companion says when you pick its favorite kind of care (after the first milestone). */
 export const FAVORITE_LINES: Record<CareAction, readonly string[]> = {
-  water: ['Water from you is my very favorite.', 'Ahh, my favorite! You always know.'],
-  sunlight: ['Sunshine from you is the best sunshine.', 'My favorite warm-up. Thank you!'],
-  play: ['Playing with you is my favorite thing ever!', 'Best game. My favorite game!'],
-  tuck: ['Tuck-ins are my favorite. So snug…', 'My favorite way to say good night.'],
-  pat: ['Your pats are my favorite. Hehe!', 'My favorite! More pats, please.'],
-  feed: ['Snack time with you is my favorite.', 'My favorite! A snack from you.'],
+  water: ['Water. My favorite kind of care.', 'Water again. That is the one I like most.'],
+  sunlight: ['Sun. My favorite kind of care.', 'Sunshine. That is the one I like most.'],
+  play: ['The ball. My favorite kind of care.', 'Playing. That is the one I like most.'],
+  tuck: ['A tuck-in. My favorite kind of care.', 'Tucked in. That is the one I like most.'],
+  pat: ['A pat. My favorite kind of care.', 'Pats. That is the one I like most.'],
+  feed: ['A snack. My favorite kind of care.', 'Snacks. That is the one I like most.'],
 };
 
 /** Said when a happy memory is waiting after a heavy check-in. */

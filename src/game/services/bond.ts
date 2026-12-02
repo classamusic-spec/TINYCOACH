@@ -35,6 +35,7 @@ import { toast } from '@/design-system/feedback';
 import { storyIcon } from '@/design-system/stickers/storyLazy';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { pickLine } from '@/features/home/petLines';
+import { WEEK_LINES } from '@/features/home/lines/week';
 import { sound } from '@/sound/soundEngine';
 import { useBond } from '@/stores/bondStore';
 import { noteDate, pickHappyMemory, useMemories, weekStartOf, type MemoryNote } from '@/stores/memoryStore';
@@ -153,7 +154,7 @@ export function installBond(options: BondServiceOptions = {}): () => void {
   const themeLines = (): string[] => {
     const week = weekStartOf(todayKey(new Date(now())));
     const theme = useMemories.getState().themes.find((t) => t.week === week);
-    return theme ? [`Our little theme this week: ${theme.label}. I like it!`] : [];
+    return theme ? [WEEK_LINES.themeAgain(theme.label)] : [];
   };
 
   const idleTick = () => {

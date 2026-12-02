@@ -24,13 +24,7 @@ import { returnKind, welcomeGiftDue } from '@/features/memories/recap';
 import { addDays, diffDays } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
-
-const RETURN_LINES = [
-  'Welcome back. Happy to see you.',
-  'There you are! I kept the garden cozy.',
-  'Hello again! The flowers waited for you.',
-  'You’re here! Want to do one tiny thing together?',
-];
+import { RETURN_LINES } from './lines/returns';
 
 /** The opened gift (the flower's drawing, name and note), fetched when a gift is about to show (FlowerGift.tsx). */
 const flowerGift = lazyModule(() => import('./FlowerGift'));
@@ -130,7 +124,7 @@ export function WelcomeBack() {
         </span>
       )}
       <p>
-        {petName} kept the garden cozy for you{moment.gift ? ' and pressed a flower for your book' : ''}. How would you like to begin?
+        {petName} is glad you’re here{moment.gift ? ' and pressed a flower for your book' : ''}. How would you like to begin?
       </p>
       <div className="mt-4 flex clear-both flex-col gap-2">
         <Button block icon={<Sprout size={18} />} onClick={() => close()}>

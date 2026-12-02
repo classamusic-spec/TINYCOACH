@@ -46,7 +46,7 @@ export const PRESSED_FLOWER_SPECS: Readonly<Record<PressedFlowerId, FlowerSpec>>
   clover: { name: 'Clover blossom', head: { kind: 'puff' }, fill: '#f7c3d6', shade: '#e79bb8', tilt: -5, note: 'A bee pointed it out. Very generous of the bee.' },
   cornflower: { name: 'Cornflower', head: ring(9, 15, '#5a62c9', '#454da8', 0.3, 0.68, 4.4), fill: '#7d97ec', shade: '#5f78d6', tilt: 4, note: 'Ruffly and blue, like a little party hat.' },
   poppy: { name: 'Little poppy', head: ring(4, 15, '#3f3a3a', '#2a2626', 0.52, 0.5, 4), fill: '#f6806c', shade: '#e0604e', tilt: -8, note: 'It was nodding in the breeze, so I nodded back.' },
-  lavender: { name: 'Lavender sprig', head: { kind: 'spike', buds: 7 }, fill: '#b49ae6', shade: '#9479cf', tilt: 6, note: 'For cozy naps. It still smells calm.' },
+  lavender: { name: 'Lavender sprig', head: { kind: 'spike', buds: 7 }, fill: '#b49ae6', shade: '#9479cf', tilt: 6, note: 'For sleepy afternoons. It still smells calm.' },
   pansy: { name: 'Pansy', head: ring(5, 15, '#fff0a0', '#f2cf55', 0.46, 0.55, 3.4), fill: '#a77fd9', shade: '#8660c0', tilt: -4, note: 'It has a tiny face. It looked very pleased to meet you.' },
   'sweet-pea': { name: 'Sweet pea', head: ring(3, 14, '#f9d0dc', '#eeaec2', 0.56, 0.42, 3.2), fill: '#f6a8c4', shade: '#e585aa', tilt: 9, note: 'Curled around the fence like it was giving it a hug.' },
   chamomile: { name: 'Chamomile', head: ring(12, 13, '#ffd23f', '#f0b52a', 0.24, 0.72, 5.6), fill: '#fffdf4', shade: '#ece2cb', tilt: -6, note: 'For sleepy tea and slow mornings.' },

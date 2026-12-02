@@ -41,10 +41,10 @@ const drawn = (page: Page, name: string) =>
   page.evaluate((n) => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.drawList().some((d) => d.name === n), name);
 
 const ARRIVALS = [
-  { season: 'spring', when: '2027-03-03T12:00:00-05:00', title: 'Spring on the island', said: 'The first blossoms are out!' },
-  { season: 'summer', when: '2027-06-03T12:00:00-04:00', title: 'Summer on the island', said: 'Summer’s here. The fireflies come out at dusk now.' },
-  { season: 'autumn', when: '2027-09-03T12:00:00-04:00', title: 'Autumn on the island', said: 'The leaves are turning gold and amber. So cozy.' },
-  { season: 'winter', when: '2026-12-03T12:00:00-05:00', title: 'Winter on the island', said: 'Snow! The whole island’s gone quiet and sparkly.' },
+  { season: 'spring', when: '2027-03-03T12:00:00-05:00', title: 'Spring on the island', said: 'The first blossoms are out. I counted three.' },
+  { season: 'summer', when: '2027-06-03T12:00:00-04:00', title: 'Summer on the island', said: 'It is summer. The fireflies come out after sunset.' },
+  { season: 'autumn', when: '2027-09-03T12:00:00-04:00', title: 'Autumn on the island', said: 'The leaves are turning gold. One fell on me.' },
+  { season: 'winter', when: '2026-12-03T12:00:00-05:00', title: 'Winter on the island', said: 'Snow! The island is white and very quiet.' },
 ] as const;
 
 for (const a of ARRIVALS) {
@@ -89,7 +89,7 @@ test('seasonal hats are on the shelf in their season, and one line says the othe
 
 test('the longest night: lanterns from dusk and Mallow’s line, once', async ({ page }) => {
   await startDemo(page, '2026-12-21T19:00:00-05:00');
-  await expect(line(page)).toHaveText('The longest night. I lit a few lanterns for us.', { timeout: 20_000 });
+  await expect(line(page)).toHaveText('The longest night of the year. I lit some lanterns.', { timeout: 20_000 });
   expect((await world(page)).moments.solstice).toBe(true);
   await expect.poll(() => drawn(page, 'solstice-lanterns')).toBe(true);
   expect((await seasonsSaved(page)).solstices).toEqual(['2026-12']);
@@ -98,7 +98,7 @@ test('the longest night: lanterns from dusk and Mallow’s line, once', async ({
 test('a seed for the year: Mallow plants a sapling by the cottage on the first visit of the year', async ({ page }) => {
   await startDemo(page, '2027-01-02T12:00:00-05:00');
   await expect(toastTitled(page, 'A seed for the year')).toBeVisible({ timeout: 20_000 });
-  await expect(line(page)).toHaveText('A new year! I planted a little tree for it by the cottage.');
+  await expect(line(page)).toHaveText('A new year. I planted a tree for it by the cottage.');
   expect((await seasonsSaved(page)).trees).toEqual([{ year: 2027, planted: '2027-01-02' }]);
   await expect.poll(async () => (await world(page)).moments.grove).toEqual([{ spot: 0, year: 2027, step: 1, ribbons: 0 }]);
   // (the year trees are drawn in the island's season-dressing mesh: in winter, that's all it holds)
@@ -107,7 +107,7 @@ test('a seed for the year: Mallow plants a sapling by the cottage on the first v
 
 test('a full moon: the moon over the island and one line', async ({ page }) => {
   await startDemo(page, '2026-12-23T20:30:00-05:00');
-  await expect(line(page)).toHaveText('Full moon tonight. Everything looks silver.', { timeout: 20_000 });
+  await expect(line(page)).toHaveText('Full moon. The pond has the whole moon in it.', { timeout: 20_000 });
   expect((await world(page)).moments.fullMoon).toBe(true);
   expect((await seasonsSaved(page)).fullMoons).toHaveLength(1);
 });

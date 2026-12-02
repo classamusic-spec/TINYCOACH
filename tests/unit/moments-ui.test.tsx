@@ -263,7 +263,7 @@ describe('Home’s quiet milestones', () => {
     act(() => vi.advanceTimersByTime(3000));
     const t = useToasts.getState().toasts.at(-1);
     expect(t).toMatchObject({ title: 'A frog came by', actionLabel: 'Say hi', iconOnNarrow: true });
-    expect(usePetLineStore.getState().text).toBe('A frog hopped by! It likes your water days.');
+    expect(usePetLineStore.getState().text).toBe('A frog! It sits by the pond on your water days.');
     expect(useVisitors.getState().greeted).toEqual(['frog']);
     expect(firsts).toHaveBeenCalledTimes(1);
     cleanup();
@@ -310,7 +310,7 @@ describe('Home’s quiet milestones', () => {
     act(() => vi.advanceTimersByTime(4000));
     expect(screen.getByRole('alertdialog', { name: '50 days together' })).toBeTruthy();
     expect(useMoments.getState().anniversaries).toEqual([50]);
-    expect(usePetLineStore.getState().text).toBe('Day 50 together. Fifty days of us!');
+    expect(usePetLineStore.getState().text).toBe('Day 50 together. Fifty is a good number.');
     fireEvent.click(screen.getByRole('button', { name: 'Thank you, Mallow' }));
     cleanup();
     moments();

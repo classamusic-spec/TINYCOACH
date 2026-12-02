@@ -161,7 +161,7 @@ test('feed: the tray, a snack, the eat clip, care:done and the Snack book', asyn
   expect((await saved(page, 'tc.bond.v1')).state.counts.feed).toBe(1);
   // the Snack book records it, and the journal's Snacks page shows it with its day
   expect((await saved(page, 'tc.snacks.v1')).state.tried).toEqual([{ id: 'pollen-puff', day: TODAY }]);
-  await expect(page.getByText('A pollen puff. Soft and sunny.').first()).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText('A pollen puff. It made me sneeze once.').first()).toBeVisible({ timeout: 8000 });
   await openIsland(page, 'snacks'); // (journal track: the Snack book is the Island journal's Snacks page)
   const book = page.getByRole('region', { name: 'Snack book' });
   await book.scrollIntoViewIfNeeded();
@@ -181,7 +181,7 @@ test('feed: a favorite is found once, with a line and a toast; then just a happy
   tray = await openTray(page);
   await expect(tray.getByRole('button', { name: 'Give Mallow a honey drop, one of the favorites' })).toBeVisible();
   await tray.getByRole('button', { name: 'Give Mallow a honey drop, one of the favorites' }).click();
-  await expect(page.getByText(/^(My favorite! Thank you\.|Yum, my favorite snack!|You remembered my favorite!)$/).first()).toBeVisible({ timeout: 8000 });
+  await expect(page.getByText(/^(One of my favorites\. I knew it right away\.|My favorite\. I ate it slowly to make it last\.|You picked a favorite\. Thank you\.)$/).first()).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(1200);
   await expect(page.getByText('This is one of my favorites!')).toHaveCount(0);
   await expect(page.getByText('Mallow’s favorite: Honey drop')).toHaveCount(0);

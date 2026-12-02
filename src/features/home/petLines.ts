@@ -1,12 +1,13 @@
 /**
- * The companion's little thoughts. Rules: warm, curious, never guilt,
- * never "I missed you" pressure, never mentions failure or loss, never
- * counts days in a row.
+ * Mallow's little thoughts, in Mallow's own voice (docs/design/VOICE.md): curious, literal, a little odd, glad but
+ * never needy. One observation, feeling or fact per line, about its small world (the snail, its pebbles, the
+ * clouds, the pond, the plants). Never guilt, never "I missed you", never a streak, a score or an instruction.
+ * Spoken lines are 56 characters at most (the speech chip's two lines at 390×664 hold 62); most are 45 or fewer.
+ * tests/unit/voice-lint.test.ts checks every line.
  *
- * It notices: the time of day, its own form, the place it lives, how long
- * you've been friends, today's steps and the kind of step you just took.
- * One shared ring (memory + sessionStorage) keeps the last 20 lines from
- * coming back, whichever pool they came from.
+ * It notices: the time of day, its own form, the place it lives, how long you've been friends, today's steps and
+ * the kind of step you just took. One shared ring (memory + sessionStorage) keeps the last 20 lines from coming
+ * back, whichever pool they came from.
  */
 import type { DayPart } from '@/utils/time';
 import type { HabitCategory } from '@/stores/habitStore';
@@ -16,310 +17,313 @@ import { stageDef, type StageId } from '@/game/rules/evolution';
 // ------------------------------------------------------------------ lines
 
 export const IDLE: readonly string[] = [
-  'I wonder what clouds taste like.',
-  'The grass is extra soft today.',
-  'Did you see that butterfly?',
-  'I’m practicing my happiest wiggle.',
-  'Tiny steps still count as steps!',
-  'I like it here with you.',
-  'Somewhere, a snail is also taking it slow.',
-  'Hmm… a good day for a sip of water?',
-  'I counted the flowers. Then again, just for fun.',
-  'Do you think pebbles have favorite songs?',
-  'A breeze just said hello. I said it back.',
-  'I’m growing. Very slowly. Very proudly.',
-  'One tiny step at a time is a lovely pace.',
+  'The snail is on the path. It goes very slowly.',
+  'That cloud is a spoon.',
+  'I lined up the pebbles. The flat one is first.',
+  'There is a cloud in the pond. It is upside down.',
+  'I counted my leaves. Same as yesterday. Good.',
+  'The breeze moved one leaf. Just the one.',
+  'I am watching a bee. It seems to have a plan.',
+  'Do pebbles get cold? This one is cold.',
+  'The snail left a shiny line on the step.',
+  'A cloud shaped like a sock just went by.',
+  'I like it here. The grass is soft.',
+  'The striped pebble is still my favorite. I checked.',
+  'I counted the bees. Four. Then one more came.',
+  'I am growing. Very slowly. Like the snail.',
 ];
 
 export const BY_PART: Record<DayPart, readonly string[]> = {
   dawn: [
-    'The dew is all sparkly!',
-    'Early birds are singing. So am I. Quietly.',
-    'The sun is still stretching. Me too.',
-    'Shh… the island is just waking up.',
-    'First light makes everything look brand new.',
-    'Good dawn! It’s like good morning, only earlier.',
+    'The dew is still on every blade of grass.',
+    'The sky is pink at the bottom.',
+    'It is early. The birds are louder than me.',
+    'The pond is very still. Nothing has touched it yet.',
+    'First light. I can see my shadow again.',
+    'I am awake before the bees.',
   ],
   morning: [
-    'Good morning! Ready for one small step?',
-    'Morning sun feels like a hug.',
-    'I had a big glass of sunshine for breakfast.',
-    'A fresh morning, all ours.',
-    'The bees are humming their morning song.',
-    'Mornings smell like new leaves.',
+    'Good morning. The bees are out.',
+    'The sun is on my leaves. I am facing it.',
+    'Morning. I counted the clouds. Five.',
+    'The flowers opened. I watched one do it.',
+    'The snail is out early today.',
+    'The grass is wet on top and dry underneath.',
   ],
   afternoon: [
-    'Afternoon breeze! Wheee.',
-    'A stretch break sounds nice right now.',
-    'The clouds are moving extra slowly this afternoon.',
-    'Perfect light for a tiny nap. Or a tiny step.',
-    'Is it snack o’clock? It feels like snack o’clock.',
-    'Warm stones, warm leaves, warm heart.',
+    'The stones are warm now. I sat on one.',
+    'That cloud is a sheep with no legs.',
+    'The shadows are short. Mine is right under me.',
+    'It is the slow part of the day. I like it.',
+    'A bee landed on me. Then it left. That was fine.',
+    'The pond is warm on top. I checked with one leaf.',
   ],
   evening: [
-    'The sky is turning peachy.',
-    'Cozy hours are coming.',
-    'The lanterns are starting to glow.',
-    'Evenings feel like a soft blanket.',
-    'The air smells like warm tea and flowers.',
-    'Let’s slow down together.',
+    'The first star is out. I saw it first.',
+    'The lantern is on. It makes a circle of light.',
+    'The air is cooler now. My leaves noticed.',
+    'The bees went home. It is quieter.',
+    'The shadows are long now. Mine is very tall.',
+    'The pond is darker than the sky now.',
   ],
   night: [
-    'The stars came out to say hi.',
-    'Fireflies are my night-lights.',
-    'The moon is keeping an eye on the island.',
-    'Night breezes are the gentlest kind.',
-    'I’m counting stars. You can count sheep.',
-    'Soft night, sleepy leaves.',
+    'The pond has the moon in it.',
+    'The fireflies are out. I counted nine.',
+    'My leaves fold a little at night.',
+    'I am counting the stars. I stopped at 40.',
+    'The night is quiet. I can hear the pond.',
+    'The moon makes everything a bit silver.',
   ],
 };
 
-/** Each form has its own voice: Sprout curious, Budling earnest, Blossom cheerful, Starbloom dreamy, Prism serene. */
+/** The same voice in every form; each form notices its own body (two leaves, a flower, a crown, stars, glass). */
 export const BY_FORM: Partial<Record<StageId, readonly string[]>> = {
   sprout: [
-    'What’s that? And that? Ooh, and that?',
-    'My leaves are brand new. Still learning to wiggle!',
-    'Is everything this big, or am I just small?',
-    'There’s a dewdrop on my leaf! I named it Drop.',
-    'Hee hee. The wind tickles.',
-    'Do sprouts dream? I think I dreamed of rain.',
+    'I have two leaves. I check on both of them.',
+    'Everything is taller than me. That is fine.',
+    'There is a dewdrop on my leaf. It is very round.',
+    'My leaves move when the wind does. Not before.',
+    'I am small. The snail is smaller. I like that.',
+    'I think I dreamed about rain. It was nice rain.',
   ],
   budling: [
-    'Look! My flower got a tiny bit bigger.',
-    'I’ll be the best Budling ever. Watch me bounce!',
-    'My flower and I are a team.',
-    'I practiced my leafy wave. Ready? Wave!',
-    'I’m trying my very best, and that’s a lot of best.',
-    'Did you see? My flower bobbed hello!',
+    'My flower got a bit bigger. I measured with a pebble.',
+    'My flower bobs when I walk. I can’t stop it.',
+    'I have one flower now. I am careful with it.',
+    'I practiced waving with a leaf. Like this.',
+    'A bee looked at my flower and flew on. Fair.',
+    'My flower faces the sun. I let it.',
   ],
   blossom: [
-    'Behold! My crown of flowers. Dazzling, no?',
-    'I’m positively glowing today. Literally. Look!',
-    'Petals everywhere! Don’t worry, I always have more.',
-    'Every day deserves a little sparkle. And drama.',
-    'The sun and I are basically best friends now.',
-    'If I twirl, petals fly. So I twirl a lot.',
+    'I have a crown of flowers now. It is not heavy.',
+    'Petals keep falling off me. More keep growing.',
+    'I am a bit glowy today. I think it is the sun.',
+    'If I spin, petals come off. So I spin slowly.',
+    'The bees think I am a flower. I am, a bit.',
+    'My crown has five colors. I counted twice.',
   ],
   starbloom: [
-    'I have little stars inside me now. They hum at night.',
-    'Sometimes the sky feels like a big, quiet song.',
-    'Small things shine too, if you let them.',
-    'Stardust drifts wherever it likes. I like that.',
-    'Starlight travels so far just to say hello.',
-    'Even the moon takes it one phase at a time.',
+    'There are little stars inside me. They hum at night.',
+    'I counted my stars. Some of them moved.',
+    'The real stars and my stars look the same.',
+    'My crystals catch the light. I hold still for them.',
+    'At night I am easy to find. I glow.',
+    'The moon changes shape. I keep mine.',
   ],
   prism: [
-    'I’ll keep watch over the island. Rest easy.',
-    'Light passes through me and comes out as rainbows.',
-    'My halo is a little night-light, just for you.',
-    'Every color is welcome here.',
-    'Gentle is a kind of strength.',
-    'I remember being a tiny sprout. Look at us now.',
+    'Light goes through me and comes out as a rainbow.',
+    'I can see the grass through my own arm.',
+    'My gems are warm when the sun is on them.',
+    'I remember being a sprout. I had two leaves.',
+    'I made a small rainbow on the path.',
+    'At night my diamond is a little lamp.',
   ],
 };
 
 /** Keyed by environment id (Garden → Places and the evolution realms). */
 export const BY_WORLD: Record<string, readonly string[]> = {
   'env-meadow': [
-    'The lily pads are having a very slow party.',
-    'A curl of smoke just puffed out of the chimney.',
-    'The mailbox looks like it’s expecting a postcard.',
-    'I hopped across all the stepping stones. Twice!',
-    'The butterflies are doing loop-the-loops!',
+    'The lily pads are still. They look busy anyway.',
+    'Smoke came out of the chimney. One puff.',
+    'The mailbox is red. I checked. Still red.',
+    'I hopped on every stepping stone. In order.',
+    'Two butterflies went past. Then the same two again.',
   ],
   'env-moonlight': [
-    'The mushrooms here glow like tiny lamps.',
-    'It’s always moon-o’clock in this garden.',
-    'The fireflies are writing secret messages in the air.',
+    'The mushrooms here glow. I sat by the brightest one.',
+    'It is always night in this garden. I don’t mind.',
+    'The fireflies fly in loops. I counted six loops.',
     'Moonlight makes my leaves look silver.',
-    'Shh… the mushrooms are telling bedtime stories.',
+    'A mushroom made a tiny shadow. I sat in it.',
   ],
   'env-greenhouse': [
-    'Pitter-patter on the glass. Best song ever.',
-    'Rainy days are for cozy thoughts.',
-    'I jumped in a puddle. The puddle jumped back.',
-    'Every raindrop says “grow, grow, grow.”',
-    'Soft rain, soft light. A very cozy kind of day.',
+    'The rain is tapping on the glass. Tap. Tap tap.',
+    'I stood in a puddle. My feet are wet now.',
+    'A raindrop ran down the glass. I followed it.',
+    'The glass is foggy. I drew a dot on it.',
+    'The air in here smells like wet leaves.',
   ],
   'env-woodland': [
-    'The pines are whispering. Only nice things, I checked.',
-    'Glowing spores drift by like tiny lanterns.',
-    'Everything smells like pine needles and adventure.',
-    'The woodland light is the color of a calm breath.',
-    'I made a mushroom friend. It glows when happy.',
+    'The pines are tall. I looked up and sat down.',
+    'Glowing spores float by. I let them pass.',
+    'Everything here smells like pine needles.',
+    'A mushroom here glows. I named it Lamp.',
+    'The light is green under the trees.',
   ],
   'env-blossom': [
-    'These blooms are as big as umbrellas!',
-    'Petals keep drifting down like slow confetti.',
-    'Everything here glows like honey.',
-    'That flower looks like a cookie. Don’t tell it.',
-    'The golden fronds sway like they’re dancing.',
+    'These flowers are as big as umbrellas. Bigger, maybe.',
+    'A petal landed on my head. I am keeping it.',
+    'Everything here is the color of honey.',
+    'That flower looks like a cookie. I did not eat it.',
+    'The golden fronds sway. I sway with them, a bit.',
   ],
   'env-starbloom': [
-    'The aurora is painting the sky again.',
-    'The crystals hum when the stars come out.',
-    'It’s twilight all day here. My favorite.',
-    'A gold star floated by. I gave it a little wave.',
-    'The crystals glow like a lullaby you can see.',
+    'The sky has a green ribbon in it. It moves.',
+    'The crystals hum when the stars are out. A low hum.',
+    'It is always almost night here. I like almost.',
+    'A gold star floated past at eye height.',
+    'The crystals are three colors. Pink, blue, teal.',
   ],
   'env-prism': [
-    'A rainbow lives here. A whole one!',
-    'The gem fruit sparkles, but it’s just for looking.',
-    'The pale diamond floats like a calm thought.',
+    'There is a whole rainbow here. Both ends.',
+    'The gem fruit is for looking at. I only look.',
+    'The diamond floats. I checked under it. Nothing.',
     'Rainbow sparkles keep landing on my nose.',
-    'The glitter trees shimmer whenever the breeze passes.',
+    'The trees here have glitter on them. It stays on.',
   ],
 };
 
 /** Days since hatching (day 1 = hatch day). Never "in a row": this number only ever grows. */
 export const MEMORY_MILESTONES: Readonly<Record<number, string>> = {
-  1: 'Our very first day together!',
-  2: 'Day 2 together. I like you already.',
-  7: 'One whole week together!',
-  30: 'A whole month together. Look how we’ve grown!',
-  50: 'Day 50 together. Fifty days of us!',
-  100: 'Day 100 together! A hundred little days.',
-  365: 'One whole year together. Thanks for growing with me.',
+  1: 'This is our first day. I hatched today.',
+  2: 'Day 2. I know where everything is now.',
+  7: 'Seven days together. A whole week of days.',
+  30: 'Day 30 together. I have been counting.',
+  50: 'Day 50 together. Fifty is a good number.',
+  100: 'Day 100 together. I counted every one.',
+  365: 'Day 365. One whole year together.',
 };
 
 export const MEMORY: readonly string[] = [
-  'Day {n} together!',
-  'Day {n} of our story.',
-  '{n} days since I hatched, right here with you.',
-  'We’ve been friends for {n} days now.',
-  'Day {n} on our little island.',
+  'Day {n} together.',
+  'Day {n} on the island with you.',
+  '{n} days since I hatched.',
+  'This is day {n}. I keep count.',
+  'Day {n} together. That is a lot of mornings.',
 ];
 
 /** Only ever spoken when today already has steps in it. */
-export const TODAY_ONE: readonly string[] = [
-  'One tiny step today. I felt it in my roots.',
-  'Today has a tiny step in it. My favorite kind of day.',
-];
+export const TODAY_ONE: readonly string[] = ['One tiny step today. I saw it.', 'There is a tiny step in today already.'];
 
 export const TODAY_MANY: readonly string[] = [
-  '{n} tiny steps today. I noticed every one.',
-  '{n} little steps so far. My leaves feel taller.',
-  'Today already has {n} sparkles in it.',
+  '{n} tiny steps today. I noticed each one.',
+  'Today has {n} tiny steps in it so far.',
+  '{n} tiny steps so far. I stood a bit taller.',
 ];
 
 export const AFTER_STEP: readonly string[] = [
-  'That was a good one!',
-  'Look at us go!',
-  'I felt that one in my leaves!',
-  'Small step, big sparkle.',
-  'Yay! The garden says thanks.',
-  'Ooh, I grew a tiny bit just now.',
-  'High five! Well, high leaf.',
-  'Tiny step, giant smile.',
-  'You did a thing! A lovely thing.',
-  'Did you hear that? That was me cheering.',
+  'Done. I saw that.',
+  'Done. I told the snail.',
+  'That counts. All of it.',
+  'Oh, good. I felt that one in my roots.',
+  'Done. The bees noticed too.',
+  'I grew a tiny bit just then. I think.',
+  'Good. I did a small hop.',
+  'That was a real step. A real one.',
+  'Done. I added a pebble to the row.',
+  'There. The day has that in it now.',
 ];
 
+/**
+ * After a step, by its shelf. Every line has to be true for every task on that shelf (hydration includes "Fill my
+ * water bottle", nourish includes "Take my meds", learning includes podcasts), so they say what Mallow did or what
+ * the kind of step is, never what exactly you did.
+ */
 export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = {
   hydration: [
-    'Glug glug! My roots say thank you too.',
-    'Water for you, water for me. Perfect.',
-    'Hydration station: activated!',
-    'Sip sip hooray!',
-    'Now we’re both well-watered. Welcome to the club.',
+    'Water. Good. I had some too.',
+    'Something with water. My roots like that idea.',
+    'A water step. The frog would like that.',
+    'Water for you, water for me. We match.',
+    'Water is my favorite drink. It is my only drink.',
   ],
   organization: [
-    'Ooh, so tidy. Everything has a little home now.',
-    'One thing sorted. My thoughts feel sparkly.',
-    'Neat and tiny. Just how I like it.',
-    'Look at that order! The ants would be proud.',
-    'A little less clutter, a little more calm.',
+    'Sorted. I like it when things have a place.',
+    'One thing sorted. I do this with pebbles.',
+    'Neat. Like my pebble row.',
+    'Sorted. I sorted my pebbles too. By size.',
+    'Organized. Even the bees look organized now.',
   ],
   movement: [
-    'Wiggle power! I did a little bounce with you.',
-    'Your body says thanks. So do my leaves.',
-    'Stretchy stretch! I reached for the sun too.',
-    'Moving feels good. I just did a happy hop.',
-    'Look at you go! Zoom zoom.',
+    'You moved. I did a small hop at the same time.',
+    'I stretched too. My leaves went up first.',
+    'Moving. I like moving. I mostly hop.',
+    'I tried it too. My stem bent a bit.',
+    'You moved and I watched. The snail watched too.',
   ],
   mindfulness: [
-    'Ahh. I breathed with you.',
-    'So calm. Even the breeze slowed down.',
-    'A quiet moment, well spent.',
-    'In… and out. I feel so peaceful now.',
-    'Your calm makes the whole island softer.',
+    'I sat still with you. The breeze did too.',
+    'That was quiet. The breeze went quiet too.',
+    'I took a slow breath too. With my leaves.',
+    'Quiet. I could hear the pond after that.',
+    'A slow moment. The snail has those all day.',
   ],
   household: [
-    'Sparkly clean! The island approves.',
-    'Cozy home, cozy heart.',
-    'One tidy corner at a time. Lovely.',
-    'You made your space a little kinder.',
-    'Swish swish! That looks so nice.',
+    'Done. I swept the cottage step at the same time.',
+    'One thing done at home. I do one leaf at a time.',
+    'Home things count. The cottage agrees.',
+    'Done. A home is a lot of small things.',
+    'That is one less job in the house.',
   ],
   learning: [
-    'Ooh, did you learn something? Tell me everything!',
-    'Your brain just grew a tiny new leaf.',
-    'Page by page. I love a good story.',
-    'Curious minds bloom the best.',
-    'Knowledge snack: delicious.',
+    'Learning done. I learned that snails have teeth.',
+    'You learned a thing. I learned that pebbles sink.',
+    'I learned one too. Bees have five eyes.',
+    'Pages are like flat leaves. I like them.',
+    'Curious things are my favorite things.',
   ],
   'personal-care': [
-    'Fresh and fancy! Look at you.',
-    'Taking care of you is the best kind of step.',
-    'Squeaky clean and super lovely.',
-    'You’re worth every gentle minute.',
-    'Cared for and glowing, like a well-watered sprout.',
+    'Fresh. I wash my leaves in the dew.',
+    'Done. I did my leaves too. They are shiny.',
+    'Done. I combed my leaves too. With a twig.',
+    'Fresh and done. The breeze smells nicer now.',
+    'That is done. I polished a pebble at the same time.',
   ],
   other: [
-    'Whatever that was, it was wonderful!',
-    'One more tiny step. We’re growing!',
-    'I’m not sure what that was, but I’m proud of you.',
-    'That one made my leaves wiggle.',
-    'Step by step, we grow.',
+    'I don’t know what that was, but it is done.',
+    'Done. Whatever it was, I saw it.',
+    'One more done thing today.',
+    'That made my leaves move. The good kind of move.',
+    'Done. I did a hop for it.',
   ],
   // tasks batch (2026-12-01): the task library's new shelves
   sensory: [
-    'Quieter now. My leaves feel soft and still.',
-    'A calm moment for your senses. I like that.',
-    'Less noise, more ease. Lovely.',
-    'You gave yourself some calm. That counts.',
+    'That was a gentle thing. My leaves went still.',
+    'Done. I went still for a bit too.',
+    'Soft things are good. I like soft light.',
+    'A calm thing done. Even the bees slowed down.',
   ],
   nourish: [
-    'Fuel for you! My roots say yum.',
-    'You looked after your body. I’m so glad.',
-    'Food and care: a big kind of tiny step.',
-    'Snack, sip or meds: it all counts.',
+    'Food or meds, done. I had some sun.',
+    'Done. My roots had water. We both had something.',
+    'Food, water or meds. All of it counts.',
+    'Eating and meds are real steps. Both count.',
   ],
   connection: [
-    'Someone got a little hello from you. Sweet.',
-    'Reaching out takes courage. I did a happy wiggle.',
-    'Friends are like sunshine. Nice one.',
-    'A tiny hello can mean a lot.',
+    'You said hello to someone. I said hello to the snail.',
+    'People are like pebbles. Each one is different.',
+    'Someone heard from you today. That is nice.',
+    'A small hello. Those count a lot.',
   ],
   creative: [
-    'Ooh, you made something! Can I see?',
-    'A little making makes the island brighter.',
-    'Doodles, songs, ideas: I love them all.',
-    'Making things is my favorite kind of magic.',
+    'You made something. I made a pebble pattern.',
+    'Something exists now that did not before. Nice.',
+    'A doodle, a song, a thing. I like all of them.',
+    'Making things. I make shapes out of petals.',
   ],
   rest: [
-    'Rest is a real step. I’m resting with you.',
-    'Ahh. Slow is good too.',
-    'You gave your body a break. Well done.',
-    'Cozy and still. Just right.',
+    'Resting is a real step. I am resting too.',
+    'Slow is fine. The snail agrees.',
+    'A break. I lay in the grass for this one.',
+    'Still and quiet. That counts today.',
   ],
 };
 
 export const ALL_DONE: readonly string[] = [
-  'Rest counts too. See you tomorrow, sunshine.',
-  'What a lovely day we grew together.',
-  'Everything’s done! Time for something cozy.',
-  'All your tiny steps are in. The island is glowing.',
+  'Everything is done. Resting counts too.',
+  'All done today. I am going to watch clouds.',
+  'The flowers are all open. So am I.',
+  'That is everything for today. I counted.',
 ];
 
 export const CARE_LINES: Record<CareAction, readonly string[]> = {
-  water: ['Ahh, refreshing!', 'Splish splash!', 'Glug glug glug. Perfect.', 'Every drop goes right to my roots.', 'I feel so sparkly and fresh!'],
-  sunlight: ['So warm and toasty…', 'Sun-soaked and happy.', 'Mmm, a sunshine snack.', 'I’m soaking it all up!', 'Warm leaves, happy heart.'],
-  play: ['Again! Again!', 'Best. Game. Ever.', 'Wheee! You’re so fun.', 'Tag! You’re it!', 'I did a spin! Did you see?'],
-  tuck: ['Sweet dreams…', 'Night night…', 'So snug. Thank you.', 'Dreaming of dewdrops already…', 'See you in the morning light.'],
-  pat: ['Hehe, that tickles!', 'Pat pat pat!', 'Aww, more please.', 'Best pats on the island.', 'My leaves are doing a happy wiggle.'],
+  water: ['Cold! Good cold.', 'Water. It went straight to my roots.', 'Glug. That is the sound roots make.', 'Wet leaves. I am shiny now.', 'That was a lot of water. All of it fit.'],
+  sunlight: ['Warm. I am turning toward it.', 'Sun on my leaves. I am making food.', 'Warm on the left side. Now the right.', 'I am soaking up the light. All of it.', 'Sunny. My shadow got sharp.'],
+  play: ['That was fun. The ball went far.', 'I got the ball. Mostly.', 'The ball bounced three times. I counted.', 'Round and round. I like the ball.', 'I ran. I don’t usually run.'],
+  tuck: ['Good night. I am closing my leaves.', 'Snug. The blanket is the right size.', 'I will dream about the pond, probably.', 'Sleepy now. The fireflies can stay up.', 'Good night. The moon can watch the island.'],
+  pat: ['That tickles a bit.', 'Pat. Pat. I counted two.', 'My leaves went flat and then back up.', 'Oh. Hello. That was nice.', 'A pat on the head. I have a head.'],
   // (a snack's own line comes from features/home/lines/care.ts; these are for any snack)
-  feed: ['Yum! Thank you.', 'Munch munch. Delicious.', 'That was a tasty snack.', 'My tummy feels happy.', 'Thank you for the snack!'],
+  feed: ['Crunch. That was good.', 'Thank you for the snack. I ate all of it.', 'A snack. I chewed slowly, like the snail.', 'That was tasty. Snacks are a nice idea.', 'Chewed and swallowed. Done.'],
 };
 
 /** Every line and template above, for counting and copy checks. */
@@ -490,11 +494,34 @@ export function afterStepLine(category?: string, rand: () => number = Math.rando
   );
 }
 
+/** Said for a kind of care with no pool of its own. */
+export const CARE_FALLBACK = 'Oh. Thank you.';
+
 export function careLine(action: string, rand: () => number = Math.random): string {
-  return pickLine(CARE_LINES[action as CareAction] ?? ['Yay!'], rand);
+  return pickLine(CARE_LINES[action as CareAction] ?? [CARE_FALLBACK], rand);
 }
 
 /** Simple deterministic pick (kept for callers that want a fixed choice). */
 export function pick<T>(arr: readonly T[], seed = Math.floor(Math.random() * 1000)): T {
   return arr[seed % arr.length]!;
+}
+
+// ------------------------------------------------------------------ Calm mode: plainer (VOICE.md)
+
+/** The same line, plainer, for Calm mode's low stimulation: every "!" becomes "." ("Cold! Good cold." → "Cold. Good cold."). */
+export function plainLine(text: string): string {
+  return text.replace(/([.?…])!+/g, '$1').replace(/!+/g, '.');
+}
+
+let idleTurn = 0;
+
+/** Calm mode's low stimulation says half the idle thoughts: true for every other one, which is let go. */
+export function skipIdleTurn(): boolean {
+  idleTurn += 1;
+  return idleTurn % 2 === 0;
+}
+
+/** Tests: start the idle turns over. */
+export function resetIdleTurns(): void {
+  idleTurn = 0;
 }
