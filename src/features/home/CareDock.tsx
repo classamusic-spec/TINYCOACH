@@ -99,13 +99,15 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
       {ITEMS.map(({ id, label, icon: Icon, tint, fill }) => {
         const fresh = !careAvailable(lastCare[id], id, now);
         const isWake = id === 'tuck' && asleep;
+        // Icons only (owner request): the name is the button's label for screen readers, and a hover tip on desktop.
         return (
           <button
             key={id}
             type="button"
             onClick={() => act(id)}
-            className="group flex flex-col items-center gap-1"
+            className="group grid place-items-center rounded-full"
             aria-label={isWake ? `Wake ${petName}` : `${label} ${petName}`}
+            title={isWake ? 'Wake' : label}
           >
             <span
               className="relative grid size-[3.25rem] place-items-center rounded-full ring-2 ring-white/80 transition group-active:scale-90 [@media(max-height:760px)]:size-12 [@media(max-height:720px)]:size-11"
@@ -117,9 +119,6 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
                   <Heart size={10} fill="currentColor" strokeWidth={0} />
                 </span>
               )}
-            </span>
-            <span className="rounded-full bg-white/75 px-2 py-0.5 text-[0.72rem] font-extrabold text-ink dark:bg-[#16241c]/85 [@media(max-height:760px)]:sr-only">
-              {isWake ? 'Wake' : label}
             </span>
           </button>
         );

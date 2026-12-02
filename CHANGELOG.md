@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — A cleaner care dock (2026-12-01)
+- **The care buttons are icons only.** Water, sunshine, play and tuck-in no longer have words under them, leaving more
+  of the island in view (on many phones the mailbox now peeks out below them). Screen readers still hear each button's
+  full name, and on a computer hovering shows it.
+
 ## Unreleased — Something to come back to (2026-12-01)
 - **Every day you show up, Mallow packs a little bag.** Any tiny step does it now, not only a full day, and the card
   says when Mallow will be back with a story. A full day adds a postcard to the bag.
