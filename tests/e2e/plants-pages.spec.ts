@@ -58,7 +58,7 @@ test('the Today row and the habit page show the habit’s plant; Show me frames 
 });
 
 test('the Plants page lists every plant with its days done, and Show me frames one from the Island screen', async ({ page }) => {
-  await openSeeded(page, SEED, '/garden?tab=keepsakes');
+  await openSeeded(page, SEED, '/island/journal/plants'); // (lead, at merge: the journal's Plants page)
   const list = page.getByRole('region', { name: 'Plants' });
   const island = list.getByRole('region', { name: 'On the island' });
   await expect(island.getByRole('listitem')).toHaveCount(2);

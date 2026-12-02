@@ -17,6 +17,7 @@ import { Button, Segmented, useToastSlot } from '@/design-system';
 import { lazyModule, type LazyModule } from '@/design-system/stickers/lazyModule';
 import { preloadJournalStickers } from '@/design-system/stickers/journalLazy';
 import { useStage, useStageView } from '@/game/scene/stageStore';
+import { useIslandFocus } from '@/game/scene/islandFocus';
 import { STAGES } from '@/game/rules/evolution';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useUnlocked } from '@/features/disclosure/unlocks';
@@ -61,6 +62,12 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
     if (preview !== null) setExpanded(false);
   }, [preview, setOverride]);
   useEffect(() => () => setOverride(null), [setOverride]);
+  // plants and explore: "Show me" asks the camera to frame a plant or a find; on a phone the sheet goes back to its rest
+  // so the island above it is in view (lead, at merge)
+  const focusAsk = useIslandFocus((s) => (s.focus ? s.n : 0));
+  useEffect(() => {
+    if (focusAsk) setExpanded(false);
+  }, [focusAsk]);
   // a preview belongs to the Forms page: leaving it returns to the companion's own form
   useEffect(() => {
     if (page !== 'forms') setPreview(null);

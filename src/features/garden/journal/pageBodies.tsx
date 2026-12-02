@@ -33,9 +33,10 @@ type PageId = Exclude<JournalPageId, 'memories'>;
 function pageParts(id: PageId, name: string): { intro: ReactNode; body: ReactNode } {
   switch (id) {
     case 'plants':
-      return { intro: null, body: <RootedHabits /> };
+      // plants: the page template carries the "Plants" title; the body keeps its one sentence and its groups
+      return { intro: null, body: <RootedHabits heading={false} /> };
     case 'finds':
-      // explore: the page template carries the "Finds" title; the cabinet keeps its count and its one sentence
+      // explore: the page template carries the "Finds" title (and is the region); the cabinet keeps its count and sentence
       return { intro: null, body: <LazyCuriosityCabinet heading={false} /> };
     case 'keepsakes':
       return { intro: `The keepsakes ${name} brought home, and every story told.`, body: <KeepsakeShelf /> };

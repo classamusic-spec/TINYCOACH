@@ -84,7 +84,7 @@ export function CuriosityCabinet({ className, heading = true }: { className?: st
   const lastDay = complete ? (found.at(-1)?.dateKey ?? '') : '';
 
   return (
-    <section aria-labelledby={heading ? 'finds-title' : undefined} aria-label={heading ? undefined : COPY.cabinetTitle} className={className} data-testid="finds-page">
+    <section aria-labelledby={heading ? 'finds-title' : undefined} className={className} data-testid="finds-page">
       <div className="mb-1 flex items-baseline justify-between gap-2">
         {heading && (
           <h2 id="finds-title" className="font-display text-lg font-semibold text-ink">

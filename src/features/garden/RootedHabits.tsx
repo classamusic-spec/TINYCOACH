@@ -4,7 +4,8 @@
  * frames it: scene/focusCamera.ts); waiting for a spot (every spot taken); resting (its habit archived, or deleted
  * after it was done). Rooted plants stay on the island under the habit's last name, whatever happens to the habit.
  * Calm and literal: what's there, never days missed. Self-contained: reads the habit ledger and the islands store.
- * `heading={false}` keeps the title for screen readers only (a page that shows its own).
+ * `heading={false}`: the page around it (the journal's page template) is the region and shows the title, so this body
+ * adds neither (lead, at merge: two nested regions both named "Plants" read twice to a screen reader).
  */
 import { useMemo, useState } from 'react';
 import { MapPin } from 'lucide-react';
@@ -41,11 +42,14 @@ export function RootedHabits({ className, heading = true }: { className?: string
     if (view !== 'garden' && view !== 'home') navigate('/');
     setSaid(`The camera shows the plant for “${r.name}”.`);
   };
+  const Wrap = heading ? 'section' : 'div';
   return (
-    <section aria-labelledby="plants-title" className={className}>
-      <h2 id="plants-title" className={heading ? 'mb-1 font-display text-lg font-semibold text-ink' : 'sr-only'}>
-        Plants
-      </h2>
+    <Wrap aria-labelledby={heading ? 'plants-title' : undefined} className={className}>
+      {heading && (
+        <h2 id="plants-title" className="mb-1 font-display text-lg font-semibold text-ink">
+          Plants
+        </h2>
+      )}
       <p className="mb-3 text-sm font-semibold text-ink-soft">
         Every habit grows a plant on your island. It starts as a seedling, is leafy at {LEAFY_DAYS} days done, in bud at {BUD_DAYS}, rooted at {ROOT_DAYS} and in bloom at {BLOOM_DAYS}. Days can be in any order, and tiny versions count.
       </p>
@@ -55,7 +59,7 @@ export function RootedHabits({ className, heading = true }: { className?: string
       <p role="status" className="sr-only">
         {said}
       </p>
-    </section>
+    </Wrap>
   );
 }
 
