@@ -63,6 +63,12 @@ export const DECOR_RESERVED: readonly { x: number; z: number; r: number }[] = [
 const FIXED_PROPS: readonly { x: number; z: number; r: number }[] = [
   { x: MAILBOX.x, z: MAILBOX.z, r: 0.3 },
   { x: LANTERN.x, z: LANTERN.z, r: 0.15 },
+  // plants: the picket fence on the right rim (props.ts buildFence: 9 pickets at r 3.05 from −0.15 rad, 0.105 apart,
+  // rails between), so a plant stepping aside never stands in it (moonlight's spot 0 did, 0.17 from a picket)
+  ...Array.from({ length: 17 }, (_, i) => {
+    const a = -0.15 + i * 0.0525;
+    return { x: Math.cos(a) * 3.05, z: Math.sin(a) * 3.05, r: 0.04 };
+  }),
 ];
 
 /** A plant's reach on the ground (walk map) and its tallest point, by species and bloom (young plants by stage). */

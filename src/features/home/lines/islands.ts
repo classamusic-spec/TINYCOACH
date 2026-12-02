@@ -77,7 +77,7 @@ export function tendLine(species: PlantSpecies, stage: PlantStage, pick: number)
     seedling: [`${It} has ${word(SEEDLING_LEAVES)} leaves. Seedlings start with two.`, `I checked ${it}. Both leaves are still there.`, `Done. I told ${it}.`],
     leafy: [`I counted the leaves on ${it}. ${cap(word(LEAFY_LEAVES))}.`, `I smelled ${it}. It smells green.`, `Done. I told ${it}.`],
     bud: [`The bud on ${it} is still closed. I checked.`, `${It} has one bud. I did not touch it.`, `Done. I told ${it}.`],
-    rooted: [`The roots of ${it} are under the island. I can't see them.`, `I said hello to ${it}. It did not say anything.`, `Done. I told ${it}.`],
+    rooted: [`${It} has roots under the island. I can’t see them.`, `I said hello to ${it}. It did not say anything.`, `Done. I told ${it}.`],
     bloom: [BLOOM_LINES[species], `Done. I told ${it}.`],
   };
   const pool = pools[stage];

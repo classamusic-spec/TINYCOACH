@@ -5,8 +5,9 @@
  *
  * - A check on Home, with strolls allowed (the wander brain's want is `roam`: awake, no cinematic, the first-run tour
  *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after its own little hop (the step's
- *   reaction) and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant,
- *   bends to it (the stroll's `smell` clip) and the plant gives a small happy wiggle and a few sparkles.
+ *   reaction) and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and
+ *   bends to it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of
+ *   sparkles crosses to it; the plant gives a small happy wiggle and a few sparkles.
  * - One tend at a time: checks made while one is on its way only sparkle their plants.
  * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the plant only sparkles —
  *   under reduced motion a few still sparkles that fade in and out; with low stimulation a third of them.
@@ -14,7 +15,9 @@
  *   until Mallow gets there, then it pops up into the new stage.
  * - Each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
  */
+import * as THREE from 'three';
 import { gameEvents } from '@/game/core/events';
+import { groundHeight } from '@/game/world/island';
 import { islandStage, stageRank, type PlantStage } from '@/game/rules/rooted';
 import { tendSpot, TEND_SPOT } from '@/game/world/plantTend';
 import { modalLayerOpen } from '@/design-system/layers';
@@ -34,6 +37,13 @@ const WAIT_S = 25;
 const WALK_S = 30;
 /** The sparkle lands as it bends to the plant. */
 const BEND_S = 0.55;
+/** Waving from further off: the trail sets off as the arm goes up, for TRAIL_S, each sparkle flying TRAIL_FLIGHT. */
+const TRAIL_AT = 0.45;
+const TRAIL_S = 0.3;
+const TRAIL_FLIGHT = 0.45;
+const TRAIL_COLORS = ['#fff6c8', '#d8f5a8', '#ffffff'];
+const trailFrom = new THREE.Vector3();
+const trailVel = new THREE.Vector3();
 
 interface Check {
   habitId: string;
@@ -52,6 +62,9 @@ interface Tend {
   fired: boolean;
   stageUp: boolean;
   undone: boolean;
+  /** Waving from further off: the sparkle trail's window (seconds, performance clock); 0 when bending close by. */
+  trailFrom: number;
+  trailTo: number;
 }
 
 const checks: Check[] = [];
@@ -109,7 +122,9 @@ function cheer(director: WorldDirector, habitId: string, walked: boolean, stageU
   else stats.cheers += 1;
   stats.last = { habitId, walked, stageUp };
   const info = director.islands.plants.where(habitId);
-  if (info) publishTended({ habitId, species: info.species, stage: info.stage, stageUp, walked });
+  // (the stage from the data: the layer shows a released stage from its next frame on; QA's sample plants have none)
+  const known = useIslands.getState().young.some((y) => y.habitId === habitId) || useIslands.getState().plants.some((p) => p.habitId === habitId);
+  if (info) publishTended({ habitId, species: info.species, stage: known ? stageNow(habitId) : info.stage, stageUp, walked });
 }
 
 /** Stop this tend; the plant still answers the check (sparkles) when Home is showing. */
@@ -134,7 +149,7 @@ export function pollPlants(director: WorldDirector): void {
         cheer(director, c.habitId, false, stageUp);
         continue;
       }
-      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false };
+      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false, trailFrom: 0, trailTo: 0 };
       if (stageUp) {
         holds.set(c.habitId, c.before);
         holdVersion += 1;
@@ -162,17 +177,32 @@ export function pollPlants(director: WorldDirector): void {
     if (now - t.since > WALK_S) return abort(director, true);
     if (f.activity && f.spot === TEND_SPOT) {
       t.phase = 'tend';
-      t.fireAt = now + BEND_S;
+      if (f.activity === 'greet') {
+        t.trailFrom = now + TRAIL_AT;
+        t.trailTo = t.trailFrom + TRAIL_S;
+        t.fireAt = t.trailFrom + TRAIL_FLIGHT;
+      } else t.fireAt = now + BEND_S;
     }
     return;
   }
-  // tending: the wiggle and sparkles as it bends in; done once it moves on
+  // tending: (waving) the sparkle trail; then the wiggle and sparkles; done once it moves on
+  if (!t.fired && !t.undone && now >= t.trailFrom && now < t.trailTo) trail(director, t.habitId);
   if (!t.fired && now >= t.fireAt) {
     t.fired = true;
     if (t.undone) release(t.habitId);
     else cheer(director, t.habitId, true, t.stageUp);
   }
   if (t.fired && (f.spot !== TEND_SPOT || f.state !== 'activity' || now - t.since > WALK_S + 15)) tend = null;
+}
+
+/** One sparkle of the trail from Mallow's raised paw toward the plant (no allocation: reused vectors). */
+function trail(director: WorldDirector, habitId: string): void {
+  const p = director.islands.plants.where(habitId);
+  if (!p) return;
+  const P = director.pet.root.position;
+  trailFrom.set(P.x, P.y + director.pet.height * 0.62, P.z);
+  trailVel.set(p.x, groundHeight(p.x, p.z) + p.top * 0.7 + 0.05, p.z).sub(trailFrom).multiplyScalar(1 / TRAIL_FLIGHT);
+  director.vfx.emit('sparkle', trailFrom, trailVel, { color: TRAIL_COLORS, size: 0.075, life: TRAIL_FLIGHT + 0.05 });
 }
 
 /** QA (`tend=<habitId>`): as if that habit were checked on Home just now. */
