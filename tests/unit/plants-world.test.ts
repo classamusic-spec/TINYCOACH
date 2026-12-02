@@ -223,6 +223,29 @@ describe('tending a plant (walk map)', () => {
     }
   });
 
+  it('keeps walking to the plant when the walk map is rebuilt on the way (a visitor arrives, a plant grows)', () => {
+    const { map, plants } = mapFor('env-meadow', 2);
+    const brain = new WanderBrain(map, 2, 11);
+    const spot = tendSpot(map, plants[0]!)!;
+    brain.visit(spot);
+    const input: WanderInput = { want: 'roam', busy: false, faceHeading: 0, night: 0 };
+    for (let t = 0; t < 1; t += 1 / 30) brain.update(1 / 30, input);
+    expect(brain.frame.spot).toBe(TEND_SPOT);
+    // a new map mid-walk (here: the same place rebuilt with a visitor on the far lawn)
+    brain.setMap(mapFor('env-meadow', 2).map);
+    let tended = false;
+    for (let t = 0; t < 20 && !tended; t += 1 / 30) {
+      const f = brain.update(1 / 30, input);
+      if (f.activity === spot.activity && f.spot === TEND_SPOT) tended = true;
+      expect(f.spot).toBe(TEND_SPOT);
+    }
+    expect(tended).toBe(true);
+    // and once it is there, a rebuild (the plant popping into its new stage) lets it finish
+    brain.setMap(mapFor('env-meadow', 2).map);
+    const f = brain.update(1 / 30, input);
+    expect([f.state, f.spot]).toEqual(['activity', TEND_SPOT]);
+  });
+
   it('the wander brain walks there with `visit`, tends the plant (its gesture), then goes home', () => {
     const { map, plants } = mapFor('env-meadow', 2);
     const brain = new WanderBrain(map, 2, 7);

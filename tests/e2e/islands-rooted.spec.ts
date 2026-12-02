@@ -1,10 +1,13 @@
 /**
  * Rooted habits (islands batch): a habit's 21st done day (any order, tiny versions count) brings a "took root" card
- * after the step's own feedback, and its plant grows in on the island's rim (checked through the 3D diagnostics);
- * the 66th brings "in bloom". The Garden lists rooted habits and gentle progress for the others. Seeded saves.
+ * after the step's own feedback, and its plant takes root on the island's rim (checked through the 3D diagnostics);
+ * the 66th brings "in bloom". Plants batch: every habit is a plant from day one (the other habit here is a leafy
+ * young plant on its own spot); the journal's Plants page lists them with their days done. Seeded saves.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { islands, openSeeded, seedEntries, TODAY, addDays, daysEnding } from './islands-seed';
+import { islands, openSeeded, TODAY, addDays, daysEnding } from './islands-seed';
+// plants batch: the seeds also carry the disclosure test override (everything shown)
+import { plantsSeed as seedEntries } from './plantsSeed';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -41,28 +44,33 @@ test('a habit’s 21st day: after the step’s feedback it takes root, and its p
   await expect(card).toBeVisible({ timeout: 15_000 });
   await expect(card).toContainText('21 days, in your own time.');
   const plants = (await islands(page)).plants;
-  expect(plants).toEqual([expect.objectContaining({ habitId: 'h-water', species: 'reeds', spot: 0, bloom: false })]);
+  // the water plant took root where it stood since day one (spot 0); the other habit is a leafy young plant (spot 1)
+  expect(plants).toEqual([
+    expect.objectContaining({ habitId: 'h-water', species: 'reeds', spot: 0, bloom: false, stage: 'rooted' }),
+    expect.objectContaining({ habitId: 'h-read', species: 'shrub', spot: 1, stage: 'leafy' }),
+  ]);
   await card.getByRole('button', { name: 'Wonderful' }).click();
   await expect(card).toHaveCount(0);
   // the plant is on the island (its spot on the rim; the Garden's wide shot shows it)
   await page.goto('/garden?tab=keepsakes');
   await page.waitForTimeout(2500);
   const g = await islands(page);
-  expect(g.plants).toHaveLength(1);
+  expect(g.plants).toHaveLength(2);
   expect(g.plants[0]!.shown).toBe(1);
-  const p = g.plants[0]!.screen;
-  expect(p.z).toBeLessThan(1);
-  expect(p.x).toBeGreaterThan(0);
-  expect(p.x).toBeLessThan(1);
-  expect(p.y).toBeGreaterThan(0);
-  expect(p.y).toBeLessThan(1);
-  // Garden → Keepsakes: rooted first, gentle progress for the others (days done, never missed)
-  const list = page.getByRole('region', { name: 'Rooted habits' });
+  // (polled: after a reload the camera glides from its start pose to the Garden's wide shot)
+  await expect
+    .poll(async () => {
+      const p = (await islands(page)).plants[0]!.screen;
+      return p.z < 1 && p.x > 0 && p.x < 1 && p.y > 0 && p.y < 1;
+    }, { timeout: 10_000 })
+    .toBe(true);
+  // the Plants page: rooted first, then the young plants, with their days done (never missed)
+  const list = page.getByRole('region', { name: 'Plants' });
   await expect(list).toContainText('Drink water');
   await expect(list).toContainText('Rooted');
-  await expect(list).toContainText('21 of 66 days');
+  await expect(list).toContainText('reed pond · rooted · 21 days done');
   await expect(list).toContainText('Read 5 pages');
-  await expect(list).toContainText('9 of 21 days');
+  await expect(list).toContainText('round shrub · leafy · 9 days done');
   await expect(list).not.toContainText(/missed/i);
   // once: back on Home, no card again
   await page.goto('/');

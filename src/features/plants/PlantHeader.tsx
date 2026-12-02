@@ -8,7 +8,7 @@ import { MapPin } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '@/design-system';
 import { PlantStageArt } from '@/design-system/stickers/plants';
-import { daysDoneText, plantLabel, plantSpoken } from '@/game/rules/rooted';
+import { daysDoneText, plantLabel } from '@/game/rules/rooted';
 import { setIslandFocus } from '@/game/scene/islandFocus';
 import { useWorldStatus } from '@/app/worldStatus';
 import type { Habit } from '@/stores/habitStore';
@@ -26,8 +26,9 @@ export function PlantHeader({ habit }: { habit: Habit }) {
   };
   return (
     <section aria-labelledby="habit-plant-title" className="card-soft flex items-center gap-4 p-4" data-testid="habit-plant">
-      <span className="grid size-[76px] shrink-0 place-items-center rounded-2xl bg-[#eef7e2] ring-1 ring-[#d6ebc0] dark:bg-[#22382a] dark:ring-[#2f4a37] hc:ring-ink">
-        <PlantStageArt species={plant.species} stage={plant.stage} size={68} title={plantSpoken(plant.species, plant.stage)} />
+      {/* (decorative: the heading names the plant) */}
+      <span className="grid size-[76px] shrink-0 place-items-center rounded-2xl bg-[#eef7e2] ring-1 ring-[#d6ebc0] dark:bg-[#22382a] dark:ring-[#2f4a37] hc:ring-ink" aria-hidden>
+        <PlantStageArt species={plant.species} stage={plant.stage} size={68} />
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="habit-plant-title" className="font-display text-[1.05rem] leading-snug font-semibold text-ink">

@@ -713,12 +713,16 @@ export class PlantLayer {
     this.mesh.receiveShadow = true;
     this.mesh.userData.dynamic = true;
     this.mesh.visible = false;
-    // plants: "Show me on the island" — a habit's plant, where it stands in this place
-    registerFocusResolver('plant', (id) => this.focusTarget(id));
   }
+
+  /** plants: "Show me on the island" asks this layer where a habit's plant stands (see `set`). */
+  private readonly resolve = (id: string) => this.focusTarget(id);
 
   /** The plants to show (with a spot), in this place (its measured pieces nudge spots that are taken). */
   set(plants: readonly PlantView[], env: string, pieces: readonly Pick<Piece, 'x' | 'z' | 'r'>[], reduced: boolean): void {
+    // (registered by the layer that is actually being drawn: React's StrictMode builds a second director in dev, and a
+    // resolver from its constructor could answer for a world nobody sees)
+    registerFocusResolver('plant', this.resolve);
     const shown = plants.filter((p) => p.spot >= 0 && p.spot < SPOT_COUNT);
     const names = new Array<string>(SPOT_COUNT).fill('');
     for (const p of shown) names[p.spot] = p.name;
