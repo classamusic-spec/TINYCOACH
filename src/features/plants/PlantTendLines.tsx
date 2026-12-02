@@ -22,11 +22,11 @@ export function tendSpeaks(t: Pick<Tended, 'habitId' | 'n'>): boolean {
 /** The line for this tend, or null (Calm mode: stage lines only). */
 export function lineForTend(t: Tended, calm: boolean): string | null {
   if (t.stageUp) {
-    const line = stageUpLine(t.species, t.stage);
+    const line = stageUpLine(t.name, t.species, t.stage);
     if (line) return line;
   }
   if (calm || !t.walked || !tendSpeaks(t)) return null;
-  return tendLine(t.species, t.stage, t.n);
+  return tendLine(t.name, t.species, t.stage, t.n);
 }
 
 export function PlantTendLines({ say, lineBusy }: { say: (text: string) => void; lineBusy: () => boolean }) {

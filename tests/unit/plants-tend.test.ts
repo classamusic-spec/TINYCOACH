@@ -117,6 +117,22 @@ describe('Mallow tends a checked habit’s plant', () => {
     expect(s.useTended.getState().last).toMatchObject({ habitId: s.habits[0]!.id, walked: true, species: 'birch' });
   });
 
+  it('a reaction on the way that makes it decide afresh (closing the packing card waves) doesn’t lose the tend', async () => {
+    const s = await setup();
+    s.check(0);
+    let rerouted = false;
+    for (let i = 0; i < 30 * 30 && !s.bridge.plantsDiagnostics().tends; i += 1) {
+      const f = s.frame();
+      // as it gets there, something sends it home (an interrupt on arrival lingers, then picks anew)
+      if (!rerouted && f.spot === 'tend' && (f.state === 'arrive' || (f.state === 'turn' && !f.moving && i > 60))) {
+        s.brain.walkTo('home');
+        rerouted = true;
+      }
+    }
+    expect(rerouted).toBe(true);
+    expect(s.bridge.plantsDiagnostics()).toMatchObject({ tends: 1, last: { walked: true } });
+  });
+
   it('one tend at a time: a second check while it is on its way only sparkles its plant', async () => {
     const s = await setup();
     s.check(0);

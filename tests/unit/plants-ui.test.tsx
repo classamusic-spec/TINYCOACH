@@ -12,7 +12,7 @@ import { PlantHeader } from '@/features/plants/PlantHeader';
 import { lineForTend, PlantTendLines, tendSpeaks } from '@/features/plants/PlantTendLines';
 import { publishTended, type Tended } from '@/features/plants/tendState';
 import { RootedHabits } from '@/features/garden/RootedHabits';
-import { stageUpLine, tendLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, bloomLine, rootedLine } from '@/features/home/lines/islands';
+import { stageUpLine, tendLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, bloomLine, rootedLine, SPOKEN_CAP } from '@/features/home/lines/islands';
 import { BLOOM_PARTS, PLANT_SPOTS, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
 import { useIslandFocus } from '@/game/scene/islandFocus';
 import { useHabits, type Habit, type HabitInput } from '@/stores/habitStore';
@@ -114,33 +114,55 @@ describe('the Plants page', () => {
 
 describe('Mallow’s lines about plants (VOICE.md)', () => {
   const species: PlantSpecies[] = ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'];
+  // a typical name, a long one, and one with a straight apostrophe (people type them)
+  const NAMES = ['Drink a glass of water', 'Put the clean laundry away before dinner, one basket', 'Call Mom\'s friend'];
   const all = () => [
     ...Object.values(ISLET_LINES),
     ISLETS_LINE,
     ROOTED_MANY_LINE,
-    ...species.flatMap((s) => [rootedLine('Drink water', s), stageUpLine(s, 'leafy')!, stageUpLine(s, 'bud')!, ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine(s, st, k)))]),
-    bloomLine('Drink water'),
+    ...NAMES.flatMap((n) =>
+      species.flatMap((s) => [rootedLine(n, s), bloomLine(n, s), stageUpLine(n, s, 'leafy')!, stageUpLine(n, s, 'bud')!, ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine(n, s, st, k)))]),
+    ),
   ];
 
-  it('are short, plain and calm: under 60 characters, at most one exclamation mark, no hype or guilt words', () => {
-    for (const line of all()) {
-      expect(line.length, line).toBeLessThanOrEqual(60);
+  it('fit the speech chip for any name: at most 56 characters (most 45 or fewer), one “!”, typographic quotes', () => {
+    const lines = all();
+    for (const line of lines) {
+      expect(line.length, line).toBeLessThanOrEqual(SPOKEN_CAP);
       expect((line.match(/!/g) ?? []).length, line).toBeLessThanOrEqual(1);
-      expect(line, line).not.toMatch(/amazing|proud|deserve|journey|self-care|streak|missed|don’t forget|crush/i);
+      expect(line, line).not.toMatch(/['"]/);
+      expect(line, line).toMatch(/[.!?…”]$/);
+      expect(line, line).not.toMatch(/\bMallow\b/);
+    }
+    // the lines without a name are short (45 or fewer); a template's own words are about 30 characters plus the name
+    for (const line of [...Object.values(ISLET_LINES), ISLETS_LINE, ROOTED_MANY_LINE]) expect(line.length, line).toBeLessThanOrEqual(45);
+    const templates = species.flatMap((s) => [rootedLine('X', s), bloomLine('X', s), stageUpLine('X', s, 'leafy')!, stageUpLine('X', s, 'bud')!, ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine('X', s, st, k)))]);
+    for (const line of templates) expect(line.length - '“X”'.length, line).toBeLessThanOrEqual(32);
+  });
+
+  it('never use hype, guilt, therapy-speak or ask the person to do something', () => {
+    for (const line of all()) {
+      expect(line, line).not.toMatch(/amazing|proud|deserve|journey|self-?care|streak|miss|lost|forg[eo]t|cheer|wilt|you should|don’t forget|\?/i);
     }
   });
 
+  it('name the plant after its habit, in quotes; a name too long for the chip falls back to the plant’s kind', () => {
+    expect(stageUpLine('Morning walk', 'birch', 'leafy')).toBe('“Morning walk” has five leaves now.');
+    expect(rootedLine('Drink a glass of water', 'reeds')).toBe('“Drink a glass of water” has roots now.');
+    expect(tendLine('Put the clean laundry away before dinner, one basket', 'berry', 'bloom', 0)).toBe('I counted eleven berries on the berry bush.');
+    expect(stageUpLine('Call Mom\'s friend', 'shrub', 'bud')).toBe('“Call Mom’s friend” has a bud now. It is closed.');
+  });
+
   it('quote the real counts the island draws (a bloom’s catkins, stems, flowers and berries)', () => {
-    expect(tendLine('birch', 'bloom', 0)).toBe('The birch has seven catkins. I counted twice.');
-    expect(tendLine('berry', 'bloom', 0)).toBe('The berry bush has eleven berries. I did not eat any.');
+    expect(tendLine('Walk', 'birch', 'bloom', 0)).toBe('I counted seven catkins on “Walk”.');
     expect(BLOOM_PARTS).toEqual({ reeds: 1, birch: 7, lavender: 9, moonflower: 3, berry: 11, shrub: 5 });
-    expect(stageUpLine('lavender', 'leafy')).toBe('The lavender has five leaves now. I counted.');
-    expect(stageUpLine('reeds', 'rooted')).toBeNull(); // rooting and blooming have their own cards
+    expect(stageUpLine('Breathe', 'lavender', 'leafy')).toBe('“Breathe” has five leaves now.');
+    expect(stageUpLine('Drink water', 'reeds', 'rooted')).toBeNull(); // rooting and blooming have their own cards
   });
 
   it('a new stage always gets its line; an ordinary tend now and then; Calm mode keeps only the stage lines', () => {
-    const t = (o: Partial<Tended>): Tended => ({ n: 1, habitId: 'h', species: 'birch', stage: 'leafy', stageUp: false, walked: true, ...o });
-    expect(lineForTend(t({ stageUp: true }), true)).toBe('The birch has five leaves now. I counted.');
+    const t = (o: Partial<Tended>): Tended => ({ n: 1, habitId: 'h', name: 'Morning walk', species: 'birch', stage: 'leafy', stageUp: false, walked: true, ...o });
+    expect(lineForTend(t({ stageUp: true }), true)).toBe('“Morning walk” has five leaves now.');
     const ordinary = Array.from({ length: 30 }, (_, n) => t({ n }));
     const said = ordinary.filter((x) => lineForTend(x, false) !== null);
     expect(said.length).toBeGreaterThan(4);
@@ -156,11 +178,11 @@ describe('Mallow’s lines about plants (VOICE.md)', () => {
     const say = vi.fn();
     let busy = true;
     render(<PlantTendLines say={say} lineBusy={() => busy} />);
-    act(() => publishTended({ habitId: 'h', species: 'birch', stage: 'bud', stageUp: true, walked: true }));
+    act(() => publishTended({ habitId: 'h', name: 'Morning walk', species: 'birch', stage: 'bud', stageUp: true, walked: true }));
     act(() => void vi.advanceTimersByTime(2000));
     expect(say).not.toHaveBeenCalled();
     busy = false;
     act(() => void vi.advanceTimersByTime(300));
-    expect(say).toHaveBeenCalledWith('There is a bud on the birch. It is still closed.');
+    expect(say).toHaveBeenCalledWith('“Morning walk” has a bud now. It is closed.');
   });
 });

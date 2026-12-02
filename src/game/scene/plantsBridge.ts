@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { gameEvents } from '@/game/core/events';
 import { groundHeight } from '@/game/world/island';
-import { islandStage, stageRank, type PlantStage } from '@/game/rules/rooted';
+import { islandStage, plantName, stageRank, type PlantStage } from '@/game/rules/rooted';
 import { tendSpot, TEND_SPOT } from '@/game/world/plantTend';
 import { modalLayerOpen } from '@/design-system/layers';
 import { isWatching } from '@/features/watch/watchStore';
@@ -37,6 +37,8 @@ const WAIT_S = 25;
 const WALK_S = 30;
 /** The sparkle lands as it bends to the plant. */
 const BEND_S = 0.55;
+/** A reaction on the way can make it decide afresh: it sets off again this many times at most. */
+const MAX_RETRIES = 2;
 /** Waving from further off: the trail sets off as the arm goes up, for TRAIL_S, each sparkle flying TRAIL_FLIGHT. */
 const TRAIL_AT = 0.45;
 const TRAIL_S = 0.3;
@@ -65,6 +67,11 @@ interface Tend {
   /** Waving from further off: the sparkle trail's window (seconds, performance clock); 0 when bending close by. */
   trailFrom: number;
   trailTo: number;
+  /** (QA) the walk map it set off on, and where it was going. */
+  map: unknown;
+  spot: { x: number; z: number } | null;
+  /** Times it set off again after a reaction on the way made it decide afresh. */
+  retries: number;
 }
 
 const checks: Check[] = [];
@@ -72,7 +79,16 @@ let tend: Tend | null = null;
 /** The stage a plant keeps on the island until its tend lands (a new stage pops then). */
 const holds = new Map<string, PlantStage>();
 let holdVersion = 0;
-const stats = { tends: 0, cheers: 0, last: null as null | { habitId: string; walked: boolean; stageUp: boolean } };
+/** Why the last tend ended without a walk (QA): it couldn't stroll then, it waited too long, no spot, lost its way. */
+type NoWalk = 'one-at-a-time' | 'no-stroll' | 'waited' | 'no-spot' | 'sent-elsewhere' | 'walk-timeout' | 'undone';
+const stats = {
+  tends: 0,
+  cheers: 0,
+  last: null as null | { habitId: string; walked: boolean; stageUp: boolean },
+  noWalk: null as NoWalk | null,
+  /** (QA) where the stroll was when a tend lost its way. */
+  lost: null as null | Record<string, unknown>,
+};
 
 /** What a habit's plant shows on the island from its live days (and its rooted record). */
 function stageNow(habitId: string, extraDays = 0): PlantStage {
@@ -84,7 +100,14 @@ function stageNow(habitId: string, extraDays = 0): PlantStage {
 
 gameEvents.on('habit:completed', ({ habitId }) => {
   const after = stageNow(habitId);
-  checks.push({ habitId, home: useStage.getState().view === 'home', before: stageNow(habitId, -1), after });
+  const before = stageNow(habitId, -1);
+  const home = useStage.getState().view === 'home';
+  // (held from this very moment, so the island never shows the new stage for a frame before Mallow gets there)
+  if (home && stageRank(after) > stageRank(before)) {
+    holds.set(habitId, before);
+    holdVersion += 1;
+  }
+  checks.push({ habitId, home, before, after });
 });
 
 gameEvents.on('habit:undone', ({ habitId }) => {
@@ -123,15 +146,18 @@ function cheer(director: WorldDirector, habitId: string, walked: boolean, stageU
   stats.last = { habitId, walked, stageUp };
   const info = director.islands.plants.where(habitId);
   // (the stage from the data: the layer shows a released stage from its next frame on; QA's sample plants have none)
-  const known = useIslands.getState().young.some((y) => y.habitId === habitId) || useIslands.getState().plants.some((p) => p.habitId === habitId);
-  if (info) publishTended({ habitId, species: info.species, stage: known ? stageNow(habitId) : info.stage, stageUp, walked });
+  const isl = useIslands.getState();
+  const record = isl.young.find((y) => y.habitId === habitId) ?? isl.plants.find((p) => p.habitId === habitId);
+  const name = record ? plantName(record, useHabits.getState().habits) : '';
+  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked });
 }
 
 /** Stop this tend; the plant still answers the check (sparkles) when Home is showing. */
-function abort(director: WorldDirector, sparkle: boolean): void {
+function abort(director: WorldDirector, sparkle: boolean, why: NoWalk): void {
   const t = tend;
   tend = null;
   if (!t) return;
+  stats.noWalk = why;
   release(t.habitId);
   if (sparkle && !t.undone && useStage.getState().view === 'home') cheer(director, t.habitId, false, t.stageUp);
 }
@@ -142,39 +168,58 @@ export function pollPlants(director: WorldDirector): void {
   if (checks.length) {
     const batch = checks.splice(0, checks.length);
     for (const c of batch) {
-      if (!c.home || !director.islands.plants.where(c.habitId)) continue;
+      if (!c.home || !director.islands.plants.where(c.habitId)) {
+        release(c.habitId);
+        continue;
+      }
       const stageUp = stageRank(c.after) > stageRank(c.before);
       if (tend || !canWalk(director)) {
         // one tend at a time; and no walk while it can't stroll: the plant only sparkles
+        stats.noWalk = tend ? 'one-at-a-time' : 'no-stroll';
         cheer(director, c.habitId, false, stageUp);
         continue;
       }
-      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false, trailFrom: 0, trailTo: 0 };
-      if (stageUp) {
-        holds.set(c.habitId, c.before);
-        holdVersion += 1;
-      }
+      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false, trailFrom: 0, trailTo: 0, map: null, spot: null, retries: 0 };
     }
   }
   const t = tend;
   if (!t) return;
   const f = director.wander.frame;
   if (t.phase === 'wait') {
-    if (t.undone) return abort(director, false);
-    if (now - t.since > WAIT_S) return abort(director, true);
+    if (t.undone) return abort(director, false, 'undone');
+    if (now - t.since > WAIT_S) return abort(director, true, 'waited');
     if (now - t.since < AFTER_CHECK_S || director.pet.busy || modalLayerOpen()) return;
-    if (!canWalk(director)) return abort(director, true);
+    if (!canWalk(director)) return abort(director, true, 'no-stroll');
     const plant = director.islands.plants.where(t.habitId);
     const spot = plant ? tendSpot(director.wander.walkMap, plant, f) : null;
-    if (!spot || !director.wander.visit(spot)) return abort(director, true);
+    if (!spot || !director.wander.visit(spot)) return abort(director, true, 'no-spot');
     t.phase = 'walk';
     t.since = now;
+    t.map = director.wander.walkMap;
+    t.spot = { x: spot.x, z: spot.z };
     return;
   }
   if (t.phase === 'walk') {
     // (the brain shows the new destination from its next update on)
-    if (now - t.since > 0.2 && f.spot !== TEND_SPOT) return abort(director, true);
-    if (now - t.since > WALK_S) return abort(director, true);
+    if (now - t.since > 0.2 && f.spot !== TEND_SPOT) {
+      // A reaction on the way (a tap, closing the packing card waves) makes it linger and then decide afresh if it
+      // had just arrived: once the reaction is over, set off again (twice at most).
+      if (t.retries < MAX_RETRIES && !t.undone && canWalk(director)) {
+        if (director.pet.busy || modalLayerOpen()) return;
+        const plant = director.islands.plants.where(t.habitId);
+        const spot = plant ? tendSpot(director.wander.walkMap, plant, f) : null;
+        if (spot && director.wander.visit(spot)) {
+          t.retries += 1;
+          t.since = now;
+          t.map = director.wander.walkMap;
+          t.spot = { x: spot.x, z: spot.z };
+          return;
+        }
+      }
+      stats.lost = { state: f.state, spot: f.spot, x: +f.x.toFixed(2), z: +f.z.toFixed(2), after: +(now - t.since).toFixed(2), mapChanged: director.wander.walkMap !== t.map, to: t.spot, retries: t.retries };
+      return abort(director, true, 'sent-elsewhere');
+    }
+    if (now - t.since > WALK_S) return abort(director, true, 'walk-timeout');
     if (f.activity && f.spot === TEND_SPOT) {
       t.phase = 'tend';
       if (f.activity === 'greet') {
@@ -219,6 +264,8 @@ export function plantsDiagnostics() {
     tends: stats.tends,
     cheers: stats.cheers,
     last: stats.last ? { ...stats.last } : null,
+    noWalk: stats.noWalk,
+    lost: stats.lost,
     held: [...holds.entries()].map(([habitId, stage]) => ({ habitId, stage })),
   };
 }

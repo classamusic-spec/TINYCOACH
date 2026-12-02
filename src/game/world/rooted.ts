@@ -75,10 +75,12 @@ const FIXED_PROPS: readonly { x: number; z: number; r: number }[] = [
 const REACH = 0.2;
 const TOP: Record<PlantSpecies, number> = { reeds: 0.4, birch: 0.85, lavender: 0.4, moonflower: 0.55, berry: 0.45, shrub: 0.45 };
 const YOUNG_TOP: Record<'seedling' | 'leafy' | 'bud', number> = { seedling: 0.14, leafy: 0.24, bud: 0.34 };
+/** Young plants are drawn a little larger than life (their tag is not), so a seedling still reads next to its tag. */
+const YOUNG_SCALE: Record<'seedling' | 'leafy' | 'bud', number> = { seedling: 1.35, leafy: 1.25, bud: 1.12 };
 const isYoung = (s: PlantStage): s is 'seedling' | 'leafy' | 'bud' => s === 'seedling' || s === 'leafy' || s === 'bud';
 /** How tall a plant stands in this stage (walk map, diagnostics, the camera's framing). */
 export function plantTop(species: PlantSpecies, stage: PlantStage): number {
-  return isYoung(stage) ? YOUNG_TOP[stage] : TOP[species] * (stage === 'bloom' ? 1 : 0.86);
+  return isYoung(stage) ? YOUNG_TOP[stage] * YOUNG_SCALE[stage] : TOP[species] * (stage === 'bloom' ? 1 : 0.86);
 }
 
 /** Where the Home camera stands (tags turn to face it). */
@@ -585,6 +587,7 @@ export function buildPlant(view: PlantView, x: number, z: number): THREE.BufferG
   if (isYoung(view.stage)) YOUNG[view.stage](parts, view.species);
   else SPECIES[view.species](parts, view.stage === 'bloom', rand);
   const local = parts.merge();
+  if (isYoung(view.stage)) local.scale(YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage]);
   uvConst(local);
   const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT);
   const all = mergeGeometries([local, ...tags], false) ?? emptyGeometry();

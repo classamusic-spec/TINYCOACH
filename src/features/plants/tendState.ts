@@ -9,6 +9,8 @@ export interface Tended {
   /** Counts tends, so the same plant tended twice is still a new moment. */
   n: number;
   habitId: string;
+  /** The plant's name: its habit's title (or the last one kept); '' when unknown (QA's sample plants). */
+  name: string;
   species: PlantSpecies;
   /** The stage it shows now. */
   stage: PlantStage;

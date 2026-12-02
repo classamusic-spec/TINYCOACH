@@ -358,7 +358,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
     const name = p ? plantName(p, useHabits.getState().habits) : '';
     window.setTimeout(() => {
       if (cs.length > 1) say(ROOTED_MANY_LINE);
-      else if (first.kind === 'bloom') say(bloomLine(name));
+      else if (first.kind === 'bloom') say(bloomLine(name, p?.species ?? 'shrub'));
       else say(rootedLine(name, p?.species ?? 'shrub'));
     }, 700);
   };
