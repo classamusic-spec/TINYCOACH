@@ -35,7 +35,7 @@ test('a season’s arrival and a find wait behind the Today note; "Show me" open
   await note.getByRole('button', { name: 'Show me' }).click();
   const card = findCard(page);
   await expect(card).toBeVisible({ timeout: 10_000 });
-  await card.getByRole('button', { name: 'Into the cabinet' }).click();
+  await card.getByRole('button', { name: 'Close', exact: true }).click(); // (explore: the find card has Show me where and Close)
   await expect(card).toHaveCount(0);
   await page.waitForTimeout(3_000);
   await expect(note).toHaveCount(0);
