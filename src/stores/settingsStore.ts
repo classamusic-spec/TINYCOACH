@@ -44,6 +44,27 @@ export interface NotificationPrefs {
 /** The Today reminder card shows on at most this many different days, ever. */
 export const CALENDAR_NUDGE_DAYS = 3;
 
+/**
+ * Calm mode (features/calm, settings v4): two preferences, never labels. Other features read them with optional
+ * chaining (`s.calm?.lowStim`) and honour them in their own effects.
+ */
+export interface CalmPrefs {
+  /** Low stimulation: softer colours, a third of the particles, no camera sway or flashes, quieter celebrations. */
+  lowStim: boolean;
+  /** Fewer surprises: one-time moments wait behind a Today note instead of popping up (features/calm/momentGate.ts). */
+  fewerSurprises: boolean;
+}
+
+/**
+ * "Dim the screen" (the sensory check-in): low stimulation and the dark theme for this session only. It keeps the
+ * person's own values here so they're what gets saved, and what Undo puts back. A field the person changes
+ * themselves leaves the dim (their choice is saved as usual).
+ */
+export interface SessionDim {
+  theme?: ThemePref;
+  lowStim?: boolean;
+}
+
 /** Everything the person set (what's saved, apart from how the time zone is written). */
 export interface SettingsData {
   theme: ThemePref;
@@ -55,6 +76,8 @@ export interface SettingsData {
   graphics: GraphicsQuality;
   sound: SoundPrefs;
   notifications: NotificationPrefs;
+  /** Calm mode (settings v4). */
+  calm: CalmPrefs;
   /** The time zone the person picked in Settings; null = follow this device (data audit 2026-11-30). */
   chosenTimeZone: string | null;
   /** The chosen zone came from a save made before zones were kept only when picked (see `migrateSettings`). */
@@ -74,9 +97,16 @@ export interface SettingsState extends SettingsData {
    * `effectiveTimeZone(useSettings.getState())` to read the device at that very moment.
    */
   timeZone: string;
+  /** "Dim the screen" for this session (never saved); null when the screen isn't dimmed. */
+  sessionDim: SessionDim | null;
   set: (patch: SettingsPatch) => void;
   setSound: (patch: Partial<SoundPrefs>) => void;
   setNotifications: (patch: Partial<NotificationPrefs>) => void;
+  setCalm: (patch: Partial<CalmPrefs>) => void;
+  /** Low stimulation and the dark theme until this tab closes (a reload keeps it); the saved settings stay as they are. */
+  dimForSession: () => void;
+  /** Put back what "Dim the screen" changed. */
+  undoDim: () => void;
   reset: () => void;
 }
 
@@ -99,6 +129,8 @@ const defaultNotifications = (): NotificationPrefs => ({
   reminderTime: '09:00',
 });
 
+const defaultCalm = (): CalmPrefs => ({ lowStim: false, fewerSurprises: false });
+
 const defaults = (): SettingsData => ({
   theme: 'system',
   highContrast: false,
@@ -109,6 +141,7 @@ const defaults = (): SettingsData => ({
   graphics: 'auto',
   sound: defaultSound(),
   notifications: defaultNotifications(),
+  calm: defaultCalm(),
   chosenTimeZone: null,
   timeZoneInherited: false,
   dayStartHour: 0,
@@ -179,7 +212,13 @@ function normalizeNotifications(raw: unknown): NotificationPrefs {
   return out;
 }
 
-/** Any saved settings → a well-formed v2 save. */
+/** Calm mode: both switches off unless saved on (a save from before v4 has none). */
+function normalizeCalm(raw: unknown): CalmPrefs {
+  const c = rec(raw);
+  return { lowStim: bool(c.lowStim, false), fewerSurprises: bool(c.fewerSurprises, false) };
+}
+
+/** Any saved settings → a well-formed save (today's v4 shape). */
 export function normalizeSettings(raw: unknown): SavedSettings {
   const d = defaults();
   const s = rec(raw);
@@ -194,6 +233,7 @@ export function normalizeSettings(raw: unknown): SavedSettings {
     graphics: oneOf(s.graphics, GRAPHICS, d.graphics),
     sound: normalizeSound(s.sound),
     notifications: normalizeNotifications(s.notifications),
+    calm: normalizeCalm(s.calm),
     timeZone: zone,
     timeZoneInherited: zone !== null && s.timeZoneInherited === true,
     dayStartHour: int(s.dayStartHour, d.dayStartHour, 0, 6),
@@ -214,6 +254,7 @@ export function migrateSettings(raw: unknown, version: number): SavedSettings {
   const s = rec(raw);
   // v2 → v3 (2026-12-01): the Today reminder card counts the days it shows (`calendarNudgeDays`). Older saves never
   // counted, so the count starts now: at most three more days, then Settings only (nothing else changes).
+  // v3 → v4 (calm batch): Calm mode joins with both switches off, so nothing changes until the person turns one on.
   if (version < 2) {
     const zone = isValidTimeZone(s.timeZone) ? s.timeZone : null;
     const inherited = zone !== null && zone !== detectTimeZone();
@@ -224,7 +265,7 @@ export function migrateSettings(raw: unknown, version: number): SavedSettings {
 
 export const SETTINGS_PERSIST: PersistSpec<SavedSettings> = {
   name: 'tc.settings.v1',
-  version: 3,
+  version: 4,
   migrate: migrateSettings,
   normalize: normalizeSettings,
 };
@@ -234,9 +275,54 @@ function fromSaved(saved: SavedSettings): SettingsData & { timeZone: string } {
   return withDeviceZone({ ...rest, chosenTimeZone });
 }
 
+/* ------------------------------------------------------- "Dim the screen" for this session */
+
+/** sessionStorage: a reload in this tab keeps the dim; a new visit starts with the saved settings. */
+const DIM_KEY = 'tc.calm.dim';
+
+function rememberDim(on: boolean): void {
+  try {
+    if (on) sessionStorage.setItem(DIM_KEY, '1');
+    else sessionStorage.removeItem(DIM_KEY);
+  } catch {
+    /* blocked storage: the dim lasts until a reload */
+  }
+}
+
+/**
+ * Dim `s` (the dark theme and/or low stimulation, as `which` says), remembering its own values as the ones to save
+ * and to restore. Also re-applies a dim over settings read back from storage (another tab's write).
+ */
+function dimmed<T extends Pick<SettingsData, 'theme' | 'calm'>>(s: T, which: SessionDim = { theme: 'dark', lowStim: true }): T & { sessionDim: SessionDim } {
+  const sessionDim: SessionDim = {};
+  const out = { ...s };
+  if (which.theme !== undefined) {
+    sessionDim.theme = s.theme;
+    out.theme = 'dark';
+  }
+  if (which.lowStim !== undefined) {
+    sessionDim.lowStim = s.calm.lowStim;
+    out.calm = { ...s.calm, lowStim: true };
+  }
+  return { ...out, sessionDim };
+}
+
+/** A field the person sets themselves leaves the dim: their value is the one in effect and saved. */
+function leaveDim(dim: SessionDim | null, fields: { theme?: boolean; lowStim?: boolean }): SessionDim | null {
+  if (!dim) return null;
+  const next: SessionDim = { ...dim };
+  if (fields.theme) delete next.theme;
+  if (fields.lowStim) delete next.lowStim;
+  const left = next.theme !== undefined || next.lowStim !== undefined;
+  if (!left) rememberDim(false);
+  return left ? next : null;
+}
+
 function toSaved(s: SettingsState): SavedSettings {
+  const dim = s.sessionDim;
   return {
-    theme: s.theme,
+    // (a session dim is never saved: the person's own theme and low stimulation are)
+    theme: dim?.theme ?? s.theme,
     highContrast: s.highContrast,
     textScale: s.textScale,
     motion: s.motion,
@@ -245,6 +331,7 @@ function toSaved(s: SettingsState): SavedSettings {
     graphics: s.graphics,
     sound: s.sound,
     notifications: s.notifications,
+    calm: dim?.lowStim !== undefined ? { ...s.calm, lowStim: dim.lowStim } : s.calm,
     timeZone: s.chosenTimeZone,
     timeZoneInherited: s.timeZoneInherited,
     dayStartHour: s.dayStartHour,
@@ -257,17 +344,39 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       ...withDeviceZone(defaults()),
+      sessionDim: null,
       set: (patch) =>
         set((s) => {
           const { timeZone, ...rest } = patch;
-          if (timeZone === undefined) return rest;
+          // (a theme or low stimulation picked here is the person's own: it leaves a session dim)
+          const picked = { theme: rest.theme !== undefined, lowStim: rest.calm !== undefined && rest.calm.lowStim !== s.calm.lowStim };
+          const dim = s.sessionDim && (picked.theme || picked.lowStim) ? { sessionDim: leaveDim(s.sessionDim, picked) } : {};
+          if (timeZone === undefined) return { ...rest, ...dim };
           // Picking this device's own zone means "my local time": follow the device (it moves with it).
           const chosen = timeZone === null || timeZone === detectTimeZone() ? null : isValidTimeZone(timeZone) ? timeZone : s.chosenTimeZone;
-          return { ...rest, ...withDeviceZone({ chosenTimeZone: chosen, timeZoneInherited: chosen !== null && chosen === s.chosenTimeZone && s.timeZoneInherited }) };
+          return { ...rest, ...dim, ...withDeviceZone({ chosenTimeZone: chosen, timeZoneInherited: chosen !== null && chosen === s.chosenTimeZone && s.timeZoneInherited }) };
         }),
       setSound: (patch) => set((s) => ({ sound: { ...s.sound, ...patch } })),
       setNotifications: (patch) => set((s) => ({ notifications: { ...s.notifications, ...patch } })),
-      reset: () => set(withDeviceZone(defaults())),
+      setCalm: (patch) =>
+        set((s) => ({ calm: { ...s.calm, ...patch }, sessionDim: patch.lowStim === undefined ? s.sessionDim : leaveDim(s.sessionDim, { lowStim: true }) })),
+      dimForSession: () =>
+        set((s) => {
+          if (s.sessionDim) return {};
+          rememberDim(true);
+          return dimmed(s);
+        }),
+      undoDim: () =>
+        set((s) => {
+          const d = s.sessionDim;
+          if (!d) return {};
+          rememberDim(false);
+          return { sessionDim: null, ...(d.theme !== undefined ? { theme: d.theme } : {}), ...(d.lowStim !== undefined ? { calm: { ...s.calm, lowStim: d.lowStim } } : {}) };
+        }),
+      reset: () => {
+        rememberDim(false);
+        set({ ...withDeviceZone(defaults()), sessionDim: null });
+      },
     }),
     {
       name: SETTINGS_PERSIST.name,
@@ -275,10 +384,21 @@ export const useSettings = create<SettingsState>()(
       storage: safeJSONStorage<SavedSettings>(),
       partialize: toSaved,
       migrate: (persisted, version) => SETTINGS_PERSIST.migrate(persisted, version),
-      merge: (persisted, current) => ({ ...current, ...fromSaved(normalizeSettings(persisted)) }),
+      // (read back from storage, e.g. another tab's write: a session dim in this tab stays over the new values)
+      merge: (persisted, current) => {
+        const next = { ...current, ...fromSaved(normalizeSettings(persisted)) };
+        return current.sessionDim ? dimmed(next, current.sessionDim) : next;
+      },
     },
   ),
 );
+
+// A reload in a tab that dimmed the screen keeps it dim (sessionStorage; never written to the saved settings).
+try {
+  if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(DIM_KEY) === '1') useSettings.getState().dimForSession();
+} catch {
+  /* blocked storage: nothing to restore */
+}
 
 /**
  * Read the device's time zone again (app start, back into view): a phone that travelled shows its new local day,
