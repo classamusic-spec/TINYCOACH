@@ -69,7 +69,8 @@ export function findsFrame(director: WorldDirector, dt: number, input: DirectorI
     today = todayKey();
   }
   layer.set(findsInput(today), input.environment, input.reduced);
-  layer.mesh.visible = layer.mesh.visible && input.view !== 'onboarding';
+  // (hidden during onboarding, like the islands)
+  layer.mesh.visible = layer.count > 0 && input.view !== 'onboarding';
   layer.update(dt, NIGHT.value, input.reduced);
 }
 

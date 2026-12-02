@@ -428,6 +428,11 @@ export class FindLayer {
   private shown = new Map<FindId, number>();
   private placed: FindInfo[] = [];
   private anim = { t: -1, calm: false };
+  /** The input last seen (an ordinary frame hands the same array and place: nothing is built or compared). */
+  private lastViews: readonly FindView[] | null = null;
+  private lastEnv = '';
+  /** How many finds stand in the mesh. */
+  count = 0;
   /** Bumped on every rebuild. */
   version = 0;
 
@@ -445,6 +450,9 @@ export class FindLayer {
   /** The finds to show, in this place. Rebuilds only when the finds, a seed's stage or the place change. */
   set(views: readonly FindView[], env: string, reduced: boolean): void {
     shownEnv = env;
+    if (views === this.lastViews && env === this.lastEnv) return;
+    this.lastViews = views;
+    this.lastEnv = env;
     const key = `${env}|${views.map((v) => `${v.id}:${v.stage ?? 0}`).join(',')}`;
     if (key === this.key) return;
     this.key = key;
@@ -470,6 +478,7 @@ export class FindLayer {
     this.mesh.geometry.dispose();
     this.mesh.geometry = merged;
     this.mesh.visible = views.length > 0;
+    this.count = views.length;
     this.version += 1;
     if (fresh.size) this.play(reduced);
     else if (!this.seen) this.finish();
