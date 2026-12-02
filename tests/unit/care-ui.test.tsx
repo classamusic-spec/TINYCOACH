@@ -16,6 +16,7 @@ import { __resetLayers, useToasts } from '@/design-system';
 import { CareDock } from '@/features/home/CareDock';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { FAVORITE_AGAIN_LINES, FAVORITE_FOUND_LINE, SNACK_LINES } from '@/features/home/lines/care';
+import { CARE_LINES } from '@/features/home/petLines';
 import { cancelFeedTimers, feedSnack, LINE_AFTER_MS, lowStimFrom } from '@/features/care/feed';
 import { SnackBook } from '@/features/care/SnackBook';
 import { usePet } from '@/stores/petStore';
@@ -118,6 +119,16 @@ describe('feeding: the flow', () => {
     expect(FAVORITE_AGAIN_LINES).toContain(usePetLineStore.getState().text);
     expect(useToasts.getState().toasts).toEqual([]);
     expect(useSnackBook.getState().favorites).toHaveLength(1);
+  });
+
+  it('names a snack the first time, then varies the words', () => {
+    feedSnack('berry');
+    act(() => vi.advanceTimersByTime(LINE_AFTER_MS.eat));
+    expect(usePetLineStore.getState().text).toBe(SNACK_LINES.berry);
+    usePetLineStore.setState({ text: null, ambient: false });
+    feedSnack('berry');
+    act(() => vi.advanceTimersByTime(LINE_AFTER_MS.eat));
+    expect([SNACK_LINES.berry, ...CARE_LINES.feed]).toContain(usePetLineStore.getState().text);
   });
 
   it('waits for a reply that is still showing before it speaks', () => {

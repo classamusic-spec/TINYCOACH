@@ -7,8 +7,9 @@
  * 4. The little meal: the snack is cued for the 3D prop (world/careCue.ts) and the eat clip plays: the snack flies to
  *    the companion in an arc, it chews with puffed cheeks, swallows, wiggles. Calm (reduced motion or low
  *    stimulation): 'nibble' — the snack fades in by the mouth and a small nod, no particles, fewer sounds.
- * 5. After the meal, a line about that snack, said when no other line is showing; a favorite found says "This is one
- *    of my favorites!" (once per favorite) and a small toast points to the Snack book.
+ * 5. After the meal, a line about that snack (the first time) or about snacks (later), said when no other line is
+ *    showing; a favorite found says "This is one of my favorites!" (once per favorite) and a small toast points to the
+ *    Snack book.
  *
  * Nothing here runs in Little Sprouts (the care dock is adult Home only) or leaves the device.
  */
@@ -24,7 +25,7 @@ import { toast } from '@/design-system/feedback';
 import { SnackArt } from '@/design-system/stickers/snacks';
 import { TOAST_ART_SIZE } from '@/design-system/stickers/ui';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
-import { pickLine } from '@/features/home/petLines';
+import { CARE_LINES, pickLine } from '@/features/home/petLines';
 import { FAVORITE_AGAIN_LINES, FAVORITE_FOUND_LINE, FEED_COPY, SNACK_LINES } from '@/features/home/lines/care';
 import { sound } from '@/sound/soundEngine';
 import { usePet } from '@/stores/petStore';
@@ -115,7 +116,15 @@ export function feedSnack(id: SnackId, opts: { navigate?: (to: string) => void; 
   gameEvents.emit('care:done', { action: 'feed', rewarded });
 
   const name = useProfile.getState().petName || 'Mallow';
-  const line = step.foundFavorite ? FAVORITE_FOUND_LINE : favorite ? pickLine(FAVORITE_AGAIN_LINES) : SNACK_LINES[id];
+  // a favorite found says so; a favorite again is a happy line; a first try names the snack; after that, the snack's
+  // own line or one of the general snack lines (a little variety)
+  const line = step.foundFavorite
+    ? FAVORITE_FOUND_LINE
+    : favorite
+      ? pickLine(FAVORITE_AGAIN_LINES)
+      : step.firstTry
+        ? SNACK_LINES[id]
+        : pickLine([SNACK_LINES[id], ...CARE_LINES.feed]);
   later(calm ? LINE_AFTER_MS.nibble : LINE_AFTER_MS.eat, () => {
     sayWhenFree(line);
     if (!step.foundFavorite) return;
