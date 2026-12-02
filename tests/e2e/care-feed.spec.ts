@@ -9,6 +9,7 @@
  * - Play throws the new striped toy ball (3D diagnostics: shown, tilted −20°, spinning).
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -158,10 +159,10 @@ test('feed: the tray, a snack, the eat clip, care:done and the Snack book', asyn
   expect(pet.state.lastCare.feed).toBeLessThan(NOW.getTime() + 120_000);
   expect(pet.state.lastCare.water).toBeDefined();
   expect((await saved(page, 'tc.bond.v1')).state.counts.feed).toBe(1);
-  // the Snack book records it, and Garden → Keepsakes shows it with its day
+  // the Snack book records it, and the journal's Snacks page shows it with its day
   expect((await saved(page, 'tc.snacks.v1')).state.tried).toEqual([{ id: 'pollen-puff', day: TODAY }]);
   await expect(page.getByText('A pollen puff. Soft and sunny.').first()).toBeVisible({ timeout: 8000 });
-  await page.goto('/garden?tab=keepsakes');
+  await openIsland(page, 'snacks'); // (journal track: the Snack book is the Island journal's Snacks page)
   const book = page.getByRole('region', { name: 'Snack book' });
   await book.scrollIntoViewIfNeeded();
   await expect(book).toContainText('1 of 24');

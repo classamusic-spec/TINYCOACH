@@ -6,13 +6,14 @@
  * - `JournalDetail`: the one detail sheet (a large drawing on a tinted panel, a note, a dated line, one way back).
  * Nothing here is locked or greyed: pages list only what you have.
  */
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
 import { ChevronLeft } from 'lucide-react';
-import { Button, Dialog } from '@/design-system';
+import { Button, Dialog, focusQuietly } from '@/design-system';
 import { LazyJournalArt } from '@/design-system/stickers/journalLazy';
 import { sound } from '@/sound/soundEngine';
+import { focusLost, journalFocus } from './focus';
 import { ISLAND_HOME, PAGE_TITLES, type JournalPageId } from './pages';
 
 /** "Dec 3" this year, "Dec 3, 2025" otherwise. Day keys are calendar days, so they are formatted in UTC. */
@@ -65,6 +66,13 @@ export function JournalPage({
 }) {
   const back = useJournalBack();
   const title = PAGE_TITLES[id];
+  // the tile that opened this page has left the screen: its title takes focus (quietly), so a screen reader says
+  // where you are and Tab starts here
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    journalFocus.lastPage = id;
+    if (focusLost()) focusQuietly(heading.current, { preventScroll: true });
+  }, [id]);
   return (
     <section aria-labelledby={`journal-${id}-title`} className={clsx('flex flex-col', className)} data-journal-page={id}>
       <button
@@ -78,7 +86,7 @@ export function JournalPage({
       <header className="mt-1 mb-4 flex items-center gap-3">
         <LazyJournalArt page={id} size={52} className="shrink-0" />
         <div className="min-w-0">
-          <h2 id={`journal-${id}-title`} tabIndex={-1} className="font-display text-[1.35rem] leading-tight font-semibold text-ink outline-none">
+          <h2 ref={heading} id={`journal-${id}-title`} tabIndex={-1} className="font-display text-[1.35rem] leading-tight font-semibold text-ink outline-none">
             {title}
           </h2>
           {intro && <p className="mt-0.5 text-sm font-semibold text-ink-soft">{intro}</p>}

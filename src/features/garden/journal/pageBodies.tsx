@@ -1,5 +1,7 @@
 /**
- * The Island journal's pages, in one lazy chunk (with their art and rules), so the screen and its landing stay light.
+ * The Island journal's pages, the Wardrobe and Places, in one lazy chunk (with their art and rules), so the screen and
+ * its landing stay light. (One chunk rather than two: a separate Wardrobe chunk split the first load's shared store
+ * chunk in two and cost +0.4 KB gz there.)
  * Every page is the same template (./kit.tsx: back, sticker, noun title, one literal sentence) around its body.
  * Bodies other tracks own are mounted as they are: Plants (`RootedHabits`, plants track), Finds (the Curiosity
  * cabinet, explore track), Snacks (the care batch's Snack book) and Friendship (the bond card); they bring their own
@@ -21,6 +23,9 @@ import { WaysToPlay } from '../WaysToPlay';
 import { JournalPage, PageNote } from './kit';
 import { pageHasItems, type JournalPageId } from './pages';
 import { useJournalCounts } from './useJournalCounts';
+
+export { Places } from '../Places';
+export { Wardrobe } from '../Wardrobe';
 
 type PageId = Exclude<JournalPageId, 'memories'>;
 

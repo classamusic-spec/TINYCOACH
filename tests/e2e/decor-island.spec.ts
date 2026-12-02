@@ -5,6 +5,7 @@
  * slot you chose, and everything you placed is still there after a reload.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openIsland } from './island-nav';
 
 interface QaWindow extends Window {
   __THREE_GAME_DIAGNOSTICS__?: { decor?: { placed: string[]; shown: string[]; focus: string | null } };
@@ -60,9 +61,10 @@ async function dew(page: Page): Promise<number> {
 }
 
 async function openShelf(page: Page) {
-  await page.goto('/garden');
+  // (journal track: the Garden is the Island screen; decor is in its Wardrobe, under "Island pieces")
+  await openIsland(page, 'wardrobe');
   await page.waitForFunction(() => !!(window as QaWindow).__THREE_GAME_DIAGNOSTICS__?.decor, null, { timeout: 30_000 });
-  await page.getByRole('heading', { name: 'Island', exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole('heading', { name: 'Island pieces', exact: true }).scrollIntoViewIfNeeded();
 }
 
 test('island decor: buy and place, take off, a free frame for a finished set, and it all stays after a reload', async ({ page }) => {
@@ -109,7 +111,8 @@ test('island decor: buy and place, take off, a free frame for a finished set, an
   await expect.poll(() => shown(page)).toContain('frame-meadow');
   await expect(frame).toHaveAttribute('aria-pressed', 'true');
   expect(await dew(page)).toBe(70);
-  await expect(page.getByRole('button', { name: /^Pond friends, framed/ })).toContainText('0/9 found');
+  // (journal track, hidden until earned: an unfinished set's frame isn't on the shelf yet)
+  await expect(page.getByRole('button', { name: /^Pond friends, framed/ })).toHaveCount(0);
 
   // a reload keeps everything placed and everything bought
   await page.reload();

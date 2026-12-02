@@ -4,20 +4,31 @@
  * brand-new garden shows Plants (and Memories once there's a note). Light on purpose: counts come straight from the
  * saved stores; the page bodies and the art load in their own chunks.
  */
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router';
+import { focusQuietly } from '@/design-system';
 import { LazyJournalArt } from '@/design-system/stickers/journalLazy';
 import { sound } from '@/sound/soundEngine';
 import { useProfile } from '@/stores/profileStore';
-import { islandPath, journalMore, journalTiles } from './pages';
+import { focusLost, journalFocus } from './focus';
+import { islandPath, journalMore, journalTiles, type JournalPageId } from './pages';
 import { useJournalCounts } from './useJournalCounts';
 
 export function JournalLanding({ onOpenPage }: { onOpenPage?: () => void }) {
   const tiles = journalTiles(useJournalCounts());
   const name = useProfile((s) => s.petName) || 'Mallow';
+  // back from a page: the tile you came from takes focus again (only if nothing else has it)
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const from = journalFocus.lastPage;
+    journalFocus.lastPage = null;
+    if (!from || !focusLost()) return;
+    focusQuietly(list.current?.querySelector<HTMLElement>(`a[href="${islandPath(from as JournalPageId)}"]`), { preventScroll: true });
+  }, []);
   return (
     <section aria-label="Journal pages" data-testid="journal-landing">
       {tiles.length > 0 && (
-        <ul className="grid grid-cols-2 gap-2.5">
+        <ul ref={list} className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (
             <li key={t.id} className="list-none">
               <Link

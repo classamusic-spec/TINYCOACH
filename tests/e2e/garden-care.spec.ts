@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { skipIntro, skipSplash, skipTour } from './helpers';
+import { openIsland } from './island-nav';
 
 async function startDemo(page: Page) {
   await skipSplash(page);
@@ -32,8 +33,8 @@ async function joy(page: Page): Promise<number> {
 
 test('garden: buy + equip with Dewdrops, unaffordable never charges', async ({ page }) => {
   await startDemo(page);
-  await page.getByRole('link', { name: 'Garden', exact: true }).click();
-  await expect(page).toHaveURL(/\/garden/);
+  // (journal track: the Garden is the Island screen; its Wardrobe has the hats)
+  await openIsland(page, 'wardrobe');
   const before = await dew(page);
   expect(before).toBeGreaterThanOrEqual(20);
 

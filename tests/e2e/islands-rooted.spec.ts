@@ -5,6 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { islands, openSeeded, seedEntries, TODAY, addDays, daysEnding } from './islands-seed';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -44,8 +45,8 @@ test('a habit’s 21st day: after the step’s feedback it takes root, and its p
   expect(plants).toEqual([expect.objectContaining({ habitId: 'h-water', species: 'reeds', spot: 0, bloom: false })]);
   await card.getByRole('button', { name: 'Wonderful' }).click();
   await expect(card).toHaveCount(0);
-  // the plant is on the island (its spot on the rim; the Garden's wide shot shows it)
-  await page.goto('/garden?tab=keepsakes');
+  // the plant is on the island (its spot on the rim; the Island screen's wide shot shows it)
+  await openIsland(page, 'plants');
   await page.waitForTimeout(2500);
   const g = await islands(page);
   expect(g.plants).toHaveLength(1);
@@ -56,7 +57,7 @@ test('a habit’s 21st day: after the step’s feedback it takes root, and its p
   expect(p.x).toBeLessThan(1);
   expect(p.y).toBeGreaterThan(0);
   expect(p.y).toBeLessThan(1);
-  // Garden → Keepsakes: rooted first, gentle progress for the others (days done, never missed)
+  // the journal's Plants page: rooted first, gentle progress for the others (days done, never missed)
   const list = page.getByRole('region', { name: 'Rooted habits' });
   await expect(list).toContainText('Drink water');
   await expect(list).toContainText('Rooted');

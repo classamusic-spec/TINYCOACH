@@ -6,6 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { skipIntro, skipSplash, skipTour } from './helpers';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: 'America/New_York' });
 
@@ -63,19 +64,27 @@ for (const a of ARRIVALS) {
   });
 }
 
-test('seasonal hats are on the shelf in their season and rest gently out of it', async ({ page }) => {
+// journal track (flavor pass), hidden until earned: the Wardrobe shows what you own and what you can get now, so a
+// seasonal hat you don't have is on the shelf in its season only; out of season it isn't shown, and one plain line
+// says seasonal hats come back (no resting cards, no countdown, no "limited").
+test('seasonal hats are on the shelf in their season, and one line says the others come back', async ({ page }) => {
   await startDemo(page, '2027-03-03T12:00:00-05:00');
-  await page.goto('/garden');
+  // enough Dewdrops for any hat, so only the season decides
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('tc.progress.v1')!);
+    s.state.dew = 100;
+    localStorage.setItem('tc.progress.v1', JSON.stringify(s));
+  });
+  await openIsland(page, 'wardrobe');
   const wreath = page.getByRole('button', { name: /Blossom wreath/ });
   await expect(wreath).toContainText('45');
-  await expect(wreath).not.toContainText('Returns next');
-  await expect(page.getByRole('button', { name: /Lemonade visor/ })).toContainText('Returns next summer');
-  await expect(page.getByRole('button', { name: /Acorn cap/ })).toContainText('Returns next autumn');
-  await expect(page.getByRole('button', { name: /Snowflake bobble hat/ })).toContainText('Returns next winter');
-  // a resting card explains itself without a price, a countdown or "limited"
-  await page.getByRole('button', { name: /Acorn cap/ }).click();
-  await expect(toastTitled(page, 'Returns next autumn')).toContainText('Autumn things are resting for now. They come back every year.');
-  await expect(page.getByRole('button', { name: /Unlock for/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Lemonade visor/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Acorn cap/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Snowflake bobble hat/ })).toHaveCount(0);
+  await expect(page.getByText('Seasonal hats come back in their own season.', { exact: false })).toBeVisible();
+  await expect(page.getByText(/Returns next|limited/i)).toHaveCount(0);
+  await wreath.click();
+  await expect(page.getByRole('button', { name: /Unlock for 45/ })).toBeVisible();
 });
 
 test('the longest night: lanterns from dusk and Mallow’s line, once', async ({ page }) => {

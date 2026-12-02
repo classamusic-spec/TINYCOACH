@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { addDays, islands, openSeeded, seedEntries, TODAY } from './islands-seed';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -35,12 +36,14 @@ test('the 60-day islet arrives on the next open, rises by the island, and the HU
   await page.waitForTimeout(4000);
   await expect(page.getByRole('dialog').filter({ hasText: 'A new islet' })).toHaveCount(0);
   expect((await islands(page)).islets).toHaveLength(1);
-  // the Garden lists it, with the day it arrived, and the next one as a silhouette
-  await page.goto('/garden?tab=evolutions');
+  // the journal's Forms page lists it, with the day it arrived, and the next one as one plain line (journal track:
+  // only what was found, no "1 of 6")
+  await openIsland(page, 'forms');
   const shelf = page.getByRole('region', { name: 'Islets' });
-  await expect(shelf).toContainText('1 of 6 found');
+  await expect(shelf.getByRole('listitem')).toHaveCount(1);
+  await expect(shelf).not.toContainText('of 6');
   await expect(shelf).toContainText('Arrived Dec 3');
-  await expect(shelf).toContainText('Next islet');
+  await expect(shelf).toContainText('Next islet: in 15 days you show up.');
 });
 
 test('the day the threshold is reached, the islet is on its way tonight (no card yet)', async ({ page }) => {
@@ -58,7 +61,8 @@ test('before Prism nothing changes: the next form is still the goal', async ({ p
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByText(/islet/i)).toHaveCount(0);
   expect((await islands(page)).islets).toHaveLength(0);
-  await page.goto('/garden?tab=evolutions');
-  await expect(page.getByRole('heading', { name: 'Prism Guardian' }).or(page.getByText('Grows after 45 days you show up'))).toBeVisible();
+  // (journal track: the next form is one plain line on the Forms page, never a locked card)
+  await openIsland(page, 'forms');
+  await expect(page.getByText('Mallow grows into a new form after 45 days you show up.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Islets' })).toHaveCount(0);
 });

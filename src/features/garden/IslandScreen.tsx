@@ -8,7 +8,7 @@
  *   Dewdrops count; shown once the wardrobe is (`useUnlocked('wardrobe')`);
  * - **Places** (`/island/places`).
  * Old Garden addresses (`/garden`, `/garden?tab=…`) are sent to the right place, replacing the old address, so Back
- * still returns to where you were. Page bodies, the Wardrobe and Places load in their own chunks.
+ * still returns to where you were. Page bodies, the Wardrobe and Places load in their own chunk.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
@@ -25,9 +25,8 @@ import { JournalLanding } from './journal/JournalLanding';
 import { gardenRedirect, islandPath, parseIslandPath, type IslandRoute, type IslandTab } from './journal/pages';
 import { IslandScreenContext, type IslandScreenApi } from './screenContext';
 
-/** The journal's page bodies (one chunk) and the Wardrobe + Places (another), fetched when needed or at idle. */
-const pageBodies = lazyModule(() => import('./journal/pageBodies'));
-const shop = lazyModule(() => import('./shop'));
+/** The journal's page bodies, the Wardrobe and Places (one chunk), fetched when needed or once the screen settles. */
+const bodies = lazyModule(() => import('./journal/pageBodies'));
 
 /** Where the landing was scrolled to, so coming back from a page returns to the same place. */
 let landingScroll = 0;
@@ -89,10 +88,7 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
   // The journal's art now; its pages, the Wardrobe and Places once the screen has settled (a tap opens them at once).
   useEffect(() => {
     preloadJournalStickers();
-    const t = window.setTimeout(() => {
-      void pageBodies.load();
-      void shop.load();
-    }, 1200);
+    const t = window.setTimeout(() => void bodies.load(), 1200);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -185,9 +181,9 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
             )}
           >
             {onLanding && <JournalLanding />}
-            {page && <LazyBody mod={pageBodies}>{(m) => <m.JournalPageBody id={page} />}</LazyBody>}
-            {tab === 'wardrobe' && <LazyBody mod={shop}>{(m) => <m.Wardrobe />}</LazyBody>}
-            {tab === 'places' && <LazyBody mod={shop}>{(m) => <m.Places />}</LazyBody>}
+            {page && <LazyBody mod={bodies}>{(m) => <m.JournalPageBody id={page} />}</LazyBody>}
+            {tab === 'wardrobe' && <LazyBody mod={bodies}>{(m) => <m.Wardrobe />}</LazyBody>}
+            {tab === 'places' && <LazyBody mod={bodies}>{(m) => <m.Places />}</LazyBody>}
           </div>
         </section>
       </main>
