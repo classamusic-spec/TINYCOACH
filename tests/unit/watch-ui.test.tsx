@@ -81,7 +81,9 @@ describe('Watch mode, in the app', () => {
     mount();
     const button = screen.getByRole('button', { name: 'Watch the island' });
     expect(button).toHaveAttribute('title', 'Watch the island');
+    // shell's day-2 introduction spotlight finds the button by this id
     expect(button.id).toBe(WATCH_BUTTON_ID);
+    expect(button.id).toBe('tc-watch-button');
     await enter();
     expect(isWatching()).toBe(true);
     // the hidden interface can't take taps or focus
