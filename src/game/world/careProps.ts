@@ -461,7 +461,7 @@ export class CareProps {
   }
 
   /** Rig events from the eat clip (and 'ball' from play). True when this module handled it. */
-  rigEvent(name: string, pet: PetRig, vfx: VfxSystem, scale: number): boolean {
+  rigEvent(name: string, pet: PetRig, vfx: VfxSystem): boolean {
     switch (name) {
       case 'ball':
         this.throwToy();
@@ -475,7 +475,7 @@ export class CareProps {
       case 'munch':
       case 'munch-2':
       case 'munch-3':
-        this.bite(pet, vfx, scale);
+        this.bite(pet, vfx);
         break;
       case 'nibble':
         this.fadeOutAt = this.t + 0.45;
@@ -484,8 +484,9 @@ export class CareProps {
         this.hideSnack();
         break;
       case 'yum':
-        this.yum(pet, vfx, scale);
+        this.yum(pet, vfx);
         break;
+      // (no 'catch' sound or particles: the squash says it)
       default:
         return false;
     }
@@ -532,32 +533,31 @@ export class CareProps {
     this.snack.visible = false;
   }
 
-  private bite(pet: PetRig, vfx: VfxSystem, scale: number) {
+  private bite(pet: PetRig, vfx: VfxSystem) {
     this.bites += 1;
     this.biteT = 0;
     if (this.state === 'fly') this.catchIt();
     if (this.calm || !this.snackLook) return;
-    const at = this.mouth(pet, scale, this.v3, 0.02);
+    const at = this.mouth(pet, this.v3, 0.02);
     const look = this.snackLook;
     vfx.burst(DRINKY.has(look.shape) ? 'drop' : 'petal', at, { count: 3, color: [look.main, look.shade, look.accent], speed: 0.55, up: 0.25, gravity: -3.2, size: 0.045, life: 0.75, spread: 0.6, radius: 0.04 });
   }
 
-  private yum(pet: PetRig, vfx: VfxSystem, scale: number) {
+  private yum(pet: PetRig, vfx: VfxSystem) {
     if (this.calm) return;
+    // just above the head (the crown's top on tall forms)
     const head = pet.root.localToWorld(this.v3.set(0, pet.height * 0.85, 0));
     if (this.favorite) {
       vfx.burst('heart', head, { count: this.found ? 8 : 4, color: ['#ff8fb0', '#ffb3c7', '#ff6f96'], speed: 1, up: 1.3, gravity: 0.6, size: this.found ? 0.17 : 0.14, life: 2.2, spread: 0.7 });
     } else {
       vfx.burst('sparkle', head, { count: 5, color: ['#fff6c8', '#ffffff', '#d8f5a8'], speed: 0.8, up: 0.8, gravity: 0.2, size: 0.08, life: 0.9, spread: 0.6 });
     }
-    void scale;
   }
 
-  /** The companion's mouth (world), a little in front of it (`forward`), and a touch lower while held. */
-  private mouth(pet: PetRig, scale: number, out: THREE.Vector3, forward: number, down = 0): THREE.Vector3 {
+  /** The companion's mouth (world), a little in front of it (`forward`), and lower (`down`, its hands). Local units. */
+  private mouth(pet: PetRig, out: THREE.Vector3, forward: number, down = 0): THREE.Vector3 {
     const y = pet.faceY - 0.06 - down;
     const r = pet.body ? pet.body.radiusAt(Math.max(0, y)) : 0.4;
-    void scale;
     return pet.bodyGroup.localToWorld(out.set(0, y, r + forward));
   }
 
@@ -575,8 +575,8 @@ export class CareProps {
     this.snack.quaternion.copy(cam.quaternion).multiply(this.qTilt);
     // the mouth (a little in front of it) and the hands (lower, further out): it's caught at the mouth, held in the
     // hands, lifted to the mouth for each bite
-    const mouth = this.mouth(pet, scale, this.v1, 0.07);
-    const hands = this.mouth(pet, scale, this.v2, 0.13, 0.12);
+    const mouth = this.mouth(pet, this.v1, 0.07);
+    const hands = this.mouth(pet, this.v2, 0.13, 0.12);
     const held = this.v1;
     if (this.state === 'held' || this.state === 'fade') {
       const settle = this.caughtT >= 0 ? easeOut(Math.min(1, this.caughtT / 0.22)) : 1;

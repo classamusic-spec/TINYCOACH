@@ -533,7 +533,7 @@ export class WorldDirector {
   /** Map a rig event (from an action clip) to VFX + sounds. */
   private onRigEvent(name: string) {
     // care: the toy ball and the snack's toss, bites, gulp and hearts (world/careProps.ts)
-    if (this.care.rigEvent(name, this.pet, this.vfx, this.stageScale())) {
+    if (this.care.rigEvent(name, this.pet, this.vfx)) {
       this.onEvent?.({ type: 'rig', name });
       return;
     }

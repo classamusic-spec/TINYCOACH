@@ -39,6 +39,14 @@ const TRAY_PRELOAD_MS = 2600;
 /** The snack tray (features/care): fetched at idle, or the moment someone reaches for Feed. */
 const snackTray = lazyModule(() => import('@/features/care'));
 
+type TrayProps = Parameters<typeof import('@/features/care/SnackTray').SnackTray>[0];
+
+/** Mounting this fetches the tray's chunk (lazyModule); nothing shows until it lands. */
+function LazySnackTray(props: TrayProps) {
+  const mod = snackTray.use();
+  return mod ? <mod.SnackTray {...props} /> : null;
+}
+
 type Icon = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 const ITEMS: { id: CareAction; label: string; icon: Icon; tint: string; fill: string }[] = [
@@ -69,11 +77,13 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
   const [trayOpen, setTrayOpen] = useState(false);
   const feedRef = useRef<HTMLButtonElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
-  const Tray = snackTray.use();
+  // the tray's chunk: wanted once Home has settled, or as soon as someone reaches for Feed
+  const [wantTray, setWantTray] = useState(() => snackTray.get() !== null);
   useEffect(() => {
-    const t = window.setTimeout(() => void snackTray.load(), TRAY_PRELOAD_MS);
+    if (wantTray) return;
+    const t = window.setTimeout(() => setWantTray(true), TRAY_PRELOAD_MS);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [wantTray]);
   // An evolution (or the hatch) takes the stage: the tray steps aside.
   useEffect(() => {
     if (cinematic) setTrayOpen(false);
@@ -94,7 +104,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
     haptic('light');
     if (id === 'feed') {
       // The tray is the first step: the snack someone picks there is the care (features/care/feed.ts).
-      void snackTray.load();
+      setWantTray(true);
       setTrayOpen((v) => !v);
       return;
     }
@@ -154,8 +164,8 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
             ref={isFeed ? feedRef : undefined}
             type="button"
             onClick={() => act(id)}
-            onPointerEnter={isFeed ? () => void snackTray.load() : undefined}
-            onFocus={isFeed ? () => void snackTray.load() : undefined}
+            onPointerEnter={isFeed ? () => setWantTray(true) : undefined}
+            onFocus={isFeed ? () => setWantTray(true) : undefined}
             className="group grid place-items-center rounded-full"
             aria-label={isWake ? `Wake ${petName}` : `${label} ${petName}`}
             title={isWake ? 'Wake' : label}
@@ -179,7 +189,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
         );
       })}
       {/* portalled to <body>: small cards beside the dock or above the nav, not part of the dock's layout */}
-      {Tray && <Tray.SnackTray open={trayOpen} onClose={() => setTrayOpen(false)} feedButton={feedRef} dock={dockRef} layout={layout} />}
+      {wantTray && <LazySnackTray open={trayOpen} onClose={() => setTrayOpen(false)} feedButton={feedRef} dock={dockRef} layout={layout} />}
       <TuckNoteOffer open={noteOpen} onClose={() => setNoteOpen(false)} />
     </div>
   );

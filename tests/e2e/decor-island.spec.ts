@@ -119,7 +119,8 @@ test('island decor: buy and place, take off, a free frame for a finished set, an
   await expect(page.getByRole('button', { name: /^Meadow finds, framed/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await dew(page)).toBe(70);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tc.pet.v1')!) as { version: number; state: { decor: string[]; owned: string[] } });
-  expect(saved.version).toBe(2);
+  // (decor moved the pet store to v2; the care batch's snacks to v3: the decor itself is unchanged)
+  expect(saved.version).toBe(3);
   expect(saved.state.decor.sort()).toEqual(['bench-swing', 'frame-meadow']);
   expect(saved.state.owned).toEqual(expect.arrayContaining(['bench-swing', 'frame-meadow']));
 });
