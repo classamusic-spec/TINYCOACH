@@ -18,6 +18,9 @@
   what you can get now, with your Dewdrops.
 - **Mallow sounds like itself.** Every line has been rewritten: Mallow is curious and literal, counts bees, names
   clouds and admires the snail. It no longer cheers, nags or guilt-trips. In Calm mode it speaks more plainly.
+- **Watch the island.** From your second day, the telescope button at the top of Home hides the buttons and lets
+  you just watch: the camera drifts slowly while Mallow sits by the pond, watches the snail, looks at the clouds and
+  naps. Tap anywhere, press Escape or go back to return. You can keep the screen on, and on a computer go full screen.
 - **The demo coach moved.** It's now "Talk it through", in Settings → Help and in the brain dump, and it speaks as
   Mallow. It's still offline, with the same safety information.
 

@@ -58,12 +58,14 @@ Owner request after the competitive scan (2026-12-01): own one metaphor and diff
 | Trips explore the island (D-110) | Ready to ship | 13 named places; 36 finds stand on the island; seeds sprout |
 | The Island and its journal (D-111) | Ready to ship | One journal, pages appear as they fill; hidden until earned |
 | Mallow's own voice (D-112) | Ready to ship | VOICE.md, every line rewritten, a voice lint |
+| Watch mode (D-113) | Ready to ship | The interface fades; a slow drifting camera while Mallow potters; keep the screen on |
 | Integration rules (D-114) | Ready to ship | Dewdrops appear with the wardrobe; pages show only what you have |
 
 **Follow-ups:** a wider phone framing on the Island screen so rim plants and finds show without Show me; finds read
 small among the grass at the normal camera distance; Ways to play (the gestures' button alternative) is only reachable
 from day 2, when the Island tab appears; bond names ("Cozy buddies", "Kindred spirits") are generic; islet bridge posts
-sit 0.175 from the woodland's plant spot 9.
+sit 0.175 from the woodland's plant spot 9; the seven floating rocks as one instanced pair would save up to 12 draw
+calls in every wide view (Watch mode, desktop).
 
 ## Week by week
 | Week | Focus | Notes |

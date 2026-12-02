@@ -199,6 +199,8 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
 - **The Island journal:** 12 drawn page stickers in the sticker style (lazy), one per page, on calm tiles; one page
   template (sticker, noun title, one sentence, cards, one detail sheet). No padlocks, silhouettes or empty slots.
 - **Frame:** a drawn Island tab icon in the nav icon style; the HUD keeps the name, form, growth bar and joy hearts only.
+- **Watch mode:** a drawn telescope in the care dock's line style; a 96 s drift (orbit ±22°, pitch ±3.5°) with Mallow
+  small in the middle of the frame; the Done pill fades in on touch and out after a few seconds.
 - **Voice on screen:** Mallow's lines fit the speech chip in two lines (≤ 56 characters; see `docs/design/VOICE.md`).
 
 ## Naming
