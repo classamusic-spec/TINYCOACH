@@ -181,11 +181,12 @@ describe('IntroCamera', () => {
     expect(first.k).toBe(1); // the first frame snaps to the start pose
     const held = run(cam, 1.2, input());
     expect(held.offset.distanceTo(start)).toBeLessThan(1e-9);
-    expect(info(cam)).toMatchObject({ kind: 'shot', phase: 'hold', progress: 0, drawn: true, clouds: 1 });
+    // (not drawn while the splash covers it: its shader compiles at the lift, off the world's first frames)
+    expect(info(cam)).toMatchObject({ kind: 'shot', phase: 'hold', progress: 0, drawn: false, clouds: 1 });
 
     useStage.setState({ splashUp: false });
     const mid = run(cam, SHOT_S / 2, input());
-    expect(info(cam).phase).toBe('run');
+    expect(info(cam)).toMatchObject({ phase: 'run', drawn: true });
     expect(mid.offset.y).toBeLessThan(start.y);
     expect(mid.offset.y).toBeGreaterThan(PHONE_SETTLED.y);
     expect(mid.k).toBeGreaterThan(0);

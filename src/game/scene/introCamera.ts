@@ -421,7 +421,9 @@ export class IntroCamera {
         const c = this.ndc.set(pet.x, pet.y + 0.4, pet.z).project(camera);
         this.u.uClear.value.set(c.x, c.y, 0.4, 1 / Math.max(0.3, input.aspect));
       }
-      this.mesh.visible = true;
+      // Drawn from the lift on (QA stills aside): under the splash it can't be seen, and keeping it out of the world's
+      // first frames keeps its shader compile off the frame that tells the splash the world is ready.
+      this.mesh.visible = this.phase === 'run' || this.frozen !== null;
     }
     if (u >= 1 && this.frozen === null) this.finish(false);
     const k = this.snap ? 1 : 1 - Math.exp(-dt * TRACK_RATE);
