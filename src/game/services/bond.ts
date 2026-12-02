@@ -3,6 +3,8 @@
  *
  * - 'care:done' grows the bond (rules/bond.ts → stores/bondStore.ts). A milestone gets a small moment: a toast,
  *   the newly learned trick and a new line. Once the bond is ready, the favorite kind of care gets a heart hug.
+ *   A snack ('feed', care batch) counts like any care; its hug waits for the whole little meal and the snack's own
+ *   line (CARE_CLIP_MS.feed), so the two never talk over each other.
  * - Unlocked tricks (and unlocked lines) show up now and then on Home — never while the companion sleeps, during
  *   a cinematic, in focus, or (for tricks) with reduced motion.
  * - 'mood:logged' with a heavy mood offers, at most once a day, to read a happy memory from the Memory Jar —

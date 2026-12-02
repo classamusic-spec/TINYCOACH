@@ -17,6 +17,7 @@ import { companionAsleep } from '@/game/rules/care';
 import { isFavoriteSnack, snackById, type SnackId } from '@/game/rules/snacks';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from '@/game/scene/stageStore';
+import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
 import { cueSnack } from '@/game/world/careCue';
 import { toast } from '@/design-system/feedback';
@@ -93,10 +94,10 @@ export function openSnackBook(navigate: (to: string) => void): void {
   }, 100);
 }
 
-/** Give the companion one snack. Returns what happened, or null while a cinematic holds the stage. */
+/** Give the companion one snack. Returns what happened, or null while a cinematic holds the stage (or in Little Sprouts). */
 export function feedSnack(id: SnackId, opts: { navigate?: (to: string) => void; now?: number } = {}): FeedResult | null {
   const stage = useStage.getState();
-  if (stage.cinematic) return null;
+  if (stage.cinematic || littleSproutsActive(window.location.pathname)) return null;
   const now = opts.now ?? Date.now();
   const settings = useSettings.getState();
   const pet = usePet.getState();

@@ -68,6 +68,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
   // ---- the snack tray
   const [trayOpen, setTrayOpen] = useState(false);
   const feedRef = useRef<HTMLButtonElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
   const Tray = snackTray.use();
   useEffect(() => {
     const t = window.setTimeout(() => void snackTray.load(), TRAY_PRELOAD_MS);
@@ -126,9 +127,10 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
 
   return (
     <div
+      ref={dockRef}
       className={clsx(
         'pointer-events-auto',
-        // button size and gap (rem: they grow with larger text)
+        // button size and gap (rem: they grow with larger text; the five's own size on short phones is in index.css)
         '[--b:3.25rem] [--g:0.5rem] [@media(max-height:760px)]:[--b:3rem] [@media(max-height:760px)]:[--g:0.375rem]',
         layout === 'row' && 'flex flex-row gap-[var(--g)]',
         layout === 'column' && 'flex flex-col gap-[var(--g)]',
@@ -175,7 +177,7 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
         );
       })}
       {/* portalled to <body>: small cards beside the dock or above the nav, not part of the dock's layout */}
-      {Tray && <Tray.SnackTray open={trayOpen} onClose={() => setTrayOpen(false)} feedButton={feedRef} layout={layout} />}
+      {Tray && <Tray.SnackTray open={trayOpen} onClose={() => setTrayOpen(false)} feedButton={feedRef} dock={dockRef} layout={layout} />}
       <TuckNoteOffer open={noteOpen} onClose={() => setNoteOpen(false)} />
     </div>
   );

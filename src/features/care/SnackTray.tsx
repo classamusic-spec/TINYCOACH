@@ -66,6 +66,8 @@ const EDGE = 16;
 export function placeTray(dock: { top: number; bottom: number; left: number; right: number }, layout: DockLayout, vw: number, vh: number, rem = 16): Place {
   const want = 19.5 * rem;
   const least = 15 * rem;
+  // (a dock that isn't laid out yet: under the top bar, across the screen)
+  if (dock.right <= dock.left) return { top: 96, right: EDGE, width: Math.min(want, vw - 2 * EDGE), maxHeight: Math.max(160, vh - 96 - EDGE), origin: 'top right' };
   const besideRoom = dock.left - GAP - EDGE;
   if (layout !== 'row' && besideRoom >= Math.min(want, least)) {
     const top = Math.max(EDGE, dock.top);
@@ -76,9 +78,8 @@ export function placeTray(dock: { top: number; bottom: number; left: number; rig
   return { top, right, width: Math.min(want, vw - right - EDGE), maxHeight: Math.max(160, vh - top - EDGE), origin: 'top right' };
 }
 
-function measure(layout: DockLayout): Place | null {
-  const dock = document.getElementById('tc-care-dock')?.getBoundingClientRect();
-  if (!dock) return null;
+function measure(dockEl: HTMLElement | null, layout: DockLayout): Place {
+  const dock = (document.getElementById('tc-care-dock') ?? dockEl)?.getBoundingClientRect() ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
   return placeTray(dock, layout, window.innerWidth, window.innerHeight, rem);
 }
@@ -87,11 +88,14 @@ export function SnackTray({
   open,
   onClose,
   feedButton,
+  dock,
   layout,
 }: {
   open: boolean;
   onClose: () => void;
   feedButton: RefObject<HTMLButtonElement | null>;
+  /** The care dock (the tray sits beside it; Home's `#tc-care-dock` wrapper when there is one). */
+  dock: RefObject<HTMLElement | null>;
   layout: DockLayout;
 }) {
   const navigate = useNavigate();
@@ -119,8 +123,8 @@ export function SnackTray({
   useLayoutEffect(() => {
     if (!open) return;
     setDay(todayKey());
-    setPlace(measure(layout));
-    const onResize = () => setPlace(measure(layout));
+    setPlace(measure(dock.current, layout));
+    const onResize = () => setPlace(measure(dock.current, layout));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [open, layout]);
