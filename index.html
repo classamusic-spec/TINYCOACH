@@ -28,6 +28,10 @@
       } catch (e) {}
       try {
         var tcs = tcst.theme || 'system';
+        // calm: "Dim the screen" (the sensory check-in) is dark for the rest of this session, from the first paint
+        try {
+          if (sessionStorage.getItem('tc.calm.dim')) tcs = 'dark';
+        } catch (e) {}
         var tcm = tcst.motion || 'system';
         tcr.dataset.theme = tcs === 'dark' || (tcs === 'system' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
         tcr.dataset.motion = tcm === 'reduced' || (tcm === 'system' && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'reduced' : 'full';

@@ -128,7 +128,9 @@ function useTodayNoticeSlot(): HTMLElement | null {
 export function ExpeditionCard() {
   const waiting = useExpeditions((s) => s.stories[0] ?? null);
   const inMailbox = useExpeditions((s) => s.stories.length);
-  const byItself = useExpeditions((s) => (s.stories[0] ? opensByItself(s, s.stories[0]) : false));
+  // calm: with fewer surprises every story waits in the mailbox, even in the first week (features/calm)
+  const fewerSurprises = useSettings((s) => s.calm?.fewerSurprises ?? false);
+  const byItself = useExpeditions((s) => (s.stories[0] ? opensByItself(s, s.stories[0]) : false)) && !fewerSurprises;
   const onboarded = useProfile((s) => s.onboarded);
   const tutorialDone = useProfile((s) => s.tutorialDone);
   const cinematic = useStage((s) => s.cinematic);

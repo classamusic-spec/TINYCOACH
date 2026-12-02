@@ -31,6 +31,8 @@ export function SettingsSync() {
   const motion = useSettings((s) => s.motion);
   const soundPrefs = useSettings((s) => s.sound);
   const timeZone = useSettings((s) => s.timeZone);
+  // calm: low stimulation (features/calm) — `data-calm` for CSS and DOM effects, quieter celebrations in the engine
+  const lowStim = useSettings((s) => s.calm?.lowStim ?? false);
   const systemDark = useSystemPref('(prefers-color-scheme: dark)');
   // Read by prefersReducedMotion('system') below; listed as a dependency so an OS change re-applies it.
   const systemReduce = useSystemPref('(prefers-reduced-motion: reduce)');
@@ -53,6 +55,11 @@ export function SettingsSync() {
     sound.setVoiceEnabled(soundPrefs.voice);
     sound.setAmbientEnabled(soundPrefs.ambient);
   }, [soundPrefs]);
+
+  useEffect(() => {
+    document.documentElement.dataset.calm = lowStim ? 'low' : 'off';
+    sound.setLowStim(lowStim);
+  }, [lowStim]);
 
   useEffect(() => {
     const tick = () => sound.setDayPart(dayPartForHour(localHour(new Date(), timeZone)));

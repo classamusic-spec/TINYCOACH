@@ -39,6 +39,8 @@ import { CalendarReminder } from '@/features/settings/CalendarReminder';
 import { LOOK_BG, lookStyle, placeOf, reactIfAwake, useReduceMotion } from './ExpeditionCard';
 import { EXPEDITION_COPY, normalizeWorld } from '@/game/rules/expeditionStories';
 import { TRIP_COPY as TRIP } from './lines/trips';
+// calm: with fewer surprises an evolution waits for "Watch now" on the Today note (features/calm)
+import { useEvolutionHeld } from '@/features/calm/gateStore';
 
 /** The trip moment cards (TripCards.tsx), in their own small chunk: fetched once the app has settled or a card is due. */
 const tripCards = lazyModule(() => import('./TripCards'));
@@ -62,6 +64,7 @@ function EvolutionOverlay() {
   // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
   const petScreen = useStage((s) => s.petScreen);
   const reduce = useReduceMotion();
+  const lowStim = useSettings((s) => s.calm?.lowStim ?? false); // calm: low stimulation never flashes
   const { pathname } = useLocation();
   const wonderful = useRef<HTMLButtonElement>(null);
   const evolve = cinematic?.kind === 'evolve' ? cinematic : null;
@@ -162,7 +165,7 @@ function EvolutionOverlay() {
             </p>
           </motion.div>
         )}
-        {evolve.phase === 'swap' && (
+        {evolve.phase === 'swap' && !lowStim && (
           <motion.div
             key="flash"
             className="absolute inset-0"
@@ -522,11 +525,12 @@ export function CelebrationLayer() {
   const view = useStage((s) => s.view);
   const cinematic = useStage((s) => s.cinematic);
   const startCinematic = useStage((s) => s.startCinematic);
+  const held = useEvolutionHeld();
 
   // Evolutions play on Home, a moment after the XP orbs land, and never over an open dialog (welcome back,
-  // the week card, a sheet…): they wait for it to close.
+  // the week card, a sheet…): they wait for it to close. (calm: with fewer surprises, for "Watch now" too.)
   useEffect(() => {
-    if (pending === null || !hatched || cinematic || view !== 'home') return;
+    if (pending === null || !hatched || cinematic || view !== 'home' || held) return;
     const startAt = Date.now() + 1700;
     const id = window.setInterval(() => {
       if (Date.now() < startAt || modalLayerOpen()) return;
@@ -541,7 +545,7 @@ export function CelebrationLayer() {
       startCinematic('evolve', stage, pending);
     }, 150);
     return () => window.clearInterval(id);
-  }, [pending, hatched, cinematic, view, stage, startCinematic]);
+  }, [pending, hatched, cinematic, view, stage, startCinematic, held]);
 
   return (
     <>

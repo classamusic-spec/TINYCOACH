@@ -99,19 +99,21 @@ describe('settings v4: Calm mode', () => {
     expect(sessionStorage.getItem('tc.calm.dim')).toBeNull();
   });
 
-  it('a field the person sets while dimmed is theirs (saved); the other stays dimmed until Undo', async () => {
+  it('setting the theme or low stimulation yourself ends the dim (your choice is saved); fewer surprises doesn’t', async () => {
     const { useSettings } = await import('@/stores/settingsStore');
     useSettings.getState().dimForSession();
-    useSettings.getState().set({ theme: 'dark' });
-    expect(useSettings.getState().sessionDim).toEqual({ lowStim: false });
-    expect(saved()!.state).toMatchObject({ theme: 'dark', calm: { lowStim: false } });
-    // fewer surprises changes nothing about the dim
     useSettings.getState().setCalm({ fewerSurprises: true });
-    expect(useSettings.getState().sessionDim).toEqual({ lowStim: false });
-    useSettings.getState().setCalm({ lowStim: false });
-    expect(useSettings.getState().sessionDim).toBeNull();
+    expect(useSettings.getState().sessionDim).toEqual({ theme: 'system', lowStim: false });
+    expect(saved()!.state).toMatchObject({ theme: 'system', calm: { lowStim: false, fewerSurprises: true } });
+    useSettings.getState().set({ theme: 'dark' });
+    expect(useSettings.getState()).toMatchObject({ sessionDim: null, theme: 'dark', calm: { lowStim: false, fewerSurprises: true } });
+    expect(saved()!.state).toMatchObject({ theme: 'dark', calm: { lowStim: false } });
     expect(sessionStorage.getItem('tc.calm.dim')).toBeNull();
-    expect(useSettings.getState()).toMatchObject({ theme: 'dark', calm: { lowStim: false, fewerSurprises: true } });
+    // and low stimulation picked in Settings while dimmed is kept as the person's own
+    useSettings.getState().dimForSession();
+    useSettings.getState().setCalm({ lowStim: true });
+    expect(useSettings.getState()).toMatchObject({ sessionDim: null, theme: 'dark', calm: { lowStim: true } });
+    expect(saved()!.state).toMatchObject({ theme: 'dark', calm: { lowStim: true } });
   });
 
   it('another tab’s write is read back under this tab’s dim', async () => {

@@ -82,7 +82,19 @@ export interface Atmosphere {
    * (fade one kind out before asking for another). Reduced motion slows it right down.
    */
   setFall: (kind: FallKind, k: number, reduced: boolean) => void;
+  /**
+   * Low stimulation (Calm mode): the share of motes, fireflies, falling petals, leaves and snow, and rain that show
+   * (1 = all; LOW_STIM_SHARE ≈ a third). The rest simply aren't drawn (a uniform and a draw range: no new draws).
+   */
+  setDensity: (share: number) => void;
+  /** The share set by `setDensity` (diagnostics). */
+  readonly density: number;
 }
+
+/** One share for every drifting particle in the sky (Calm mode's low stimulation), read by the shaders below. */
+const DENSITY = { value: 1 };
+/** The share of sky particles drawn now (QA diagnostics). */
+export const particleDensity = (): number => DENSITY.value;
 
 /** What drifts down: snow (winter), blossom petals (spring), leaves (autumn). */
 export type FallKind = 'snow' | 'petal' | 'leaf';
@@ -148,10 +160,10 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer },
+    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer, uDensity: DENSITY },
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uPointMax; uniform float uBoost;
-      uniform float uSummer;
+      uniform float uSummer; uniform float uDensity;
       varying float vA; varying float vNightish;
       void main(){
         // summer: the fireflies come out at dusk (and there are more of them)
@@ -164,7 +176,8 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         p.y += mod(t * 0.25 + aSeed * 3.0, 2.2) * (1.0 - uNightF) + sin(t * 3.0 + aSeed * 9.0) * 0.15 * uNightF;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         float blink = pow(0.5 + 0.5 * sin(uTime * (1.5 + aSeed * 2.0) + aSeed * 50.0), 3.0);
-        vA = mix(0.35, blink, uNightF) * (aSeed < (0.45 + uNightF * 0.55 + boost) ? 1.0 : 0.0);
+        // (low stimulation shows a third of them: uDensity)
+        vA = mix(0.35, blink, uNightF) * (aSeed < (0.45 + uNightF * 0.55 + boost) * uDensity ? 1.0 : 0.0);
         // fade motes that drift close to the camera (they'd read as blurry smudges over the companion)
         vA *= smoothstep(1.4, 3.0, -mv.z) * smoothstep(0.6, 1.6, -mv.z);
         vNightish = uNightF;
@@ -265,6 +278,15 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     },
     setFireflyBoost: (v) => {
       motesMat.uniforms.uBoost!.value = v;
+    },
+    setDensity: (share) => {
+      const d = Math.max(0, Math.min(1, share));
+      if (d === DENSITY.value) return;
+      DENSITY.value = d;
+      rainGeo.setDrawRange(0, Math.round(rainCount * d) * 2);
+    },
+    get density() {
+      return DENSITY.value;
     },
     setSmoke: (on) => {
       for (const p of smoke) p.s.visible = on;
@@ -367,6 +389,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uSize: { value: 1 },
     uSpin: { value: 0 },
     uColors: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
+    uDensity: DENSITY,
   };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -374,7 +397,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
-      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin;
+      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity;
       varying float vA; varying float vSeed; varying float vRot;
       void main(){
         vec3 p = position;
@@ -387,7 +410,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
         vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(0.6, 1.6, -mv.z) * smoothstep(-1.2, -0.4, p.y);
-        vA *= step(aSeed, uShare);
+        vA *= step(aSeed, uShare * uDensity);
         vSeed = aSeed;
         vRot = aSeed * 6.2831 + uTime * (0.5 + aSeed) * uSpin;
         gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);

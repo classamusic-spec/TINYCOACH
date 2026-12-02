@@ -47,8 +47,10 @@ import { WelcomeStep } from './WelcomeStep';
 import { BREATHS, BreathPane, ChargePane, HomeAgainPane, RevealPane, useBreathing } from './HatchStep';
 import { useCalmMotion, type SwapCustom } from './motion';
 import { plantFirstHabits } from './plant';
+// calm: the optional "What helps you?" step, after the goals (features/calm)
+import { HelpsStep } from '@/features/calm/HelpsStep';
 
-const STEPS = ['intro', 'welcome', 'you', 'goals', 'experience', 'habits', 'name', 'hatch'] as const;
+const STEPS = ['intro', 'welcome', 'you', 'goals', 'helps', 'experience', 'habits', 'name', 'hatch'] as const; // calm: + 'helps'
 type Step = (typeof STEPS)[number];
 const isStep = (v: string | null): v is Step => !!v && (STEPS as readonly string[]).includes(v);
 
@@ -70,6 +72,7 @@ const HINT: Record<Step, CameraHint> = {
   welcome: 'wide',
   you: 'medium',
   goals: 'wide',
+  helps: 'wide', // calm
   experience: 'wide',
   habits: 'wide',
   name: 'close',
@@ -465,6 +468,9 @@ export default function OnboardingFlow() {
           }}
         />
       );
+      break;
+    case 'helps':
+      body = <HelpsStep replay={replay} onDone={next} />; // calm
       break;
     case 'experience':
       body = (

@@ -24,7 +24,7 @@ import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
 import { BUSHES, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
-import { VfxSystem } from '@/game/vfx/VfxSystem';
+import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
 import { buildRealms, type Realm } from '@/game/world/realms';
 import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
@@ -95,6 +95,8 @@ export interface DirectorInput {
   decor?: DecorInput;
   /** This person's islets and rooted plants (world/islandsLayer.ts; built by WorldCanvas from the islands store). */
   islands?: IslandsInput | null;
+  /** calm: Calm mode's low stimulation (features/calm) — a third of the particles, no camera sway, a soft flash at most. */
+  lowStim?: boolean;
 }
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
@@ -632,6 +634,9 @@ export class WorldDirector {
     this.pet.root.scale.setScalar(this.stageScale());
     this.pet.setReducedMotion(input.reduced);
     this.vfx.reduced = input.reduced;
+    // calm: low stimulation — a third of the particles in bursts and in the sky (VfxSystem, atmosphere.ts)
+    this.vfx.lowStim = !!input.lowStim;
+    this.atmosphere.setDensity(input.lowStim ? LOW_STIM_SHARE : 1);
 
     // ---- environment
     if (input.environment !== this.currentEnv) {
@@ -1055,7 +1060,7 @@ export class WorldDirector {
         startedAt: input.cinematic.startedAt,
       });
       this.pet.setBase('idle');
-      this.pet.setFlashCap(c.calm ? REDUCED_FLASH : 1);
+      this.pet.setFlashCap(c.calm || input.lowStim ? REDUCED_FLASH : 1); // calm: low stimulation never flashes
     }
     if (!input.cinematic && c.active) {
       c.active = false;
@@ -1351,8 +1356,8 @@ export class WorldDirector {
       fy = THREE.MathUtils.lerp(fy, cfy, ease);
       fx = THREE.MathUtils.lerp(fx, cfx, ease);
     }
-    // gentle breathing sway (none under reduced motion)
-    if (!input.reduced) {
+    // gentle breathing sway (none under reduced motion, nor low stimulation: calm)
+    if (!input.reduced && !input.lowStim) {
       offset.x += Math.sin(this.time * 0.13) * 0.12;
       offset.y += Math.sin(this.time * 0.21) * 0.05;
     }

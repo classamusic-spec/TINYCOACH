@@ -11,30 +11,19 @@
  * - `canSurprise()` without an id counts as one unnamed moment.
  * - Trip stories wait in the mailbox (ExpeditionCard); an evolution waits behind its own note (`useEvolutionHeld`).
  *
- * Kept in memory only: what is waiting is never saved (a reload lists it again).
+ * Kept in memory only: what is waiting is never saved (a reload lists it again). The state lives in gateStore.ts (the
+ * small part Home's first load needs); this module loads with the moments that use it.
  */
-import { create } from 'zustand';
-import { useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
+import { useMomentGate } from './gateStore';
+
+export { useEvolutionHeld, useMomentGate, type GateState } from './gateStore';
 
 /** A moment that stopped asking this long ago isn't waiting any more (it showed, or it isn't due now). */
 export const WAIT_TTL_MS = 2000;
 /** A moment given the turn that still hasn't shown after this long passes it on (it can't show just now). */
 export const TURN_MS = 8000;
 const TICK_MS = 400;
-
-export interface GateState {
-  /** Moments waiting for the person, in the order they first asked. */
-  waiting: string[];
-  /** The moment the person asked to see now, or null. */
-  turn: string | null;
-  /** "Later" on the Today note: it rests until the next visit (the `usePresence().wake` it was tapped at). */
-  restingAt: number | null;
-  /** "Watch now" on the evolution note: the evolution may start. */
-  watch: boolean;
-}
-
-export const useMomentGate = create<GateState>(() => ({ waiting: [], turn: null, restingAt: null, watch: false }));
 
 /** Moment id → when it last asked. */
 const asked = new Map<string, number>();
@@ -129,18 +118,6 @@ export function restUntilNextVisit(wake: number): void {
 export function watchEvolution(): void {
   useMomentGate.setState({ watch: true, restingAt: null });
 }
-
-/** With fewer surprises an evolution waits for "Watch now" (the Today note) instead of starting by itself. */
-export function useEvolutionHeld(): boolean {
-  const fewer = useSettings((s) => s.calm?.fewerSurprises ?? false);
-  const watch = useMomentGate((s) => s.watch);
-  return fewer && !watch;
-}
-
-// An evolution that ended (or was left mid-way: D-074 keeps it pending) waits for the next "Watch now".
-useStage.subscribe((s, prev) => {
-  if (prev.cinematic?.kind === 'evolve' && !s.cinematic && useMomentGate.getState().watch) useMomentGate.setState({ watch: false });
-});
 
 /** Tests only. */
 export function __resetMomentGate(): void {

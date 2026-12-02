@@ -152,6 +152,9 @@ test('Replay welcome with a hatched companion is a look back that ends on Home w
   await page.getByLabel('Your name').press('Enter');
   await page.getByRole('button', { name: /Improve focus/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
+  // calm batch: "What helps you?" — a pick in a replay is never saved
+  await page.getByRole('button', { name: /Fewer surprises/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('radio', { name: /Simplified/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('button', { name: /^Plant/ })).toHaveCount(0);

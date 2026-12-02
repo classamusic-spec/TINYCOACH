@@ -15,6 +15,8 @@ import { sound } from '@/sound/soundEngine';
 import { addDays, weekdayOfKey } from '@/utils/time';
 import { MoodFace } from './MoodFace';
 import { INTENSITY_LABELS, MOODS } from './moods';
+// calm: the optional sensory check-in after a mood check-in (features/calm)
+import { SenseCheck } from '@/features/calm/SenseCheck';
 
 type Tab = 'checkin' | 'history';
 
@@ -61,7 +63,7 @@ function CheckIn({ onSeeHistory }: { onSeeHistory: () => void }) {
   return (
     <div className="space-y-5">
       <section className="card-soft p-5">
-        <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">How’s your heart right now?</h1>
+        <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">How do you feel right now?</h1>
         <p className="mt-1 text-ink-soft">No right answers. Just notice.</p>
         <div className="mt-4 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Mood">
           {MOOD_IDS.map((id) => {
@@ -233,6 +235,8 @@ function Response({
           )}
         </div>
       </section>
+
+      <SenseCheck entryId={result.entry.id} />
 
       <section className="card-soft flex items-center gap-4 p-5">
         <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-[radial-gradient(circle_at_35%_30%,#fff,#e9f6d6)] dark:bg-[radial-gradient(circle_at_35%_30%,#35513d,#22382a)]" aria-hidden>

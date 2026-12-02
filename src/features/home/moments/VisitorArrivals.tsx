@@ -107,6 +107,7 @@ export function VisitorArrivals() {
   useWhenCalm(next !== null, () => greetVisitor(next!, navigate), {
     afterMs: 4500,
     settleMs: 1500,
+    gate: 'visitor', // calm: with fewer surprises the hello and its toast wait for "Show me"
     extra: () => noToasts() && awake() && worldShowing() && visitorsToday().includes(next!),
   });
 

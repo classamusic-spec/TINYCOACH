@@ -115,7 +115,7 @@ export function CollectionMoment() {
       h.usePetLineStore.getState().say(collectionLine(due.lead, set?.label ?? ''));
       if (awake()) h.useStage.getState().trigger('happy');
     },
-    { afterMs: 2500, settleMs: 1400 },
+    { afterMs: 2500, settleMs: 1400, gate: 'collection' }, // calm: fewer surprises waits for "Show me"
   );
   return <CollectionCard show={show} onClose={() => setShow(null)} />;
 }

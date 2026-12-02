@@ -30,6 +30,8 @@ import { useIslandMoments, useIslands } from '@/stores/islandStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } from './lines/islands';
+// calm: with fewer surprises the cards wait on the Today note until they're asked for (features/calm)
+import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 
 /**
  * What Home hands in (IslandMoments.tsx): Mallow's `say()`, reduced motion, the logical day and the Little Sprouts
@@ -62,8 +64,10 @@ function useCalmTurn(name: 'islet' | 'rooted', want: boolean, childMode: () => b
     }
     let calmSince = 0;
     const id = window.setInterval(() => {
+      const asked = canSurprise(name); // calm: asked every tick, so it's listed while due
       const p = useProfile.getState();
       const busy =
+        !asked ||
         !p.onboarded ||
         !p.tutorialDone ||
         childMode() ||
@@ -71,7 +75,7 @@ function useCalmTurn(name: 'islet' | 'rooted', want: boolean, childMode: () => b
         document.visibilityState === 'hidden' ||
         !!useStage.getState().cinematic ||
         useProgress.getState().pendingEvolution !== null ||
-        useExpeditions.getState().stories.length > 0 ||
+        (useExpeditions.getState().stories.length > 0 && !showingWaiting()) ||
         (holder !== null && holder !== name) ||
         modalLayerOpen() ||
         Date.now() < ready.current();

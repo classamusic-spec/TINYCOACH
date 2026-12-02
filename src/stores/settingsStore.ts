@@ -57,12 +57,12 @@ export interface CalmPrefs {
 
 /**
  * "Dim the screen" (the sensory check-in): low stimulation and the dark theme for this session only. It keeps the
- * person's own values here so they're what gets saved, and what Undo puts back. A field the person changes
- * themselves leaves the dim (their choice is saved as usual).
+ * person's own values here: they're what gets saved, and what Undo puts back. Setting the theme or low stimulation
+ * yourself ends the dim (your choice is saved as usual).
  */
 export interface SessionDim {
-  theme?: ThemePref;
-  lowStim?: boolean;
+  theme: ThemePref;
+  lowStim: boolean;
 }
 
 /** Everything the person set (what's saved, apart from how the time zone is written). */
@@ -289,40 +289,24 @@ function rememberDim(on: boolean): void {
   }
 }
 
-/**
- * Dim `s` (the dark theme and/or low stimulation, as `which` says), remembering its own values as the ones to save
- * and to restore. Also re-applies a dim over settings read back from storage (another tab's write).
- */
-function dimmed<T extends Pick<SettingsData, 'theme' | 'calm'>>(s: T, which: SessionDim = { theme: 'dark', lowStim: true }): T & { sessionDim: SessionDim } {
-  const sessionDim: SessionDim = {};
-  const out = { ...s };
-  if (which.theme !== undefined) {
-    sessionDim.theme = s.theme;
-    out.theme = 'dark';
-  }
-  if (which.lowStim !== undefined) {
-    sessionDim.lowStim = s.calm.lowStim;
-    out.calm = { ...s.calm, lowStim: true };
-  }
-  return { ...out, sessionDim };
+/** `s` dimmed: the dark theme and low stimulation in effect, its own values kept to save and to restore. */
+function dimmed<T extends Pick<SettingsData, 'theme' | 'calm'>>(s: T): T & { sessionDim: SessionDim } {
+  return { ...s, theme: 'dark', calm: { ...s.calm, lowStim: true }, sessionDim: { theme: s.theme, lowStim: s.calm.lowStim } };
 }
 
-/** A field the person sets themselves leaves the dim: their value is the one in effect and saved. */
-function leaveDim(dim: SessionDim | null, fields: { theme?: boolean; lowStim?: boolean }): SessionDim | null {
-  if (!dim) return null;
-  const next: SessionDim = { ...dim };
-  if (fields.theme) delete next.theme;
-  if (fields.lowStim) delete next.lowStim;
-  const left = next.theme !== undefined || next.lowStim !== undefined;
-  if (!left) rememberDim(false);
-  return left ? next : null;
+/** The person's own theme and low stimulation back (Undo, or they set one of them themselves). */
+function undimmed(s: Pick<SettingsState, 'sessionDim' | 'calm'>): Partial<SettingsState> {
+  const d = s.sessionDim;
+  if (!d) return {};
+  rememberDim(false);
+  return { sessionDim: null, theme: d.theme, calm: { ...s.calm, lowStim: d.lowStim } };
 }
 
 function toSaved(s: SettingsState): SavedSettings {
   const dim = s.sessionDim;
   return {
     // (a session dim is never saved: the person's own theme and low stimulation are)
-    theme: dim?.theme ?? s.theme,
+    theme: dim ? dim.theme : s.theme,
     highContrast: s.highContrast,
     textScale: s.textScale,
     motion: s.motion,
@@ -331,7 +315,7 @@ function toSaved(s: SettingsState): SavedSettings {
     graphics: s.graphics,
     sound: s.sound,
     notifications: s.notifications,
-    calm: dim?.lowStim !== undefined ? { ...s.calm, lowStim: dim.lowStim } : s.calm,
+    calm: dim ? { ...s.calm, lowStim: dim.lowStim } : s.calm,
     timeZone: s.chosenTimeZone,
     timeZoneInherited: s.timeZoneInherited,
     dayStartHour: s.dayStartHour,
@@ -348,31 +332,27 @@ export const useSettings = create<SettingsState>()(
       set: (patch) =>
         set((s) => {
           const { timeZone, ...rest } = patch;
-          // (a theme or low stimulation picked here is the person's own: it leaves a session dim)
-          const picked = { theme: rest.theme !== undefined, lowStim: rest.calm !== undefined && rest.calm.lowStim !== s.calm.lowStim };
-          const dim = s.sessionDim && (picked.theme || picked.lowStim) ? { sessionDim: leaveDim(s.sessionDim, picked) } : {};
-          if (timeZone === undefined) return { ...rest, ...dim };
+          // (a theme or low stimulation set here is the person's own: it ends a session dim)
+          const dim = rest.theme !== undefined || (rest.calm && rest.calm.lowStim !== s.calm.lowStim) ? undimmed(s) : {};
+          if (timeZone === undefined) return { ...dim, ...rest };
           // Picking this device's own zone means "my local time": follow the device (it moves with it).
           const chosen = timeZone === null || timeZone === detectTimeZone() ? null : isValidTimeZone(timeZone) ? timeZone : s.chosenTimeZone;
-          return { ...rest, ...dim, ...withDeviceZone({ chosenTimeZone: chosen, timeZoneInherited: chosen !== null && chosen === s.chosenTimeZone && s.timeZoneInherited }) };
+          return { ...dim, ...rest, ...withDeviceZone({ chosenTimeZone: chosen, timeZoneInherited: chosen !== null && chosen === s.chosenTimeZone && s.timeZoneInherited }) };
         }),
       setSound: (patch) => set((s) => ({ sound: { ...s.sound, ...patch } })),
       setNotifications: (patch) => set((s) => ({ notifications: { ...s.notifications, ...patch } })),
       setCalm: (patch) =>
-        set((s) => ({ calm: { ...s.calm, ...patch }, sessionDim: patch.lowStim === undefined ? s.sessionDim : leaveDim(s.sessionDim, { lowStim: true }) })),
+        set((s) => {
+          const own = patch.lowStim === undefined ? {} : undimmed(s);
+          return { ...own, calm: { ...(own.calm ?? s.calm), ...patch } };
+        }),
       dimForSession: () =>
         set((s) => {
           if (s.sessionDim) return {};
           rememberDim(true);
           return dimmed(s);
         }),
-      undoDim: () =>
-        set((s) => {
-          const d = s.sessionDim;
-          if (!d) return {};
-          rememberDim(false);
-          return { sessionDim: null, ...(d.theme !== undefined ? { theme: d.theme } : {}), ...(d.lowStim !== undefined ? { calm: { ...s.calm, lowStim: d.lowStim } } : {}) };
-        }),
+      undoDim: () => set(undimmed),
       reset: () => {
         rememberDim(false);
         set({ ...withDeviceZone(defaults()), sessionDim: null });
@@ -387,7 +367,7 @@ export const useSettings = create<SettingsState>()(
       // (read back from storage, e.g. another tab's write: a session dim in this tab stays over the new values)
       merge: (persisted, current) => {
         const next = { ...current, ...fromSaved(normalizeSettings(persisted)) };
-        return current.sessionDim ? dimmed(next, current.sessionDim) : next;
+        return current.sessionDim ? dimmed(next) : next;
       },
     },
   ),

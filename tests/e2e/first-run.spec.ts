@@ -80,9 +80,10 @@ test('Back after a reload still walks back through the steps', async ({ page }) 
   await page.getByLabel('Your name').fill('Sam');
   await page.getByLabel('Your name').press('Enter');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('heading', { name: 'How should it feel?' })).toBeVisible();
+  // (calm batch: "What helps you?" follows the goals)
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'How should it feel?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
   // The in-app Back pops to the previous step's history entry…
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(page).toHaveURL(/step=goals/);

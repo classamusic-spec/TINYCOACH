@@ -97,7 +97,7 @@ export function AnniversaryMoment() {
       const line = anniversaryLine(due, days);
       if (line) host().usePetLineStore.getState().say(line);
     },
-    { afterMs: 2000, settleMs: 1400 },
+    { afterMs: 2000, settleMs: 1400, gate: 'anniversary' }, // calm: fewer surprises waits for "Show me"
   );
   return <AnniversaryCard days={shown} onClose={() => setShown(null)} />;
 }

@@ -50,6 +50,13 @@ export const DEFAULT_CATEGORY_VOLUME: Record<SoundCategory, number> = {
   notification: 0.8,
 };
 
+/**
+ * Low stimulation (Calm mode, features/calm): celebrations play at this share of their category's volume, and stop
+ * gently after CALM_CELEBRATION_S (a long fanfare becomes a short chime). Other sounds are unchanged.
+ */
+export const CALM_CATEGORY_GAIN: Partial<Record<SoundCategory, number>> = { reward: 0.5 };
+export const CALM_CELEBRATION_S = 0.7;
+
 type Listener = () => void;
 
 class SoundEngine {
@@ -76,6 +83,7 @@ class SoundEngine {
   private categoryVolume: Record<SoundCategory, number> = { ...DEFAULT_CATEGORY_VOLUME };
   private mode: AudioMode = 'adult';
   private voiceEnabled = false;
+  private lowStim = false;
 
   get unlocked(): boolean {
     return !!this.ctx && this.ctx.state === 'running';
@@ -157,7 +165,7 @@ class SoundEngine {
 
     for (const cat of SOUND_CATEGORIES) {
       const g = ctx.createGain();
-      g.gain.value = this.categoryVolume[cat];
+      g.gain.value = this.busLevel(cat);
       g.connect(this.master);
       this.buses.set(cat, g);
     }
@@ -199,7 +207,30 @@ class SoundEngine {
     const v = Math.max(0, Math.min(1, volume));
     this.categoryVolume[category] = v;
     const bus = this.buses.get(category);
-    if (bus && this.ctx) bus.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    if (bus && this.ctx) bus.gain.setTargetAtTime(this.busLevel(category), this.ctx.currentTime, 0.05);
+  }
+
+  /** Low stimulation (Calm mode): quieter, shorter celebrations. */
+  setLowStim(on: boolean): void {
+    if (this.lowStim === on) return;
+    this.lowStim = on;
+    for (const cat of SOUND_CATEGORIES) this.setCategoryVolume(cat, this.categoryVolume[cat]);
+  }
+
+  /** A category bus's gain: its volume, scaled down for celebrations under low stimulation. */
+  busLevel(category: SoundCategory): number {
+    return this.categoryVolume[category] * (this.lowStim ? (CALM_CATEGORY_GAIN[category] ?? 1) : 1);
+  }
+
+  /** Low stimulation: a celebration fades out after CALM_CELEBRATION_S. */
+  private trimCelebration(entry: SoundManifestEntry, voice: ActiveVoice): void {
+    if (!this.lowStim || entry.category !== 'reward' || !this.ctx || entry.durationMs / 1000 <= CALM_CELEBRATION_S) return;
+    const t = this.ctx.currentTime + CALM_CELEBRATION_S;
+    for (const g of [voice.gain, voice.wet]) {
+      g.gain.setValueAtTime(g.gain.value, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.25);
+    }
+    voice.endsAt = Math.min(voice.endsAt, t + 0.3);
   }
 
   getCategoryVolume(category: SoundCategory): number {
@@ -326,6 +357,7 @@ class SoundEngine {
     } catch (err) {
       console.warn('[sound] synth failed', entry.eventKey, err);
     }
+    this.trimCelebration(entry, voice);
   }
 
   private playBuffer(entry: SoundManifestEntry, buf: AudioBuffer, options: PlayOptions) {
@@ -339,6 +371,7 @@ class SoundEngine {
     voice.gain.gain.value *= options.volume ?? 1;
     src.connect(voice.gain);
     src.start();
+    this.trimCelebration(entry, voice);
   }
 
   private fadeVoice(v: ActiveVoice, seconds: number) {

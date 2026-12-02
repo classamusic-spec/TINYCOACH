@@ -37,6 +37,8 @@ import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
 import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
+// calm: low stimulation (features/calm) — the share of sky particles drawn, for diagnostics
+import { particleDensity } from '@/game/world/atmosphere';
 
 interface Quality {
   dpr: [number, number];
@@ -226,6 +228,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     });
     gl.toneMapping = quality.post ? THREE.NoToneMapping : THREE.NeutralToneMapping;
   }, [gl, quality, director]);
+  // calm: low stimulation without post-processing (Low graphics) softens the exposure instead of the saturation
+  const lowStim = useSettings((s) => s.calm?.lowStim ?? false);
+  useEffect(() => {
+    gl.toneMappingExposure = lowStim && !quality.post ? 0.9 : 1;
+  }, [gl, lowStim, quality.post]);
 
   // QA hooks + diagnostics (consumed by scripts/inspect-threejs-canvas.mjs)
   useEffect(() => {
@@ -247,6 +254,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       get vfx() {
         return { activeParticles: director.vfx.activeCount };
+      },
+      /** calm: low stimulation — whether it's on, and the share of sky particles (motes, fall, rain) drawn. */
+      get calm() {
+        return { lowStim: director.vfx.lowStim, density: particleDensity() };
       },
       /** The companion's stroll: want, state, spot, position, heading, the clip playing, this place's spots. */
       get wander() {
@@ -463,6 +474,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       mailboxFlag: testState.mailbox ?? useExpeditions.getState().stories.length > 0,
       decor: decorInput,
       islands: islandsInput(),
+      // calm: Calm mode's low stimulation (features/calm)
+      lowStim: settings.calm?.lowStim ?? false,
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;
@@ -555,6 +568,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
 export default function WorldCanvas() {
   const view = useStage((s) => s.view);
   const graphics = useSettings((s) => s.graphics);
+  // calm: low stimulation — a modest desaturation and a softer glow in the post chain
+  const lowStim = useSettings((s) => s.calm?.lowStim ?? false);
   const [ready, setReady] = useState(false);
   const [dprScale, setDprScale] = useState(1);
   const quality = useMemo(() => resolveQuality(graphics), [graphics]);
@@ -596,8 +611,8 @@ export default function WorldCanvas() {
         {view === 'studio' && <OrbitControls makeDefault target={[0, 0.66, 0]} enablePan={false} minDistance={2.2} maxDistance={14} maxPolarAngle={Math.PI * 0.62} />}
         {quality.post && (
           <EffectComposer multisampling={quality.msaa} enableNormalPass={false}>
-            <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />
-            <HueSaturation saturation={0.06} />
+            <Bloom mipmapBlur intensity={lowStim ? 0.35 : 0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />
+            <HueSaturation saturation={lowStim ? -0.14 : 0.06} />
             <Vignette offset={0.3} darkness={0.36} />
             <ToneMapping mode={ToneMappingMode.NEUTRAL} />
           </EffectComposer>
