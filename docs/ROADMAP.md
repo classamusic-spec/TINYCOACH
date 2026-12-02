@@ -60,9 +60,10 @@ Owner request after the competitive scan (2026-12-01): own one metaphor and diff
 | Mallow's own voice (D-112) | Ready to ship | VOICE.md, every line rewritten, a voice lint |
 | Watch mode (D-113) | Ready to ship | The interface fades; a slow drifting camera while Mallow potters; keep the screen on |
 | Integration rules (D-114) | Ready to ship | Dewdrops appear with the wardrobe; pages show only what you have |
+| Show me where, close up (D-115) | Ready to ship | A close, steep view of each find with soft sparkles |
 
-**Follow-ups:** a wider phone framing on the Island screen so rim plants and finds show without Show me; finds read
-small among the grass at the normal camera distance; Ways to play (the gestures' button alternative) is only reachable
+**Follow-ups:** a wider phone framing on the Island screen so rim plants and finds show without Show me ("Show me
+where" now comes in close with sparkles, D-115); Ways to play (the gestures' button alternative) is only reachable
 from day 2, when the Island tab appears; bond names ("Cozy buddies", "Kindred spirits") are generic; islet bridge posts
 sit 0.175 from the woodland's plant spot 9; the seven floating rocks as one instanced pair would save up to 12 draw
 calls in every wide view (Watch mode, desktop).

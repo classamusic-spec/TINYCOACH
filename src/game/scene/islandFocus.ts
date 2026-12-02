@@ -24,6 +24,12 @@ export interface FocusTarget {
   x: number;
   z: number;
   r: number;
+  /** Its base height when that isn't the ground there (a find floating on the pond); the ground otherwise. */
+  y?: number;
+  /** A view of its own when the usual one is blocked (radians): `turn` swings the camera round it, `elev` sets the
+   * look-down angle. */
+  turn?: number;
+  elev?: number;
 }
 
 /**

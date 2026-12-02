@@ -6,7 +6,8 @@
   Mallow walks over and tends its plant. Each habit's row shows its plant, and "Show me on the island" takes you there.
 - **Mallow explores its own island.** Trips now go to places you can see: the reeds, the lily pads, the toadstool
   ring, behind the cottage and more. Everything Mallow finds stays where it was put, so the island fills up over the
-  weeks, and some seeds even sprout. "Show me where" points the camera at each find.
+  weeks, and some seeds even sprout. "Show me where" brings the camera in close to each find, and a few soft
+  sparkles rise from it so you spot it at once.
 - **A calmer first day.** Day one is just Mallow, care and Today. The Island tab, exploring and Watch appear on your
   second day, and the week, bonus quests and the wardrobe on the third, each with one short note you can open or
   dismiss. If you already use the app, you keep everything you have.

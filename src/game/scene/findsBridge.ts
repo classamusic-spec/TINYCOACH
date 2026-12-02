@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { FIND_IDS, findOrder, isFindId, sproutStage, type FindId } from '@/game/rules/finds';
-import { FindLayer, stageFor, type FindView } from '@/game/world/finds';
+import { FindLayer, setFindLookQa, stageFor, type FindView } from '@/game/world/finds';
 import { findSpotIn } from '@/game/world/findSpots';
 import { NIGHT } from '@/game/world/palette';
 import { todayKey } from '@/game/services/progression';
@@ -117,6 +117,12 @@ export function findsQa(k: string, v: string | undefined, reduced: boolean): boo
     case 'findGrow':
       layer?.play(reduced);
       return true;
+    case 'findLook': {
+      // "<id>:<turn>:<elev>" tries a find's "Show me where" view (radians); "<id>" alone clears it
+      const [id, turn, elev] = (v ?? '').split(':');
+      if (id) setFindLookQa(id, turn === undefined ? null : { turn: Number(turn) || 0, ...(elev ? { elev: Number(elev) } : {}) });
+      return true;
+    }
     default:
       return false;
   }

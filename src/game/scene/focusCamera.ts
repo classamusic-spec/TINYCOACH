@@ -25,6 +25,8 @@ export const FOCUS_HOLD = 6;
 export const STALE_MS = 4000;
 /** The shot looks down this much (radians, ≈ 29°). */
 const ELEVATION = 0.5;
+/** Small targets (a find): a steeper look down (≈ 52°), past the toadstool caps and the bench seat. */
+const SMALL_ELEVATION = 0.9;
 
 /** The free band the UI leaves (normalized 0..1, y from the top), as stageStore publishes it. */
 export interface FocusBand {
@@ -47,14 +49,14 @@ export interface FocusFrameInput {
  * is a little above the ground at the spot; the offset points from it to the camera.
  */
 export function focusShot(t: FocusTarget, o: FocusFrameInput, aim: THREE.Vector3, offset: THREE.Vector3, screen: { x: number; y: number }): void {
-  const gy = groundHeight(t.x, t.z);
+  const gy = t.y ?? groundHeight(t.x, t.z);
   aim.set(t.x, gy + t.r * 0.42, t.z);
   // outward from the island's centre, swung toward the front (+z) by up to ~36°, so the island stands behind it
   const d = Math.hypot(t.x, t.z);
   const out = d < 0.3 ? Math.PI / 2 : Math.atan2(t.z, t.x);
   let diff = Math.PI / 2 - out;
   diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-  const az = out + Math.max(-1.05, Math.min(1.05, diff)) * 0.6;
+  const az = out + Math.max(-1.05, Math.min(1.05, diff)) * 0.6 + (t.turn ?? 0);
   // how much of the screen the free band offers, and where its middle is
   let fx: number;
   let fy: number;
@@ -77,8 +79,13 @@ export function focusShot(t: FocusTarget, o: FocusFrameInput, aim: THREE.Vector3
   // tag, some ground) fills about a quarter of the screen's height, never more than the band offers (a tall plant in
   // bloom stops at the far limit)
   const share = Math.min(o.portrait ? 0.24 : 0.28, bandH * 0.8);
-  const dist = THREE.MathUtils.clamp((2 * t.r) / (2 * share * Math.tan(THREE.MathUtils.degToRad(o.fov / 2))), 3.2, 9);
-  offset.set(Math.cos(az) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.sin(az) * Math.cos(ELEVATION)).multiplyScalar(dist);
+  // (small things — a find, r 0.2 — may come closer than 3.2, never nearer than 2; a plant's frame is wider than that)
+  const near = THREE.MathUtils.clamp(t.r * 6, 2, 3.2);
+  const dist = THREE.MathUtils.clamp((2 * t.r) / (2 * share * Math.tan(THREE.MathUtils.degToRad(o.fov / 2))), near, 9);
+  // (small things sit among stems, under a bench, by the rim stones: they're seen from higher up, looking down past
+  // whatever stands beside them)
+  const elev = t.elev ?? (t.r < 0.3 ? SMALL_ELEVATION : ELEVATION);
+  offset.set(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev)).multiplyScalar(dist);
   screen.x = fx;
   screen.y = fy;
 }
@@ -149,6 +156,14 @@ export class IslandFocusCamera {
     this.held = 0;
     if (useIslandFocus.getState().focus) setIslandFocus(null);
     this.n = useIslandFocus.getState().n;
+  }
+
+  /** The request being held, and what it frames (null when nothing holds); no copies, for per-frame readers. */
+  get heldRequest(): IslandFocus | null {
+    return this.active ? this.req : null;
+  }
+  get heldTarget(): FocusTarget | null {
+    return this.active ? this.target : null;
   }
 
   /** QA / diagnostics. */

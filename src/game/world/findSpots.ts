@@ -31,17 +31,21 @@ export interface FindSpot {
   r: number;
   /** Floats on the water (the pond's surface instead of the ground). */
   float?: boolean;
+  /** "Show me where" from its own side when the usual view is blocked (a bush, the bench, a canopy): `FocusTarget`. */
+  look?: { turn?: number; elev?: number };
 }
 
 export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   // in the toadstool ring, between the stems (the ring keeps walking bodies 0.27 away)
   'blue-marble': { x: -1.170, z: -0.878, yaw: 0, r: 0.05 },
-  thimble: { x: -1.367, z: -0.863, yaw: 0.4, r: 0.04 },
+  // ("Show me where" for the four below comes from their own side: the usual view sat in a canopy, a bush or behind
+  // the bench or the cottage — lead, measured with the findLook QA hook)
+  thimble: { x: -1.367, z: -0.863, yaw: 0.4, r: 0.04, look: { turn: -Math.PI / 2 } },
   lavender: { x: -1.125, z: -1.179, yaw: -0.5, r: 0.08 },
   'star-anise': { x: -1.070, z: -1.044, yaw: 1.1, r: 0.05 },
   // in front of the bench (its 0.35 reach), clear of the season nook at its left end
-  button: { x: -0.928, z: -1.955, yaw: 0, r: 0.04 },
-  spool: { x: -0.780, z: -2.141, yaw: 0.3, r: 0.05 },
+  button: { x: -0.928, z: -1.955, yaw: 0, r: 0.04, look: { turn: Math.PI } },
+  spool: { x: -0.780, z: -2.141, yaw: 0.3, r: 0.05, look: { turn: Math.PI } },
   // at the mailbox post's foot (its 0.17 reach), clear of its plinth
   'tiny-key': { x: 1.186, z: 1.852, yaw: -0.6, r: 0.06 },
   'pencil-stub': { x: 1.345, z: 1.695, yaw: 1.4, r: 0.05 },
@@ -69,7 +73,7 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   conker: { x: -1.817, z: -1.863, yaw: -0.5, r: 0.04 },
   // round the blossom tree's foot (beyond the stroll reach)
   eggshell: { x: 0.842, z: -2.666, yaw: 0.6, r: 0.04 },
-  'lace-leaf': { x: 1.172, z: -2.680, yaw: -0.9, r: 0.07 },
+  'lace-leaf': { x: 1.172, z: -2.680, yaw: -0.9, r: 0.07, look: { turn: -Math.PI / 2 } },
   // beside the stepping stones, on the front lawn past the front cap
   'poppy-pod': { x: 0.293, z: 2.620, yaw: 0.2, r: 0.13 },
   'heart-pebble': { x: 0.260, z: 2.420, yaw: 0.3, r: 0.05 },
@@ -105,12 +109,27 @@ export const FIND_SPOTS_IN: Readonly<Record<string, Partial<Record<FindId, reado
   },
 };
 
-/** A find's spot in a place (environment id): its own, or the place's measured one. */
+/**
+ * "Show me where" views of their own in a place whose pieces block the usual one (a realm's crystal or giant bloom
+ * stood where the camera would be). Measured on the phone with the findLook QA hook (lead, flavor pass).
+ */
+export const FIND_LOOK_IN: Readonly<Record<string, Partial<Record<FindId, NonNullable<FindSpot['look']>>>>> = {
+  'env-prism': { 'blue-marble': { turn: -Math.PI / 2 }, lavender: { turn: Math.PI / 2 }, 'star-anise': { turn: Math.PI / 2 } },
+  'env-blossom': { 'acorn-cap': { turn: Math.PI / 2 }, lavender: { turn: Math.PI / 2 }, 'star-anise': { turn: Math.PI / 2 }, eggshell: { turn: Math.PI } },
+};
+
+/** A find's spot in a place (environment id): its own, or the place's measured one (and its own view there). */
 export function findSpotIn(id: FindId, env: string): FindSpot {
   const s = FIND_SPOTS[id];
   const o = FIND_SPOTS_IN[env]?.[id];
-  return o ? { ...s, x: o[0], z: o[1] } : s;
+  const look = FIND_LOOK_IN[env]?.[id];
+  if (!o && !look) return s;
+  return { ...s, ...(o ? { x: o[0], z: o[1] } : {}), ...(look ? { look } : {}) };
 }
 
-/** How much ground "Show me where" frames around a find (shared contract 4: `FocusTarget.r`). */
-export const FIND_FOCUS_R = 0.55;
+/**
+ * How much ground "Show me where" frames around a find (shared contract 4: `FocusTarget.r`). Finds are a few
+ * centimetres across, so the frame is close: the find, its neighbours and a little ground (was 0.55: the find read as
+ * a speck); the camera's near limit for small targets keeps it outside the scenery (scene/focusCamera.ts).
+ */
+export const FIND_FOCUS_R = 0.2;

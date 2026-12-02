@@ -285,7 +285,10 @@ describe('finds on the island: the layer', () => {
   it('answers "Show me where" (shared contract 4) with the find’s spot in the place shown', () => {
     const layer = new FindLayer();
     layer.set([{ id: 'acorn-cap' }], 'env-meadow', false);
-    expect(resolveFocus({ kind: 'find', id: 'acorn-cap' })).toEqual({ x: FIND_SPOTS['acorn-cap'].x, z: FIND_SPOTS['acorn-cap'].z, r: FIND_FOCUS_R });
+    // (lead: the target also carries the find's own base height, for its sparkles and a floating find's framing)
+    expect(resolveFocus({ kind: 'find', id: 'acorn-cap' })).toMatchObject({ x: FIND_SPOTS['acorn-cap'].x, z: FIND_SPOTS['acorn-cap'].z, r: FIND_FOCUS_R });
+    expect(resolveFocus({ kind: 'find', id: 'acorn-cap' })!.y).toBeTypeOf('number');
+    expect(resolveFocus({ kind: 'find', id: 'rubber-duck' })!.y).toBeCloseTo(-0.033, 3); // floats: the pond's surface
     layer.set([{ id: 'acorn-cap' }], 'env-blossom', false);
     const moved = findSpotIn('acorn-cap', 'env-blossom');
     expect(moved).not.toEqual(FIND_SPOTS['acorn-cap']);
@@ -326,6 +329,31 @@ describe('finds on the island: seeds and placing', () => {
     localStorage.setItem(FINDS_STORE_KEY, raw);
     await useFinds.persist.rehydrate();
     expect(findsInput('2026-12-03').map((v) => v.id)).toEqual(shown.map((v) => v.id));
+  });
+
+  // lead (flavor pass): "Show me where" comes in close and steep; where scenery blocks that view, a find has its own
+  it('"Show me where": a close, steep view, with views of their own only for real finds and places', async () => {
+    const { FIND_LOOK_IN, FIND_SPOTS: SPOTS } = await import('@/game/world/findSpots');
+    const { focusShot } = await import('@/game/scene/focusCamera');
+    const THREE = await import('three');
+    const aim = new THREE.Vector3();
+    const offset = new THREE.Vector3();
+    const screen = { x: 0, y: 0 };
+    const o = { view: 'garden', portrait: true, band: null, fov: 40 } as const;
+    focusShot({ x: -1.17, z: -0.88, r: FIND_FOCUS_R }, o, aim, offset, screen);
+    const near = offset.length();
+    expect(near).toBeGreaterThanOrEqual(2);
+    expect(near).toBeLessThan(3.2); // closer than any plant
+    expect(Math.asin(offset.y / near)).toBeGreaterThan(0.8); // looking down past the stems
+    focusShot({ x: -1.17, z: -0.88, r: 0.6 }, o, aim, offset, screen);
+    expect(offset.length()).toBeGreaterThanOrEqual(3.2); // a plant-sized frame is unchanged
+    for (const [env, looks] of Object.entries(FIND_LOOK_IN)) {
+      expect(env).toMatch(/^env-/);
+      for (const id of Object.keys(looks)) expect(id in SPOTS).toBe(true);
+    }
+    expect(findSpotIn('lavender', 'env-prism').look).toEqual({ turn: Math.PI / 2 });
+    expect(findSpotIn('lavender', 'env-meadow').look).toBeUndefined();
+    expect(findSpotIn('button', 'env-meadow').look).toEqual({ turn: Math.PI });
   });
 
   it('a save from before finds stood on the island: every find already found is placed, and Mallow says so once', () => {

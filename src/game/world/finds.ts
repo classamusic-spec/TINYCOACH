@@ -414,10 +414,18 @@ const FADE_S = 0.8;
 /** The place the layer shows now: the resolver answers for it (a place's own pieces can move a find a little). */
 let shownEnv = 'env-meadow';
 
+/** QA (`findLook=<id>:<turn>:<elev>`): try a find's "Show me where" view live; empty clears. */
+const lookQa = new Map<string, { turn?: number; elev?: number }>();
+export function setFindLookQa(id: string, look: { turn?: number; elev?: number } | null): void {
+  if (look) lookQa.set(id, look);
+  else lookQa.delete(id);
+}
+
 registerFocusResolver('find', (id) => {
   if (!(FIND_IDS as readonly string[]).includes(id)) return null;
   const s = findSpotIn(id as FindId, shownEnv);
-  return { x: s.x, z: s.z, r: FIND_FOCUS_R };
+  const look = lookQa.get(id) ?? s.look;
+  return { x: s.x, z: s.z, r: FIND_FOCUS_R, y: s.float ? WATER_Y : groundHeight(s.x, s.z), ...(look ? { turn: look.turn, elev: look.elev } : {}) };
 });
 
 export class FindLayer {

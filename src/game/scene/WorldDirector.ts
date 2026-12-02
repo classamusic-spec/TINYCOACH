@@ -311,6 +311,11 @@ export class WorldDirector {
   readonly intro = new IntroCamera();
   /** plants: "Show me on the island" (focusCamera.ts): frames a plant or a find, holds, lets go. */
   readonly islandFocus = new IslandFocusCamera();
+  /** "Show me where" (lead, flavor pass): the request whose find is sparkling, how long it has held, bursts given. */
+  private sparkleFor: object | null = null;
+  private sparkleT = 0;
+  private sparkleN = 0;
+  private readonly sparkleAt = new THREE.Vector3();
   /** flavor pass (watch): Watch mode's drift, and its pottering tempo and naps (seeded per session; QA reseeds). */
   readonly watchCam = new WatchCamera();
   readonly watchPotter = new WatchPotter((Math.random() * 0x7fffffff) | 0);
@@ -1256,6 +1261,41 @@ export class WorldDirector {
     this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
   }
 
+  /**
+   * "Show me where" (lead, flavor pass): a find is a few centimetres across, so while the camera holds on one a few soft
+   * sparkles rise from it (one small burst about every 1.2 s, four in all) and the eye lands on it. Reduced motion: they
+   * stay where they appear; low stimulation: a third of them (VfxSystem). Tied to the request, never per frame.
+   */
+  private findSparkle(dt: number, reduced: boolean): void {
+    const req = this.islandFocus.heldRequest;
+    const t = this.islandFocus.heldTarget;
+    if (req?.kind !== 'find' || !t) {
+      this.sparkleFor = null;
+      return;
+    }
+    if (req !== this.sparkleFor) {
+      this.sparkleFor = req;
+      this.sparkleT = 0;
+      this.sparkleN = 0;
+    }
+    this.sparkleT += dt;
+    if (this.sparkleN >= 4 || this.sparkleT < 0.9 + this.sparkleN * 1.2) return;
+    this.sparkleN += 1;
+    this.sparkleAt.set(t.x, (t.y ?? groundHeight(t.x, t.z)) + 0.05, t.z);
+    this.vfx.burst('sparkle', this.sparkleAt, {
+      count: 7,
+      color: ['#fff6c8', '#ffe27a', '#ffffff', '#c9f0ff'],
+      speed: reduced ? 0 : 0.45,
+      up: reduced ? 0 : 1.6,
+      gravity: 0,
+      drag: 0.8,
+      size: 0.07,
+      life: 1.5,
+      spread: 0.6,
+      radius: 0.08,
+    });
+  }
+
   private updateCamera(dt: number, input: DirectorInput) {
     const shot = VIEW_SHOTS[input.view] ?? VIEW_SHOTS.home;
     if (this.orbit && input.view === 'studio') {
@@ -1359,6 +1399,7 @@ export class WorldDirector {
     const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
+    this.findSparkle(dt, input.reduced);
     // flavor pass (watch): Watch mode's slow drift bends the Home framing (watchCamera.ts); a cinematic overrides it
     const lens = this.watchLens;
     lens.x = fx;

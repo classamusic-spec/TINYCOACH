@@ -195,7 +195,9 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
   stage stickers for the Today row's badge and the Plants page, in the sticker style.
 - **Finds on the island:** 36 tiny vinyl-toy models (≤ 420 triangles each) in one merged mesh, grown in with a small
   overshoot (faded under reduced motion); three seeds grow into poppies, a sunflower and a little maple (≤ 700 each).
-  Finds sit on the ground in walk-free areas; the rubber duck floats on the pond.
+  Finds sit on the ground in walk-free areas; the rubber duck floats on the pond. "Show me where" frames a find close
+  and from above (≈52°) and lets four small bursts of warm-white sparkles (#fff6c8, #ffe27a, #ffffff, #c9f0ff) rise
+  from it (D-115).
 - **The Island journal:** 12 drawn page stickers in the sticker style (lazy), one per page, on calm tiles; one page
   template (sticker, noun title, one sentence, cards, one detail sheet). No padlocks, silhouettes or empty slots.
 - **Frame:** a drawn Island tab icon in the nav icon style; the HUD keeps the name, form, growth bar and joy hearts only.
