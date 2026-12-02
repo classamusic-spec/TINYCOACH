@@ -86,7 +86,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // Precache the whole app shell (incl. Little Sprouts) so child mode works offline.
+        // Precache the whole app shell so it works offline.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: '/index.html',

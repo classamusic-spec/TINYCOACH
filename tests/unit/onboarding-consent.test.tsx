@@ -2,8 +2,8 @@
  * Onboarding regressions:
  * - audit F14 + H3: a leftover draft can't pre-tick the Terms box, and a deep link past the welcome card can't skip it;
  * - first-run polish: Begin before ticking nudges instead of sitting dead; the Terms open in a sheet so the tick
- *   survives; Enter names the companion; long names greet by first name; Little Sprouts sits outside the
- *   Experience radio group; habit picks read "Morning · 1 min"; "Tap instead" counts a breath.
+ *   survives; Enter names the companion; long names greet by first name; the Experience step offers the two styles
+ *   only (Little Sprouts was retired, D-0xx); habit picks read "Morning · 1 min"; "Tap instead" counts a breath.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -112,13 +112,13 @@ it('long names greet by first name only', async () => {
   expect(screen.getByRole('button', { name: 'Nice to meet you, Bartholomew!' })).toBeInTheDocument();
 });
 
-it('Little Sprouts is a switch of its own, outside the Experience radio group', () => {
+it('the Experience step offers the two styles only: no Little Sprouts switch (retired, D-0xx)', () => {
   consent();
   renderAt('/welcome?step=experience');
   const group = screen.getByRole('radiogroup', { name: 'How should it feel?' });
   expect(within(group).getAllByRole('radio')).toHaveLength(2);
-  expect(within(group).queryByRole('switch')).toBeNull();
-  expect(screen.getByRole('switch', { name: /Little Sprouts/ })).toBeInTheDocument();
+  expect(screen.queryByRole('switch', { name: /Little Sprouts/ })).toBeNull();
+  expect(document.body).not.toHaveTextContent(/Little Sprouts|my child/i);
   expect(group).toHaveTextContent('One thing at a time, with bigger buttons. Switch any time.');
   expect(document.body).not.toHaveTextContent(/diagnosis|cosy/i);
 });

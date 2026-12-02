@@ -192,7 +192,7 @@ export function LoopHealthPanel() {
     >
       <p className="mb-2 flex items-center gap-1.5 text-xs font-bold text-ink-soft">
         <ShieldCheck size={15} className="shrink-0 text-primary" aria-hidden />
-        On this device only · facts, never content · Little Sprouts never records
+        On this device only · facts, never content
       </p>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

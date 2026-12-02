@@ -16,6 +16,6 @@ All are **drafts requiring qualified legal review**; bracketed values are owner 
 - [Accessibility Statement](accessibility.md)
 - [Security Reporting Policy](security.md)
 - [Support Policy](support-policy.md)
-- [Parent Guide](parent-guide.md)
 
-See also [LAUNCH_REVIEW_CHECKLIST.md](LAUNCH_REVIEW_CHECKLIST.md).
+See also [LAUNCH_REVIEW_CHECKLIST.md](LAUNCH_REVIEW_CHECKLIST.md). The Parent Guide for Little Sprouts (retired 2026-12-01) is archived in
+[docs/archive/parent-guide.md](../archive/parent-guide.md).

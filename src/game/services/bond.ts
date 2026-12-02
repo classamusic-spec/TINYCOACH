@@ -27,7 +27,6 @@ import {
 } from '@/game/rules/bond';
 import { companionAsleep, type CareAction } from '@/game/rules/care';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { LOW_MOODS } from '@/game/services/moodService';
 import { todayKey } from '@/game/services/progression';
 import { toast } from '@/design-system/feedback';
@@ -92,7 +91,7 @@ export function installBond(options: BondServiceOptions = {}): () => void {
     }, ms);
     timers.add(id);
   };
-  const childMode = () => useLittleSprouts.getState().session.active === true || pathname().startsWith('/little-sprouts');
+  const childMode = () => pathname().startsWith('/little-sprouts');
   const petName = () => useProfile.getState().petName || 'Mallow';
   const say = (text: string) => {
     if (text) usePetLineStore.getState().say(text);

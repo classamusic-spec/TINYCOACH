@@ -10,9 +10,9 @@ import { sound } from '@/sound/soundEngine';
 import { HomeScreen } from '@/features/home/HomeScreen';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
 import { SafetyLayer } from '@/features/safety/SafetyLayer';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useStage } from '@/game/scene/stageStore';
 import { ErrorBoundary, QuietBoundary } from './ErrorBoundary';
+import { RetiredSprouts } from './SproutsRetired';
 import { WorldSky } from './WorldSky';
 import { useWorldStatus } from './worldStatus';
 
@@ -27,8 +27,6 @@ const FocusScreen = lazy(() => import('@/features/focus/FocusScreen'));
 const MoodScreen = lazy(() => import('@/features/mood/MoodScreen'));
 const SupportScreen = lazy(() => import('@/features/support/SupportScreen'));
 const LegalScreen = lazy(() => import('@/features/legal/LegalScreen'));
-const ParentArea = lazy(() => import('@/features/parent/ParentArea'));
-const LittleSproutsApp = lazy(() => import('@/game/toddler/LittleSproutsApp'));
 const StudioScreen = lazy(() => import('@/features/studio/StudioScreen'));
 const MemoriesScreen = lazy(() => import('@/features/memories/MemoriesScreen'));
 
@@ -36,20 +34,6 @@ function RequireOnboarding({ children }: { children: React.ReactNode }) {
   const onboarded = useProfile((s) => s.onboarded);
   const loc = useLocation();
   if (!onboarded) return <Navigate to="/welcome" replace state={{ from: loc.pathname }} />;
-  return <>{children}</>;
-}
-
-/**
- * Child-safety guard: while a Little Sprouts session is active, a reload or
- * relaunch can never land a child in the adult app — only /little-sprouts
- * or the gated /parent area are reachable.
- */
-function ChildSessionGuard({ children }: { children: React.ReactNode }) {
-  const active = useLittleSprouts((s) => s.session.active);
-  const loc = useLocation();
-  if (active && !loc.pathname.startsWith('/little-sprouts') && !loc.pathname.startsWith('/parent')) {
-    return <Navigate to="/little-sprouts" replace />;
-  }
   return <>{children}</>;
 }
 
@@ -122,11 +106,11 @@ function Screens() {
   return (
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<ScreenFallback />}>
-        <ChildSessionGuard>
+        {/* Little Sprouts was retired (D-0xx): /little-sprouts… and /parent… go Home, with a one-time note. */}
+        <RetiredSprouts>
           <Routes>
             <Route path="/welcome/*" element={<OnboardingFlow />} />
             <Route path="/studio" element={<StudioScreen />} />
-            <Route path="/little-sprouts/*" element={<LittleSproutsApp />} />
             <Route path="/legal/:doc" element={<LegalScreen />} />
             <Route
               path="/focus"
@@ -144,11 +128,6 @@ function Screens() {
                 </RequireOnboarding>
               }
             />
-            {/*
-              Gated like /little-sprouts (its own parental gate), not by adult onboarding: "Parent settings" and
-              "End play" in Little Sprouts must reach it on a device where nobody set up the adult app.
-            */}
-            <Route path="/parent/*" element={<ParentArea />} />
             <Route
               element={
                 <RequireOnboarding>
@@ -168,7 +147,7 @@ function Screens() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </ChildSessionGuard>
+        </RetiredSprouts>
       </Suspense>
     </ErrorBoundary>
   );

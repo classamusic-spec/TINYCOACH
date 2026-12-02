@@ -219,7 +219,7 @@ function ContactSheet({
         <div>
           <p className="mb-2 text-sm font-bold text-ink-soft">What’s it about?</p>
           <div className="flex flex-wrap gap-2">
-            {TICKET_CATEGORIES.map((c) => (
+            {TICKET_CATEGORIES.filter((c) => !c.retired).map((c) => (
               <button
                 key={c.id}
                 type="button"

@@ -39,7 +39,6 @@ import { logMood } from '@/game/services/moodService';
 import { grant } from '@/game/services/progression';
 import { noteWake } from '@/game/services/presence';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { buildMailboxFlag3D } from '@/game/world/mailboxFlag';
 import { storyTextReady, storyWithText } from '@/game/services/storyText';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
@@ -50,7 +49,6 @@ import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import {
   emptyExpeditions,
   EXPEDITIONS_PERSIST,
-  EXPEDITIONS_STORE_KEY,
   normalizeExpeditions,
   useExpeditions,
   type ExpeditionData,
@@ -252,7 +250,6 @@ function resetWorld() {
   useHabits.getState().reset();
   useProfile.getState().reset();
   usePet.getState().reset();
-  useLittleSprouts.getState().endSession();
   useExpeditions.getState().reset();
   useStage.setState({ view: 'hidden', cinematic: null, queued: [] });
   usePetLineStore.setState({ text: null });
@@ -407,14 +404,6 @@ describe('listeners: any day with a step packs a bag', () => {
     expect(postcardRides(x(), DAY, postcard.id)).toBe(false);
   });
 
-  it('records nothing in Little Sprouts', () => {
-    install();
-    useLittleSprouts.getState().startSession();
-    const [a] = addHabits(1);
-    completeHabit(a!.id, { now: clock });
-    expect(x().current).toBeNull();
-    expect(localStorage.getItem(EXPEDITIONS_STORE_KEY)).toBeNull();
-  });
 });
 
 /* ------------------------------------------------------------------ cards */
@@ -707,15 +696,13 @@ describe('the mailbox', () => {
     expect(useExpeditions.getState().stories[0]?.readLaterAt).toEqual(expect.any(Number));
   });
 
-  it('no notice during the first-run tour, and no story opens in Little Sprouts', () => {
+  it('no notice during the first-run tour', () => {
     waiting(home(toldStories(AUTO_OPEN_STORIES), DAY, 'env-woodland'));
     useProfile.setState({ tutorialDone: false });
     homeCards();
     expect(screen.queryByTestId('mailbox-notice')).toBeNull();
     act(() => useProfile.setState({ tutorialDone: true }));
     expect(screen.getByTestId('mailbox-notice')).toBeInTheDocument();
-    useLittleSprouts.getState().startSession();
-    expect(openMailbox()).toBe(false);
   });
 });
 

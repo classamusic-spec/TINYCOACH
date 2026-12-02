@@ -14,7 +14,7 @@ AI, billing, and notifications are designed but not wired (see `BUILD_STATUS.md`
 |---|---|---|
 | ![Budling](docs/showcase/13-budling.jpg) | ![Blossom](docs/showcase/02-blossom.jpg) | ![Starbloom](docs/showcase/03-starbloom.jpg) |
 | ![Home at dusk](docs/showcase/05-home-dusk.jpg) | ![Moonlight garden](docs/showcase/06-garden-moonlight.jpg) | ![Evolution reveal](docs/showcase/08-evolution-reveal.jpg) |
-| ![Hatch](docs/showcase/09-hatch-reveal.jpg) | ![Evolution charge](docs/showcase/10-evolution-charge.jpg) | ![Little Sprouts](docs/showcase/12-little-sprouts-map.jpg) |
+| ![Hatch](docs/showcase/09-hatch-reveal.jpg) | ![Evolution charge](docs/showcase/10-evolution-charge.jpg) | ![The Garden wardrobe in the rain](docs/showcase/11-greenhouse.jpg) |
 
 ## Run it
 ```bash
@@ -23,7 +23,6 @@ npm run dev          # http://127.0.0.1:5173
 ```
 - First launch shows onboarding (ending with the hatch). Choose **Explore the demo** to start near the first evolution.
 - `/studio` previews every stage, animation, accessory, place, and time of day.
-- `/parent` → start **Little Sprouts** (toddler mode) behind the parental gate.
 
 ## Commands
 | | |
@@ -38,5 +37,6 @@ npm run dev          # http://127.0.0.1:5173
 
 ## Docs
 `MASTER_SPEC.md` (product) · `CLAUDE.md` (working rules) · `BUILD_STATUS.md` · `DECISIONS.md` ·
-`docs/design/ART_BIBLE.md` · `docs/game-design/{CORE_LOOP,ECONOMY,LITTLE_SPROUTS}.md` ·
-`docs/architecture/BACKEND_CONTRACT.md` · `docs/legal/*` (drafts — require legal review).
+`docs/design/ART_BIBLE.md` · `docs/game-design/{CORE_LOOP,ECONOMY}.md` ·
+`docs/architecture/BACKEND_CONTRACT.md` · `docs/legal/*` (drafts — require legal review) · `docs/archive/` (retired designs:
+Little Sprouts, the toddler mode, retired 2026-12-01).

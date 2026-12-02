@@ -167,7 +167,6 @@ describe('Replay welcome never traps or changes a garden', () => {
     renderFlow('/welcome?replay=1&step=experience');
     fireEvent.click(screen.getByRole('radio', { name: /Simplified/ }));
     expect(screen.getByRole('radio', { name: /Simplified/ })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('switch', { name: /Little Sprouts/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     cleanup();
 

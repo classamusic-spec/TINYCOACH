@@ -28,6 +28,16 @@ export const DEVICE_KEYS: readonly string[] = [SAFETY_STORAGE_KEY, 'tc.metrics.v
  */
 export const GARDEN_KEYS: readonly string[] = ['tc.profile.v1', 'tc.progress.v1'];
 
+/** What Little Sprouts saved: anonymous play progress and its parent settings (retired, D-0xx). */
+export const LITTLE_SPROUTS_LEGACY_KEY = 'tc.littleSprouts.v1';
+
+/**
+ * Saved data of retired features. Nothing reads or writes it any more, and nothing deletes it by itself: it stays on
+ * the device until the person removes it (Settings → Your data) or erases everything, which removes these keys by
+ * name. A restore leaves this device's copy as it is and ignores a backup's copy (features/safety/backup.ts).
+ */
+export const LEGACY_KEYS: readonly string[] = [LITTLE_SPROUTS_LEGACY_KEY];
+
 /**
  * Written and removed at once by Delete all data and by a restore that landed: other tabs reload when they see
  * it (stores/crossTab.ts), instead of treating any removed key as an erase. Never left behind.
@@ -122,14 +132,14 @@ function signalErase(storage: Storage): void {
 }
 
 /**
- * Erase every Tiny Coach key on this device (including Little Sprouts), in
- * localStorage and in this tab's sessionStorage (onboarding draft, gate lock,
- * splash flag), so nothing pre-fills the next onboarding. Other tabs reload.
+ * Erase every Tiny Coach key on this device (retired features' saved data too, `LEGACY_KEYS`), in
+ * localStorage and in this tab's sessionStorage (onboarding draft, splash flag), so nothing pre-fills the next
+ * onboarding. Other tabs reload.
  */
 export function deleteAllLocalData(storage: Storage = appStorage(), session: Storage | null = sessionStore()): number {
   let removed = 0;
   for (const s of session && session !== storage ? [storage, session] : [storage]) {
-    const keys = listAppKeys(s);
+    const keys = [...new Set([...listAppKeys(s), ...LEGACY_KEYS.filter((k) => s.getItem(k) !== null)])];
     for (const k of keys) s.removeItem(k);
     removed += keys.length;
   }
@@ -140,7 +150,8 @@ export function deleteAllLocalData(storage: Storage = appStorage(), session: Sto
 /**
  * Replace every Tiny Coach key with `entries` (already validated, see
  * `features/safety/backup.ts`). Session keys are cleared too; device records
- * (`DEVICE_KEYS`) keep this device's copy.
+ * (`DEVICE_KEYS`) and retired features' saved data (`LEGACY_KEYS`) keep this
+ * device's copy, and a copy of them in `entries` is ignored.
  *
  * Keys the backup doesn't have are removed first (making room), then the
  * backup's keys are written over the old ones in place, so other tabs see
@@ -160,13 +171,13 @@ export function replaceAllLocalData(
   if (storage instanceof MemoryStorage) {
     throw new DOMException('This browser blocks site storage, so a backup can’t be kept here.', 'SecurityError');
   }
-  const isDevice = (k: string) => DEVICE_KEYS.includes(k);
+  const keepsOwnCopy = (k: string) => DEVICE_KEYS.includes(k) || LEGACY_KEYS.includes(k);
   const before = new Map<string, string>();
   for (const k of listAppKeys(storage)) {
     const v = storage.getItem(k);
-    if (v !== null && !isDevice(k)) before.set(k, v);
+    if (v !== null && !keepsOwnCopy(k)) before.set(k, v);
   }
-  const incoming = Object.entries(entries).filter(([k]) => k.startsWith(APP_STORAGE_PREFIX) && !isDevice(k) && k !== ERASE_SIGNAL_KEY);
+  const incoming = Object.entries(entries).filter(([k]) => k.startsWith(APP_STORAGE_PREFIX) && !keepsOwnCopy(k) && k !== ERASE_SIGNAL_KEY);
   const incomingKeys = new Set(incoming.map(([k]) => k));
   try {
     for (const k of before.keys()) if (!incomingKeys.has(k)) storage.removeItem(k);
@@ -191,6 +202,29 @@ export function replaceAllLocalData(
   }
   if (session && session !== storage) for (const k of listAppKeys(session)) session.removeItem(k);
   signalErase(storage);
+}
+
+/** Little Sprouts' saved data is still on this device (Settings → Your data offers to remove it). */
+export function hasLegacySproutsData(storage: Storage = appStorage()): boolean {
+  try {
+    return storage.getItem(LITTLE_SPROUTS_LEGACY_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Remove what Little Sprouts saved on this device, and nothing else; only when the person asks (Settings → Your
+ * data). Other tabs aren't erased: crossTab.ts ignores keys no store owns. Returns whether anything was removed.
+ */
+export function removeLegacySproutsData(storage: Storage = appStorage()): boolean {
+  if (!hasLegacySproutsData(storage)) return false;
+  try {
+    storage.removeItem(LITTLE_SPROUTS_LEGACY_KEY);
+  } catch {
+    return false; // storage blocked since it was read: nothing changed
+  }
+  return !hasLegacySproutsData(storage);
 }
 
 /**

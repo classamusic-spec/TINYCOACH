@@ -16,7 +16,6 @@ import { withText } from '@/game/rules/expeditionStoryText';
 import { storyById } from '@/game/rules/expeditionStories';
 import { awardFinds, emptyFinds, FIND_IDS, findById, findOrder, openCabinet, type FindId } from '@/game/rules/finds';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { emptyExpeditions, useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { useFinds } from '@/stores/findsStore';
 import { useProfile } from '@/stores/profileStore';
@@ -54,7 +53,6 @@ function resetAll() {
   useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
   useProgress.setState({ deckSeed: SEED, pendingEvolution: null });
   useStage.setState({ view: 'home', cinematic: null, queued: [] });
-  useLittleSprouts.getState().endSession();
   useExpeditions.getState().reset();
   useFinds.getState().reset();
   localStorage.clear();
@@ -194,13 +192,6 @@ describe('the find card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('shows nothing in Little Sprouts', () => {
-    giveFinds(1);
-    useLittleSprouts.getState().startSession();
-    render(createElement(FindCard));
-    settle(5000);
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
 });
 
 /* -------------------------------------------------------- the cabinet */

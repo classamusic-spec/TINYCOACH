@@ -1,8 +1,8 @@
 /**
  * Data audit 2026-11-30 — backups and other tabs:
  * - a backup is trial-loaded key by key before anything is replaced: unusable stores and backups without a garden
- *   are refused, and a merely odd shape (a Little Sprouts `session: null`) loads fine afterwards (bug 3);
- * - only a real erase reloads other tabs: deleting Little Sprouts data or a restore that doesn't fit never does
+ *   are refused (bug 3); the retired Little Sprouts data in a backup is ignored, whatever its shape (D-0xx);
+ * - only a real erase reloads other tabs: removing Little Sprouts saved data or a restore that doesn't fit never does
  *   (bug 9);
  * - a file that isn't a backup says so, not "that doesn't look like a transfer code" (bug 11).
  */
@@ -12,12 +12,14 @@ import {
   deleteAllLocalData,
   ERASE_SIGNAL_KEY,
   EXPORT_VERSION,
+  hasLegacySproutsData,
   listAppKeys,
+  LITTLE_SPROUTS_LEGACY_KEY,
+  removeLegacySproutsData,
   replaceAllLocalData,
   type ExportPayload,
 } from '@/features/settings/dataTools';
 import { installCrossTabSync } from '@/stores/crossTab';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useMood } from '@/stores/moodStore';
 import { useHabits } from '@/stores/habitStore';
 import { __resetSafeStorage } from '@/stores/safeStorage';
@@ -64,15 +66,18 @@ describe('backups are trial-loaded before anything is replaced (bug 3)', () => {
     for (const k of Object.keys(garden)) expect(JSON.parse(b.entries[k]!)).toEqual(envelope(k));
   });
 
-  it('odd shapes that every store repairs on load are fine (Little Sprouts session: null)', async () => {
-    const b = await readBackupText(JSON.stringify(fullGarden({ 'tc.littleSprouts.v1': { state: { parent: null, progress: null, session: null }, version: 1 } })));
-    // What the app will find after the restore's reload: a well-formed, idle Little Sprouts.
-    localStorage.setItem('tc.littleSprouts.v1', b.entries['tc.littleSprouts.v1']!);
-    await useLittleSprouts.persist.rehydrate();
-    const s = useLittleSprouts.getState();
-    expect(s.session).toEqual({ active: false, startedAt: null, elapsedMs: 0, limitMin: 0 });
-    expect(s.parent.enabledActivities.length).toBeGreaterThan(0);
-    expect(s.progress.lastWorld).toBe('sunny-garden');
+  it('a backup’s Little Sprouts data (retired, D-0xx) is ignored: any shape passes, and it is never restored', async () => {
+    for (const legacy of [{ state: { parent: null, progress: null, session: null }, version: 1 }, { state: 'oops', version: 99 }, 'garbage']) {
+      const b = await readBackupText(JSON.stringify(fullGarden({ [LITTLE_SPROUTS_LEGACY_KEY]: legacy })));
+      expect(LITTLE_SPROUTS_LEGACY_KEY in b.entries).toBe(false);
+      expect(Object.keys(b.entries).sort()).toEqual(Object.keys(garden).sort());
+    }
+    // Even handed straight to the restore, a backup’s copy doesn’t land, and this device’s own copy stays as it was.
+    const mine = JSON.stringify({ state: { progress: { stars: 3 } }, version: 1 });
+    localStorage.setItem(LITTLE_SPROUTS_LEGACY_KEY, mine);
+    replaceAllLocalData({ ...validateBackupPayload(fullGarden()).entries, [LITTLE_SPROUTS_LEGACY_KEY]: '{"state":{},"version":1}' });
+    expect(localStorage.getItem(LITTLE_SPROUTS_LEGACY_KEY)).toBe(mine);
+    expect(localStorage.getItem('tc.profile.v1')).toBe(garden['tc.profile.v1']);
   });
 
   it('refuses a store it couldn’t load, or one saved by a newer version', async () => {
@@ -144,14 +149,17 @@ describe('only a real erase reloads other tabs (bug 9)', () => {
     for (const e of batch) window.dispatchEvent(e);
   };
 
-  it('deleting Little Sprouts data writes over the key instead of removing it, and other tabs keep going', () => {
-    useLittleSprouts.getState().completeActivity('water');
-    events = [];
-    useLittleSprouts.getState().deleteAll();
-    expect(events.every((e) => e.newValue !== null)).toBe(true);
+  it('removing Little Sprouts saved data removes that key only, and other tabs keep going', () => {
+    originals.set.call(localStorage, LITTLE_SPROUTS_LEGACY_KEY, JSON.stringify({ state: { progress: { stars: 2 } }, version: 1 }));
+    const others = Object.fromEntries(listAppKeys().filter((k) => k !== LITTLE_SPROUTS_LEGACY_KEY).map((k) => [k, localStorage.getItem(k)]));
+    expect(hasLegacySproutsData()).toBe(true);
+    expect(removeLegacySproutsData()).toBe(true);
+    expect(hasLegacySproutsData()).toBe(false);
+    expect(events.map((e) => [e.key, e.newValue])).toEqual([[LITTLE_SPROUTS_LEGACY_KEY, null]]);
     deliver();
     expect(reload).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem('tc.littleSprouts.v1')!).state.progress.stars).toBe(0);
+    expect(Object.fromEntries(listAppKeys().map((k) => [k, localStorage.getItem(k)]))).toEqual(others);
+    expect(removeLegacySproutsData()).toBe(false); // nothing left to remove
   });
 
   it('a store removed elsewhere (not the garden itself) is read back as empty, without a reload', () => {

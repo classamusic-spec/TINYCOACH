@@ -17,7 +17,7 @@ Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“
 - Habits & progress: habits, completions, XP, Dewdrops, companion stage, postcards.
 - Mood check-ins: mood, optional intensity, and optional private notes.
 - Focus sessions, coach conversation, and locally saved support requests.
-- Little Sprouts: anonymous game progress (stars, stickers) and parent settings.
+- Little Sprouts (retired 1 December 2026): anonymous game progress (stars, stickers) and parent settings saved before then, if any. Nothing is added to it any more.
 
 See the [Data inventory](/legal/data-retention) for purposes and deletion.
 
@@ -28,7 +28,7 @@ Nothing in this build. When cloud accounts launch, this policy will be updated *
 Mood check-ins and notes can be sensitive. They stay on your device, are never included in logs or notifications, and will never be sent to an AI provider without your explicit choice and a clear disclosure.
 
 ## Children
-Little Sprouts is designed for parent-supervised play and collects no personal information from children. See the [Children’s Privacy Notice](/legal/childrens-privacy).
+Tiny Coach no longer has a children’s mode: Little Sprouts, its parent-supervised play area, was retired on 1 December 2026. It never collected personal information from children. See the [Children’s Privacy Notice](/legal/childrens-privacy).
 
 ## Your choices and rights
 - **Access / portability:** Settings → Your data → Export my data.

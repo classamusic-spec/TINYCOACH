@@ -13,7 +13,6 @@ import { toast, useToasts } from '@/design-system';
 import { UiArt } from '@/design-system/stickers/ui';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { InstallSheet } from './InstallSheet';
@@ -31,8 +30,7 @@ const PERSIST_DELAY_MS = 4000;
 
 export function SafetyLayer() {
   const { pathname } = useLocation();
-  const childActive = useLittleSprouts((s) => s.session.active);
-  const childMode = childActive || pathname.startsWith('/little-sprouts');
+  const childMode = pathname.startsWith('/little-sprouts');
   const onboarded = useProfile((s) => s.onboarded);
 
   usePersistOnce(onboarded && !childMode);

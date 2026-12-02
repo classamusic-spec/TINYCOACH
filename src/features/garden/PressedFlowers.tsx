@@ -2,14 +2,12 @@
  * Pressed flowers — a small page in Garden → Keepsakes for the welcome-back gifts (rules/pressedFlowers.ts): each
  * flower on its paper, with the day it was pressed; tap one for its little note. Self-contained (no props; the lead
  * mounts it with one line). Only the flowers you have are shown: no empty slots or "of 16", because they come with
- * a welcome back and must never become a reason to stay away. Renders nothing until the first one, and nothing in
- * Little Sprouts.
+ * a welcome back and must never become a reason to stay away. Renders nothing until the first one.
  */
 import { useState } from 'react';
 import clsx from 'clsx';
 import { Button, Dialog } from '@/design-system';
 import { PressedFlowerArt, pressedFlowerName, pressedFlowerNote } from '@/design-system/stickers/pressedFlowers';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
 
@@ -26,9 +24,8 @@ const TILT = [-2.5, 1.5, -1, 2, -1.5, 1];
 export function PressedFlowers({ className }: { className?: string }) {
   const pressed = useProfile((s) => s.pressedFlowers);
   const pet = useProfile((s) => s.petName) || 'Mallow';
-  const childSession = useLittleSprouts((s) => s.session.active);
   const [viewing, setViewing] = useState<{ id: string; day: string } | null>(null);
-  if (childSession || pressed.length === 0) return null;
+  if (pressed.length === 0) return null;
   return (
     <section aria-labelledby="pressed-title" className={className}>
       <div className="mb-1 flex items-baseline justify-between gap-2">

@@ -28,7 +28,6 @@ import { ACTION_NAMES } from '@/game/pet/PetRig';
 import { useStage } from '@/game/scene/stageStore';
 import { bondIdleTick, installBond } from '@/game/services/bond';
 import { todayKey } from '@/game/services/progression';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useToasts } from '@/design-system';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { CareDock } from '@/features/home/CareDock';
@@ -72,7 +71,6 @@ function resetAll() {
   useProgress.getState().reset();
   useProfile.getState().reset();
   useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
-  useLittleSprouts.setState((s) => ({ session: { ...s.session, active: false } }));
   useStage.setState({ view: 'home', cinematic: null, queued: [] });
 }
 
@@ -272,19 +270,6 @@ describe('bond service', () => {
     usePet.getState().setAsleep(true);
     act(() => vi.advanceTimersByTime(CARE_CLIP_MS.water));
     expect(useStage.getState().queued).toEqual([]);
-  });
-
-  it('records nothing during Little Sprouts', () => {
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: true } }));
-    care('pat', 3);
-    expect(useBond.getState().points).toBe(0);
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: false } }));
-    path = '/little-sprouts/world';
-    care('pat', 3);
-    expect(useBond.getState().points).toBe(0);
-    path = '/';
-    care('pat');
-    expect(useBond.getState().points).toBe(1);
   });
 
   it('shows unlocked idle tricks only on Home, awake, and never with reduced motion', () => {

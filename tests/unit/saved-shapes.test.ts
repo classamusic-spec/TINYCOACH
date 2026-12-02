@@ -42,7 +42,6 @@ async function loadStores() {
     coach: (await import('@/stores/coachStore')).useCoach.getState(),
     mood: (await import('@/stores/moodStore')).useMood.getState(),
     visitors: (await import('@/stores/visitorStore')).useVisitors.getState(),
-    toddler: (await import('@/game/toddler/local-storage/toddlerStore')).useLittleSprouts.getState(),
     bond: (await import('@/stores/bondStore')).useBond.getState(),
     expeditions: (await import('@/stores/expeditionStore')).useExpeditions.getState(),
     safety: (await import('@/features/safety/safetyStore')).useSafety.getState(),
@@ -78,9 +77,6 @@ function expectWellFormed(s: Stores) {
   expect(Array.isArray(s.mood.entries)).toBe(true);
   expect(typeof s.visitors.firstVisits).toBe('object');
   expect(s.visitors.firstVisits).not.toBeNull();
-  expect(typeof s.toddler.session.active).toBe('boolean');
-  expect(Array.isArray(s.toddler.parent.enabledActivities)).toBe(true);
-  expect(typeof s.toddler.progress.lastWorld).toBe('string');
   expect(Number.isFinite(s.bond.points)).toBe(true);
 }
 
@@ -105,6 +101,7 @@ const VARIANTS: Record<string, [string, (s: Record<string, unknown>, e: Envelope
   'focus-active-empty': ['tc.focus.v1', (s) => ((s.active = {}), (s.sessions = []))],
   'focus-sessions-null': ['tc.focus.v1', (s) => (s.sessions = null)],
   'expeditions-garbage': ['tc.expeditions.v1', (s) => Object.assign(s, { current: 'x', stories: [1, null, { id: 5 }], history: 'h', keepsakes: {}, tripsTaken: -4, tripsByWorld: [] })],
+  // Little Sprouts was retired (D-0xx): no store reads its key any more, and a damaged copy still breaks nothing.
   'toddler-session-null': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: null, progress: null, session: null })],
   'toddler-parent-partial': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: { sessionLimitMin: 10 } })],
   'bond-garbage': ['tc.bond.v1', (s) => Object.assign(s, { points: 'many', counts: null, milestones: 'x', tricks: 5 })],
@@ -169,7 +166,8 @@ describe('real saves from before this change still load, unchanged (build 400cd9
     expect(s.memories.notes).toEqual(saved('tc.memories.v1').notes);
     expect(s.focus.sessions).toEqual(saved('tc.focus.v1').sessions);
     expect(s.visitors.firstVisits).toEqual(saved('tc.visitors.v1').firstVisits);
-    expect({ parent: s.toddler.parent, progress: s.toddler.progress, session: s.toddler.session }).toEqual(saved('tc.littleSprouts.v1'));
+    // Little Sprouts was retired (D-0xx): its save stays on the device exactly as it was (never deleted by itself).
+    expect(localStorage.getItem('tc.littleSprouts.v1')).toBe((demo as Save)['tc.littleSprouts.v1']);
     expect(s.bond.points).toBe(saved('tc.bond.v1').points);
     expect({ ...s.safety }).toMatchObject(saved('tc.safety.v1'));
     expect(s.settings.theme).toBe('dark');
@@ -193,13 +191,17 @@ describe('real saves from before this change still load, unchanged (build 400cd9
         const once = spec.normalize(env.state);
         expect(spec.normalize(JSON.parse(JSON.stringify(once)))).toEqual(once);
         // Shapes that grew since then (moments, 2026-12-01) add their new fields, empty: nothing else changes.
-        const grown: Record<string, Record<string, unknown>> = { 'tc.profile.v1': { freshStartOn: null, pressedFlowers: [] }, 'tc.visitors.v1': { greeted: [] } };
+        const grown: Record<string, Record<string, unknown>> = {
+          'tc.profile.v1': { freshStartOn: null, pressedFlowers: [], sproutsRetiredNoteSeen: false },
+          'tc.visitors.v1': { greeted: [] },
+        };
         if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual({ ...env.state, ...grown[key] });
       }
     }
     expect(knownStoreKeys()).toEqual(
-      expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.littleSprouts.v1', 'tc.coach.v1', 'tc.support.v1']),
+      expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.coach.v1', 'tc.support.v1']),
     );
+    expect(knownStoreKeys()).not.toContain('tc.littleSprouts.v1'); // retired (D-0xx): a legacy key, not a store
   });
 });
 

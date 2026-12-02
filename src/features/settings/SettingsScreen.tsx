@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import {
   Accessibility,
-  Baby,
   Bell,
   Brush,
   Clock,
@@ -30,6 +29,7 @@ import type { SoundCategory } from '@/sound/soundEvents';
 import { BackupRows } from '@/features/safety/BackupSettings';
 import { deleteAllLocalData, sealAppStorage } from './dataTools';
 import { CalendarReminder } from './CalendarReminder';
+import { LegacySproutsRow } from './LegacySproutsRow';
 import { LinkRow, SectionCard, Portal } from './chrome';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
@@ -301,27 +301,20 @@ export default function SettingsScreen() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Little Sprouts" icon={<Baby size={18} />}>
-          <LinkRow
-            to="/parent"
-            icon={<UiArt name="teddy" size={30} />}
-            label="Parent area"
-            description="Supervised play for ages 2–5. Time limits, activities, and privacy."
-          />
-        </SectionCard>
-
         <SectionCard title="Your data" icon={<Database size={18} />} description="Everything is stored on this device only.">
           <div className="space-y-1">
             <BackupRows />
             <LinkRow icon={<Sparkles size={20} />} label="Load demo data" description="Sample habits and progress to explore." onClick={() => setConfirm('demo')} />
             <LinkRow icon={<RefreshCcw size={20} />} label="Replay welcome" description="See the onboarding again." onClick={() => setConfirm('replay')} />
+            {/* only while Little Sprouts (retired, D-0xx) still has saved data on this device */}
+            <LegacySproutsRow />
             <LinkRow icon={<Trash2 size={20} />} label="Delete all data" description="Erase every Tiny Coach item on this device." onClick={() => setConfirm('delete')} />
           </div>
         </SectionCard>
 
         <SectionCard title="Help & legal" icon={<LifeBuoy size={18} />}>
           <LinkRow to="/support" icon={<HeartHandshake size={20} />} label="Help & support" description="Answers, contact, and your requests." />
-          <LinkRow to="/legal/index" icon={<FileText size={20} />} label="Privacy & legal" description="Policies, disclaimers, and the parent guide." />
+          <LinkRow to="/legal/index" icon={<FileText size={20} />} label="Privacy & legal" description="Policies and disclaimers." />
           <LinkRow to="/studio" icon={<Wand2 size={20} />} label="Design studio" description="Preview every companion stage and animation." />
         </SectionCard>
 
@@ -357,8 +350,8 @@ export default function SettingsScreen() {
           </>
         }
       >
-        Habits, progress, your companion, moods, chats, and Little Sprouts progress will be erased from this device. This can’t
-        be undone — save a backup first if you want a copy.
+        Everything Tiny Coach keeps on this device will be erased: habits, progress, your companion, moods and chats. This
+        can’t be undone — save a backup first if you want a copy.
       </Dialog></Portal>
 
       <Portal><Dialog

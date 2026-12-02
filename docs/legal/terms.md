@@ -6,7 +6,7 @@
 By using Tiny Coach you agree to these Terms with [LEGAL ENTITY NAME] (“we”). If you don’t agree, please don’t use the app.
 
 ## Eligibility
-Adult features are intended for people aged 18 or older. Little Sprouts is a parent-supervised play area; a parent or guardian is responsible for a child’s use.
+Adult features are intended for people aged 18 or older.
 
 ## What Tiny Coach is — and isn’t
 Tiny Coach is a habit and wellness companion for general self-improvement. It is **not** medical, psychological, or emergency care. See the [Wellness Disclaimer](/legal/wellness-disclaimer).

@@ -8,14 +8,13 @@
  *   values, notes, names, IDs or clock times (the clock hour only decides "bedtime open" and is not stored).
  * - Nothing leaves the device: no network, no analytics SDK. The studio's "Copy anonymous summary" puts
  *   aggregates on the clipboard only when a person taps it.
- * - Little Sprouts records nothing: every write first checks the child-session boolean and the route.
+ * - Little Sprouts was retired (D-0xx): the child-mode check every write still makes (`littleSproutsActive`) is false.
  * - Passive: listeners observe gameEvents and stores read-only; no business rules live here.
  *
  * Top: pure functions (tests/unit/loopMetrics.test.ts). Bottom: `installLoopMetrics()`, called once from main.tsx.
  */
 import { gameEvents, type MomentKind } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
@@ -561,9 +560,12 @@ interface Runtime {
 
 let runtime: Runtime | null = null;
 
-/** Little Sprouts guard. Reads only the child-session boolean (no other child data) and the route. */
-export function littleSproutsActive(pathname: string): boolean {
-  return useLittleSprouts.getState().session.active === true || pathname.startsWith('/little-sprouts');
+/**
+ * Little Sprouts was retired (D-0xx); call sites are cleaned up in a follow-up. Kept with the same signature so every
+ * guard keeps compiling: no child session exists any more, and the old addresses go to Home (app/SproutsRetired.tsx).
+ */
+export function littleSproutsActive(_pathname: string): boolean {
+  return false;
 }
 
 const DAY_SUFFIX = /(\d{4}-\d{2}-\d{2})$/;
