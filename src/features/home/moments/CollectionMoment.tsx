@@ -2,8 +2,8 @@
  * A moment when a collection is complete: a postcard set, the whole album (54/54) or the keepsake shelf (18/18).
  * `setProgress().complete` used to be computed and never celebrated. The first time each completes (rules/moments.ts;
  * a postcard riding in a packed trip or a keepsake in an untold story only counts once revealed), a small card
- * with the drawn art and a rosette, and a line from the companion. Once ever, remembered in `tc.moments.v1`; Garden
- * keeps a "complete" rosette on it from then on (features/garden/CompleteMark.tsx).
+ * with the drawn art and a rosette, and a line from the companion. Once ever, remembered in `tc.moments.v1`; the
+ * Island journal keeps a "complete" rosette on it from then on (features/garden/CompleteMark.tsx).
  */
 import { useMemo, useState } from 'react';
 import { CompleteRosette } from '@/design-system/stickers/momentsArt';
@@ -67,10 +67,11 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
             variant="soft"
             onClick={() => {
               onClose();
-              navigate('/garden?tab=keepsakes');
+              // flavor pass (journal): straight to the page that keeps it
+              navigate(lead === 'shelf' ? '/island/journal/keepsakes' : '/island/journal/postcards');
             }}
           >
-            See it in Garden
+            See it in the journal
           </Button>
         </>
       }
@@ -91,7 +92,7 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
       </div>
       <p className="pr-12">{body}</p>
       {others.length > 0 && <p className="mt-2 text-sm font-bold text-ink-soft">Complete too: {others.join(', ')}.</p>}
-      <p className="mt-2 text-sm text-ink-soft">A rosette marks it in Garden → Keepsakes.</p>
+      <p className="mt-2 text-sm text-ink-soft">A rosette marks it in your Island journal.</p>
     </Dialog>
   );
 }

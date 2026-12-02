@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { addDays, buildSave, nyAt, openSeeded, saved, TZ } from './momentsSeed';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
@@ -95,10 +96,11 @@ test('the welcome gift is a pressed flower: opened on Today, kept in Garden → 
   await expect(flower).toContainText('A pressed meadow daisy'); // the second in the fixed order
   await expect(flower).toContainText('Kept in Garden → Keepsakes');
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-flower.png` });
-  await page.goto('/garden?tab=keepsakes');
+  // (journal track: the Island journal's Pressed flowers page lists the flowers themselves, no count)
+  await openIsland(page, 'flowers');
   const book = page.getByRole('region', { name: 'Pressed flowers' });
   await book.scrollIntoViewIfNeeded();
-  await expect(book).toContainText('2 pressed');
+  await expect(book.getByRole('list', { name: 'Pressed flowers' }).getByRole('listitem')).toHaveCount(2);
   await expect(book.getByRole('button', { name: /Meadow daisy, pressed/ })).toBeVisible();
   // no Dewdrops were paid for coming back
   expect((await saved(page, 'tc.progress.v1')).dew).toBe(40);

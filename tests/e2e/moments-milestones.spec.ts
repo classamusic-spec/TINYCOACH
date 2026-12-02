@@ -29,8 +29,9 @@ test('a visitor’s first arrival: the frog (water on two days) gets a line and 
   // "Say hi" points to the Visitor book (QA preview of the same toast; nothing saved)
   await page.evaluate(() => (window as unknown as { __TC_MOMENTS__: { visitor: (id: string) => void } }).__TC_MOMENTS__.visitor('frog'));
   await page.locator('[data-toast]').getByRole('button', { name: 'Say hi' }).click();
-  await expect(page).toHaveURL(/\/garden\?tab=keepsakes/);
-  await expect(page.getByRole('heading', { name: 'Visitor book' })).toBeVisible({ timeout: 15_000 });
+  // (journal track: straight to the Island journal's Visitors page)
+  await expect(page).toHaveURL(/\/island\/journal\/visitors$/);
+  await expect(page.getByRole('heading', { name: 'Visitors' })).toBeVisible({ timeout: 15_000 });
 });
 
 test('Mallow wakes up in the morning: tucked in last night, Home at 08:30', async ({ page }) => {
@@ -50,15 +51,16 @@ test('Mallow stays asleep inside the bedtime window', async ({ page }) => {
   expect((await saved(page, 'tc.pet.v1')).asleep).toBe(true);
 });
 
-test('a set complete: a small moment once, and a rosette on it in Garden', async ({ page }) => {
+test('a set complete: a small moment once, and a rosette on it in the journal', async ({ page }) => {
   const today = '2026-12-09';
   const now = nyAt(today, 11, 0);
   await openSeeded(page, now, buildSave({ today, now, postcards: POND }));
   const card = page.getByRole('alertdialog', { name: 'Pond friends complete!' });
   await expect(card).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-set.png` });
-  await card.getByRole('button', { name: 'See it in Garden' }).click();
-  await expect(page).toHaveURL(/\/garden\?tab=keepsakes/);
+  // (journal track: straight to the Island journal's Postcards page)
+  await card.getByRole('button', { name: 'See it in the journal' }).click();
+  await expect(page).toHaveURL(/\/island\/journal\/postcards$/);
   await expect(page.getByRole('heading', { name: /Pond friends\s+Complete/ })).toBeAttached({ timeout: 15_000 });
   expect((await saved(page, 'tc.moments.v1')).celebrated).toEqual(['pond']);
   await page.goto('/');

@@ -18,14 +18,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it('second tap on the closing dialog does not charge again', () => {
+// (journal track: the Garden is the Island screen; its Wardrobe lives at /island/wardrobe and loads in its own chunk)
+it('second tap on the closing dialog does not charge again', async () => {
   useProgress.setState({ dew: 100 });
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={['/island/wardrobe']}>
       <GardenScreen />
     </MemoryRouter>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /Ribbon bow/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /Ribbon bow/ }, { timeout: 5000 }));
   const unlock = screen.getByRole('button', { name: /Unlock for 25/ });
   fireEvent.click(unlock);
   for (const b of screen.queryAllByRole('button', { name: /Unlock for 25/ })) fireEvent.click(b);

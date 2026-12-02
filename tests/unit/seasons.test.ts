@@ -617,8 +617,10 @@ describe('season dressing and dated moments (meshes)', () => {
 
 // ------------------------------------------------------------------ screens
 
-describe('the Garden shelf (screen)', () => {
-  it('rests the blossom wreath out of spring ("Returns next spring") and sells it in spring', async () => {
+// journal track (flavor pass): the Island screen's Wardrobe leaves a seasonal hat you don't have off the shelf out of
+// its season (hidden until earned) and sells it in its season.
+describe('the Wardrobe (screen)', () => {
+  it('leaves the blossom wreath out of spring and sells it in spring', async () => {
     const { createElement } = await import('react');
     const { cleanup, fireEvent, render, screen } = await import('@testing-library/react');
     const { MemoryRouter } = await import('react-router');
@@ -628,18 +630,18 @@ describe('the Garden shelf (screen)', () => {
     (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
     useProgress.setState({ dew: 100 });
     usePet.setState({ owned: ['env-meadow', 'decor-lanterns'], equippedHat: null });
-    const garden = () => render(createElement(MemoryRouter, null, createElement(GardenScreen)));
+    const garden = async () => {
+      render(createElement(MemoryRouter, { initialEntries: ['/island/wardrobe'] }, createElement(GardenScreen)));
+      await screen.findByRole('heading', { name: 'Hats' }, { timeout: 5000 });
+    };
     setSeasonOverride('autumn');
-    garden();
-    const card = screen.getByRole('button', { name: /Blossom wreath/ });
-    expect(card).toHaveTextContent('Returns next spring');
-    fireEvent.click(card);
-    expect(screen.queryByRole('button', { name: /Unlock for/ })).toBeNull();
+    await garden();
+    expect(screen.queryByRole('button', { name: /Blossom wreath/ })).toBeNull();
     // the acorn cap is on the shelf in autumn
     expect(screen.getByRole('button', { name: /Acorn cap/ })).toHaveTextContent('40');
     cleanup();
     setSeasonOverride('spring');
-    garden();
+    await garden();
     const open = screen.getByRole('button', { name: /Blossom wreath/ });
     expect(open).not.toHaveTextContent('Returns next');
     fireEvent.click(open);

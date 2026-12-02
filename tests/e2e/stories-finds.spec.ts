@@ -7,6 +7,7 @@
  * - a reload (and another visit to Home) never brings the same trip's find twice.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openIsland } from './island-nav';
 
 /** Thu 3 Dec 2026, mid-afternoon (the browser's own time zone). */
 const NOW = new Date('2026-12-03T15:00:00');
@@ -173,8 +174,8 @@ test('a cold start opens straight into the waiting story; telling it brings a fi
   const first = await savedFinds(page);
   expect(first).toMatchObject({ found: 1, unseen: 0 });
 
-  // The cabinet shows it, with its note and the trip it came from.
-  await page.goto('/garden?tab=keepsakes');
+  // The cabinet shows it, with its note and the trip it came from (journal track: the journal's Finds page).
+  await openIsland(page, 'finds');
   await expect(page.getByRole('heading', { name: 'Curiosity cabinet' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('1 of 36 finds on the shelves')).toHaveCount(1);
   const tile = page.getByRole('button', { name: `${name}, look closer` });

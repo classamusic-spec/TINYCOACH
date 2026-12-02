@@ -107,7 +107,8 @@ describe('feeding: the flow', () => {
     expect(toast.title).toBe('Mallow’s favorite: Honey drop');
     expect(toast.body).toBe('Saved in the Snack book, in Garden.');
     toast.onAction?.();
-    expect(nav).toHaveBeenCalledWith('/garden?tab=keepsakes');
+    // (journal track: the Snack book is its own page in the Island journal)
+    expect(nav).toHaveBeenCalledWith('/island/journal/snacks');
     expect(useSnackBook.getState().favorites.map((f) => f.id)).toEqual([fav]);
 
     useToasts.getState().clear();

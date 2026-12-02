@@ -1,7 +1,9 @@
 /**
- * Garden → Island shelf (island decor, 2026-12): buying charges the price once and places the piece; an unaffordable
- * piece never charges; owned pieces place and come off; a slot's free default always comes back; form gates explain
- * themselves; a completed postcard set offers its frame free — but not while its last card is still riding home.
+ * Island → Wardrobe → Island pieces (island decor, 2026-12): buying charges the price once and places the piece; a
+ * piece you can no longer afford never charges; owned pieces place and come off; a slot's free default always comes
+ * back; a completed postcard set offers its frame free — but not while its last card is still riding home.
+ * Hidden until earned (journal track, flavor pass): pieces waiting for a form, frames for unfinished sets and pieces
+ * beyond the Dewdrops the shelf opened with don't appear at all.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -45,16 +47,25 @@ it('buys a piece once, places it, and shows the balance like the hats', () => {
   expect(useDecorFocus.getState().focus).toBeNull();
 });
 
-it('never charges for a piece you can’t afford yet, and says how many more it needs', () => {
+it('shows only what the Dewdrops reach; after a purchase the rest stays for the visit and never charges', () => {
   useProgress.setState({ dew: 50 });
+  const first = render(<IslandShelf />);
+  expect(screen.queryByRole('button', { name: /^Tulip bed/ })).toBeNull(); // 110: not yet
+  expect(screen.queryByRole('button', { name: /^Wildflower patch/ })).toBeNull(); // 70
+  first.unmount();
+  useProgress.setState({ dew: 120 });
   render(<IslandShelf />);
+  fireEvent.click(card(/^Wildflower patch/));
+  fireEvent.click(screen.getByRole('button', { name: /Buy for 70/ }));
+  expect(useProgress.getState().dew).toBe(50);
+  // the tulip bed was in reach when the shelf opened: it stays on it, says how many more it needs, and never charges
   fireEvent.click(card(/^Tulip bed/));
   const need = screen.getByRole('button', { name: /Need 60 more/ });
   expect(need).toBeDisabled();
   fireEvent.click(need);
   fireEvent.click(screen.getByRole('button', { name: 'Maybe later' }));
   expect(useProgress.getState().dew).toBe(50);
-  expect(usePet.getState().decor).toEqual([]);
+  expect(usePet.getState().decor).toEqual(['bed-wildflower']);
 });
 
 it('places and takes off owned pieces; the free default always comes back', () => {
@@ -79,13 +90,15 @@ it('places and takes off owned pieces; the free default always comes back', () =
   expect(useProgress.getState().history.filter((h) => h.reason === 'purchase')).toHaveLength(0);
 });
 
-it('explains a form gate instead of selling it early', () => {
+it('leaves a piece that waits for a form off the shelf until that form (no padlock)', () => {
   useProgress.setState({ dew: 999, stage: 3 });
+  const before = render(<IslandShelf />);
+  expect(screen.queryByRole('button', { name: /^Star lamp/ })).toBeNull();
+  expect(document.body.textContent).not.toMatch(/Starbloom|Unlocks at/);
+  before.unmount();
+  useProgress.setState({ stage: 4 });
   render(<IslandShelf />);
-  expect(card(/^Star lamp/)).toHaveTextContent('Starbloom');
-  fireEvent.click(card(/^Star lamp/));
-  expect(screen.queryByRole('alertdialog')).toBeNull();
-  expect(useProgress.getState().dew).toBe(999);
+  expect(card(/^Star lamp/)).toHaveTextContent('220');
 });
 
 it('offers a free frame for a completed set, not while its last card is still riding home', () => {
@@ -93,9 +106,9 @@ it('offers a free frame for a completed set, not while its last card is still ri
   useProgress.setState({ postcards: MEADOW.map((id) => ({ id, at, dateKey: '2026-12-01' })) });
   useExpeditions.setState({ current: { id: 'e1', kind: 'trip', world: 'env-meadow', storyId: 's', postcardId: MEADOW.at(-1)!, keepsakeId: null, tripNumber: 1, dateKey: '2026-12-01', packedAt: 1, departedAt: null, departedDay: null, returnedAt: null, toldAt: null } });
   render(<IslandShelf />);
-  expect(card(/^Meadow finds, framed/)).toHaveTextContent(`${MEADOW.length - 1}/${MEADOW.length} found`);
-  fireEvent.click(card(/^Meadow finds, framed/));
-  expect(usePet.getState().decor).toEqual([]);
+  // not offered yet (no "8/9 found", no padlock): the last card is still riding home
+  expect(screen.queryByRole('button', { name: /^Meadow finds, framed/ })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'Framed sets' })).toBeNull();
   // the trip comes home and its story is told: the set is complete
   act(() => useExpeditions.setState({ current: null }));
   expect(card(/^Meadow finds, framed/)).toHaveTextContent('Free');
@@ -103,8 +116,8 @@ it('offers a free frame for a completed set, not while its last card is still ri
   expect(usePet.getState().decor).toEqual(['frame-meadow']);
   expect(usePet.getState().owned).toContain('frame-meadow');
   expect(useProgress.getState().history.filter((h) => h.reason === 'purchase')).toHaveLength(0);
-  // other sets show how far along they are
-  expect(card(/^Pond friends, framed/)).toHaveTextContent('0/9 found');
+  // other sets' frames wait quietly until their set is finished
+  expect(screen.queryByRole('button', { name: /^Pond friends, framed/ })).toBeNull();
 });
 
 it('says where cottage pieces wait in a place without the cottage', () => {

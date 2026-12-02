@@ -7,6 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openSeeded, seedEntries } from './islands-seed';
+import { openIsland } from './island-nav';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -173,10 +174,12 @@ test('the trick book records a first find, and Try it plays it again', async ({ 
   const book = await page.evaluate(() => JSON.parse(localStorage.getItem('tc.tricks.v1') ?? '{}').state?.found);
   expect(book).toEqual([expect.objectContaining({ id: 'jump', day: '2026-12-03' })]);
 
-  await page.goto('/garden?tab=keepsakes');
+  // (journal track: Ways to play is a page of the Island journal; it lists the ways found, with no total)
+  await openIsland(page, 'play');
   const card = page.getByRole('region', { name: 'Ways to play' });
   await card.scrollIntoViewIfNeeded();
-  await expect(card).toContainText('1 of 9 found');
+  await expect(card).toContainText('Big jump');
+  await expect(card).not.toContainText('of 9');
   await card.getByRole('button', { name: 'Big jump' }).click();
   await expect(card).toContainText('How: Drag quickly upward from Mallow.');
   await page.waitForFunction(() => typeof (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__?.petScreen === 'function');

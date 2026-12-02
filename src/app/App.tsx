@@ -21,7 +21,7 @@ const OnboardingFlow = lazy(() => import('@/features/onboarding/OnboardingFlow')
 const HabitsScreen = lazy(() => import('@/features/habits/HabitsScreen'));
 const HabitEditorScreen = lazy(() => import('@/features/habits/HabitEditorScreen'));
 const CoachScreen = lazy(() => import('@/features/coach/CoachScreen'));
-const GardenScreen = lazy(() => import('@/features/garden/GardenScreen'));
+const IslandScreen = lazy(() => import('@/features/garden/IslandScreen'));
 const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen'));
 const FocusScreen = lazy(() => import('@/features/focus/FocusScreen'));
 const MoodScreen = lazy(() => import('@/features/mood/MoodScreen'));
@@ -140,9 +140,9 @@ function Screens() {
               <Route path="habits/new" element={<HabitEditorScreen />} />
               <Route path="habits/:id" element={<HabitEditorScreen />} />
               <Route path="coach" element={<CoachScreen />} />
-              <Route path="garden/*" element={<GardenScreen />} />
-              {/* flavor pass: the Garden becomes the Island (the journal track renames the screen and redirects /garden) */}
-              <Route path="island/*" element={<GardenScreen />} />
+              {/* flavor pass (journal): the Garden is the Island screen; it sends old /garden addresses to the right place */}
+              <Route path="garden/*" element={<IslandScreen />} />
+              <Route path="island/*" element={<IslandScreen />} />
               <Route path="settings/*" element={<SettingsScreen />} />
               <Route path="support" element={<SupportScreen />} />
               <Route path="memories" element={<MemoriesScreen />} />
