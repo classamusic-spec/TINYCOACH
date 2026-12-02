@@ -133,7 +133,7 @@ function TasksTab({ onWriteOwn }: { onWriteOwn: (title?: string) => void }) {
       <p className="mt-3 mb-2 px-1 text-sm font-bold text-ink-soft" aria-live="polite">
         {q
           ? list.length
-            ? `${list.length} task${list.length === 1 ? '' : 's'} match “${q}”`
+            ? `${list.length} ${list.length === 1 ? 'task matches' : 'tasks match'} “${q}”`
             : `No tasks match “${q}”`
           : shelf === 'suggested'
             ? 'A few gentle ideas to start with'
@@ -199,8 +199,9 @@ function TemplateCard({ t, taken }: { t: HabitTemplate; taken: boolean }) {
           <HabitTile emoji={t.emoji} color={CATEGORY_META[t.category].color} size={46} />
           <span className="min-w-0 flex-1">
             <span className="block font-display text-[1.02rem] leading-snug font-semibold text-ink">{t.title}</span>
-            <span className="mt-0.5 flex items-center gap-1 text-[0.8rem] font-bold text-ink-soft">
-              {habitPickMeta(t)}
+            {/* wraps between its parts, never inside "1 min" */}
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[0.8rem] font-bold text-ink-soft">
+              <span className="whitespace-nowrap">{habitPickMeta(t)}</span>
               <span aria-hidden>·</span>
               <span className="whitespace-nowrap">
                 {open ? 'Hide steps' : `${t.steps.length} steps`}
@@ -210,8 +211,8 @@ function TemplateCard({ t, taken }: { t: HabitTemplate; taken: boolean }) {
           </span>
         </button>
         {taken ? (
-          <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-[#e4f5d2] px-3 text-sm font-extrabold text-[#2f6a2a] dark:bg-[#2b4630] dark:text-lime">
-            <Check size={16} strokeWidth={3} aria-hidden /> In your plan
+          <span className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-[#e4f5d2] px-2.5 text-[0.8rem] font-extrabold text-[#2f6a2a] dark:bg-[#2b4630] dark:text-lime">
+            <Check size={15} strokeWidth={3} aria-hidden /> In your plan
           </span>
         ) : (
           <Button size="sm" className="shrink-0" icon={<Plus size={16} strokeWidth={3} />} aria-label={`Add ${t.title}`} onClick={add} sfx={false}>

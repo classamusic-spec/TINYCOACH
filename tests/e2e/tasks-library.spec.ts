@@ -18,7 +18,7 @@ test('find a task by search and add it with one tap; Undo takes it back', async 
   await expect(page).toHaveURL(/\/habits\/new$/);
   await expect(page.getByRole('heading', { name: 'Add a tiny habit' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search tasks' }).fill('keys');
-  await expect(page.getByText(/tasks? match “keys”/)).toBeVisible();
+  await expect(page.getByText(/^\d+ (task matches|tasks match) “keys”$/)).toBeVisible();
   const card = page.getByRole('listitem').filter({ hasText: 'Put my keys in the bowl' });
   await expect(card).toContainText('Evening · 1 min');
   await expect(card).toContainText('Tiny version: Put my keys by the door');

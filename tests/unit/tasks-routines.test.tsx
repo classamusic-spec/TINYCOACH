@@ -238,7 +238,7 @@ describe('the task library page (/habits/new)', () => {
     renderLibrary();
     const search = screen.getByRole('searchbox', { name: 'Search tasks' });
     fireEvent.change(search, { target: { value: 'keys' } });
-    expect(screen.getByText(/tasks? match “keys”/)).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ (task matches|tasks match) “keys”$/)).toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Shelves' })).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: /^Add / })[0]!);
     expect(titles()).toEqual(['Put my keys in the bowl']);
