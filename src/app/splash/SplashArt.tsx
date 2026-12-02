@@ -1,8 +1,10 @@
 /**
- * The splash's art (splash v3): a layered time-of-day sky, the companion on a little floating island, the lockup and
- * an honest dewdrop. Everything is inline SVG and CSS gradients (no image files), animated by CSS keyframes on
- * transform and opacity only (the "Splash v3" block in index.css), so it stays smooth while the main thread is busy
+ * The splash's art (splash v3, v4's camera): a layered time-of-day sky, the companion on a little floating island, the
+ * lockup and an honest dewdrop. Everything is inline SVG and CSS gradients (no image files), animated by CSS keyframes
+ * on transform and opacity only (the "Splash" block in index.css), so it stays smooth while the main thread is busy
  * loading the world. Per-sky colours come from `data-sky` on the splash root (CSS) and from looks.ts.
+ * v4: the layers sit on depth planes (`tcs-pz`: far, mid, near, and the stage) that a slow camera push scales at
+ * their own rates, so near clouds move fastest; the sun or moon rises with a bloom; a light streak crosses the title.
  */
 import { useId, type CSSProperties } from 'react';
 import { StagePortrait } from '@/features/home/StagePortrait';
@@ -46,28 +48,34 @@ function Stars({ sky }: { sky: SplashSky }) {
 function Orb({ sky }: { sky: SplashSky }) {
   const [x, y] = ORB[sky];
   const at: CSSProperties = { left: `${x}%`, top: `${y}%` };
+  // v4: the light rises gently through the splash, its bloom swelling behind it
+  const bloom = <i className="tcs-bloom" style={at} />;
   if (sky === 'night') {
     return (
-      <svg className="tcs-orb tcs-moon" style={at} viewBox="0 0 100 100" aria-hidden>
-        <circle cx="50" cy="50" r="40" fill="#c9d3ff" opacity=".14" />
-        <path d="M47.3 10.1A40 40 0 1 0 85.3 68.9A35 35 0 0 1 47.3 10.1Z" fill="#fff4cf" />
-        <circle cx="26" cy="58" r="5" fill="#ecdcab" />
-        <circle cx="40" cy="80" r="3.4" fill="#ecdcab" />
-      </svg>
+      <div className="tcs-l0 tcs-rise">
+        {bloom}
+        <svg className="tcs-orb tcs-moon" style={at} viewBox="0 0 100 100" aria-hidden>
+          <circle cx="50" cy="50" r="40" fill="#c9d3ff" opacity=".14" />
+          <path d="M47.3 10.1A40 40 0 1 0 85.3 68.9A35 35 0 0 1 47.3 10.1Z" fill="#fff4cf" />
+          <circle cx="26" cy="58" r="5" fill="#ecdcab" />
+          <circle cx="40" cy="80" r="3.4" fill="#ecdcab" />
+        </svg>
+      </div>
     );
   }
   // Beam angle 0 = straight down; positive turns toward the left.
   const fan = { day: 44, dawn: 205, dusk: 155 }[sky];
   return (
-    <>
+    <div className="tcs-l0 tcs-rise">
       <div className="tcs-l0 tcs-rays">
         {[-26, -14, -5, 4, 13, 25].map((d, i) => {
           const style: Vars = { ...at, '--a': `${fan + d}deg`, width: `${[10, 16, 9, 20, 12, 8][i]}vmin`, animationDelay: `${-i * 1.3}s`, animationDuration: `${6 + (i % 3) * 1.6}s` };
           return <i key={d} className="tcs-beam" style={style} />;
         })}
       </div>
+      {bloom}
       <i className={sky === 'day' ? 'tcs-orb tcs-sun' : 'tcs-orb tcs-sun tcs-low'} style={at} />
-    </>
+    </div>
   );
 }
 
@@ -120,23 +128,31 @@ function Fog({ side, low, style }: { side: 'left' | 'right'; low?: boolean; styl
   );
 }
 
-/** Mid clouds (shaded, drifting) and near clouds; both part to the sides at the hand-off. */
+/**
+ * Mid clouds (shaded, drifting) and near clouds, each on its own depth plane. At the hand-off the camera flies through
+ * them: they swell and part past the lens (near ones fastest), away from the middle (`--fy`: up or down).
+ */
 function Clouds({ sky }: { sky: SplashSky }) {
   // The low cloud sits on the side away from a low sun.
   const low = sky === 'dawn' ? ({ right: '-8%' } as const) : ({ left: '-8%' } as const);
   return (
     <>
-      <div className="tcs-l0 tcs-mid">
-        <Cloud sky={sky} shape={0} side="left" drift="a" style={{ left: '-4%', top: '11%', '--s': 1 }} />
-        <Cloud sky={sky} shape={1} side="right" drift="b" style={{ right: '-2%', top: '25%', '--s': 0.66 }} />
-        <Cloud sky={sky} shape={0} side="right" drift="a" style={{ right: '-12%', top: '47%', '--s': 0.84 }} />
-        <Cloud sky={sky} shape={1} side={sky === 'dawn' ? 'right' : 'left'} drift="b" style={{ ...low, top: '75%', '--s': 0.78 }} />
+      <div className="tcs-l0 tcs-pz tcs-z2">
+        <div className="tcs-l0 tcs-mid">
+          <Cloud sky={sky} shape={0} side="left" drift="a" style={{ left: '-4%', top: '11%', '--s': 1, '--fy': '-9vh' }} />
+          <Cloud sky={sky} shape={1} side="right" drift="b" style={{ right: '-2%', top: '25%', '--s': 0.66, '--fy': '-6vh' }} />
+          <Cloud sky={sky} shape={0} side="right" drift="a" style={{ right: '-12%', top: '47%', '--s': 0.84, '--fy': '3vh' }} />
+          <Cloud sky={sky} shape={1} side={sky === 'dawn' ? 'right' : 'left'} drift="b" style={{ ...low, top: '75%', '--s': 0.78, '--fy': '10vh' }} />
+        </div>
+        <Motes sky={sky} />
       </div>
-      <div className="tcs-l0 tcs-near">
-        <Fog side="left" style={{ left: '-30vmin', top: '30%' }} />
-        <Fog side="right" style={{ right: '-34vmin', top: '54%' }} />
-        <Fog side="left" low style={{ left: '-22vmin', bottom: '-12vmin' }} />
-        <Fog side="right" low style={{ right: '-24vmin', bottom: '-14vmin' }} />
+      <div className="tcs-l0 tcs-pz tcs-z3">
+        <div className="tcs-l0 tcs-near">
+          <Fog side="left" style={{ left: '-30vmin', top: '30%', '--fy': '-8vh' } as Vars} />
+          <Fog side="right" style={{ right: '-34vmin', top: '54%', '--fy': '4vh' } as Vars} />
+          <Fog side="left" low style={{ left: '-22vmin', bottom: '-12vmin', '--fy': '14vh' } as Vars} />
+          <Fog side="right" low style={{ right: '-24vmin', bottom: '-14vmin', '--fy': '14vh' } as Vars} />
+        </div>
       </div>
     </>
   );
@@ -170,14 +186,15 @@ function Motes({ sky }: { sky: SplashSky }) {
   );
 }
 
-/** The sky behind everything but the lockup. */
+/** The sky behind everything but the lockup: the far plane (stars, sun or moon), then the clouds' planes. */
 export function SkyLayers({ sky }: { sky: SplashSky }) {
   return (
     <div className="tcs-l0 tcs-sky" aria-hidden>
-      <Stars sky={sky} />
-      <Orb sky={sky} />
+      <div className="tcs-l0 tcs-pz tcs-z1">
+        <Stars sky={sky} />
+        <Orb sky={sky} />
+      </div>
       <Clouds sky={sky} />
-      <Motes sky={sky} />
     </div>
   );
 }
@@ -264,7 +281,7 @@ export function Hero({ stage, mode }: { stage: number; mode: HeroMode }) {
   );
 }
 
-/** "Tiny Coach": letters that land one after another, a soft gloss sweeping through them, and the tagline. */
+/** "Tiny Coach": letters that land one after another, a light streak and a gloss sweeping through them, and the tagline. */
 export function Lockup({ sky }: { sky: SplashSky }) {
   const ink = INK[sky];
   const word = (letters: string, from: number, color: string) =>
@@ -287,6 +304,8 @@ export function Lockup({ sky }: { sky: SplashSky }) {
         <span aria-hidden className="tcs-coach">
           {word('Coach', 4, ink.coach)}
         </span>
+        {/* v4's title beat: once the letters have landed, a slow anamorphic streak of light crosses them once */}
+        <i className="tcs-streak" aria-hidden />
       </span>
       <p className="tcs-tag" style={{ color: ink.tagline, textShadow: `0 0 10px ${ink.halo},0 0 3px ${ink.halo}` }}>
         Small steps. Big growth.

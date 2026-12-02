@@ -18,6 +18,12 @@
  *   companion settles, then dissolves into it (820 ms; returning people 480 ms; reduced motion: a still composition
  *   and a 220 ms crossfade). Text and near clouds clear first, so nothing lingers over the app.
  *   Then everything unmounts: nothing runs after it lifts.
+ * - **v4, a film's opening in the same time:** a slow camera push through the splash's life with per-layer parallax
+ *   (near clouds fastest, far banks still); the sun or moon rises with a bloom and the rays swell with the title beat;
+ *   once the letters land, one slow light streak crosses them. The hand-off is a fly-through: the clouds swell and part
+ *   past the lens while the world's camera, waiting high in the clouds, starts its descent to the island on a first
+ *   run (game/scene/introCamera.ts), so the two read as one shot; returning people get the same push in 480 ms and a
+ *   settle into Home. Calm mode's low stimulation keeps v3's motion (no push, streak or fly-through: `tcs-lowstim`).
  * - All animation is CSS (transform and opacity, index.css "Splash v3"), so it stays smooth while the main thread
  *   loads the world.
  */
@@ -103,7 +109,7 @@ function heroFor(returning: boolean, reduce: boolean, timeZone: string): { stage
  * 56% down it, at the size SkyCompanion gives the 2D form (measured within ~10% of the 3D one). Elsewhere it dives
  * into the companion's head where the world shows it (the seed on the first run), shrinking as it goes in.
  */
-function exitTarget(root: HTMLElement | null): Vars {
+function exitTarget(root: HTMLElement | null, deep: boolean): Vars {
   const { petScreen: pet, band, view } = useStage.getState();
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -112,21 +118,28 @@ function exitTarget(root: HTMLElement | null): Vars {
   if (!box || !body) return {};
   const framed = !!band && (view === 'home' || view === 'focus') && body.height > 0;
   const room = band ? band.bottom - band.top : 0;
-  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : 0.55;
+  // (a first run's world camera waits high above the island, so the seed is small and far: the dive goes deeper)
+  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : deep && view === 'onboarding' ? 0.3 : 0.55;
   // the point of the hero that should land: its middle when framed, its head otherwise
   const px = body.left + body.width / 2;
   const py = body.top + body.height * (framed ? 0.5 : 0.4);
   const tx = framed ? ((band.left + band.right) / 2) * w : pet.visible ? pet.x * w : w / 2;
   const ty = framed ? (band.top + room * 0.56) * h : pet.visible ? pet.y * h : h * 0.42;
-  // the dive scales about the hero's centre
+  // the dive scales about the hero's centre (sizes here are on screen, so the scale stands), and moves inside the
+  // stage that v4's push has scaled by k (paused at the lift), so the move is divided by it
   const cx = box.left + box.width / 2;
   const cy = box.top + box.height / 2;
-  return { '--dx': `${Math.round(tx - cx - (px - cx) * s)}px`, '--dy': `${Math.round(ty - cy - (py - cy) * s)}px`, '--ds': s.toFixed(2) };
+  const stage = root?.querySelector<HTMLElement>('.tcs-stage');
+  const sw = stage?.getBoundingClientRect().width ?? 0;
+  const k = sw > 0 && stage!.offsetWidth > 0 ? sw / stage!.offsetWidth : 1;
+  return { '--dx': `${Math.round((tx - cx - (px - cx) * s) / k)}px`, '--dy': `${Math.round((ty - cy - (py - cy) * s) / k)}px`, '--ds': s.toFixed(2) };
 }
 
 interface BodyProps {
   sky: SplashSky;
   mode: Mode;
+  /** Calm mode's low stimulation: v3's motion, without v4's push, streak and fly-through. */
+  low: boolean;
   hero: { stage: number; mode: HeroMode };
   level: 0 | 1 | 2 | 3;
   waiting: boolean;
@@ -146,14 +159,14 @@ const Stage = memo(function Stage({ sky, stage, heroMode }: { sky: SplashSky; st
   );
 });
 
-const SplashBody = memo(function SplashBody({ sky, mode, hero, level, waiting, leaving, target, rootRef }: BodyProps) {
+const SplashBody = memo(function SplashBody({ sky, mode, low, hero, level, waiting, leaving, target, rootRef }: BodyProps) {
   return (
     <div
       ref={rootRef}
       role="status"
       aria-label="Loading Tiny Coach"
       data-sky={sky}
-      className={`tcs tcs-${mode}${leaving ? ' tcs-leave' : ''}`}
+      className={`tcs tcs-${mode}${low ? ' tcs-lowstim' : ''}${leaving ? ' tcs-leave' : ''}`}
       // From the first frame of the hand-off it takes no taps (audit: it swallowed taps while invisible).
       style={{ ...target, pointerEvents: leaving ? 'none' : 'auto' }}
     >
@@ -173,6 +186,9 @@ export function SplashScreen() {
   const motionPref = useSettings((s) => s.motion);
   const osReduce = useReducedMotion();
   const reduce = motionPref === 'reduced' || (motionPref === 'system' && !!osReduce);
+  // Calm mode's low stimulation (calm scope, `settings.calm.lowStim`; read loosely until that merges). It never changes
+  // when the splash lifts (D-060): it only keeps the look to v3's motion.
+  const low = useSettings((s) => !!(s as { calm?: { lowStim?: boolean } }).calm?.lowStim);
   const ready = useStage((s) => s.ready);
   const worldFailed = useWorldStatus((s) => s.failed);
   const view = useStage((s) => s.view);
@@ -229,10 +245,10 @@ export function SplashScreen() {
 
   useEffect(() => {
     if (!show || !liftDue({ elapsed, mounted, worldDone, returning, reduce })) return;
-    setTarget(exitTarget(rootRef.current));
+    setTarget(exitTarget(rootRef.current, !returning && !reduce && !low));
     setPhase('leave');
     markSplashSeen();
-  }, [show, elapsed, mounted, worldDone, returning, reduce]);
+  }, [show, elapsed, mounted, worldDone, returning, reduce, low]);
 
   // The hand-off plays out, then everything unmounts.
   useEffect(() => {
@@ -247,6 +263,7 @@ export function SplashScreen() {
     <SplashBody
       sky={sky}
       mode={mode}
+      low={low && !reduce}
       hero={hero}
       level={loadLevel(booted, mounted, worldDone)}
       waiting={waiting}

@@ -252,6 +252,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get wander() {
         return director.wanderInfo();
       },
+      /** (opening) The first-run establishing shot or the returning settle: phase, progress, where the camera is. */
+      get intro() {
+        return director.intro.info(camera);
+      },
       /** The companion's silhouette on screen (0..1, y down) and the free band the UI leaves (QA: band fit). */
       petBox: () => ({ ...director.petBox(), band: useStage.getState().band }),
       /**
@@ -368,6 +372,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
           if (k === 'decorFocus') testState.decorFocus = !v || v === 'auto' ? undefined : v === 'none' ? null : v;
           if (k === 'walkTo' && v) director.wander.walkTo(v);
+          // (opening) "intro=replay|hold|0..1|off": the first-run establishing shot, on the onboarding view
+          if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
