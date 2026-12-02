@@ -112,11 +112,12 @@ export default function CoachScreen() {
   return (
     <main className="relative z-10 flex h-dvh flex-col bg-bg">
       <header className="safe-px border-b border-line bg-bg/90 pt-[calc(var(--safe-top)+12px)] pb-3 backdrop-blur-md">
-        <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+        {/* (Back, Mallow, the title and the demo label share a phone's width: the label stays on one line at 390 px) */}
+        <div className="mx-auto flex w-full max-w-2xl items-center gap-2 sm:gap-3">
           <IconButton label="Back" tone="surface" size="sm" onClick={goBack}>
             <ChevronLeft size={24} />
           </IconButton>
-          <CoachAvatar size={52} />
+          <CoachAvatar size={44} />
           <div className="min-w-0 flex-1">
             <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">Talk it through</h1>
             <Badge tone="lavender">Demo coach · offline, no AI</Badge>

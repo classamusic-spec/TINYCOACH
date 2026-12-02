@@ -73,7 +73,7 @@ export function HudDetails({ open, onClose }: { open: boolean; onClose: () => vo
       <dl className="mt-3 divide-y divide-line rounded-2xl bg-surface-2 px-4 dark:bg-surface-3" data-testid="hud-details">
         {rows.map((r) => (
           <div key={r.label} className="flex min-h-12 items-center justify-between gap-4 py-2.5">
-            <dt className="font-bold text-ink-soft">{r.label}</dt>
+            <dt className="shrink-0 font-bold whitespace-nowrap text-ink-soft">{r.label}</dt>
             <dd className="text-right font-display text-[1.05rem] font-semibold text-ink">{r.value}</dd>
           </div>
         ))}

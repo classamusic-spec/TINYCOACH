@@ -329,7 +329,7 @@ export default function SettingsScreen() {
             to="/coach"
             icon={<MessageCircleHeart size={20} />}
             label="Talk it through (demo, offline)"
-            description={`Break a task down or take a breather with ${profile.petName || 'Mallow'}. Nothing leaves this device.`}
+            description={`Write to ${profile.petName || 'Mallow'} to break a task into steps or find a tiny habit. Nothing leaves this device.`}
           />
           <LinkRow to="/support" icon={<HeartHandshake size={20} />} label="Help & support" description="Answers, contact, and your requests." />
           <LinkRow to="/legal/index" icon={<FileText size={20} />} label="Privacy & legal" description="Policies and disclaimers." />
