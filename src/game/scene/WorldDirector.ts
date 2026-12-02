@@ -44,6 +44,8 @@ import { DatedMoments, NO_MOMENTS, onGroveSpot, type DatedInput } from '@/game/w
 import type { VisitorId } from '@/game/rules/visitors';
 import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
+// (opening) the first-run establishing shot and the returning settle bend the camera's framing
+import { IntroCamera } from './introCamera';
 import {
   bandFocus,
   clampPitch,
@@ -297,6 +299,8 @@ export class WorldDirector {
   private tmp3 = new THREE.Vector3();
   private offsetV = new THREE.Vector3();
   private focusV = new THREE.Vector2();
+  /** (opening) The first-run descent from the clouds, or the returning settle (introCamera.ts). */
+  readonly intro = new IntroCamera();
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
   private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
@@ -513,6 +517,7 @@ export class WorldDirector {
     this.rays.visible = false;
     this.rays.renderOrder = -2;
     this.root.add(this.rays);
+    this.root.add(this.intro.mesh);
     // Expanding shockwave ring for hatch/evolution reveals
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.86, 1, 64),
@@ -1345,9 +1350,11 @@ export class WorldDirector {
       offset.y += Math.sin(this.time * 0.21) * 0.05;
     }
     clampPitch(offset, MIN_PITCH);
+    // (opening) the first-run establishing shot, or the returning settle, bends this framing (introCamera.ts)
+    const lead = this.intro.shape(dt, input, this.pet.root.position, target, offset, this.camera);
     const desiredPos = this.tmp2.copy(target).add(offset);
     // reduced motion: framings snap instead of gliding
-    const k = input.reduced ? 1 : 1 - Math.exp(-dt * 2.2);
+    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * 2.2);
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
     this.focus.lerp(this.focusV.set(fx, fy), k);
@@ -1397,6 +1404,7 @@ export class WorldDirector {
 
   dispose() {
     this.pet.dispose();
+    this.intro.dispose();
     this.islands.dispose();
     this.visitors.mesh.customDepthMaterial?.dispose();
     this.root.traverse((o) => {

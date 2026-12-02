@@ -453,11 +453,12 @@
   .tc-sky-snack { animation-name: tc-sky-snack-calm; transform: translate(-50%, -50%); }
 }
 
-/* ========================= Splash v3 (src/app/SplashScreen.tsx, src/app/splash/*) =========================
+/* ========================= Splash v3 + v4 (src/app/SplashScreen.tsx, src/app/splash/*) =========================
  * Layers, per-sky colours and keyframes. Transform and opacity only, so it runs on the compositor while the main
  * thread loads the world. Modes: .tcs-full (first run), .tcs-quick (returning), .tcs-calm (reduced motion: a still
- * composition and a crossfade). .tcs-leave is the hand-off into the world: the clouds part, the sky opens and the
- * companion dives to where the world's companion stands. */
+ * composition and a crossfade), .tcs-lowstim (Calm mode's low stimulation: v3's motion only). .tcs-leave is the hand-off
+ * into the world: the camera flies through the clouds (they swell and part past the lens), the sky opens and the
+ * companion dives to where the world's companion stands. v4: depth planes (.tcs-pz) under a slow camera push. */
 .tcs { position: fixed; inset: 0; z-index: 100; overflow: hidden; isolation: isolate; contain: strict; --to: .82s;
   --hero: clamp(108px, min(max(19vh, 25vmin), 40vw), 280px); --word: clamp(38px, min(max(6.4vh, 8.2vmin), 12.6vw), 88px); }
 .tcs-quick { --to: .48s; }
@@ -486,7 +487,7 @@
 .tcs-sun { width: clamp(46px, 11vmin, 90px); border-radius: 50%; background: radial-gradient(circle, #fffef6 0 36%, #fffae0e6 50%, #fff0c44d 66%, #fff0c400 71%); }
 .tcs-low { width: clamp(64px, 15vmin, 120px); background: radial-gradient(circle, #fff8e4 0 20%, #ffe3a0e6 34%, #ffc070c7 46%, #ff9e5c40 60%, #ff9e5c00 70%); }
 .tcs-moon { width: clamp(44px, 10vmin, 84px); filter: drop-shadow(0 0 14px #dce4ff99); }
-.tcs-rays { animation: tcs-in 1.4s ease .2s both; }
+.tcs-rays { animation: tcs-swell 2.2s ease-out .15s both; }
 .tcs-beam { position: absolute; height: 125vmax; transform-origin: 50% 0; transform: translateX(-50%) rotate(var(--a)); opacity: .6; animation: tcs-beam 7s ease-in-out infinite;
   background: radial-gradient(ellipse 50% 100% at 50% 0, rgba(var(--lt),.5), rgba(var(--lt),.14) 46%, rgba(var(--lt),0)); }
 .tcs-near { animation: tcs-in .7s ease both; }
@@ -506,6 +507,13 @@
 .tcs-mote { background: radial-gradient(circle, rgba(var(--lt),1) 0 28%, rgba(var(--lt),0) 70%); animation: tcs-mote 10s linear infinite; }
 .tcs-fly { background: radial-gradient(circle, #f8ffd0 0 14%, #d6f678bf 30%, #beee6e00 70%); animation: tcs-wander 7s ease-in-out infinite alternate, tcs-glow 3s ease-in-out infinite; }
 .tcs-vignette { background: var(--tc-boot-vig, none); }
+/* v4 camera: a slow push through the splash's life, each depth plane at its own rate (the far banks stay put); the
+   sun or moon rises with a swelling bloom */
+.tcs-pz, .tcs-stage { transform-origin: 50% 42%; animation: tcs-push 4s cubic-bezier(.25,.6,.3,1) both; }
+.tcs-z1 { --pz: 1.02; } .tcs-z2 { --pz: 1.09; } .tcs-z3 { --pz: 1.16; } .tcs-stage { --pz: 1.07; }
+.tcs-rise { animation: tcs-rise 5s cubic-bezier(.3,.5,.3,1) both; }
+.tcs-bloom { position: absolute; width: min(70vmin, 520px); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--lt),.5), rgba(var(--lt),.16) 50%, rgba(var(--lt),0)); animation: tcs-bloom 3s cubic-bezier(.3,.6,.3,1) .1s both; }
 
 /* companion on its islet */
 .tcs-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -531,16 +539,21 @@
 
 /* lockup: letters land one by one with a sticker rim, a gloss sweeps through them */
 .tcs-lockup { display: flex; flex-direction: column; align-items: center; margin-top: calc(var(--hero) * .04); text-align: center; }
-.tcs-word { display: inline-flex; align-items: baseline; font-size: var(--word); font-weight: 700; line-height: 1.08; white-space: nowrap; user-select: none; }
+.tcs-word { position: relative; display: inline-flex; align-items: baseline; font-size: var(--word); font-weight: 700; line-height: 1.08; white-space: nowrap; user-select: none; }
 .tcs-coach { margin-left: .22em; }
-.tcs-ch { --r: var(--rm); position: relative; display: inline-block; animation: tcs-letter-in .7s cubic-bezier(.3,.7,.4,1) calc(var(--i) * 46ms + 320ms) both;
+.tcs-ch { --r: var(--rm); position: relative; display: inline-block; animation: tcs-letter-in .7s cubic-bezier(.3,.7,.4,1) calc(var(--i) * 38ms + 240ms) both;
   text-shadow: .05em 0 var(--r), -.05em 0 var(--r), 0 .05em var(--r), 0 -.05em var(--r), .036em .036em var(--r), -.036em .036em var(--r), .036em -.036em var(--r),
     -.036em -.036em var(--r), 0 .1em .24em var(--ws); }
 .tcs-ch::after { content: attr(data-ch); position: absolute; left: 0; top: 0; color: #0000; text-shadow: none; opacity: .26; pointer-events: none;
   background: linear-gradient(176deg, #fffffff2 16%, #fff0 52%); -webkit-background-clip: text; background-clip: text;
-  animation: tcs-gloss .9s ease-out calc(var(--i) * 52ms + 900ms) both; }
+  animation: tcs-gloss .6s ease-out calc(var(--i) * 42ms + 660ms) both; }
 .tcs-dot { position: absolute; left: 50%; top: -.06em; width: .44em; height: .44em; transform: translateX(-42%); }
-.tcs-tag { margin-top: .55em; font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; line-height: 1.3; letter-spacing: .01em; animation: tcs-in-up .6s cubic-bezier(.2,.8,.2,1) .8s both; }
+.tcs-tag { margin-top: .55em; font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; line-height: 1.3; letter-spacing: .01em; animation: tcs-in-up .6s cubic-bezier(.2,.8,.2,1) .7s both; }
+/* the title beat: once the letters land, one slow glint of light sweeps across them (a soft angled sheen, screen-blended
+   so it brightens the letters; never a line through them), in step with the gloss */
+.tcs-streak { position: absolute; inset: -12% 0; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(9% 56% at 50% 50%, #ffffffc7, rgba(var(--lt),.45) 45%, rgba(var(--lt),0));
+  animation: tcs-streak .64s cubic-bezier(.42,.05,.3,1) .76s both; }
 
 /* dewdrop: fills with the real load signals (lift.ts loadLevel); its empty state is the boot sky's drop */
 .tcs-drop { position: absolute; left: 50%; bottom: max(46px, calc(var(--safe-bottom) + 36px)); width: 26px; height: 34px; margin-left: -13px; }
@@ -560,17 +573,33 @@
 /* returning people: a short, classy version */
 .tcs-quick :is(.tcs-ch, .tcs-tag), .tcs-quick .tcs-ch::after { animation: none; }
 .tcs-quick .tcs-lockup { animation: tcs-in-up .34s cubic-bezier(.2,.8,.2,1) .04s both; }
-.tcs-quick :is(.tcs-enter, .tcs-stars, .tcs-orb, .tcs-rays, .tcs-mid, .tcs-near, .tcs-motes) { animation-duration: .4s; animation-delay: 0s; }
+.tcs-quick :is(.tcs-enter, .tcs-stars, .tcs-orb, .tcs-rays, .tcs-mid, .tcs-near, .tcs-motes, .tcs-bloom) { animation-duration: .4s; animation-delay: 0s; }
+.tcs-quick :is(.tcs-pz, .tcs-stage, .tcs-rise) { animation-duration: 2.4s; }
+.tcs-quick .tcs-streak { animation-duration: .52s; animation-delay: .16s; }
 
 /* the hand-off */
 .tcs-leave :is(.tcs-backdrop, .tcs-vignette) { animation: tcs-out calc(var(--to) * .58) cubic-bezier(.4,0,.2,1) calc(var(--to) * .14) both; }
-.tcs-leave :is(.tcs-stars, .tcs-orb, .tcs-rays, .tcs-motes) { animation: tcs-out calc(var(--to) * .42) ease both; }
-.tcs-leave :is(.tcs-mid, .tcs-near) :is(.tcs-left, .tcs-right) { animation: tcs-part var(--to) cubic-bezier(.5,0,.25,1) both; }
-.tcs-mid .tcs-left { --far: -38vw; } .tcs-mid .tcs-right { --far: 38vw; } .tcs-near .tcs-left { --far: -70vw; } .tcs-near .tcs-right { --far: 70vw; }
+.tcs-leave :is(.tcs-stars, .tcs-orb, .tcs-rays, .tcs-motes, .tcs-bloom) { animation: tcs-out calc(var(--to) * .42) ease both; }
+.tcs-leave :is(.tcs-mid, .tcs-near) :is(.tcs-left, .tcs-right) { animation: tcs-part var(--to) cubic-bezier(.45,0,.2,1) both; }
+.tcs-leave .tcs-near :is(.tcs-left, .tcs-right) { animation-name: tcs-pass; }
+.tcs-mid { --fs: 1.75; } .tcs-near { --fs: 2.6; }
+.tcs-mid .tcs-left { --far: -44vw; } .tcs-mid .tcs-right { --far: 44vw; } .tcs-near .tcs-left { --far: -72vw; } .tcs-near .tcs-right { --far: 72vw; }
 .tcs-leave .tcs-hero { animation: tcs-dive var(--to) ease-out both; }
+.tcs-leave .tcs-stage { animation-play-state: paused; } /* the dive is measured at the lift (SplashScreen exitTarget) */
 .tcs-leave .tcs-islet { animation: tcs-islet-out var(--to) cubic-bezier(.4,0,.6,1) both; }
 .tcs-leave .tcs-halo { animation: tcs-out calc(var(--to) * .5) ease both; }
-.tcs-leave :is(.tcs-lockup, .tcs-drop, .tcs-hint) { animation: tcs-up-out calc(var(--to) * .22) ease-in both; }
+.tcs-leave :is(.tcs-drop, .tcs-hint) { animation: tcs-up-out calc(var(--to) * .22) ease-in both; }
+.tcs-leave .tcs-lockup { animation: tcs-title-out calc(var(--to) * .22) cubic-bezier(.4,0,1,1) both; }
+.tcs-quick.tcs-leave .tcs-lockup { animation: tcs-up-out calc(var(--to) * .2) ease-in both; } /* up and away from Home's sheet */
+/* a first run's companion dives toward the seed far below and dissolves into the clouds on the way (no double image) */
+.tcs-leave.tcs-deep .tcs-enter { animation: tcs-out calc(var(--to) * .26) ease-in calc(var(--to) * .22) both; }
+/* Calm mode's low stimulation: v3's motion (no push, rise, bloom, streak or fly-through) */
+.tcs-lowstim :is(.tcs-pz, .tcs-stage, .tcs-rise) { animation: none; }
+.tcs-lowstim :is(.tcs-bloom, .tcs-streak) { display: none; }
+.tcs-lowstim:not(.tcs-leave) .tcs-rays { animation-name: tcs-in; }
+.tcs-lowstim :is(.tcs-mid, .tcs-near) { --fs: 1.3; }
+.tcs-lowstim.tcs-leave .tcs-near :is(.tcs-left, .tcs-right) { animation-name: tcs-part; }
+.tcs-lowstim.tcs-leave .tcs-lockup { animation: tcs-up-out calc(var(--to) * .22) ease-in both; }
 /* reduced motion: a still composition that fades in, and a crossfade out */
 .tcs-calm, .tcs-calm *, .tcs-calm *::after { animation: none !important; transition: none !important; }
 .tcs-calm :is(.tcs-sky, .tcs-stage) { animation: tcs-in .24s ease both !important; }
@@ -596,12 +625,19 @@
 @keyframes tcs-z { 0% { opacity: 0; transform: scale(.7); } 25% { opacity: 1; } 100% { opacity: 0; transform: translate3d(16px, -30px, 0) scale(1.15); } }
 @keyframes tcs-letter-in { 0% { opacity: 0; transform: translate3d(0, .55em, 0) scale(.5) rotate(-8deg); } 50% { opacity: 1; transform: translate3d(0, -.09em, 0) scale(1.08) rotate(2deg); }
   74% { transform: translate3d(0, .02em, 0) scale(.98) rotate(-.5deg); } }
-@keyframes tcs-gloss { 0% { opacity: 0; } 35% { opacity: .95; } }
+@keyframes tcs-gloss { 0% { opacity: 0; } 35% { opacity: .7; } }
 @keyframes tcs-slosh { 0% { transform: rotate(-8deg); } 35% { transform: rotate(5deg); } 65% { transform: rotate(-2deg); } }
 @keyframes tcs-ding { 40% { transform: scale(1.14); } }
-@keyframes tcs-part { 20% { opacity: 1; } 60%, 100% { opacity: 0; } 100% { transform: translate3d(var(--far), -5vh, 0) scale(1.3); } }
+@keyframes tcs-part { 20% { opacity: 1; } 60%, 100% { opacity: 0; } 100% { transform: translate3d(var(--far), var(--fy, -5vh), 0) scale(var(--fs, 1.3)); } }
+@keyframes tcs-pass { 45% { opacity: 1; } 88%, 100% { opacity: 0; } 100% { transform: translate3d(var(--far), var(--fy, -5vh), 0) scale(var(--fs)); } }
+@keyframes tcs-push { to { transform: scale(var(--pz)); } }
+@keyframes tcs-rise { to { transform: translate3d(0, -5vmin, 0); } }
+@keyframes tcs-bloom { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
+@keyframes tcs-swell { 0% { opacity: 0; } 40% { opacity: .7; } 70% { opacity: 1; } 85% { opacity: .86; } }
+@keyframes tcs-streak { 0% { opacity: 0; transform: translate3d(-58%, 0, 0) skewX(-16deg); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translate3d(58%, 0, 0) skewX(-16deg); } }
+@keyframes tcs-title-out { to { opacity: 0; transform: scale(1.08); } }
 @keyframes tcs-dive { 16% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.04); animation-timing-function: cubic-bezier(.45,0,.2,1); }
   58% { opacity: 1; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); animation-timing-function: ease-out; }
   100% { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); } }
 @keyframes tcs-islet-out { 30% { opacity: 0; } 100% { opacity: 0; transform: scale(1.2); } }
-/* ========================= end splash v3 ========================= */
+/* ========================= end splash ========================= */
