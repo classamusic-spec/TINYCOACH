@@ -226,3 +226,25 @@ describe('sound volumes (bug 10)', () => {
     expect(sound.getCategoryVolume('notification')).toBe(0.4);
   });
 });
+
+// flavor pass (shell): the disclosure record (`tc.disclosure.v1`). Saves from 6699d8a have none: they load as a garden
+// kept from before (everything shown), and the record loads from any shape (features/disclosure/rules.ts).
+describe('flavor pass (shell): what is shown yet', () => {
+  it('a 6699d8a save (no record) loads with everything shown; damaged records load well-formed', async () => {
+    const { default: dayone } = await import('./fixtures/saves/dayone-6699d8a.json');
+    seed(dayone as Save);
+    const { isUnlocked, useDisclosure } = await (async () => {
+      await loadStores();
+      return import('@/features/disclosure/unlocks');
+    })();
+    (await import('@/game/services/presence')).noteWake();
+    expect(useDisclosure.getState().origin).toBe('kept');
+    expect(['island', 'trips', 'watch', 'week', 'quests', 'wardrobe'].every((k) => isUnlocked(k as 'island'))).toBe(true);
+    const spec = persistSpecFor('tc.disclosure.v1')!;
+    for (const bad of [null, 'x', [], { unlocked: null, introduced: 5, moved: {} }]) {
+      const d = spec.normalize(bad) as { unlocked: object; introduced: object; all: boolean };
+      expect(d).toMatchObject({ all: false, unlocked: {}, introduced: {} });
+    }
+    expect(knownStoreKeys()).toContain('tc.disclosure.v1');
+  });
+});

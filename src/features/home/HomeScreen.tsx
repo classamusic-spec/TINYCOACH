@@ -35,6 +35,9 @@ import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { useWatch } from '@/features/watch/watchStore';
+// flavor pass (shell): what's shown yet, and the quiet notes that introduce what just appeared
+import { useShown } from '@/features/disclosure/unlocks';
+import { IntroNotesSlot } from '@/features/disclosure/IntroNotesSlot';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -81,6 +84,7 @@ export function HomeScreen() {
   // flavor pass (watch): Watch mode hides the interface the same way an evolution does
   const watching = useWatch((s) => s.watching);
   const hide = (!!cinematic && cinematic.kind === 'evolve') || watching;
+  const week = useShown('week');
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
   const textScale = useSettings((s) => s.textScale);
@@ -256,7 +260,8 @@ export function HomeScreen() {
       <WelcomeBack />
       <ExpeditionCard />
       <FindMoment />
-      <WeekCard />
+      {/* flavor pass (shell): the week card from the third day showed up */}
+      {week && <WeekCard />}
       <QuietBoundary name="moments">
         <Moments />
       </QuietBoundary>
@@ -264,6 +269,8 @@ export function HomeScreen() {
       <SeasonMomentSlot />
       {/* calm: Calm mode's Today notes — what's waiting ("Show me"), an evolution to watch, resets added to today */}
       <CalmNotesSlot />
+      {/* flavor pass (shell): one quiet note when something new appears ("Show me" · "OK"), and the "what moved" note */}
+      <IntroNotesSlot />
       {/* focus batch: Today's helpers (steps, timers, the brain dump) and the quick timer's watcher */}
       <TodayToolsHost where="home" />
     </main>

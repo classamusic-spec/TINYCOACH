@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
-import { Coffee, HeartHandshake, ListChecks, Phone, Play, Plus, SendHorizontal, Trash2, Globe, Check } from 'lucide-react';
-import { Button, Dialog, IconButton, ProgressRing, SproutMark, ctaGreen, toast } from '@/design-system';
+import { ChevronLeft, Coffee, HeartHandshake, ListChecks, Phone, Play, Plus, SendHorizontal, Trash2, Globe, Check } from 'lucide-react';
+import { Button, Dialog, IconButton, ProgressRing, ctaGreen, toast } from '@/design-system';
 import { useCoach, type CoachCard, type CoachMessage } from '@/stores/coachStore';
 import { useHabits, completionKey, isExpectedOn } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
@@ -25,8 +25,9 @@ import { uid } from '@/utils/id';
 import { localHour } from '@/utils/time';
 import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
 import { BREAKDOWN_EMOJI, addBreakdownAsHabit, addSuggestedHabit, existingHabit, freshSuggestion } from './coachActions';
-import { Badge, Portal } from '@/features/settings/chrome';
+import { Badge, Portal, useGoBack } from '@/features/settings/chrome';
 import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
+import { StagePortrait } from '@/features/home/StagePortrait';
 
 const QUICK = [
   { label: 'Break down a task', prefill: 'Help me break down ' },
@@ -49,12 +50,19 @@ function buildContext(): CoachContext {
   };
 }
 
+/**
+ * "Talk it through" (flavor pass, shell): the demo coach, with Mallow as the speaker. It left the tab bar: Settings →
+ * Help and Today's brain dump lead here, and Back returns. Still a labelled demo (offline, no AI); the crisis reply
+ * and its numbers are unchanged (coachService.ts `CRISIS_TEXT`).
+ */
 export default function CoachScreen() {
   const messages = useCoach((s) => s.messages);
   const add = useCoach((s) => s.add);
   const recordSend = useCoach((s) => s.recordSend);
   const clear = useCoach((s) => s.clear);
   const petName = useProfile((s) => s.petName);
+  const speaker = petName || 'Mallow';
+  const goBack = useGoBack('/');
   const [input, setInput] = useState('');
   const [typing, setTyping] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -105,9 +113,12 @@ export default function CoachScreen() {
     <main className="relative z-10 flex h-dvh flex-col bg-bg">
       <header className="safe-px border-b border-line bg-bg/90 pt-[calc(var(--safe-top)+12px)] pb-3 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-2xl items-center gap-3">
+          <IconButton label="Back" tone="surface" size="sm" onClick={goBack}>
+            <ChevronLeft size={24} />
+          </IconButton>
           <CoachAvatar size={52} />
           <div className="min-w-0 flex-1">
-            <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">Coach</h1>
+            <h1 className="text-[1.6rem] leading-tight font-semibold text-ink">Talk it through</h1>
             <Badge tone="lavender">Demo coach · offline, no AI</Badge>
           </div>
           <IconButton
@@ -126,11 +137,6 @@ export default function CoachScreen() {
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-3">
           <CoachBubble>
             <p>{COACH_INTRO}</p>
-            {petName && (
-              <p className="mt-1.5 text-ink-soft">
-                {petName} says hi too. <HabitIcon emoji="🌱" size={22} className="inline-block" />
-              </p>
-            )}
           </CoachBubble>
           {messages.map((m) => (
             <MessageView key={m.id} message={m} />
@@ -139,7 +145,7 @@ export default function CoachScreen() {
             {typing && (
               <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <CoachBubble>
-                  <span className="flex gap-1.5 py-1" aria-label="Coach is typing">
+                  <span className="flex gap-1.5 py-1" aria-label={`${speaker} is typing`}>
                     {[0, 1, 2].map((i) => (
                       <motion.span
                         key={i}
@@ -186,7 +192,7 @@ export default function CoachScreen() {
             }}
           >
             <label htmlFor="coach-input" className="sr-only">
-              Message your coach
+              {`Message ${speaker}`}
             </label>
             <input
               id="coach-input"
@@ -243,14 +249,16 @@ export default function CoachScreen() {
   );
 }
 
+/** The speaker: Mallow itself, in its current form (flavor pass; was the brand's sprout mark). */
 function CoachAvatar({ size = 36 }: { size?: number }) {
+  const stage = useProgress((s) => s.stage);
   return (
     <span
       className="grid shrink-0 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff,#e4f5cf_45%,#c5e89b)] shadow-[0_6px_16px_-8px_rgba(36,75,58,0.7)] dark:bg-[radial-gradient(circle_at_35%_30%,#4a6b4f,#2b4630)]"
       style={{ width: size, height: size }}
       aria-hidden
     >
-      <SproutMark size={size * 0.74} />
+      <StagePortrait stage={Math.max(1, stage)} size={Math.round(size * 0.82)} />
     </span>
   );
 }

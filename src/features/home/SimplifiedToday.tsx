@@ -24,6 +24,8 @@ import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
 import { useReduceMotion } from './ExpeditionCard';
 import { useTodayTools } from '@/features/focus/todayTools';
 import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
+// flavor pass (shell): bonus quests appear from the third day showed up (features/disclosure)
+import { useShown } from '@/features/disclosure/unlocks';
 
 export function SimplifiedToday() {
   const today = useToday();
@@ -34,6 +36,7 @@ export function SimplifiedToday() {
   const reduce = useReduceMotion();
   const stage = useProgress((s) => s.stage);
   const picking = useTodayTools((s) => s.pick !== null);
+  const quests = useShown('quests');
   // A task started from "Pick one for me" comes first (until it's done or set aside with "Not now").
   const front = useTodayTools((s) => s.front);
   const open = today.scheduled.filter((h) => !today.isDone(h));
@@ -47,9 +50,8 @@ export function SimplifiedToday() {
       <header className="flex items-center justify-between gap-3">
         <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
         <span className="flex shrink-0 items-center gap-2">
-          <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-xs font-extrabold text-ink-soft dark:bg-surface-3">
-            {today.doneCount}/{today.total} today
-          </span>
+          {/* calm by design: the count is for screen readers, not a score on screen */}
+          <span className="sr-only">{`${today.doneCount} of ${today.total} done today`}</span>
           {/* Brain dump (focus batch); its 44 px reach overlaps the space around the header, so the card stays put */}
           <BrainDumpButton className="-mt-1 -mb-3 size-11" />
         </span>
@@ -132,14 +134,22 @@ export function SimplifiedToday() {
         <Timer size={22} aria-hidden />
         5-minute focus
       </Link>
-      <p className="text-center text-sm font-bold text-ink-soft">
-        {today.doneCount} small win{today.doneCount === 1 ? '' : 's'} today
-      </p>
+      {/* (only once there is one: a zero is never shown as a score) */}
+      {today.doneCount > 0 && (
+        <p className="text-center text-sm font-bold text-ink-soft">
+          {today.doneCount} small win{today.doneCount === 1 ? '' : 's'} today
+        </p>
+      )}
       <Link to="/habits" className="mx-auto flex min-h-11 items-center gap-1.5 font-bold text-primary-strong">
         <ListChecks size={18} /> See everything
       </Link>
-      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it) */}
-      <BonusQuestsSlot day={today.day} />
+      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it); shown from
+          the third day (flavor pass) */}
+      {quests && (
+        <div id="tc-bonus-quests" className="empty:hidden">
+          <BonusQuestsSlot day={today.day} />
+        </div>
+      )}
     </div>
   );
 }

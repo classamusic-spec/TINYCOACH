@@ -58,6 +58,7 @@ import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
+import { __resetDisclosure } from '@/features/disclosure/unlocks';
 
 // motion runs exit animations on jsdom's own animation frames, which don't follow fake timers (see expeditions.test).
 vi.mock('motion/react', async (importOriginal) => {
@@ -749,6 +750,8 @@ describe('night start (first-run tour)', () => {
 
   beforeEach(() => {
     resetWorld();
+    // flavor pass (shell): trips are shown for this garden (a dream is a trip; day one's tour has no night tip)
+    __resetDisclosure({ all: true });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     useProfile.setState({ onboarded: true, tutorialDone: false, petName: 'Mallow' });
     useProgress.getState().hatch();

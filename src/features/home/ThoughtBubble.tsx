@@ -2,7 +2,11 @@
  * The companion's thought bubble — anchored to its head in screen space
  * (WorldDirector publishes the projected position to the stage store).
  * Short phones (portrait under 640×720, or under 500 tall) have no room for a bubble: the same lines show as a
- * compact speech chip under the HUD instead, in the toasts' own slot (D-072), below any toast and left of the dock.
+ * compact speech chip under the HUD instead, in the toasts' own slot (D-072), left of the dock.
+ *
+ * One at a time in that lane (flavor pass, shell): a toast and the chip together covered Mallow's face at 390×664.
+ * While a toast shows there, a line waits (its time paused) and then shows for its full time; idle chatter just
+ * skips its turn. Screen readers hear the line at once, as before. Taller screens keep the bubble by the head.
  */
 import { useEffect, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -38,7 +42,14 @@ interface LineState {
   ambient: boolean;
   /** touch: a sleepy mumble when it's poked while asleep ("five more minutes"): shown even though it sleeps. */
   sleepTalk: boolean;
+  /** How long this line shows. */
+  ms: number;
+  /** Waiting for its turn in the short-phone lane (a toast is there): its time hasn't started. */
+  waiting: boolean;
   say: (text: string, ms?: number, ambient?: boolean, sleepTalk?: boolean) => void;
+  /** The line waits (its time stops); `go` gives it its full time again. */
+  wait: () => void;
+  go: () => void;
 }
 
 let hideTimer: number | undefined;
@@ -48,12 +59,24 @@ export const usePetLineStore = create<LineState>((set, get) => ({
   id: 0,
   ambient: false,
   sleepTalk: false,
+  ms: 4200,
+  waiting: false,
   say: (text, ms = 4200, ambient = false, sleepTalk = false) => {
     // Idle chatter never cuts off a reply that is still showing (a return, a step, the morning hello).
     if (ambient && get().text && !get().ambient) return;
     window.clearTimeout(hideTimer);
-    set({ text, id: get().id + 1, ambient, sleepTalk });
-    hideTimer = window.setTimeout(() => set({ text: null }), ms);
+    set({ text, id: get().id + 1, ambient, sleepTalk, ms, waiting: false });
+    hideTimer = window.setTimeout(() => set({ text: null, waiting: false }), ms);
+  },
+  wait: () => {
+    if (!get().text || get().waiting) return;
+    window.clearTimeout(hideTimer);
+    set({ waiting: true });
+  },
+  go: () => {
+    if (!get().waiting) return;
+    set({ waiting: false });
+    hideTimer = window.setTimeout(() => set({ text: null }), get().ms);
   },
 }));
 
@@ -88,10 +111,25 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line): the line
   // shows as a compact speech chip under the HUD instead (one line; a long one may take a second rather than lose its end).
   const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && window.innerHeight < 720) || window.innerHeight < 500);
-  const show = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (short || pos.visible);
   const band = useStage((s) => s.band);
   // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
   const toastBottom = useToastSlot((s) => s.stackBottom);
+  // The short-phone lane holds one thing at a time: while a toast is there, a reply waits and idle chatter skips.
+  const laneBusy = short && toastBottom !== null;
+  const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (short || pos.visible);
+  const hold = laneBusy && wantLine && !ambient;
+  useEffect(() => {
+    if (hold) usePetLineStore.getState().wait();
+    else usePetLineStore.getState().go();
+  }, [hold, id]);
+  // Leaving Home with a line still waiting: it isn't said later out of the blue.
+  useEffect(
+    () => () => {
+      if (usePetLineStore.getState().waiting) usePetLineStore.setState({ text: null, waiting: false });
+    },
+    [],
+  );
+  const show = wantLine && !laneBusy;
   // Reduced motion (Settings, or the OS on "System", as SettingsSync resolves it on <html>): fades only.
   const reduce = document.documentElement.dataset.motion === 'reduced';
   const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
@@ -108,10 +146,10 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const phoneBox = topAnchored ? { left: 16, maxWidth: Math.max(150, Math.min(260, dockLeft - 28)) } : null;
   let box: CSSProperties | undefined;
   if (short && show) {
-    // The speech chip: under the HUD in the toasts' own lane (D-072): below a toast showing there, left of the care dock
-    // when it sits beside it; a landscape phone also keeps it left of the companion's face.
+    // The speech chip: under the HUD in the toasts' own lane (D-072; it waits while a toast is there), left of the care
+    // dock when it sits beside it; a landscape phone also keeps it left of the companion's face.
     const vw = window.innerWidth;
-    const chipTop = Math.max(Math.round(document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 90) + 8, (toastBottom ?? 0) + 6);
+    const chipTop = Math.round(document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 90) + 8;
     const dock = document.getElementById('tc-care-dock')?.getBoundingClientRect();
     const right = dock && dock.top < chipTop + 48 && dock.bottom > chipTop ? dock.left - 8 : vw - 16;
     box = { left: 16, top: chipTop, maxWidth: Math.max(160, Math.min(right, vw > window.innerHeight ? vw * 0.44 : vw) - 16) };

@@ -29,6 +29,8 @@ import { SUPPORT_PERSIST } from './supportStore';
 // touch: the trick book (ways to play found)
 import { TRICKS_PERSIST } from './trickStore';
 import { VISITORS_PERSIST } from './visitorStore';
+// flavor pass (shell): what's shown yet and what was introduced (features/disclosure)
+import { DISCLOSURE_PERSIST } from '@/features/disclosure/rules';
 import { isRecord, type PersistSpec } from './shape';
 
 const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
@@ -57,6 +59,8 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       SNACKS_PERSIST,
       TRICKS_PERSIST,
       BRAINDUMP_PERSIST,
+      // flavor pass (shell)
+      DISCLOSURE_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );

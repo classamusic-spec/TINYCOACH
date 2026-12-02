@@ -9,6 +9,8 @@ import { SUNBEAM_GOAL } from '@/game/rules/economy';
 import { sunbeamTripStatus } from '@/game/services/expeditions';
 import { useExpeditions } from '@/stores/expeditionStore';
 import type { DateKey } from '@/utils/time';
+// flavor pass (shell): Dewdrops show with the wardrobe, from the third day showed up (features/disclosure)
+import { useShown } from '@/features/disclosure/unlocks';
 
 /** The done fill is the middle of ctaGreen (cta.ts): the white tick reads at ≈5.4:1 (was #5fb04a, ≈2.7:1). */
 export function CheckCircle({ done, size = 48, color = '#337745' }: { done: boolean; size?: number; color?: string }) {
@@ -54,7 +56,11 @@ export function PostcardIcon({ size = 26, open = false }: { size?: number; open?
   );
 }
 
-/** Chunky progress trail for today's Sunbeam. Five segments, a shimmering fill, a postcard at the end. */
+/**
+ * Chunky progress trail for today's Sunbeam. Five segments, a shimmering fill, a postcard at the end. Calm by design
+ * (flavor pass): the trail is the picture; screen readers keep the literal count ("2 of 4 tiny steps"), and the words
+ * beside it never count down.
+ */
 export function SunbeamTrail({
   count,
   claimed,
@@ -75,7 +81,6 @@ export function SunbeamTrail({
   const filled = Math.min(g, count);
   // A claimed Sunbeam stays full even if a step is undone later (it never promises a second postcard).
   const full = !!claimed || filled >= g;
-  const left = full ? 0 : g - filled;
   return (
     <div
       id="tc-sunbeam"
@@ -92,7 +97,7 @@ export function SunbeamTrail({
                 ? `${petName} packed a little bag`
                 : `${petName} sent you a postcard`
               : 'Postcard unlocked!'
-            : `${left} more tiny step${left === 1 ? '' : 's'} for a postcard`}
+            : 'A ray for each tiny step'}
         </p>
       </div>
       <div className="mt-2 flex items-center gap-2.5">
@@ -138,6 +143,8 @@ export function SunbeamTrail({
 }
 
 export function RewardChips({ xp, dew, done, className }: { xp: number; dew: number; done?: boolean; className?: string }) {
+  // (Dewdrops appear with the wardrobe: before it, nothing on Today talks of them)
+  const wardrobe = useShown('wardrobe');
   return (
     <span className={clsx('flex shrink-0 items-center gap-1.5 text-[0.75rem] leading-none font-extrabold whitespace-nowrap', className)}>
       <span
@@ -150,10 +157,12 @@ export function RewardChips({ xp, dew, done, className }: { xp: number; dew: num
       >
         <LeafXpIcon size={13} /> +{xp} XP
       </span>
-      <span className="flex items-center gap-1 rounded-full bg-[#e8f4fd] px-2 py-1 text-[#1f6a98] ring-1 ring-[#cfe6f7] dark:bg-[#1c3240] dark:text-[#a6dcf7] dark:ring-[#2b4b60]">
-        <DewdropIcon size={13} /> +{dew}
-        <span className="sr-only">{` Dewdrop${dew === 1 ? '' : 's'}`}</span>
-      </span>
+      {wardrobe && (
+        <span className="flex items-center gap-1 rounded-full bg-[#e8f4fd] px-2 py-1 text-[#1f6a98] ring-1 ring-[#cfe6f7] dark:bg-[#1c3240] dark:text-[#a6dcf7] dark:ring-[#2b4b60]">
+          <DewdropIcon size={13} /> +{dew}
+          <span className="sr-only">{` Dewdrop${dew === 1 ? '' : 's'}`}</span>
+        </span>
+      )}
     </span>
   );
 }
