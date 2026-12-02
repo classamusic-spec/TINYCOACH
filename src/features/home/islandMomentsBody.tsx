@@ -34,6 +34,9 @@ import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } fro
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 // plants: Mallow may say something about a plant it just tended
 import { PlantTendLines } from '@/features/plants/PlantTendLines';
+// plants: the Today row's plant chip rides in this chunk (PlantChipSlot loads it from here: a chunk of its own split
+// the first load's stores into more files, +0.7 KB gz measured)
+export { PlantChip } from '@/features/plants/PlantChip';
 
 /**
  * What Home hands in (IslandMoments.tsx): Mallow's `say()`, reduced motion, the logical day and the Little Sprouts

@@ -1,10 +1,11 @@
 /**
  * plants: a habit's plant on its Today row — a small drawn sticker of its stage, tinted by its kind, on the icon tile's
- * corner, with a spoken name ("Its plant: young birch, leafy"). No numbers on the row. A new stage pops in (fades under
- * reduced motion). Decorative to the pointer: the row's taps and checks are unchanged. Loaded lazily (PlantChipSlot).
+ * corner, with a spoken name ("Its plant: young birch, leafy"). No numbers on the row. A new stage pops in (a CSS pop;
+ * reduced motion swaps it without moving). Decorative to the pointer: the row's taps and checks are unchanged. Loaded
+ * lazily (PlantChipSlot). (No motion library here: it kept motion out of the design-system chunk — first load.)
  */
 import { useRef } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import clsx from 'clsx';
 import { PlantStageArt } from '@/design-system/stickers/plants';
 import { plantSpoken } from '@/game/rules/rooted';
 import type { Habit } from '@/stores/habitStore';
@@ -14,7 +15,6 @@ export const CHIP_SIZE = 26;
 
 export function PlantChip({ habit }: { habit: Habit }) {
   const plant = useHabitPlant(habit);
-  const reduce = useReducedMotion();
   const firstStage = useRef(plant.stage);
   const grew = plant.stage !== firstStage.current;
   return (
@@ -26,15 +26,9 @@ export function PlantChip({ habit }: { habit: Habit }) {
       className="pointer-events-none absolute top-[calc(50%+2px)] left-[-22px] block"
       style={{ width: CHIP_SIZE, height: CHIP_SIZE }}
     >
-      <motion.span
-        key={plant.stage}
-        className="block"
-        initial={grew ? (reduce ? { opacity: 0 } : { opacity: 0, scale: 0.4 }) : false}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={reduce ? { duration: 0.25 } : { type: 'spring', stiffness: 420, damping: 18 }}
-      >
+      <span key={plant.stage} className={clsx('block', grew && 'motion-safe:animate-[tc-pop_0.5s_ease-out]')}>
         <PlantStageArt species={plant.species} stage={plant.stage} tag={false} size={CHIP_SIZE} className="block" />
-      </motion.span>
+      </span>
     </span>
   );
 }
