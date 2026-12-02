@@ -34,7 +34,7 @@ import { WEEK_LINES } from '@/features/home/lines/week';
 import { BOND_MILESTONES, FAVORITE_LINES, HAPPY_MEMORY_LINE, TRICKS } from '@/game/rules/bond';
 import { POSTCARD_SETS } from '@/game/rules/postcards';
 import { REMINDER_BODY, REMINDER_LINES } from '@/features/settings/reminderIcs';
-import { COACH_INTRO, respondDeterministic, type CoachContext } from '@/game/services/coachService';
+import { COACH_INTRO, NO_NEW_HABIT_REPLY, respondDeterministic, type CoachContext } from '@/game/services/coachService';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -143,7 +143,7 @@ export function voicePools(): VoicePool[] {
     pool('reminderIcs.REMINDER_LINES', 'features/settings/reminderIcs.ts', 'calendar', REMINDER_LINES),
     pool('reminderIcs.REMINDER_BODY', 'features/settings/reminderIcs.ts', 'calendar', [REMINDER_BODY]),
     pool('coach.COACH_INTRO', 'game/services/coachService.ts', 'coach', [COACH_INTRO], COACH_INTRO_CAP),
-    pool('coach.replies', 'game/services/coachService.ts', 'coach', coachReplies()),
+    pool('coach.replies', 'game/services/coachService.ts', 'coach', [...coachReplies(), NO_NEW_HABIT_REPLY]),
   ];
 }
 

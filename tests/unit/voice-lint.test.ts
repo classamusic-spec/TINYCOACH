@@ -15,6 +15,9 @@ import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { WEEK_LINES } from '@/features/home/lines/week';
 import { WEEK_THEMES } from '@/features/memories/recap';
 import { COACH_INTRO, CRISIS_TEXT, DemoCoachProvider } from '@/game/services/coachService';
+import { POSTCARDS } from '@/game/rules/postcards';
+import { PRESSED_FLOWERS } from '@/game/rules/pressedFlowers';
+import { pressedFlowerNote } from '@/design-system/stickers/pressedFlowers';
 import { useSettings } from '@/stores/settingsStore';
 
 /**
@@ -87,6 +90,22 @@ describe('Mallow’s voice: every pool the voice track owns', () => {
     expect(new DemoCoachProvider().label).toBe('Demo coach · offline, no AI');
     expect(COACH_INTRO).toContain(SAFETY_SENTENCE);
     expect(COACH_INTRO).not.toMatch(/\bcoach\b/i); // Mallow is the speaker, not a coach
+  });
+});
+
+describe('Mallow’s words on cards: postcards and pressed flowers', () => {
+  it('read as Mallow too (a postcard’s title is a name, so it needs no full stop)', () => {
+    const problems = [
+      ...POSTCARDS.flatMap((p) => [
+        ...lintLine(p.text, 'card').map((x) => `${p.id} text: “${p.text}” → ${x.rule}: ${x.detail}`),
+        ...lintLine(p.title, 'card')
+          .filter((x) => x.rule !== 'ending')
+          .map((x) => `${p.id} title: “${p.title}” → ${x.rule}: ${x.detail}`),
+      ]),
+      ...PRESSED_FLOWERS.flatMap((id) => lintLine(pressedFlowerNote(id), 'card').map((x) => `${id}: → ${x.rule}: ${x.detail}`)),
+    ];
+    expect(problems).toEqual([]);
+    expect(POSTCARDS.length).toBe(54);
   });
 });
 

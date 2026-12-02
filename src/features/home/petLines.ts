@@ -35,7 +35,7 @@ export const IDLE: readonly string[] = [
 
 export const BY_PART: Record<DayPart, readonly string[]> = {
   dawn: [
-    'The dew is still on the grass. Every blade has some.',
+    'The dew is still on every blade of grass.',
     'The sky is pink at the bottom.',
     'It is early. The birds are louder than me.',
     'The pond is very still. Nothing has touched it yet.',
@@ -123,7 +123,7 @@ export const BY_FORM: Partial<Record<StageId, readonly string[]>> = {
 /** Keyed by environment id (Garden → Places and the evolution realms). */
 export const BY_WORLD: Record<string, readonly string[]> = {
   'env-meadow': [
-    'The lily pads are not moving. They look busy anyway.',
+    'The lily pads are still. They look busy anyway.',
     'Smoke came out of the chimney. One puff.',
     'The mailbox is red. I checked. Still red.',
     'I hopped on every stepping stone. In order.',
@@ -286,7 +286,7 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
   ],
   connection: [
     'You said hello to someone. I said hello to the snail.',
-    'A message sent. It is out there now, being a message.',
+    'Sent. Now it is out there, being a message.',
     'Someone heard from you today. That is nice.',
     'A small hello. Those count a lot.',
   ],

@@ -40,10 +40,10 @@ const drawn = (page: Page, name: string) =>
   page.evaluate((n) => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.drawList().some((d) => d.name === n), name);
 
 const ARRIVALS = [
-  { season: 'spring', when: '2027-03-03T12:00:00-05:00', title: 'Spring on the island', said: 'The first blossoms are out!' },
-  { season: 'summer', when: '2027-06-03T12:00:00-04:00', title: 'Summer on the island', said: 'Summer’s here. The fireflies come out at dusk now.' },
-  { season: 'autumn', when: '2027-09-03T12:00:00-04:00', title: 'Autumn on the island', said: 'The leaves are turning gold and amber. So cozy.' },
-  { season: 'winter', when: '2026-12-03T12:00:00-05:00', title: 'Winter on the island', said: 'Snow! The whole island’s gone quiet and sparkly.' },
+  { season: 'spring', when: '2027-03-03T12:00:00-05:00', title: 'Spring on the island', said: 'The first blossoms are out. I counted three.' },
+  { season: 'summer', when: '2027-06-03T12:00:00-04:00', title: 'Summer on the island', said: 'It is summer. The fireflies come out after sunset.' },
+  { season: 'autumn', when: '2027-09-03T12:00:00-04:00', title: 'Autumn on the island', said: 'The leaves are turning gold. One fell on me.' },
+  { season: 'winter', when: '2026-12-03T12:00:00-05:00', title: 'Winter on the island', said: 'Snow! The island is white and very quiet.' },
 ] as const;
 
 for (const a of ARRIVALS) {

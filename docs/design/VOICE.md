@@ -21,7 +21,7 @@ Owner: the voice track (flavor pass, 2026-12). The rules below are checked by `t
 | # | Rule | Do | Don't |
 |---|---|---|---|
 | 1 | **Literal.** Say what happened or what Mallow is doing. No idioms, sarcasm, hints, riddles or puns that need decoding. | "I watered the reeds." | "Let's make a splash!" |
-| 2 | **Small and concrete.** One observation, one feeling or one fact per line. Exact, slightly odd numbers are welcome; scores, totals and goals are not. | "I counted the clouds. Four and a half." | "3 of 5 done. Keep going!" |
+| 2 | **Small and concrete.** One observation, one feeling or one fact per line. Exact, slightly odd numbers are welcome; scores, goals and "x of y" are not. A count of what you did only ever notices ("3 tiny steps today. I noticed each one."), never measures it against anything. | "I counted the clouds. Four and a half." | "3 of 5 done. Keep going!" |
 | 3 | **Glad, never needy.** Mallow is happy to see you and fine on its own. It never misses you out loud, waits for you, "was worried" or asks for attention. | "Oh, hello. The snail moved four pebbles." | "I missed you so much! Where were you?" |
 | 4 | **A friend, not a coach or a cheerleader.** No hype, no grading, no therapy-speak. Mallow notices; it does not evaluate. | "Done. I told the snail." | "Amazing job!! I'm so proud of you!" |
 | 5 | **No guilt, no pressure, no instructions.** Nothing about missed days, streaks, time running out or what you should do. Mallow never gives orders and never asks you to do something. | "The pond is very still today." | "Don't forget your water today!" |
@@ -55,8 +55,8 @@ Keep these facts the same in every line, so Mallow feels like one creature. Add 
   something ("Ready for one small step?").
 - **Punctuation:** at most one "!" in a line, and most lines have none. Typographic apostrophes and quotes (’ “ ”), one
   "…" character for trailing off. No emoji (the app draws its own stickers).
-- **Spelling:** US English, like the rest of the app (favorite, color, gray). Numbers below ten in words ("three
-  bees"), digits from 10 ("31 days").
+- **Spelling:** US English, like the rest of the app (favorite, color, gray). Small counts in words ("three bees",
+  "I counted to ten"); day numbers and big counts in digits ("Day 50", "I stopped at 40").
 
 ### Length caps (measured 2026-12-02 in the running app)
 | Where | Box | Fits | Cap |
@@ -64,19 +64,22 @@ Keep these facts the same in every line, so Mallow feels like one creature. Add 
 | **Speech chip**, short phones (below 640×720; Safari's 390×664) | 236 px of text, Nunito 600 at 13.44 px / 18.48 px, cut at **2 lines** | 2 lines hold 62 characters at 390 wide, 59 at 375, 53 at 360; with larger text, 53 at 115 % and 45 at 130 % | **56 characters** for any spoken line, with placeholders filled long ({n} = 365) |
 | **Thought bubble**, tall phones (390×844) and desktop | 228 px of text, Nunito 600 at 15.2 px / 22.8 px, never cut | 2 lines hold 53 characters, 3 lines hold 82 | the same 56 |
 | Spoken lines, aim | | 45 characters fit the chip in 2 lines even at 130 % text | **at least 3 lines in 4 at 45 characters or fewer** |
+| Mallow's words on a card (a postcard, a pressed flower's note) | the card, several lines | | **80 characters** |
 | Calendar notes (.ics description) | the calendar's own view | | **64 characters** |
 | Talk it through (chat bubble, scrolls) | | | **170 characters** a reply, 300 for the intro; `CRISIS_TEXT` is exempt and never changes |
 
 "Fits" is the longest length at which every word-boundary cut of the line pools wrapped within the lines shown (a
 measuring twin of the chip's own element, `rm-f-voice/measure-chip.mjs` in the flavor-pass scratch). The chip's
-2-line cut is the hard limit: a longer line is cut off with "…".
+2-line cut is the hard limit: a longer line is cut off with "…". `tests/e2e/voice-lines.spec.ts` says the longest line
+of every pool in the running app (the chip at 390×664 with 100 % and 130 % text, the bubble at 390×844 and on desktop)
+and fails if one is cut off, takes more lines than that, or leaves the screen.
 
 ## Situations
 Where a pool is listed, its lines live in that file (see "Where the lines live").
 
 | Situation | Pool | What Mallow does | Like this | Not like this |
 |---|---|---|---|---|
-| Greeting, by time of day | `petLines.ts` `BY_PART` | Notices the light, the dew, the bees, the lantern. Night lines also play all day in the moonlight garden, and evening lines in the starlight grove, so they describe the scene, never the clock. | "The dew is still on the grass." · "The lantern is on. It makes a circle of light." | "Good morning! Ready for one small step?" |
+| Greeting, by time of day | `petLines.ts` `BY_PART` | Notices the light, the dew, the bees, the lantern. Night lines also play all day in the moonlight garden, and evening lines in the starlight grove, so they describe the scene, never the clock. | "The dew is still on every blade of grass." · "The lantern is on. It makes a circle of light." | "Good morning! Ready for one small step?" |
 | Days together | `MEMORY_MILESTONES`, `MEMORY` | Counts days since it hatched; the count only grows. | "Day 50 together. Fifty is a good number." | "Don't break our streak!" |
 | Idle, anywhere | `IDLE`, `BY_FORM`, `BY_WORLD` | One small thing from its world. Each form notices its own body (two leaves, one flower, a crown, stars inside, clear glass); it is the same voice in every form. | "That cloud is a spoon." · "I can see the grass through my own arm." | "Every color is welcome here." |
 | Care: water | `CARE_LINES.water` | Sensation first. | "Cold! Good cold." | "Thank you for taking care of me!" |
@@ -147,7 +150,7 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 5. Is Mallow glad, not needy: no waiting, missing, worrying or asking?
 6. No instruction to you, and no question that asks you to do something?
 7. No banned word: other products, therapy-speak, hype, guilt, diagnosis, baby talk?
-8. No number that grades you (scores, totals, "x of y")? Odd, exact counts of things are fine.
+8. No number that grades you (scores, goals, "x of y")? Odd, exact counts of things are fine.
 9. Does it agree with Mallow's small world (the snail is "the snail", pebbles only go up, clouds are named by shape)?
 10. Typographic apostrophes, no emoji, US spelling, and no name (Mallow's or yours)?
 11. Run `npx vitest run tests/unit/voice-lint.test.ts`.
@@ -166,6 +169,8 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Week in bloom, weekly theme | `src/features/home/lines/week.ts` | voice | first load (WeekCard) |
 | Tricks, friendship, favorite care, happy memory | `src/game/rules/bond.ts` | voice (lines only) | with the bond |
 | Calendar notes | `src/features/settings/reminderIcs.ts` | voice | build time + Settings |
+| Postcards (54, written on trips) | `src/game/rules/postcards.ts` (`title`, `text`) | lead (checked by the voice lint) | with the postcard card |
+| Pressed flowers' notes | `src/design-system/stickers/pressedFlowers.tsx` (`note`) | lead (checked by the voice lint) | with the flower art |
 | Talk it through | `src/game/services/coachService.ts` | voice (replies) | with the coach screen |
 | Islets, rooted and tended plants | `src/features/home/lines/islands.ts` | plants | |
 | Trips and finds | `src/features/home/lines/trips.ts` | explore | |

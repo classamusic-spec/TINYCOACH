@@ -3,15 +3,18 @@
  * unit lint (tests/unit/voice-lint.test.ts) and the e2e specs (tests/e2e/voice-*.spec.ts) share it.
  */
 
-/** Where a line is read: the speech chip / thought bubble, a calendar event, or Talk it through (the demo coach). */
-export type VoiceKind = 'spoken' | 'calendar' | 'coach';
+/**
+ * Where a line is read: the speech chip / thought bubble, Mallow's words on a card (a postcard, a pressed flower's
+ * note), a calendar event, or Talk it through (the demo coach).
+ */
+export type VoiceKind = 'spoken' | 'card' | 'calendar' | 'coach';
 
 /**
  * Length caps in characters, placeholders filled long. Spoken: the speech chip shows 2 lines (measured at 390×664:
- * 62 characters fit; 59 at 375 wide; 53 at 360 wide or 115 % text), so 56. Calendar: the .ics description, 64.
- * Coach: a chat reply, 170 (the intro 300).
+ * 62 characters fit; 59 at 375 wide; 53 at 360 wide or 115 % text), so 56. Card: a postcard's or a pressed flower's
+ * few words, 80. Calendar: the .ics description, 64. Coach: a chat reply, 170 (the intro 300).
  */
-export const CAPS: Readonly<Record<VoiceKind, number>> = { spoken: 56, calendar: 64, coach: 170 };
+export const CAPS: Readonly<Record<VoiceKind, number>> = { spoken: 56, card: 80, calendar: 64, coach: 170 };
 export const COACH_INTRO_CAP = 300;
 
 /** A short spoken line: fits the chip's 2 lines even at 130 % text (measured: 45). */

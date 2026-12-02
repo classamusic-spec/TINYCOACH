@@ -281,6 +281,12 @@ export function respondDeterministic(message: string, context: CoachContext): Co
   }
 }
 
+/**
+ * When every tiny habit idea is already one of yours (CoachScreen asks again for a fresh one). For the screen to use in
+ * place of its inline reply; voice wrote it, shell owns the screen.
+ */
+export const NO_NEW_HABIT_REPLY = 'You already have every tiny habit idea I know. I can make a task smaller instead.';
+
 export const COACH_RATE_LIMIT_PER_MINUTE = 8;
 
 export function isRateLimited(sentAt: readonly number[], now: number): boolean {
