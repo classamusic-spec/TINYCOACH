@@ -43,6 +43,8 @@ function shortDay(key: string): string {
   }
 }
 
+const listHeaderHeight = (pick: boolean, bar: boolean) => (pick || bar ? 4 + (pick ? 48 : 0) + (bar ? 52 : 0) + (pick && bar ? 10 : 0) : 0);
+
 /** How long a just-finished suggestion stays (checked, inert) before the next one appears. */
 const SUGGESTION_HOLD_MS = 600;
 
@@ -272,7 +274,8 @@ export function TodayPanel() {
         <Extra
           name="ListHeader"
           props={{ habits: today.scheduled, isDone: today.isDone, part, filter, onFilter: setFilter, stage, shownGroups: groups.length }}
-          h={today.total >= 3 ? 114 : 52}
+          // (its height while it arrives: the pick button 48, the segments 52, the gap 10, the top margin 4)
+          h={listHeaderHeight(today.total - today.doneCount >= 2, today.total >= 3)}
         />
       )}
 

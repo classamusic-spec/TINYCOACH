@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Bookmark, ListPlus, Undo2, Wind } from 'lucide-react';
+import { ListPlus, Undo2 } from 'lucide-react';
 import clsx from 'clsx';
 import { Button, Sheet } from '@/design-system';
 import { useBrainDump, DUMP_MAX_LEN, type DumpItem } from '@/stores/brainDumpStore';
@@ -141,8 +141,8 @@ function Thought({ item, onLetGo, onTask }: { item: DumpItem; onLetGo: (i: DumpI
   return (
     <li className={clsx('list-none rounded-2xl p-3 ring-1 ring-line', item.kept ? 'bg-surface-2 dark:bg-surface-3' : 'bg-surface')}>
       <p className="text-[0.98rem] font-semibold break-words text-ink">{item.text}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Button size="sm" variant="secondary" className="px-3" icon={<ListPlus size={17} />} onClick={onTask} aria-label={`Make it a task: ${item.text}`}>
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        <Button size="sm" variant="secondary" className="gap-1 px-3" icon={<ListPlus size={17} />} onClick={onTask} aria-label={`Make it a task: ${item.text}`}>
           Make it a task
         </Button>
         {!item.kept && (
@@ -150,7 +150,6 @@ function Thought({ item, onLetGo, onTask }: { item: DumpItem; onLetGo: (i: DumpI
             size="sm"
             variant="soft"
             className="px-3"
-            icon={<Bookmark size={16} />}
             onClick={() => {
               useBrainDump.getState().keep(item.id);
               toolSound('tick');
@@ -160,7 +159,7 @@ function Thought({ item, onLetGo, onTask }: { item: DumpItem; onLetGo: (i: DumpI
             Keep
           </Button>
         )}
-        <Button size="sm" variant="ghost" className="px-3" icon={<Wind size={16} />} sfx={false} onClick={() => onLetGo(item)} aria-label={`Let it go: ${item.text}`}>
+        <Button size="sm" variant="ghost" className="px-3" sfx={false} onClick={() => onLetGo(item)} aria-label={`Let it go: ${item.text}`}>
           Let it go
         </Button>
       </div>

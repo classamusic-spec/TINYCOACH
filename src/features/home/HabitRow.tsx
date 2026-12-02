@@ -54,8 +54,9 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
   const xp = HABIT_XP[habit.size];
   const stepChecks = useHabits((s) => s.stepChecks);
   const toggleStep = useHabits((s) => s.toggleStep);
-  // "Pick one for me" highlights its pick (focus batch).
+  // "Pick one for me" highlights its pick; while its steps are written inline they show once, in the editor (focus batch).
   const picked = useTodayTools((s) => s.picked === habit.id);
+  const editing = useTodayTools((s) => s.editing === habit.id);
   // Only steps the habit still has count: an edit that removes or replaces steps leaves their old ids in today's
   // checks (the row read "3/2" and could never complete).
   const isStep = (id: string) => habit.steps.some((s) => s.id === id);
@@ -139,7 +140,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            {habit.steps.length > 0 && (
+            {habit.steps.length > 0 && !editing && (
               <ul className="px-4 pb-2">
                 {habit.steps.map((s) => {
                   const on = checked.includes(s.id);

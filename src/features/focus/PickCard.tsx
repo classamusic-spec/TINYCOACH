@@ -124,6 +124,16 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
           </span>
         )}
       </div>
+      {rolling && (
+        <motion.span
+          className="pointer-events-none absolute inset-x-0 top-[calc(50%-2rem)] mx-auto grid size-20 place-items-center rounded-full bg-white/70 dark:bg-white/10"
+          animate={{ y: [0, -14, 0, -10, 0, -6, 0] }}
+          transition={{ duration: ROLL_MS / 1000, ease: 'easeInOut' }}
+          aria-hidden
+        >
+          <StagePortrait stage={Math.max(1, stage)} size={64} />
+        </motion.span>
+      )}
       {current ? (
         // (the same size while the drum-roll plays, so nothing moves when the pick appears)
         <div className={clsx('transition-opacity duration-300', rolling ? 'opacity-0' : 'opacity-100')} aria-hidden={rolling || undefined}>

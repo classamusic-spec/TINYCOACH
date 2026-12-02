@@ -26,7 +26,7 @@ export function NowNextBar({ value, counts, onChange }: { value: DayFilter; coun
     refs.current[n]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label="Show tasks for" className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 ring-1 ring-line dark:bg-surface-3">
+    <div role="radiogroup" aria-label="Show tasks for" className="no-scrollbar flex gap-0.5 overflow-x-auto rounded-full bg-surface-2 p-1 ring-1 ring-line dark:bg-surface-3">
       {SEGMENTS.map((s, i) => {
         const on = value === s.value;
         const n = s.value === 'all' ? null : counts[s.value];
@@ -52,7 +52,7 @@ export function NowNextBar({ value, counts, onChange }: { value: DayFilter; coun
               onChange(s.value);
             }}
             className={clsx(
-              'flex min-h-11 flex-[1_0_auto] items-center justify-center gap-1 rounded-full px-2.5 text-[0.84rem] font-bold whitespace-nowrap transition',
+              'flex min-h-11 min-w-11 flex-[1_0_auto] items-center justify-center gap-1 rounded-full px-1.5 text-[0.84rem] font-bold whitespace-nowrap transition',
               on ? 'bg-surface text-ink shadow-sm dark:bg-surface-2 dark:ring-1 dark:ring-primary/70 hc:ring-2 hc:ring-ink' : 'text-ink-soft hover:text-ink',
             )}
           >

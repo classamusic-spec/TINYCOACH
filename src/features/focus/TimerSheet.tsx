@@ -209,7 +209,7 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
           <Check size={44} strokeWidth={3} className="text-[#337745] dark:text-lime" aria-hidden />
         </TimerDisc>
         <p className="mt-2 text-center font-display text-[1.25rem] font-semibold text-ink" aria-live="polite">
-          Your {minutesWord(phase.quick.minutes)} {phase.quick.minutes === 1 ? 'is' : 'are'} done.
+          {ended?.status === 'ended-early' ? 'The timer has stopped.' : `Your ${minutesWord(phase.quick.minutes)} ${phase.quick.minutes === 1 ? 'is' : 'are'} done.`}
         </p>
         {ended && ended.focusedMinutes > 0 && <p className="text-center text-[0.86rem] font-semibold text-ink-soft">That counts as {minutesWord(ended.focusedMinutes)} of focus.</p>}
         <div className="mt-3 flex flex-col gap-2">
