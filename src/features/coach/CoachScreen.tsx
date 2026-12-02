@@ -201,7 +201,7 @@ export default function CoachScreen() {
               value={input}
               maxLength={600}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Tell me what’s on your plate…"
+              placeholder="Write a task or a question…"
               autoComplete="off"
               style={{ outline: 'none' }}
               className="min-h-11 min-w-0 flex-1 bg-transparent text-ink placeholder:text-ink-faint"
