@@ -20,7 +20,8 @@ import { minutesLeft, quickPhase, settleQuick, tidyQuick, fractionLeft } from '.
 import { remainingMs } from '@/game/services/focusService';
 import { useQuickTimer } from './TimerSheet';
 import { wedgePath, shade } from './TimerDisc';
-import { fewerSurprisesNow, openTool, useTodayTools } from './todayTools';
+import { openTool, useTodayTools } from './todayTools';
+import { fewerSurprisesNow } from './toolActions';
 import { sayFocusLine, toolSound } from './toolsShared';
 
 export function TimerPill() {
@@ -68,10 +69,12 @@ export function TimerPill() {
   );
 }
 
-/** Per session: heads-ups given, ends noticed, and when it was last seen running (memory only). */
+/** Per session: heads-ups given, ends noticed (chimed or not) and end choices offered (memory only). */
 const headsUpGiven = new Set<string>();
 const endNoticed = new Set<string>();
-const seenRunning = new Map<string, number>();
+const offered = new Set<string>();
+/** An end noticed within this long of the moment it ran out is "now" (a chime); later, it ended while away. */
+const LIVE_END_MS = 5_000;
 
 /** On Home: settle the quick timer when it runs out, give the heads-up, and offer the end choices. */
 export function TimerWatch() {
@@ -85,7 +88,6 @@ export function TimerWatch() {
       const phase = quickPhase(f, now);
       if (phase.kind === 'running') {
         const id = phase.quick.sessionId;
-        seenRunning.set(id, now);
         if (phase.headsUp && (f.headsUp ?? true) && !headsUpGiven.has(id)) {
           headsUpGiven.add(id);
           toolSound('headsUp');
@@ -95,18 +97,24 @@ export function TimerWatch() {
         if (phase.remaining <= 0) settleQuick(now);
         return;
       }
-      if (phase.kind !== 'ended' || endNoticed.has(phase.quick.sessionId)) return;
+      if (phase.kind !== 'ended' || offered.has(phase.quick.sessionId)) return;
       const id = phase.quick.sessionId;
-      endNoticed.add(id);
-      // Seen running a moment ago: it ended now (a chime). Otherwise it ended while the app was away: just the choices.
-      const live = now - (seenRunning.get(id) ?? 0) < 5_000;
-      if (live) {
-        toolSound('end');
-        haptic('success');
-        sayFocusLine('timerEnd');
+      if (!endNoticed.has(id)) {
+        endNoticed.add(id);
+        // It ran out just now: a chime. It ran out while the app was away: just the choices.
+        const ended = Date.parse(f.sessions.find((x) => x.id === id)?.endedAt ?? '');
+        if (Number.isFinite(ended) && now - ended < LIVE_END_MS) {
+          toolSound('end');
+          haptic('success');
+          sayFocusLine('timerEnd');
+        }
       }
-      const tools = useTodayTools.getState();
-      if (!fewerSurprisesNow() && !tools.open && useStage.getState().view === 'home' && !modalLayerOpen()) openTool({ kind: 'timer', habitId: null });
+      // The choices open once, in their turn: not over another card (they wait for it), not off Home, and never by
+      // themselves with Calm mode's fewer surprises (the pill says "Timer done" and waits).
+      if (fewerSurprisesNow() || useTodayTools.getState().open) return void offered.add(id);
+      if (useStage.getState().view !== 'home' || modalLayerOpen() || document.visibilityState !== 'visible') return;
+      offered.add(id);
+      openTool({ kind: 'timer', habitId: null });
     };
     tick();
     const t = window.setInterval(tick, 500);

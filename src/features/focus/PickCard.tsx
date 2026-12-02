@@ -22,7 +22,8 @@ import { StagePortrait } from '@/features/home/StagePortrait';
 import { useToday } from '@/features/home/useToday';
 import type { DayPart } from './nowNext';
 import { lowEnergyDay, MAX_REPICKS, pickOne } from './pickOne';
-import { endPick, openTool, useTodayTools } from './todayTools';
+import { openTool, useTodayTools } from './todayTools';
+import { endPick } from './toolActions';
 import { quietMotionNow, toolSound } from './toolsShared';
 
 /** How long the drum-roll lasts (the first pick, then "Another one"). */
@@ -44,6 +45,10 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
   const [rolling, setRolling] = useState(false);
   const quiet = useMemo(quietMotionNow, [round]);
   const startRef = useRef<HTMLButtonElement>(null);
+  // The drum-roll's beats (cleared if the card goes away mid-roll: no stray sound afterwards).
+  const beats = useRef<number[]>([]);
+  const later = (fn: () => void, ms: number) => void beats.current.push(window.setTimeout(fn, ms));
+  useEffect(() => () => beats.current.forEach((t) => window.clearTimeout(t)), []);
 
   const next = (exclude: readonly string[]) =>
     pickOne({ habits: today.scheduled, isDone: today.isDone, part, lowEnergy: low, exclude, seed: `${today.day}:${round}` });
@@ -60,16 +65,20 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
     setRolling(true);
     useStage.getState().trigger('excited');
     haptic('light');
-    for (const at of [0, 0.3, 0.6]) window.setTimeout(() => toolSound('roll'), at * ms);
-    window.setTimeout(() => {
+    for (const at of [0, 0.3, 0.6]) later(() => toolSound('roll'), at * ms);
+    later(() => {
       setRolling(false);
       toolSound('reveal');
     }, ms);
   };
 
-  // A new round: the first pick.
+  // A new round: the first pick (its beats are dropped if the effect is undone, e.g. React's development double run).
   useEffect(() => {
     roll([], ROLL_MS);
+    return () => {
+      beats.current.forEach((t) => window.clearTimeout(t));
+      beats.current = [];
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
   // Focus moves to Start once the pick is shown (quietly: no ring unless the keyboard is in use).

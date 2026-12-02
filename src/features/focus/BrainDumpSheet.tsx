@@ -6,12 +6,12 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Bookmark, ListPlus, Wind } from 'lucide-react';
+import { Bookmark, ListPlus, Undo2, Wind } from 'lucide-react';
 import clsx from 'clsx';
-import { Button, Sheet, toast } from '@/design-system';
+import { Button, Sheet } from '@/design-system';
 import { useBrainDump, DUMP_MAX_LEN, type DumpItem } from '@/stores/brainDumpStore';
 import { useHabits } from '@/stores/habitStore';
-import { closeTool } from './todayTools';
+import { closeTool } from './toolActions';
 import { sayFocusLine, toolSound } from './toolsShared';
 
 export const DUMP_COPY = {
@@ -23,6 +23,8 @@ export const DUMP_COPY = {
 export function BrainDumpSheet({ open }: { open: boolean }) {
   const items = useBrainDump((s) => s.items);
   const [text, setText] = useState('');
+  // The thought let go most recently, for Undo (in the pad itself: the app behind an open sheet can't be reached).
+  const [gone, setGone] = useState<{ item: DumpItem; index: number } | null>(null);
   const navigate = useNavigate();
   const fieldId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
@@ -30,6 +32,7 @@ export function BrainDumpSheet({ open }: { open: boolean }) {
   // Thoughts that became tasks (a habit with the same name now exists) leave the pad when it opens.
   useEffect(() => {
     if (open) useBrainDump.getState().settle(useHabits.getState().habits.filter((h) => !h.archived).map((h) => h.title));
+    else setGone(null);
   }, [open]);
 
   const add = () => {
@@ -45,13 +48,7 @@ export function BrainDumpSheet({ open }: { open: boolean }) {
     const removed = useBrainDump.getState().remove(item.id);
     if (!removed) return;
     toolSound('letGo');
-    toast({
-      title: 'Let go',
-      body: item.text,
-      icon: <Wind size={22} className="block" />,
-      actionLabel: 'Undo',
-      onAction: () => useBrainDump.getState().restore(removed.item, removed.index),
-    });
+    setGone(removed);
   };
 
   const toSort = items.filter((x) => !x.kept);
@@ -88,6 +85,26 @@ export function BrainDumpSheet({ open }: { open: boolean }) {
         </Button>
       </div>
 
+      {gone && (
+        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2 py-1.5 pr-1.5 pl-4 dark:bg-surface-3" role="status">
+          <p className="min-w-0 flex-1 truncate text-sm font-semibold text-ink-soft">
+            Let go: <span className="text-ink">{gone.item.text}</span>
+          </p>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="shrink-0 px-3"
+            icon={<Undo2 size={16} />}
+            onClick={() => {
+              useBrainDump.getState().restore(gone.item, gone.index);
+              setGone(null);
+            }}
+            aria-label={`Undo: bring back “${gone.item.text}”`}
+          >
+            Undo
+          </Button>
+        </div>
+      )}
       {toSort.length > 0 && (
         <section aria-label="To sort" className="mt-4">
           <h3 className="mb-2 font-display text-[1.02rem] font-semibold text-ink">To sort ({toSort.length})</h3>

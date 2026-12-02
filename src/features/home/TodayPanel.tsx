@@ -9,7 +9,7 @@ import { Link } from 'react-router';
 import clsx from 'clsx';
 import { sunbeamGoalToday } from '@/game/services/progression';
 import { motion, useReducedMotion } from 'motion/react';
-import { BatteryLow, ChevronRight, Moon, NotebookPen, Plus } from 'lucide-react';
+import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
 import { Button, buttonClassName, ctaGreen, haptic } from '@/design-system';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
@@ -28,20 +28,11 @@ import { StagePortrait } from './StagePortrait';
 import { ReminderNudge } from './ReminderNudge';
 import { WeekStrip } from './WeekStrip';
 import { StorageNotice } from '@/features/safety/StorageNotice';
-import { NowNextBar } from '@/features/focus/NowNextBar';
-import { bucketCounts, inFilter, type DayFilter, type DayPart } from '@/features/focus/nowNext';
-import { openTool, startPick, useTodayTools } from '@/features/focus/todayTools';
-import { PickSlot } from '@/features/focus/TodaySlots';
+import type { DayFilter, DayPart } from '@/features/focus/nowNext';
+import { todayExtras } from '@/features/focus/todayTools';
+import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
-
-/** Now / Next / Later with nothing in it (literal: what is shown, not what was missed). */
-const EMPTY_FILTER: Record<Exclude<DayFilter, 'all'>, string> = {
-  now: 'Nothing is planned for this part of the day.',
-  next: 'Nothing is planned for the next part of the day.',
-  later: 'Nothing is planned for later today.',
-  anytime: 'No anytime tasks today.',
-};
 
 /** "Thu, Dec 3": the header's short date on phones (the full one on desktop). */
 function shortDay(key: string): string {
@@ -96,9 +87,9 @@ export function TodayPanel() {
   // Now / Next / Later: All by default (the list exactly as before); a segment filters it. Not saved.
   const [filter, setFilter] = useState<DayFilter>('all');
   const part = today.part as DayPart;
-  const picking = useTodayTools((s) => s.pick !== null);
-  const openCount = today.total - today.doneCount;
-  const groups = today.groups.filter((g) => inFilter(g.part, part, filter));
+  // (a segment can only be chosen once the header's chunk is here, so its rule comes from there)
+  const inFilter = todayExtras.get()?.inFilter;
+  const groups = filter === 'all' || !inFilter ? today.groups : today.groups.filter((g) => inFilter(g.part, part, filter));
 
   return (
     <div className="flex flex-col gap-3.5">
@@ -131,18 +122,7 @@ export function TodayPanel() {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {/* Brain dump (focus batch): write down what's in your head, sort it later */}
-          <button
-            type="button"
-            aria-label="Brain dump: write down what’s in your head"
-            title="Brain dump"
-            onClick={() => {
-              tapFeedback();
-              openTool({ kind: 'dump' });
-            }}
-            className="grid size-12 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-90 dark:bg-surface-3"
-          >
-            <NotebookPen size={21} aria-hidden />
-          </button>
+          <BrainDumpButton className="size-12" />
           <Link
             to="/habits/new"
             aria-label="Add a tiny habit"
@@ -288,32 +268,12 @@ export function TodayPanel() {
       <ReminderNudge />
 
       {/* Choosing and the day's shape (focus batch): "Pick one for me" (its card shows here), Now / Next / Later. */}
-      {today.total > 0 && (picking || openCount >= 2 || today.total >= 3) && (
-        <div className="mt-1 flex flex-col gap-2.5">
-          {picking ? (
-            <PickSlot />
-          ) : (
-            openCount >= 2 && (
-              <button
-                type="button"
-                onClick={() => {
-                  tapFeedback();
-                  startPick();
-                }}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#fff3d1] px-4 font-display text-[1rem] font-semibold text-[#5c3f08] ring-1 ring-[#f0d68e] transition hover:bg-[#ffecbd] active:scale-[0.98] dark:bg-[#3a3320] dark:text-[#ffe08a] dark:ring-[#5a4e2a] hc:ring-2 hc:ring-ink"
-              >
-                <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-white/80 dark:bg-white/10" aria-hidden>
-                  <StagePortrait stage={Math.max(1, stage)} size={24} />
-                </span>
-                Pick one for me
-              </button>
-            )
-          )}
-          {today.total >= 3 && <NowNextBar value={filter} counts={bucketCounts(today.scheduled, today.isDone, part)} onChange={setFilter} />}
-        </div>
-      )}
-      {filter !== 'all' && groups.length === 0 && (
-        <p className="rounded-[1.2rem] bg-surface-2 px-4 py-3 text-center text-sm font-semibold text-ink-soft dark:bg-surface-3">{EMPTY_FILTER[filter]}</p>
+      {today.total > 0 && (
+        <Extra
+          name="ListHeader"
+          props={{ habits: today.scheduled, isDone: today.isDone, part, filter, onFilter: setFilter, stage, shownGroups: groups.length }}
+          h={today.total >= 3 ? 114 : 52}
+        />
       )}
 
       {groups.map((g) => {

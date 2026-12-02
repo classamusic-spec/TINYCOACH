@@ -122,13 +122,9 @@ export function HomeScreen() {
     measure();
     const t = window.setTimeout(measure, 300);
     window.addEventListener('resize', measure);
-    // (the HUD grows when a timer's pill shows, focus batch: the band, the dock and the lines move below it)
-    const ro = typeof ResizeObserver === 'undefined' || !hudRef.current ? null : new ResizeObserver(measure);
-    if (hudRef.current) ro?.observe(hudRef.current);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
-      ro?.disconnect();
       setBand(null);
     };
   }, [desktop, vh, restTop, setBand]);
@@ -177,7 +173,8 @@ export function HomeScreen() {
         transition={{ duration: 0.5 }}
       >
         <HomeHud hour={hour} showGreeting={desktop} />
-        {/* focus batch: a running timer's pill (part of the HUD, so the dock, toasts and lines stay below it) */}
+        {/* focus batch: a running timer's pill (part of the HUD, so the dock, toasts and lines stay below it; it asks
+            for the HUD to be measured again as it comes and goes) */}
         <TimerPillSlot />
       </motion.div>
 

@@ -6,7 +6,7 @@
  * A habit without steps gets the inline editor here first.
  */
 import { useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { Check, Timer, Undo2 } from 'lucide-react';
 import { Button, Sheet } from '@/design-system';
@@ -16,8 +16,9 @@ import { useCompleteHabit } from '@/features/home/HabitRow';
 import { useToday } from '@/features/home/useToday';
 import { canStopHere, currentStep, stepLead, stepsKey, tickCurrentStep, ticked, untickLastStep } from './steps';
 import { StepsEditor } from './StepsEditor';
-import { closeTool, openTool } from './todayTools';
-import { sayFocusLine, toolSound } from './toolsShared';
+import { openTool } from './todayTools';
+import { closeTool } from './toolActions';
+import { sayFocusLine, toolSound, useQuietMotion } from './toolsShared';
 
 export function StepsSheet({ open, habitId }: { open: boolean; habitId: string }) {
   const today = useToday();
@@ -26,7 +27,7 @@ export function StepsSheet({ open, habitId }: { open: boolean; habitId: string }
   // A habit without steps starts with writing them (and stays there until "Done editing steps").
   const [writing, setWriting] = useState(() => !habit?.steps.length);
   const complete = useCompleteHabit();
-  const reduce = useReducedMotion();
+  const reduce = useQuietMotion();
   const primary = useRef<HTMLButtonElement>(null);
   const title = 'Step by step';
   if (!habit) return <Sheet open={false} onClose={closeTool} title={title}>{null}</Sheet>;
@@ -72,7 +73,7 @@ export function StepsSheet({ open, habitId }: { open: boolean; habitId: string }
             ))}
           </div>
           <div className="mt-4 min-h-[6.5rem] rounded-[1.5rem] bg-[linear-gradient(160deg,#ecf8dc,#d9efbf)] p-4 ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:ring-[#335239]" aria-live="polite">
-            <AnimatePresence mode="wait" initial={false}>
+            <AnimatePresence mode="popLayout" initial={false}>
               <motion.div
                 key={step?.id ?? (done ? 'done' : 'all')}
                 initial={reduce ? { opacity: 0 } : { opacity: 0, x: 24 }}

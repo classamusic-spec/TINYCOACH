@@ -8,7 +8,7 @@ import { focusLine, type FocusLineKind } from '@/features/home/lines/focus';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { sound } from '@/sound/soundEngine';
 import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
-import { lowStimNow } from './todayTools';
+import { lowStimNow } from './toolActions';
 
 /** Say a line once nothing else (a reply, a moment) is still showing; idle chatter can be replaced. */
 export function sayWhenFree(text: string, tries = 0): void {
@@ -25,6 +25,9 @@ export const sayFocusLine = (kind: FocusLineKind) => sayWhenFree(focusLine(kind)
 
 /** Reduced motion (Settings, or the OS on "Auto") or Calm mode's low stimulation: no bounces, no drum-roll. */
 export const quietMotionNow = () => prefersReducedMotion(useSettings.getState().motion) || lowStimNow();
+/** The same, live: the helpers' sheets slide in, or only fade (reduced motion and low stimulation). */
+export const useQuietMotion = () =>
+  useSettings((s) => prefersReducedMotion(s.motion) || ((s as { calm?: { lowStim?: boolean } }).calm?.lowStim ?? false));
 
 export type ToolSound = 'roll' | 'reveal' | 'headsUp' | 'end' | 'tick' | 'untick' | 'add' | 'letGo';
 

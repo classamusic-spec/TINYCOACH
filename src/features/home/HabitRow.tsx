@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
-import { BatteryLow, ChevronDown, ListChecks, ListPlus, Pencil, Timer } from 'lucide-react';
+import { BatteryLow, ChevronDown } from 'lucide-react';
 import type { Habit } from '@/stores/habitStore';
 import { useHabits } from '@/stores/habitStore';
 import { completeHabit, undoHabit } from '@/game/services/habitService';
@@ -15,8 +15,8 @@ import { burstAt, flyOrbs } from './flyOrb';
 import { usePetLine } from './ThoughtBubble';
 import { afterStepLine } from './petLines';
 import { BigCheck, RewardChips } from './TodayBits';
-import { editSteps, openTool, startTimerFor, todayTools, useTodayTools } from '@/features/focus/todayTools';
-import { StepsEditorSlot } from '@/features/focus/TodaySlots';
+import { useTodayTools } from '@/features/focus/todayTools';
+import { Extra } from '@/features/focus/TodaySlots';
 
 export { CheckCircle } from './TodayBits';
 
@@ -47,10 +47,6 @@ export function useCompleteHabit() {
   };
 }
 
-/** The row's helpers (focus batch): small pill buttons in its open panel. */
-const toolChip =
-  'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[0.84rem] font-bold text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-[0.97] dark:bg-black/20';
-
 export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; day: string }) {
   const complete = useCompleteHabit();
   const [open, setOpen] = useState(false);
@@ -58,9 +54,8 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
   const xp = HABIT_XP[habit.size];
   const stepChecks = useHabits((s) => s.stepChecks);
   const toggleStep = useHabits((s) => s.toggleStep);
-  // "Pick one for me" highlights its pick; steps can be written right here in the row.
+  // "Pick one for me" highlights its pick (focus batch).
   const picked = useTodayTools((s) => s.picked === habit.id);
-  const editing = useTodayTools((s) => s.editing === habit.id);
   // Only steps the habit still has count: an edit that removes or replaces steps leaves their old ids in today's
   // checks (the row read "3/2" and could never complete).
   const isStep = (id: string) => habit.steps.some((s) => s.id === id);
@@ -70,6 +65,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
 
   return (
     <motion.li
+      data-picked={picked || undefined}
       layout="position"
       transition={{ type: 'spring', stiffness: 380, damping: 34 }}
       className={clsx(
@@ -97,11 +93,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
         <button
           type="button"
           className="min-w-0 flex-1 py-1 text-left"
-          onClick={() => {
-            if (!expandable) return;
-            if (!open) void todayTools.load(); // the helpers are ready by the time they're tapped
-            setOpen((v) => !v);
-          }}
+          onClick={() => expandable && setOpen((v) => !v)}
           aria-expanded={expandable ? open : undefined}
           aria-label={expandable ? `${habit.title} — ${open ? 'hide' : 'show'} options` : undefined}
         >
@@ -173,42 +165,8 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
                 })}
               </ul>
             )}
-            {!done && (
-              <div className="flex flex-col gap-2 px-2.5 pb-2.5">
-                {/* Break it down: step by step, or write the steps here */}
-                {editing ? (
-                  <StepsEditorSlot habitId={habit.id} />
-                ) : (
-                  <div className="flex flex-wrap gap-2">
-                    {habit.steps.length > 0 ? (
-                      <>
-                        <button type="button" className={toolChip} onClick={() => openTool({ kind: 'steps', habitId: habit.id })} aria-label={`Step by step: ${habit.title}`}>
-                          <ListChecks size={17} aria-hidden /> Step by step
-                        </button>
-                        <button type="button" className={toolChip} onClick={() => editSteps(habit.id)} aria-label={`Edit the steps of ${habit.title}`}>
-                          <Pencil size={15} aria-hidden /> Edit steps
-                        </button>
-                      </>
-                    ) : (
-                      <button type="button" className={toolChip} onClick={() => editSteps(habit.id)} aria-label={`Add steps to ${habit.title}`}>
-                        <ListPlus size={17} aria-hidden /> Add steps
-                      </button>
-                    )}
-                  </div>
-                )}
-                {/* A quick timer: one tap starts it */}
-                <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Timer for ${habit.title}`}>
-                  <span className="flex items-center gap-1 pl-1 text-[0.8rem] font-bold text-ink-soft">
-                    <Timer size={16} aria-hidden /> Timer
-                  </span>
-                  {[2, 5, 10].map((m) => (
-                    <button key={m} type="button" className={clsx(toolChip, 'tabular px-3')} onClick={() => startTimerFor(habit.id, m)} aria-label={`Start a ${m}-minute timer for ${habit.title}`}>
-                      {m} min
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            {/* focus batch: break it down (its steps) and a quick timer */}
+            {!done && <Extra name="RowTools" props={{ habit }} h={106} />}
             {!done && habit.lowEnergy && (
               <div className="px-2.5 pb-2.5">
                 <button

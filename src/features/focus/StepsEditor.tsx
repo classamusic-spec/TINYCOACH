@@ -7,7 +7,7 @@ import { Plus, Undo2, X } from 'lucide-react';
 import { Button } from '@/design-system';
 import { useHabits, type HabitStep } from '@/stores/habitStore';
 import { addStep, removeStep, restoreStep, STEP_MAX_LEN, STEPS_MAX } from './steps';
-import { editSteps } from './todayTools';
+import { editSteps } from './toolActions';
 import { toolSound } from './toolsShared';
 
 /** `onDone` closes it (default: the inline editor in the habit's row). */

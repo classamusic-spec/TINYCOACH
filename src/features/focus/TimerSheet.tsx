@@ -10,7 +10,7 @@
 import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { Check, Plus, Square, X } from 'lucide-react';
 import { Button, Toggle, useFocusFirst, useLayer } from '@/design-system';
@@ -25,8 +25,9 @@ import { useProfile } from '@/stores/profileStore';
 import { todayKey } from '@/game/services/progression';
 import { addMinutes, ADD_MINUTES, finishQuick, fractionLeft, minutesLeft, quickPhase, QUICK_MINUTES, startQuickTimer } from './quickTimer';
 import { TimerDisc } from './TimerDisc';
-import { closeTool, TODAY_REST_EVENT } from './todayTools';
-import { sayFocusLine, startVolume } from './toolsShared';
+import { TODAY_REST_EVENT } from './todayTools';
+import { closeTool } from './toolActions';
+import { sayFocusLine, startVolume, useQuietMotion } from './toolsShared';
 
 /** A clock for the timer views: ticks while mounted (fake timers in tests drive it too). */
 export function useClock(ms: number): number {
@@ -58,8 +59,18 @@ export function useQuickTimer(tickMs: number) {
 
 const minutesWord = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
 
+/** The sheet's frame: inert while it slides away, so a closing sheet never takes taps or counts as open. */
+function Frame({ children }: { children: ReactNode }) {
+  const present = useIsPresent();
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center lg:justify-end" role="presentation" inert={!present || undefined}>
+      {children}
+    </div>
+  );
+}
+
 export function TimerSheet({ open, habitId }: { open: boolean; habitId: string | null }) {
-  const reduce = useReducedMotion();
+  const reduce = useQuietMotion();
   const desktop = useIsDesktop();
   const titleId = useId();
   const { now, phase, habit: timerHabit } = useQuickTimer(reduce ? 1000 : 250);
@@ -260,7 +271,7 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
   return createPortal(
     <AnimatePresence>
       {open && view !== 'none' && (
-        <div key="timer" className="fixed inset-0 z-[60] flex items-end justify-center lg:justify-end" role="presentation">
+        <Frame key="timer">
           {/* a light layer: the island and the companion stay in view */}
           <motion.div className="absolute inset-0 bg-[rgba(20,32,26,0.14)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
           <motion.div
@@ -305,7 +316,7 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
               </div>
             )}
           </motion.div>
-        </div>
+        </Frame>
       )}
     </AnimatePresence>,
     document.body,

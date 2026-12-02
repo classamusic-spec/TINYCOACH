@@ -4,7 +4,8 @@
  */
 import { useEffect, useState } from 'react';
 import { useFocus } from '@/stores/focusStore';
-import { todayTools, useTodayTools } from './todayTools';
+import { sound } from '@/sound/soundEngine';
+import { openTool, todayExtras, todayTools, useTodayTools } from './todayTools';
 
 function Loaded({ where }: { where: 'home' | 'focus' }) {
   const m = todayTools.use();
@@ -34,9 +35,13 @@ function PillLoaded() {
   return m ? <m.TimerPill /> : <span className="block h-11" aria-hidden />;
 }
 
-/** Home's HUD: a pill while a timer runs (or waits for its end to be answered). */
+/**
+ * Home's HUD: a pill while a timer runs (or waits for its end to be answered). The HUD grows by its height, so Home
+ * measures it again (its band, dock, toasts and lines move below it).
+ */
 export function TimerPillSlot() {
   const live = useFocus((s) => !!s.quick || !!s.active);
+  useEffect(() => void window.dispatchEvent(new Event('resize')), [live]);
   return live ? (
     <div className="mt-2.5 flex">
       <PillLoaded />
@@ -44,15 +49,42 @@ export function TimerPillSlot() {
   ) : null;
 }
 
-/** "Pick one for me": the card, in place of the button that asked. */
-export function PickSlot({ simplified = false }: { simplified?: boolean }) {
-  const round = useTodayTools((s) => s.pick);
-  const m = todayTools.use();
-  return m ? <m.PickCard key={round ?? 0} simplified={simplified} /> : <div className="h-52 rounded-[1.6rem] bg-surface-2" aria-hidden />;
+type Extras = typeof import('./TodayExtras');
+
+/**
+ * A piece of Today from the small chunk that comes with Home: over the routines ("Pick one for me", Now / Next /
+ * Later), in an open row (its steps, a timer), under Simplified mode's card, or a pick in its place. `h` holds its
+ * place meanwhile (px).
+ */
+export function Extra<K extends 'ListHeader' | 'RowTools' | 'SimplifiedExtras' | 'SimplifiedPick'>({ name, props, h }: { name: K; props: Parameters<Extras[K]>[0]; h: number }) {
+  const m = todayExtras.use();
+  const C = m?.[name] as ((p: typeof props) => React.ReactNode) | undefined;
+  return C ? <C {...props} /> : h > 0 ? <div style={{ height: h }} aria-hidden /> : null;
 }
 
-/** Writing a habit's steps in its row. */
-export function StepsEditorSlot({ habitId }: { habitId: string }) {
-  const m = todayTools.use();
-  return m ? <m.StepsEditor habitId={habitId} /> : <div className="h-40" aria-hidden />;
+/** A notepad: the brain dump's icon (focus batch; drawn here, a few bytes). */
+export function NotepadIcon({ size = 21 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+      <path d="M6.5 3h9A2.5 2.5 0 0 1 18 5.5v13a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3zM8 8h6M8 12h6M8 16h3M17.5 13.5l3-3" />
+    </svg>
+  );
+}
+
+/** Today's header (both views): open the brain dump. */
+export function BrainDumpButton({ className }: { className: string }) {
+  return (
+    <button
+      type="button"
+      aria-label="Brain dump: write down what’s in your head"
+      title="Brain dump"
+      onClick={() => {
+        sound.play('ui_tap_soft');
+        openTool({ kind: 'dump' });
+      }}
+      className={`grid place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-90 dark:bg-surface-3 ${className}`}
+    >
+      <NotepadIcon />
+    </button>
+  );
 }

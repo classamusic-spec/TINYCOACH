@@ -13,7 +13,6 @@ import { startQuickTimer } from './quickTimer';
 import { sayFocusLine, startVolume } from './toolsShared';
 
 export { PickCard } from './PickCard';
-export { StepsEditor } from './StepsEditor';
 export { TimerPill } from './TimerPill';
 
 /** Start a quick timer for a habit (one at a time: if any timer runs, nothing starts and the sheet shows it). */

@@ -7,8 +7,8 @@
 import { useState } from 'react';
 import { sunbeamGoalToday } from '@/game/services/progression';
 import { Link } from 'react-router';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { BatteryLow, ListChecks, ListPlus, NotebookPen, SkipForward, Timer } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
+import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
 import { Button, buttonClassName, haptic } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
@@ -20,13 +20,9 @@ import { StorageNotice } from '@/features/safety/StorageNotice';
 import { ReminderNudge } from './ReminderNudge';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
-import { openTool, startPick, startTimerFor, useTodayTools } from '@/features/focus/todayTools';
-import { PickSlot } from '@/features/focus/TodaySlots';
-import { StagePortrait } from './StagePortrait';
-
-/** The helpers under the card (focus batch): quiet pills, 44 px tall. */
-const toolPill =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[0.86rem] font-bold text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-[0.97] dark:bg-surface-3';
+import { useReduceMotion } from './ExpeditionCard';
+import { useTodayTools } from '@/features/focus/todayTools';
+import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 
 export function SimplifiedToday() {
   const today = useToday();
@@ -34,14 +30,14 @@ export function SimplifiedToday() {
   const sunbeam = useProgress((s) => s.sunbeam[today.day]);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const [skipped, setSkipped] = useState<string[]>([]);
-  const reduce = useReducedMotion();
+  const reduce = useReduceMotion();
   const stage = useProgress((s) => s.stage);
   const picking = useTodayTools((s) => s.pick !== null);
   // A task started from "Pick one for me" comes first (until it's done or set aside with "Not now").
   const front = useTodayTools((s) => s.front);
   const open = today.scheduled.filter((h) => !today.isDone(h));
-  const ordered = [...open.filter((h) => h.id === front), ...open.filter((h) => h.id !== front)];
-  const queue = [...ordered.filter((h) => !skipped.includes(h.id)), ...ordered.filter((h) => skipped.includes(h.id))];
+  const rest = open.filter((h) => h.id !== front);
+  const queue = [...open.filter((h) => h.id === front), ...rest.filter((h) => !skipped.includes(h.id)), ...rest.filter((h) => skipped.includes(h.id))];
   const current = queue[0] ?? null;
   const upNext = queue[1] ?? null;
 
@@ -53,19 +49,8 @@ export function SimplifiedToday() {
           <span className="tabular rounded-full bg-surface-2 px-3 py-1.5 text-xs font-extrabold text-ink-soft dark:bg-surface-3">
             {today.doneCount}/{today.total} today
           </span>
-          {/* Brain dump (focus batch) */}
-          <button
-            type="button"
-            aria-label="Brain dump: write down what’s in your head"
-            title="Brain dump"
-            onClick={() => {
-              sound.play('ui_tap_soft');
-              openTool({ kind: 'dump' });
-            }}
-            className="grid size-11 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-90 dark:bg-surface-3"
-          >
-            <NotebookPen size={20} aria-hidden />
-          </button>
+          {/* Brain dump (focus batch); its 44 px reach overlaps the space around the header, so the card stays put */}
+          <BrainDumpButton className="-mt-1 -mb-3 size-11" />
         </span>
       </header>
       {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
@@ -74,7 +59,7 @@ export function SimplifiedToday() {
       <AnimatePresence mode="wait">
         {picking ? (
           <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <PickSlot simplified />
+            <Extra name="SimplifiedPick" props={{}} h={208} />
           </motion.div>
         ) : current ? (
           <motion.section
@@ -130,44 +115,7 @@ export function SimplifiedToday() {
         )}
       </AnimatePresence>
       {/* Focus batch: start it step by step or with a timer; what's after it; let the companion pick. */}
-      {current && !picking && (
-        <div className="-mt-1 flex flex-col gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className={toolPill}
-              onClick={() => openTool({ kind: 'steps', habitId: current.id })}
-              aria-label={current.steps.length ? `Step by step: ${current.title}` : `Add steps to ${current.title}`}
-            >
-              {current.steps.length ? <ListChecks size={18} aria-hidden /> : <ListPlus size={18} aria-hidden />}
-              {current.steps.length ? 'Step by step' : 'Add steps'}
-            </button>
-            <button type="button" className={toolPill} onClick={() => startTimerFor(current.id, 2)} aria-label={`Start a 2-minute timer for ${current.title}`}>
-              <Timer size={18} aria-hidden /> 2-minute timer
-            </button>
-          </div>
-          {upNext && (
-            <p className="truncate px-1 text-center text-[0.86rem] font-bold text-ink-soft">
-              Up next: <span className="text-ink">{upNext.title}</span>
-            </p>
-          )}
-          {open.length >= 2 && (
-            <button
-              type="button"
-              onClick={() => {
-                sound.play('ui_tap_soft');
-                startPick();
-              }}
-              className="mx-auto flex min-h-11 items-center gap-2 rounded-full bg-[#fff3d1] px-4 font-display text-[0.98rem] font-semibold text-[#5c3f08] ring-1 ring-[#f0d68e] transition hover:bg-[#ffecbd] active:scale-[0.98] dark:bg-[#3a3320] dark:text-[#ffe08a] dark:ring-[#5a4e2a] hc:ring-2 hc:ring-ink"
-            >
-              <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-white/80 dark:bg-white/10" aria-hidden>
-                <StagePortrait stage={Math.max(1, stage)} size={24} />
-              </span>
-              Pick one for me
-            </button>
-          )}
-        </div>
-      )}
+      {current && !picking && <Extra name="SimplifiedExtras" props={{ current, upNext, open: open.length, stage }} h={44} />}
       {/* (tasks scope: the Bonus quests card mounts here, one line) */}
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
       {/* After-a-win offer of a calendar reminder (on at most three days, as on the standard Today). */}

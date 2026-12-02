@@ -19,7 +19,8 @@ import { gameEvents } from '@/game/core/events';
 import { cancelFocus, pauseFocus, settleFocus, startFocus } from '@/game/services/focusService';
 import { completeHabit } from '@/game/services/habitService';
 import { HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
-import { bucketCounts, bucketOf, inFilter } from '@/features/focus/nowNext';
+import { bucketOf, inFilter } from '@/features/focus/nowNext';
+import { bucketCounts } from '@/features/focus/TodayExtras';
 import { lowEnergyDay, MAX_REPICKS, pickOne, rankPicks } from '@/features/focus/pickOne';
 import {
   addStep,
