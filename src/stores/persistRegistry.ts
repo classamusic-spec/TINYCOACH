@@ -25,6 +25,8 @@ import { SETTINGS_PERSIST } from './settingsStore';
 // care: the Snack book
 import { SNACKS_PERSIST } from './snackStore';
 import { SUPPORT_PERSIST } from './supportStore';
+// touch: the trick book (ways to play found)
+import { TRICKS_PERSIST } from './trickStore';
 import { VISITORS_PERSIST } from './visitorStore';
 import { isRecord, type PersistSpec } from './shape';
 
@@ -52,6 +54,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       QUESTS_PERSIST,
       PREFS_PERSIST,
       SNACKS_PERSIST,
+      TRICKS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );

@@ -13,6 +13,8 @@
  * - **Fed** (care batch): a simple munch — three chews and a wiggle, the snack popping in by its mouth and getting
  *   smaller with each bite (the 3D eat clip's 2D cousin). Reduced motion: only the snack fades in and out.
  * - **Reduced motion:** still, with no breathing, bounce or drift.
+ * - **Gestures** (touch): swipes, circles, a rub, a hug… get the same reactions as in 3D, as CSS motion
+ *   (app/skyTouch.ts, loaded only when this shows); a plain tap is still this button's click.
  */
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
@@ -42,6 +44,9 @@ function MealSnack({ snack, size, calm }: { snack: SnackId; size: number; calm: 
     </span>
   );
 }
+
+/** touch: the 2D companion's gestures, fetched only when it shows (never in the first load). */
+const skyTouch = lazyModule(() => import('./skyTouch'));
 
 type View = StageState['view'];
 type Band = StageState['band'];
@@ -104,6 +109,7 @@ export function SkyCompanion({ hour }: { hour: number }) {
     const id = window.setTimeout(() => setMeal(null), 2100);
     return () => window.clearTimeout(id);
   }, [meal]);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
 
   const stage = overrideStage ?? (hatched ? progressStage : 0);
   const asleep = hatched && companionAsleep({ asleep: petAsleep, wokeAt }, { bedtimeHour, wakeHour }, hour, Date.now());
@@ -120,6 +126,20 @@ export function SkyCompanion({ hour }: { hour: number }) {
       useStage.setState({ petScreen: { x: frame.x, y: headY, visible: true } });
     }
   }, [view, frame.x, headY]);
+
+  // touch: swipes, circles, a hug… on the 2D companion too (app/skyTouch.ts)
+  useEffect(() => {
+    if (!button) return;
+    let off: (() => void) | null = null;
+    let live = true;
+    void skyTouch.load().then((m) => {
+      if (live && m) off = m.attachSkyTouch(button);
+    });
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [button]);
 
   useEffect(() => {
     if (!bounce) return;
@@ -150,6 +170,7 @@ export function SkyCompanion({ hour }: { hour: number }) {
   const label = stage === 0 ? 'Tap the seed' : asleep ? `Wake ${petName}` : `Pat ${petName}`;
   return (
     <button
+      ref={setButton}
       type="button"
       data-testid="sky-companion"
       data-stage={stage}

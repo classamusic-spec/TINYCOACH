@@ -304,6 +304,33 @@ export class VfxSystem {
     part.float = o.float ?? 0;
   }
 
+  /**
+   * touch (gestures): one particle with no allocation at all, for emitters that run every frame (the stars circling a
+   * dizzy companion, a sparkle trail). Returns false when the pool is full.
+   */
+  spark(kind: VfxKind, at: THREE.Vector3, velocity: THREE.Vector3, color: THREE.Color, size: number, life: number, gravity = 0, drag = 0): boolean {
+    const parts = this.parts;
+    for (let i = 0; i < parts.length; i += 1) {
+      const part = parts[i]!;
+      if (part.alive) continue;
+      part.alive = true;
+      part.p.copy(at);
+      part.v.copy(velocity);
+      part.max = life;
+      part.life = 0;
+      part.size = size;
+      part.rot = 0;
+      part.spin = 0;
+      part.cell = CELL[kind];
+      part.color.copy(color);
+      part.gravity = gravity;
+      part.drag = drag;
+      part.float = 0;
+      return true;
+    }
+    return false;
+  }
+
   update(dt: number): void {
     let n = 0;
     for (const part of this.parts) {

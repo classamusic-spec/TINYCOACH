@@ -36,7 +36,9 @@ interface LineState {
   id: number;
   /** An idle thought (the every-half-minute chatter) rather than a reply to something the person did. */
   ambient: boolean;
-  say: (text: string, ms?: number, ambient?: boolean) => void;
+  /** touch: a sleepy mumble when it's poked while asleep ("five more minutes"): shown even though it sleeps. */
+  sleepTalk: boolean;
+  say: (text: string, ms?: number, ambient?: boolean, sleepTalk?: boolean) => void;
 }
 
 let hideTimer: number | undefined;
@@ -45,11 +47,12 @@ export const usePetLineStore = create<LineState>((set, get) => ({
   text: null,
   id: 0,
   ambient: false,
-  say: (text, ms = 4200, ambient = false) => {
+  sleepTalk: false,
+  say: (text, ms = 4200, ambient = false, sleepTalk = false) => {
     // Idle chatter never cuts off a reply that is still showing (a return, a step, the morning hello).
     if (ambient && get().text && !get().ambient) return;
     window.clearTimeout(hideTimer);
-    set({ text, id: get().id + 1, ambient });
+    set({ text, id: get().id + 1, ambient, sleepTalk });
     hideTimer = window.setTimeout(() => set({ text: null }), ms);
   },
 }));
@@ -63,6 +66,7 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const id = usePetLineStore((s) => s.id);
   const ambient = usePetLineStore((s) => s.ambient);
   const say = usePetLineStore((s) => s.say);
+  const sleepTalk = usePetLineStore((s) => s.sleepTalk);
   const pos = useStage((s) => s.petScreen);
   const cinematic = useStage((s) => s.cinematic);
 
@@ -84,7 +88,7 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line): the line
   // shows as a compact speech chip under the HUD instead (one line; a long one may take a second rather than lose its end).
   const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && window.innerHeight < 720) || window.innerHeight < 500);
-  const show = !!text && !hidden && !cinematic && !asleep && (short || pos.visible);
+  const show = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (short || pos.visible);
   const band = useStage((s) => s.band);
   // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
   const toastBottom = useToastSlot((s) => s.stackBottom);
