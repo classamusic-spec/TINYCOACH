@@ -73,9 +73,10 @@ export function focusShot(t: FocusTarget, o: FocusFrameInput, aim: THREE.Vector3
     fy = o.portrait ? 0.36 : 0.5;
     bandH = o.portrait ? 0.4 : 0.8;
   }
-  // close enough to see it plainly: its framing circle (2r: the thing, its tag, a little ground) fills about a third
-  // of the screen's height, never more than the band offers (a tall plant in bloom stops at the far limit)
-  const share = Math.min(o.portrait ? 0.3 : 0.34, bandH * 0.8);
+  // close enough to see it plainly, with a little of the island around it: its framing circle (2r: the thing, its
+  // tag, some ground) fills about a quarter of the screen's height, never more than the band offers (a tall plant in
+  // bloom stops at the far limit)
+  const share = Math.min(o.portrait ? 0.24 : 0.28, bandH * 0.8);
   const dist = THREE.MathUtils.clamp((2 * t.r) / (2 * share * Math.tan(THREE.MathUtils.degToRad(o.fov / 2))), 3.2, 9);
   offset.set(Math.cos(az) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.sin(az) * Math.cos(ELEVATION)).multiplyScalar(dist);
   screen.x = fx;

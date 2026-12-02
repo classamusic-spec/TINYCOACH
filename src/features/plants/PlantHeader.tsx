@@ -31,8 +31,9 @@ export function PlantHeader({ habit }: { habit: Habit }) {
         <PlantStageArt species={plant.species} stage={plant.stage} size={68} />
       </span>
       <div className="min-w-0 flex-1">
+        {/* (the label stays in one piece: it only moves to its own line after “Its plant:”) */}
         <h2 id="habit-plant-title" className="font-display text-[1.05rem] leading-snug font-semibold text-ink">
-          Its plant: {plantLabel(plant.species, plant.stage)}
+          Its plant: <span className="inline-block">{plantLabel(plant.species, plant.stage)}</span>
         </h2>
         <p className="mt-0.5 text-sm font-bold text-ink-soft">{days}</p>
         {plant.place === 'island' ? (
