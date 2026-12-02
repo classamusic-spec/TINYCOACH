@@ -19,6 +19,7 @@ import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { CalendarHeart } from 'lucide-react';
 import { Button, DewdropIcon, focusQuietly } from '@/design-system';
+import { useShown } from '@/features/disclosure/unlocks';
 import { LazyPostcardFront as PostcardFront, LazyStampArt as StampArt } from '@/design-system/stickers/lazy';
 import type { StorySticker } from '@/design-system/stickers/story';
 import type { LazyStoryArt } from '@/design-system/stickers/storyLazy';
@@ -41,6 +42,19 @@ export interface TripKit {
 }
 
 /** The tinted picture at the top of the packing and ride-along cards: the bag (and the postcard), on its way. */
+/** A card's Dewdrops. They appear with the wardrobe (flavor pass, calm by design); before it, an empty spacer keeps the
+ * card's button where it was. */
+function DewGift({ dew, className }: { dew: number; className: string }) {
+  const shown = useShown('wardrobe');
+  if (!shown) return <span aria-hidden />;
+  return (
+    <span className={className}>
+      +{dew} <DewdropIcon size={18} />
+      <span className="sr-only">Dewdrops</span>
+    </span>
+  );
+}
+
 function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean; envelope?: boolean }) {
   const { StoryArt, copy: COPY, place } = kit;
   // explore: the packed trip's island place (the kit's place is its world: kept for trips saved before places)
@@ -134,10 +148,7 @@ export function PackingCard({
         {calendar && <ReminderOffer name={name} calendar={calendar} />}
         <div className={clsx('mt-3 flex items-center gap-3', postcard ? 'justify-between' : 'justify-end')}>
           {postcard && (
-            <span className="flex items-center gap-1 font-display font-semibold text-ink">
-              +{dew} <DewdropIcon size={18} />
-              <span className="sr-only">Dewdrops</span>
-            </span>
+            <DewGift dew={dew} className="flex items-center gap-1 font-display font-semibold text-ink" />
           )}
           <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
             {COPY.packButton}
@@ -180,10 +191,7 @@ export function RideAlongCard({
         </p>
         <p className="mt-1.5 text-[0.92rem] font-bold text-[#5f7035] dark:text-lime">{back}</p>
         <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1 font-display font-semibold text-ink">
-            +{dew} <DewdropIcon size={18} />
-            <span className="sr-only">Dewdrops</span>
-          </span>
+          <DewGift dew={dew} className="flex items-center gap-1 font-display font-semibold text-ink" />
           <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
             {TRIP.rideButton}
           </Button>
@@ -292,9 +300,7 @@ export function PostcardCard({
         </p>
         <p className="mt-1.5 text-right font-display text-[#8a7a60]">— {petName}</p>
         <div className="mt-3 flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1 font-display font-semibold">
-            +{dew} <DewdropIcon size={18} />
-          </span>
+          <DewGift dew={dew} className="flex items-center gap-1 font-display font-semibold" />
           <Button size="md" onClick={onClose} sfx="ui_tap_confirm" autoFocus>
             Keep it
           </Button>

@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { Portal } from '@/features/settings/chrome';
 import { Coffee, Hourglass, Music2, Pause, Play, Sparkles, VolumeX, X } from 'lucide-react';
 import { Button, Dialog, DewdropIcon, IconButton, LeafXpIcon, SproutMark, toast } from '@/design-system';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import { UiArt } from '@/design-system/stickers/ui';
 import { useStage, useStageView } from '@/game/scene/stageStore';
 import { useFocus, type ActiveFocus, type FocusSession } from '@/stores/focusStore';
@@ -532,7 +533,8 @@ function Done({ result, onAgain, onHome }: { result: FocusSession; onAgain: () =
         {result.xp > 0 ? (
           <>
             <RewardPill icon={<LeafXpIcon size={20} />}>+{result.xp} XP</RewardPill>
-            <RewardPill icon={<DewdropIcon size={20} />}>+{result.dew}</RewardPill>
+            {/* (Dewdrops appear with the wardrobe) */}
+            {isUnlocked('wardrobe') && <RewardPill icon={<DewdropIcon size={20} />}>+{result.dew}</RewardPill>}
           </>
         ) : (
           <p className="max-w-xs text-sm text-ink-soft">You’ve collected today’s focus XP — this one was just for you.</p>

@@ -28,6 +28,7 @@ import { postcardRides, returnBand } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { localHour } from '@/utils/time';
 import { Button, DewdropIcon, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import { useCinematicFallback } from '@/app/worldStatus';
 import { preloadStickers } from '@/design-system/stickers/lazy';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
@@ -213,9 +214,12 @@ function EvolutionOverlay() {
                 <p className="mt-0.5 text-sm font-bold text-ink">{to.signature}</p>
               </div>
             </div>
-            <p className="relative mt-4 flex items-center justify-center gap-1.5 font-display font-semibold text-ink">
-              Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
-            </p>
+            {/* (Dewdrops appear with the wardrobe: flavor pass, calm by design) */}
+            {isUnlocked('wardrobe') && (
+              <p className="relative mt-4 flex items-center justify-center gap-1.5 font-display font-semibold text-ink">
+                Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
+              </p>
+            )}
             {world && (
               <p className="relative mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold text-ink-soft">
                 <StoryArt sticker={world.sticker} size={26} className="-my-1 shrink-0" /> A new place opens: {world.name}
@@ -250,7 +254,7 @@ function LevelBanner() {
       haptic('success');
       if (window.innerWidth < 1024) {
         // Phones: a toast near the nav, never on top of the companion.
-        toast({ icon: habitToastIcon('⭐'), title: `Level ${l}!`, body: '+10 Dewdrops for growing together' });
+        toast({ icon: habitToastIcon('⭐'), title: `Level ${l}!`, body: isUnlocked('wardrobe') ? '+10 Dewdrops for growing together' : undefined });
         return;
       }
       setLevel(l);
@@ -270,8 +274,13 @@ function LevelBanner() {
             className="flex items-center gap-2 rounded-full bg-[linear-gradient(180deg,#fff3b0,#ffd86a)] px-5 py-2.5 font-display text-lg font-semibold text-[#5a3b05] shadow-[0_14px_30px_-12px_rgba(200,140,20,0.7)] ring-2 ring-white"
             role="status"
           >
-            <Sparkles size={20} /> Level {level}! <span className="text-base opacity-80">+10</span>
-            <DewdropIcon size={18} />
+            <Sparkles size={20} /> Level {level}!
+            {isUnlocked('wardrobe') && (
+              <>
+                <span className="text-base opacity-80">+10</span>
+                <DewdropIcon size={18} />
+              </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

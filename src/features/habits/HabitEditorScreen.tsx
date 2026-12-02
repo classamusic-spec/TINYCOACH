@@ -4,6 +4,7 @@ import clsx from 'clsx';
 import { ArrowDown, ArrowUp, Archive, Bell, Check, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button, Chip, DewdropIcon, Dialog, IconButton, Segmented, TextField, toast } from '@/design-system';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import {
   isScheduledOn,
   useHabits,
@@ -284,9 +285,12 @@ function HabitEditor() {
                 <span className="mt-1 text-sm font-extrabold whitespace-nowrap text-[#3a7327] tabular dark:text-lime">
                   +{HABIT_XP[size]} XP
                 </span>
-                <span className="inline-flex items-center gap-0.5 text-xs font-bold text-ink-soft tabular">
-                  <DewdropIcon size={13} /> {HABIT_DEW[size]}
-                </span>
+                {/* (Dewdrops appear with the wardrobe) */}
+                {isUnlocked('wardrobe') && (
+                  <span className="inline-flex items-center gap-0.5 text-xs font-bold text-ink-soft tabular">
+                    <DewdropIcon size={13} /> {HABIT_DEW[size]}
+                  </span>
+                )}
               </button>
             ))}
           </div>
