@@ -37,6 +37,8 @@ import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system/haptics';
 import { dateKey, localHour } from '@/utils/time';
 import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
+// touch: gestures on the companion (swipes, circles, a hug…) replace the plain tap; taps still pat, wake and hatch
+import { createTouchBridge } from './touchBridge';
 
 interface Quality {
   dpr: [number, number];
@@ -170,6 +172,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     const p = useProgress.getState();
     return new WorldDirector(camera as THREE.PerspectiveCamera, p.hatched ? p.stage : 0);
   }, [camera]);
+  // touch: the companion's pointer handling, its reactions and their effects (touchBridge.ts)
+  const touch = useMemo(() => createTouchBridge(director, camera), [director, camera]);
+  useEffect(() => touch.install(), [touch]);
   useEffect(() => {
     director.controls = (controls as unknown as { target: THREE.Vector3; update: () => void } | null) ?? null;
     // Re-fit next frame so a freshly mounted studio camera aims at this evolution's centre.
@@ -192,6 +197,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       if (e.type === 'rig') {
         const key = RIG_SOUNDS[e.name];
         if (key) sound.play(key);
+        touch.rigEvent(e.name);
       } else if (e.type === 'cinematic-phase') {
         const st = useStage.getState();
         st.setCinematicPhase(e.phase);
@@ -211,7 +217,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       scene.remove(director.root);
       director.dispose();
     };
-  }, [director, scene]);
+  }, [director, scene, touch]);
 
   useEffect(() => {
     gl.shadowMap.enabled = quality.shadows;
@@ -306,6 +312,12 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         });
         return out;
       },
+      /** touch: the last gesture recognized on the companion, and whether a finger holds it now (touchBridge.ts). */
+      get touch() {
+        return touch.info();
+      },
+      /** touch: where the companion's body is on screen right now (centre 0..1, y down; radius in CSS px). */
+      petScreen: () => touch.petScreen(),
       /** QA: where a world point lands on screen (0..1, y down; z > 1 = behind the camera). */
       project: (x: number, y: number, z: number) => {
         const v = new THREE.Vector3(x, y, z).project(camera);
@@ -334,6 +346,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * "none" = nothing placed, "auto" = the saved pieces), "decorFocus=bench|lantern|bed|paint|decor-birdbath|none".
        * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
        * "plants=<n>|<n>:bloom|<n>:rooted|auto", "plantGrow=<spot>".
+       * Touch (touchBridge.ts): "gesture=spin-left|spin-right|jump|squish|dizzy|giggle|hug|boop|content|boing".
        */
       setState: (spec: string) => {
         // (the decor list may use commas, so it is read before the rest is split)
@@ -347,6 +360,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           const [k, v] = part.split('=').map((x) => x?.trim());
           if (!k) continue;
           if (islandsQa(director, k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
+          if (touch.qa(k, v)) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
           if (k === 'env') testState.env = v;
@@ -386,7 +400,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       delete w.__THREE_GAME_TEST_HOOKS__;
       delete w.__THREE_GAME_DIAGNOSTICS__;
     };
-  }, [gl, director, quality]);
+  }, [gl, director, quality, touch]);
 
   // Look-at: the companion follows the pointer / finger.
   useEffect(() => {
@@ -479,6 +493,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    touch.update(dt, input.reduced);
     pollIslandMoments(director);
 
     screenTick.current -= dt;
@@ -506,30 +521,6 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     }
   });
 
-  const onTap = (e: { stopPropagation: () => void }) => {
-    e.stopPropagation();
-    const st = useStage.getState();
-    if (st.view === 'hidden' || st.cinematic) return;
-    const progress = useProgress.getState();
-    if (!progress.hatched || st.override?.stage === 0) {
-      // On the hatch step a tap is a breath toward hatching; on any other step the seed just wiggles back.
-      if (st.view === 'onboarding' && st.hatchArmed) st.tapHatch();
-      else director.play('tap');
-      haptic('medium');
-      return;
-    }
-    const pet = usePet.getState();
-    if (pet.asleep || director.pet.getBase() === 'sleep') {
-      pet.setAsleep(false);
-      director.play('wake');
-    } else {
-      director.play('tap');
-      pet.care('pat');
-      gameEvents.emit('care:done', { action: 'pat', rewarded: true });
-    }
-    haptic('light');
-  };
-
   // trips: a tap on the island mailbox on Home opens a waiting story; with nothing waiting it just wiggles.
   function tapMailbox(): boolean {
     const st = useStage.getState();
@@ -546,7 +537,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
 
   return (
     <>
-      <primitive object={director.hitTarget} onPointerDown={onTap} />
+      {/* touch: gestures start only on the companion; the capture keeps the rest of the drag (touchBridge.ts) */}
+      <primitive object={director.hitTarget} onPointerDown={touch.down} onPointerMove={touch.move} onPointerUp={touch.up} />
       <primitive object={director.mailbox.hit} onPointerDown={onMailboxTap} />
     </>
   );
@@ -573,7 +565,9 @@ export default function WorldCanvas() {
       )}
       data-testid="world-canvas"
       aria-hidden="true"
-      style={{ background: 'linear-gradient(180deg,#bfe3f7 0%,#fff1dc 60%,#f6d9c8 100%)' }}
+      // touch: a swipe that starts on the companion is a gesture, never a browser pan or pull-to-refresh (the page never
+      // scrolls through the world anyway); pinch-zoom still works, and a long press is a hug, not a callout
+      style={{ background: 'linear-gradient(180deg,#bfe3f7 0%,#fff1dc 60%,#f6d9c8 100%)', touchAction: 'pinch-zoom', WebkitTouchCallout: 'none', userSelect: 'none' }}
     >
       <Canvas
         frameloop={visible ? 'always' : 'never'}

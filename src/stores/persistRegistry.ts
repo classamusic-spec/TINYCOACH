@@ -21,6 +21,8 @@ import { PROGRESS_PERSIST } from './progressStore';
 import { SEASONS_PERSIST } from './seasonStore';
 import { SETTINGS_PERSIST } from './settingsStore';
 import { SUPPORT_PERSIST } from './supportStore';
+// touch: the trick book (ways to play found)
+import { TRICKS_PERSIST } from './trickStore';
 import { VISITORS_PERSIST } from './visitorStore';
 import { LITTLE_SPROUTS_PERSIST } from '@/game/toddler/local-storage/toddlerStore';
 import { isRecord, type PersistSpec } from './shape';
@@ -46,6 +48,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       METRICS_PERSIST,
       MOMENTS_PERSIST,
       SEASONS_PERSIST,
+      TRICKS_PERSIST,
       LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),

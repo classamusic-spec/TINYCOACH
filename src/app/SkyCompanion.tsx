@@ -11,6 +11,8 @@
  * - **Anchors the UI:** it publishes its head position as `petScreen`, so thought bubbles and the evolution glow sit
  *   by it.
  * - **Reduced motion:** still, with no breathing, bounce or drift.
+ * - **Gestures** (touch): swipes, circles, a rub, a hug… get the same reactions as in 3D, as CSS motion
+ *   (app/skyTouch.ts, loaded only when this shows); a plain tap is still this button's click.
  */
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
@@ -24,6 +26,10 @@ import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+
+/** touch: the 2D companion's gestures, fetched only when it shows (never in the first load). */
+const skyTouch = lazyModule(() => import('./skyTouch'));
 
 type View = StageState['view'];
 type Band = StageState['band'];
@@ -72,6 +78,7 @@ export function SkyCompanion({ hour }: { hour: number }) {
   const reduced = useReduceMotion();
   const { w, h } = useViewport();
   const [bounce, setBounce] = useState(0);
+  const [button, setButton] = useState<HTMLButtonElement | null>(null);
 
   const stage = overrideStage ?? (hatched ? progressStage : 0);
   const asleep = hatched && companionAsleep({ asleep: petAsleep, wokeAt }, { bedtimeHour, wakeHour }, hour, Date.now());
@@ -88,6 +95,20 @@ export function SkyCompanion({ hour }: { hour: number }) {
       useStage.setState({ petScreen: { x: frame.x, y: headY, visible: true } });
     }
   }, [view, frame.x, headY]);
+
+  // touch: swipes, circles, a hug… on the 2D companion too (app/skyTouch.ts)
+  useEffect(() => {
+    if (!button) return;
+    let off: (() => void) | null = null;
+    let live = true;
+    void skyTouch.load().then((m) => {
+      if (live && m) off = m.attachSkyTouch(button);
+    });
+    return () => {
+      live = false;
+      off?.();
+    };
+  }, [button]);
 
   useEffect(() => {
     if (!bounce) return;
@@ -118,6 +139,7 @@ export function SkyCompanion({ hour }: { hour: number }) {
   const label = stage === 0 ? 'Tap the seed' : asleep ? `Wake ${petName}` : `Pat ${petName}`;
   return (
     <button
+      ref={setButton}
       type="button"
       data-testid="sky-companion"
       data-stage={stage}

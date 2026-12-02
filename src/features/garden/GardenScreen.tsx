@@ -32,6 +32,8 @@ import { PressedFlowers } from './PressedFlowers';
 import { CompleteMark } from './CompleteMark';
 import { IsletShelf } from './IsletShelf';
 import { RootedHabits } from './RootedHabits';
+// touch: the trick book (ways to play by touch)
+import { WaysToPlay } from './WaysToPlay';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -514,6 +516,7 @@ export default function GardenScreen() {
           {tab === 'keepsakes' && (
             <div className="flex flex-col gap-5">
               <BondCard />
+              <WaysToPlay />
               <MemoriesLink />
               <PostcardAlbum postcards={albumCards} stage={stage} />
               <KeepsakeShelf />

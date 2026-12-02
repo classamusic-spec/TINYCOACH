@@ -7,6 +7,7 @@
  */
 import type { CareAction } from '@/game/rules/care';
 import type { BondTrick } from '@/game/rules/bond';
+import type { TouchClip } from '@/game/rules/touch';
 
 export type PetAction =
   | 'happy'
@@ -24,6 +25,9 @@ export type PetAction =
   | 'wake'
   | 'focus'
   | 'evolve'
+  // touch (gestures on the companion; rules/touch.ts TOUCH_CLIPS, clips in game/pet/touchClips.ts): spin-left,
+  // spin-right, jump, squish, dizzy, giggle, hug, boop, content, boing, sleepy, wobble, nod, slow-blink, lean.
+  | TouchClip
   // Bond tricks (rules/bond.ts), unlocked by care milestones and played through the same queue.
   | BondTrick;
 

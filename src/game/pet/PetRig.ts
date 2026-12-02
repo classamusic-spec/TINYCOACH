@@ -45,12 +45,15 @@ import { createSparkleField, type SparkleField } from './sparkles';
 import { buildHat, STAGE_SCALE as HAT_SCALE } from './hats';
 import { gaitFor, HOP, SKIP, type GaitKind } from './gait';
 import type { Activity } from '@/game/world/walkMap';
+// touch (gestures on the companion): its reaction clips, the held pose and the ease-over between reactions
+import { createTouchRig, TOUCH_ACTIONS, touchCarry, touchHold, type TouchRig } from './touchClips';
+import { isTouchClip } from '@/game/rules/touch';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
 export type EyeState = 'open' | 'happy' | 'closed' | 'wide' | 'half';
 export type MouthState = 'smile' | 'open' | 'o' | 'small' | 'grin';
 
-interface Pose {
+export interface Pose {
   hop: number;
   sx: number;
   sy: number;
@@ -88,7 +91,7 @@ interface Appendage {
   phase: number;
 }
 
-interface ActionDef {
+export interface ActionDef {
   duration: number;
   /** k = progress 0..1, s = seconds in, d = this play's length (held activities last as long as the visit). */
   apply: (k: number, s: number, p: Pose, d: number) => void;
@@ -329,6 +332,10 @@ const ACTIONS: Record<CoreClip, ActionDef> = {
       p.perk += 0.6 * st;
     },
   },
+
+  // ---- touch (gestures on the companion, game/pet/touchClips.ts): spin-left, spin-right, jump, squish, dizzy, giggle,
+  // hug, boop, content, boing; sleepy (it plays while asleep), wobble (the seed); nod, slow-blink, lean (gentle).
+  ...TOUCH_ACTIONS,
 
   // ---- Bond tricks (src/game/rules/bond.ts): unlocked by care milestones, played by name through the
   // stage queue. Same pose vocabulary as above, so every form performs them in its own shape.
@@ -866,6 +873,8 @@ export class PetRig {
   /** Ground under the companion (the contact shadow lies on it). */
   private groundN = new THREE.Vector3(0, 1, 0);
   private shadowYawQ = new THREE.Quaternion();
+  /** touch (gestures): a finger holding or pulling it, and the ease-over when a reaction cuts in (touchClips.ts). */
+  readonly touch: TouchRig = createTouchRig();
 
   constructor(stage: number) {
     this.stage = stage;
@@ -1880,7 +1889,10 @@ export class PetRig {
     if (name === 'wake' && this.base === 'sleep') this.base = 'idle';
     const def = ACTIONS[name as keyof typeof ACTIONS];
     if (!def) return false;
-    if (this.base === 'sleep' && name !== 'wake') return false;
+    // (touch: the sleepy stir plays while asleep, without waking it)
+    if (this.base === 'sleep' && name !== 'wake' && name !== 'sleepy') return false;
+    // touch: a reaction that cuts in on another eases over from where the body was (touchClips.ts touchCarry)
+    if (this.action && (isTouchClip(name) || isTouchClip(this.action.name))) this.touch.carry = 1;
     this.action = { def, name, start: this.time, fired: new Set(), duration: def.duration };
     return true;
   }
@@ -2086,6 +2098,8 @@ export class PetRig {
       else if (pick < 0.8) this.play('curious');
       else this.play('happy');
     }
+    // touch (gestures): lean, stretch or hug toward a finger that holds it (touchClips.ts)
+    touchHold(p, this.touch, step, this.reducedMotion);
 
     // Evolution charge (spin up + float + glow; reduced motion keeps only the glow)
     if (this.charge > 0) {
@@ -2149,6 +2163,8 @@ export class PetRig {
       this.armL.rotation.set(-p.armFwd, 0, -rest - p.armL + p.armFwd * 0.6);
       this.armR.rotation.set(-p.armFwd, 0, rest + p.armR - p.armFwd * 0.6);
     }
+    // touch (gestures): ease over from the last frame when a reaction cut in on another (no pops)
+    touchCarry(this.touch, step, this.hopGroup, this.squashGroup, this.bodyGroup, this.yawGroup, this.armL, this.armR);
 
     // Expression
     const eyes = p.eyes;
@@ -2196,7 +2212,9 @@ export class PetRig {
     const dHeading = this.heading - this.headingPrev;
     const turned = dHeading - Math.round(dHeading / TAU) * TAU;
     this.headingPrev = this.heading;
-    const vYaw = (p.yaw - this.prev.yaw + turned) / step;
+    // (whole turns ending a spin are no swing at all: touch spins end on a multiple of a turn)
+    const dYaw = p.yaw - this.prev.yaw;
+    const vYaw = (dYaw - Math.round(dYaw / TAU) * TAU + turned) / step;
     this.prev.hop = p.hop + p.float;
     this.prev.vHop = vHop;
     this.prev.tilt = p.tiltZ;
