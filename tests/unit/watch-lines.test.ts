@@ -1,7 +1,9 @@
 /**
- * Mallow's Watch mode lines (flavor pass, watch track) against docs/design/VOICE.md: short (the chip on short phones
- * is narrow), literal, no exclamation marks (so they suit Calm mode too), none of the words Mallow never says, and
- * nothing that belongs to another product. They fit what it's doing, and stay quiet while it walks or naps.
+ * Mallow's Watch mode lines (flavor pass, watch track) against docs/design/VOICE.md and its Watch mode row: Mallow
+ * talks to itself about what it sees (no "you", no questions); at most 56 characters (the chip's two lines) and most
+ * under 45; typographic quotes, a closing stop, never the companion's name; no exclamation marks (so they suit Calm
+ * mode too); none of the words Mallow never says, nor another product's. After the merge the voice track's lint
+ * (tests/unit/voice) checks the same pools too. They fit what it's doing, and stay quiet while it walks or sleeps.
  */
 import { describe, expect, it } from 'vitest';
 import { WATCH_LINES, watchLine, watchPool } from '@/features/home/lines/watch';
@@ -39,11 +41,23 @@ const NEVER = [
 ];
 
 describe('Watch lines in Mallow’s voice', () => {
-  it('are short: under 60 characters, one or two sentences', () => {
+  it('are short: at most 56 characters (the chip’s two lines), most of them 45 or fewer; one or two sentences', () => {
     for (const l of ALL) {
-      expect(l.length, l).toBeLessThanOrEqual(60);
+      expect(l.length, l).toBeLessThanOrEqual(56);
       expect(l.split(/[.?]\s/).length, l).toBeLessThanOrEqual(2);
       expect(l.trim(), l).toBe(l);
+      expect(l, l).not.toMatch(/\s{2,}/);
+    }
+    expect(ALL.filter((l) => l.length <= 45).length / ALL.length).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it('talk to itself: no “you”, no questions, never the companion’s name; typographic quotes and a closing stop', () => {
+    for (const l of ALL) {
+      expect(l, l).not.toMatch(/\byou(r|rs)?\b/i);
+      expect(l, l).not.toContain('?');
+      expect(l, l).not.toMatch(/\bMallow\b/);
+      expect(l, l).not.toMatch(/['"]/);
+      expect(l, l).toMatch(/[.!?…”:]$/);
     }
   });
 
@@ -55,10 +69,13 @@ describe('Watch lines in Mallow’s voice', () => {
     for (const l of ALL) for (const re of NEVER) expect(re.test(l), `${l} ~ ${re}`).toBe(false);
   });
 
-  it('keep the small world consistent: “the snail”, clouds named literally, the pond', () => {
+  it('keep the small world consistent: “the snail”, clouds named for what they look like, the pond, pebbles, plants', () => {
     for (const l of WATCH_LINES.snail) expect(l).toMatch(/^The snail/);
-    expect(WATCH_LINES.sky).toContain('That cloud is a spoon.');
-    expect(WATCH_LINES.pondNight).toContain('The pond has the moon in it.');
+    expect(WATCH_LINES.sky.filter((l) => l.startsWith('That cloud is a')).length).toBeGreaterThanOrEqual(2);
+    for (const l of [...WATCH_LINES.pond, ...WATCH_LINES.pondNight]) expect(l).toMatch(/pond|lily|water/i);
+    expect(ALL.some((l) => /pebble/.test(l))).toBe(true);
+    expect(ALL.some((l) => /plant/.test(l))).toBe(true);
+    // every line once (the recent-line ring keys on the text)
     expect(new Set(ALL).size).toBe(ALL.length);
   });
 });

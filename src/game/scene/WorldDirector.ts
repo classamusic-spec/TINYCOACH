@@ -899,9 +899,9 @@ export class WorldDirector {
     return { left: +x0.toFixed(4), right: +x1.toFixed(4), top: +y0.toFixed(4), bottom: +y1.toFixed(4) };
   }
 
-  /** flavor pass (watch): what the companion is up to while watched (Watch mode's lines follow it). */
+  /** flavor pass (watch): what the companion is up to while watched (Watch mode's lines follow it; asleep = 'nap'). */
   watchDoing(): WatchDoing {
-    if (this.napping) return 'nap';
+    if (this.napping || this.pet.getBase() === 'sleep') return 'nap';
     const f = this.wander.frame;
     if (f.state === 'walk') return 'walk';
     if (f.state === 'activity' && f.spot === 'pond') return 'pond';

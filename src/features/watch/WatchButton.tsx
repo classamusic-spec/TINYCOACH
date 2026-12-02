@@ -14,6 +14,8 @@ import { useUnlocked } from '@/features/disclosure/unlocks';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { haptic } from '@/design-system/haptics';
 import { sound } from '@/sound/soundEngine';
+// (Home's own line store, handed to the Watch layer so its chunk never imports Home's stores: watchQuiet.ts)
+import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { setWatching, useWatch, WATCH_BUTTON_ID } from './watchStore';
 
 const LABEL = 'Watch the island';
@@ -28,7 +30,7 @@ function Layer() {
   useEffect(() => {
     if (watching) void layer.load().then((m) => !m && setWatching(false));
   }, [watching]);
-  return mod ? <mod.WatchLayer /> : null;
+  return mod ? <mod.WatchLayer lines={usePetLineStore} /> : null;
 }
 
 /** A little telescope on its stand (decorative: the button carries the name). */

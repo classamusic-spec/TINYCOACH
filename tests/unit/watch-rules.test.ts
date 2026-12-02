@@ -237,23 +237,24 @@ describe('the quiet while watched', () => {
     usePetLineStore.setState({ text: null });
   });
 
-  it('clears toasts showing as it starts, holds new ones, and shows them when it ends', () => {
+  it('holds every toast (showing or new) until it ends, then shows them; only an Undo offer is let go', () => {
     useToasts.getState().push({ title: '+5 XP', actionLabel: 'Undo', onAction: () => undefined });
-    const q = quietWatch();
+    useToasts.getState().push({ title: 'A frog came by', actionLabel: 'Say hi', onAction: () => undefined });
+    const q = quietWatch(usePetLineStore);
     expect(useToasts.getState().toasts).toHaveLength(0);
     useToasts.getState().push({ title: 'Level 4!', body: '+10 Dewdrops for growing together' });
     expect(useToasts.getState().toasts).toHaveLength(0);
     q.release();
-    const shown = useToasts.getState().toasts;
-    expect(shown).toHaveLength(1);
-    expect(shown[0]!.title).toBe('Level 4!');
+    // (the store keeps the newest two; Home shows the newest)
+    expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(['A frog came by', 'Level 4!']);
+    expect(useToasts.getState().toasts[0]!.actionLabel).toBe('Say hi');
     // once released, toasts are toasts again
     useToasts.getState().push({ title: 'Later' });
     expect(useToasts.getState().toasts.map((t) => t.title)).toEqual(['Level 4!', 'Later']);
   });
 
   it('leaves every line unsaid but its own, and lines are as usual again after', () => {
-    const q = quietWatch();
+    const q = quietWatch(usePetLineStore);
     usePetLineStore.getState().say('Oh, a frog!');
     expect(usePetLineStore.getState().text).toBeNull();
     usePetLineStore.getState().say('Idle chatter.', undefined, true);

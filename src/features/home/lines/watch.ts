@@ -1,9 +1,11 @@
 /**
- * Mallow's lines in Watch mode (flavor pass, watch track), in the voice of docs/design/VOICE.md: literal, small and
- * concrete, glad but never needy. They are rare (one every few minutes at most, features/watch/watchRules.ts) and
- * ambient (screen readers aren't interrupted), and they match what Mallow is doing: by the pond, watching the snail,
- * looking at the sky, sitting, or just being about. Nothing while it walks or naps. No exclamation marks, so the same
- * lines suit Calm mode. Loaded with the Watch chunk, never with Home's first load.
+ * Mallow's lines in Watch mode (flavor pass, watch track), in the voice of docs/design/VOICE.md (its Watch mode row:
+ * Mallow talks to itself about what it sees; no "you", no questions): literal, small and concrete, glad but never
+ * needy, at most 56 characters (most under 45), and each one different from every other pool's lines. They are rare
+ * (one every few minutes at most, features/watch/watchRules.ts) and ambient (screen readers aren't interrupted), and
+ * they match what Mallow is doing: by the pond, watching the snail, looking at the sky, sitting, or just being about.
+ * Nothing while it walks or sleeps. No exclamation marks, so the same lines suit Calm mode. Loaded with the Watch
+ * chunk, never with Home's first load.
  */
 import type { WatchDoing } from '@/features/watch/watchStore';
 
@@ -16,19 +18,20 @@ export interface WatchLineContext {
 
 export const WATCH_LINES = {
   day: [
-    'A leaf went past. It was in no hurry.',
+    'A leaf went past. It was very slow.',
     'I sorted three pebbles. Big, middle, small.',
-    'This pebble is my favourite today. It is grey.',
+    'This grey pebble is my favourite today.',
     'The flowers are all facing the same way.',
     'I can hear the wind in the bushes.',
     'I counted the flowers by the path. Eleven.',
+    'I counted the leaves on one plant. Nine.',
     'Everything is slow here today. I like it.',
   ],
   night: [
-    'The lantern is on. It makes a small round light.',
+    'The lantern is on. It makes a round light.',
     'It is very quiet tonight. I like it.',
     'The fireflies are out. I counted six.',
-    'The grass is darker at night. It is still grass.',
+    'The grass is dark now. It is still grass.',
   ],
   pond: [
     'There is a ripple on the pond. Now two.',
@@ -36,7 +39,7 @@ export const WATCH_LINES = {
     'I can see a cloud in the pond.',
     'The water is cold at the edge. I checked.',
   ],
-  pondNight: ['The pond has the moon in it.', 'The pond is very dark and very still.'],
+  pondNight: ['I can see the moon twice. Once in the pond.', 'The pond is very dark and very still.'],
   snail: [
     'The snail moved. About one pebble.',
     'The snail is slow. I admire that.',
@@ -44,8 +47,8 @@ export const WATCH_LINES = {
     'The snail has a spiral on its back.',
   ],
   sky: [
-    'That cloud is a spoon.',
-    'That cloud is a boot. The next one is a smaller boot.',
+    'That cloud is a sock. A long sock.',
+    'That cloud is a boot. Then a smaller boot.',
     'I counted the clouds. Four and a half.',
     'One cloud is going faster than the others.',
   ],

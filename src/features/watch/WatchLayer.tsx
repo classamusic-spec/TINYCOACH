@@ -20,15 +20,11 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEven
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router';
 import clsx from 'clsx';
-import { useLayer } from '@/design-system/layers';
-import { focusQuietly } from '@/design-system/focus';
-import { buttonClassName } from '@/design-system/Button';
-import { haptic } from '@/design-system/haptics';
+// (through the design system's index, like every other feature: importing its files one by one splits its chunk)
+import { buttonClassName, focusQuietly, haptic, useLayer } from '@/design-system';
 import { useMediaQuery } from '@/accessibility/useMediaQuery';
 import { sound } from '@/sound/soundEngine';
 import { useStage } from '@/game/scene/stageStore';
-import { companionAsleep } from '@/game/rules/care';
-import { usePet } from '@/stores/petStore';
 import { useSettings } from '@/stores/settingsStore';
 import { localHour } from '@/utils/time';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
@@ -49,7 +45,7 @@ import {
   type PressPoint,
 } from './watchRules';
 import { fullscreenSupported, isFullscreen, ScreenKeeper, setFullscreen, wakeLockApi } from './screen';
-import { quietWatch, type WatchQuiet } from './watchQuiet';
+import { quietWatch, type LineStore, type WatchQuiet } from './watchQuiet';
 import { WatchBed } from './watchSound';
 
 /**
@@ -65,8 +61,11 @@ const RETRY_MS = 4000;
 /** Mounted Watch layers (React's StrictMode mounts twice in development: only a real unmount counts). */
 let mountedLayers = 0;
 
-/** Always mounted once loaded: Back and Forward, and leaving when something bigger starts. */
-export function WatchLayer() {
+/**
+ * Always mounted once loaded: Back and Forward, and leaving when something bigger starts. `lines` is Mallow's line
+ * store, handed in by WatchButton (see watchQuiet.ts).
+ */
+export function WatchLayer({ lines }: { lines: LineStore }) {
   const watching = useWatch((s) => s.watching);
   useWatchHistory(watching);
   useEffect(() => {
@@ -87,12 +86,12 @@ export function WatchLayer() {
       }, 0);
     };
   }, []);
-  return watching ? <WatchOverlay /> : null;
+  return watching ? <WatchOverlay lines={lines} /> : null;
 }
 
 /**
- * History moves Watch mode made itself, kept outside React so a remount (StrictMode in development, a hot update)
- * never repeats one: the entry it last pushed or popped from, and a Back of its own still on its way.
+ * A history move Watch mode made itself and the router hasn't applied yet. Kept outside React, so a remount
+ * (StrictMode in development, a hot update) never repeats one.
  */
 const moves = { inFlight: false, timer: 0 };
 
@@ -177,16 +176,14 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
   );
 }
 
-function WatchOverlay() {
-  const leave = (quietly = false) => {
-    if (!quietly) {
-      sound.play('ui_back_soft');
-      haptic('light');
-    }
+function WatchOverlay({ lines }: { lines: LineStore }) {
+  const leave = () => {
+    sound.play('ui_back_soft');
+    haptic('light');
     setWatching(false);
   };
   // the app behind goes inert; Escape leaves (declared first, so #root is live again before focus goes back)
-  useLayer(true, { modal: true, onEscape: () => leave() });
+  useLayer(true, { modal: true, onEscape: leave });
   useEffect(() => () => focusQuietly(document.getElementById(WATCH_BUTTON_ID)), []);
 
   const fine = useMediaQuery('(pointer: fine)');
@@ -266,7 +263,7 @@ function WatchOverlay() {
   // ---- quiet: no toasts or lines but Watch's own; its rare lines; the soft bed
   const quiet = useRef<WatchQuiet | null>(null);
   useEffect(() => {
-    const q = quietWatch();
+    const q = quietWatch(lines);
     quiet.current = q;
     const bed = new WatchBed();
     bed.start(lowStim);
@@ -283,17 +280,16 @@ function WatchOverlay() {
     let timer: number | undefined;
     const tick = () => {
       const settings = useSettings.getState();
-      const now = Date.now();
-      const hour = useStage.getState().renderedHour ?? localHour(new Date(now), settings.timeZone);
-      const awake = !companionAsleep(usePet.getState(), settings, hour, now);
-      const line = awake && document.visibilityState === 'visible' ? watchLine({ doing: useWatch.getState().doing, night: nightAt(hour) }, Math.random, recent) : null;
+      const hour = useStage.getState().renderedHour ?? localHour(new Date(), settings.timeZone);
+      // (nothing while it walks or sleeps: `doing` is 'walk' or 'nap'; the bubble also hides lines while it's asleep)
+      const line = document.visibilityState === 'visible' ? watchLine({ doing: useWatch.getState().doing, night: nightAt(hour) }, Math.random, recent) : null;
       if (line) {
         quiet.current?.say(line, LINE_MS);
         recent.push(line);
         if (recent.length > RECENT) recent.shift();
       }
-      // (busy walking or napping: try again in a moment; otherwise the next one is minutes away)
-      timer = window.setTimeout(tick, line || !awake ? nextLineIn(Math.random, { first: false, lowStim: !!settings.calm?.lowStim }) : RETRY_MS);
+      // (busy walking or asleep: try again in a moment; otherwise the next one is minutes away)
+      timer = window.setTimeout(tick, line ? nextLineIn(Math.random, { first: false, lowStim: !!settings.calm?.lowStim }) : RETRY_MS);
     };
     timer = window.setTimeout(tick, nextLineIn(Math.random, { first: true, lowStim }));
     return () => window.clearTimeout(timer);
@@ -375,7 +371,7 @@ function WatchOverlay() {
         >
           <p className="px-2 text-center text-[0.8rem] leading-snug font-bold text-ink-soft">{fine ? WATCH_HINT_POINTER : WATCH_HINT_TOUCH}</p>
           <div className="flex flex-wrap items-center justify-center gap-1.5">
-            <button ref={done} type="button" className={buttonClassName('primary', 'sm')} onClick={() => leave()}>
+            <button ref={done} type="button" className={buttonClassName('primary', 'sm')} onClick={leave}>
               Done
             </button>
             {keeper.supported && <Switch label="Keep the screen on" checked={keepOn} onChange={(v) => void keeper.set(v)} />}
