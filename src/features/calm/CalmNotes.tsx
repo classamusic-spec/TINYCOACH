@@ -13,6 +13,7 @@
  */
 import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import clsx from 'clsx';
 import { Button } from '@/design-system';
 import { UiArt, type UiSticker } from '@/design-system/stickers/ui';
 import { useStage } from '@/game/scene/stageStore';
@@ -24,6 +25,9 @@ import { useSettings } from '@/stores/settingsStore';
 import { needsCompanion, restUntilNextVisit, showNext, useMomentGate, watchEvolution } from './momentGate';
 import { ResetGuide } from './ResetGuide';
 import { ideaTitle, RESETS, SENSE_COPY } from './senses';
+
+/** Narrow phones: a little less padding on the note's buttons, so the words get two lines, not three. */
+const TIGHT = 'max-[420px]:px-3';
 
 /** The waiting list has to hold this long before the note appears (moments load one after another). */
 const SETTLE_MS = 1200;
@@ -88,10 +92,10 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
           actions={
             watch ? null : (
               <>
-                <Button size="sm" variant="ghost" onClick={() => restUntilNextVisit(wake)}>
+                <Button size="sm" className={TIGHT} variant="ghost" onClick={() => restUntilNextVisit(wake)}>
                   {NOTE_COPY.later}
                 </Button>
-                <Button size="sm" onClick={() => watchEvolution()}>
+                <Button size="sm" className={TIGHT} onClick={() => watchEvolution()}>
                   {NOTE_COPY.watch}
                 </Button>
               </>
@@ -101,15 +105,16 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
       )}
       {showThings && (
         <Note
+          compact
           art="gift"
           testId="calm-note"
           text={NOTE_COPY.things(name, count)}
           actions={
             <>
-              <Button size="sm" variant="ghost" onClick={() => restUntilNextVisit(wake)}>
+              <Button size="sm" className={TIGHT} variant="ghost" onClick={() => restUntilNextVisit(wake)}>
                 {NOTE_COPY.later}
               </Button>
-              <Button size="sm" onClick={() => showNext(eligible)}>
+              <Button size="sm" className={TIGHT} onClick={() => showNext(eligible)}>
                 {NOTE_COPY.showMe}
               </Button>
             </>
@@ -125,10 +130,10 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
           text={ideaTitle(RESETS[id], name)}
           actions={
             <>
-              <Button size="sm" variant="ghost" onClick={() => usePrefs.getState().removeFromToday(id, day)}>
+              <Button size="sm" className={TIGHT} variant="ghost" onClick={() => usePrefs.getState().removeFromToday(id, day)}>
                 {SENSE_COPY.remove}
               </Button>
-              <Button size="sm" onClick={() => setGuide(id)}>
+              <Button size="sm" className={TIGHT} onClick={() => setGuide(id)}>
                 {SENSE_COPY.doNow}
               </Button>
             </>
@@ -161,19 +166,26 @@ function useSettled(on: boolean): boolean {
   return on && settled;
 }
 
-function Note({ art, text, kicker, actions, testId }: { art: UiSticker; text: string; kicker?: string; actions: ReactNode; testId: string }) {
+/**
+ * One note. A short one (`compact`: what's waiting) is one row like the sheet's other notes (the mailbox, the gift), so
+ * the next step stays in view; longer words keep room for two lines and the buttons move under them when needed (a
+ * long name, larger text, a narrow phone).
+ */
+function Note({ art, text, kicker, actions, testId, compact = false }: { art: UiSticker; text: string; kicker?: string; actions: ReactNode; testId: string; compact?: boolean }) {
   return (
-    <div className="card-soft pointer-events-auto p-2.5 pl-3 not-first:mt-2 not-last:mb-2" role="status" data-testid={testId}>
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#eef6e4] dark:bg-[#263a2c]" aria-hidden>
-          <UiArt name={art} size={30} />
-        </span>
-        <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">
-          {kicker && <span className="block text-[0.7rem] font-extrabold tracking-wider text-ink-soft uppercase">{kicker}</span>}
-          {text}
-        </p>
-      </div>
-      {actions && <div className="mt-2 flex flex-wrap justify-end gap-2">{actions}</div>}
+    <div
+      className="card-soft pointer-events-auto flex flex-wrap items-center gap-x-2.5 gap-y-1.5 p-2.5 pl-3 not-first:mt-2 not-last:mb-2"
+      role="status"
+      data-testid={testId}
+    >
+      <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#eef6e4] dark:bg-[#263a2c]" aria-hidden>
+        <UiArt name={art} size={30} />
+      </span>
+      <p className={clsx('flex-1 text-[0.84rem] leading-snug font-semibold text-ink', compact ? 'min-w-[6.5rem]' : 'min-w-[11rem]')}>
+        {kicker && <span className="block text-[0.7rem] font-extrabold tracking-wider text-ink-soft uppercase">{kicker}</span>}
+        {text}
+      </p>
+      {actions && <div className="ml-auto flex shrink-0 gap-1.5">{actions}</div>}
     </div>
   );
 }

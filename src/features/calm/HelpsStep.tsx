@@ -54,7 +54,8 @@ export function HelpsStep({ replay, onDone }: { replay: boolean; onDone: () => v
       <Kicker>{COPY.kicker}</Kicker>
       <StepTitle>{COPY.title}</StepTitle>
       <p className="mt-1 text-sm text-ink-soft">{COPY.hint}</p>
-      <div className="mt-3 flex flex-col gap-1.5" role="group" aria-label={COPY.title}>
+      {/* (compact rows: the whole step, Continue included, fits a 390×664 phone) */}
+      <div className="mt-2.5 flex flex-col gap-1" role="group" aria-label={COPY.title}>
         {HELPS.map((h) => {
           const on = picked.includes(h.id);
           return (
@@ -64,7 +65,7 @@ export function HelpsStep({ replay, onDone }: { replay: boolean; onDone: () => v
               aria-pressed={on}
               onClick={() => toggle(h.id)}
               className={clsx(
-                'flex min-h-[3.1rem] items-center gap-2.5 rounded-[1.1rem] py-1.5 pr-2.5 pl-2 text-left ring-2 transition active:scale-[0.98]',
+                'flex min-h-11 items-center gap-2.5 rounded-[1.1rem] py-1 pr-2.5 pl-2 text-left ring-2 transition active:scale-[0.98]',
                 on ? 'bg-[#eaf6dc] ring-[#7bc043] dark:bg-[#22382a] dark:ring-lime/70 hc:ring-ink' : 'bg-surface-2 ring-transparent dark:bg-surface-3/60',
               )}
             >
@@ -83,7 +84,7 @@ export function HelpsStep({ replay, onDone }: { replay: boolean; onDone: () => v
         })}
       </div>
       {replay && <p className="mt-2 text-xs font-semibold text-ink-soft">{COPY.replay}</p>}
-      <div className="mt-4 flex gap-2">
+      <div className="mt-3 flex gap-2">
         <Button variant="ghost" onClick={onDone}>
           {COPY.skip}
         </Button>

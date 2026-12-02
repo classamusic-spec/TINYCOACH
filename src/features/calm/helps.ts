@@ -23,9 +23,9 @@ export const HELPS: readonly { id: HelpId; label: string; body: string }[] = [
 ];
 
 export const HELPS_COPY = {
-  kicker: 'Optional',
+  kicker: 'Optional · pick any',
   title: 'What helps you?',
-  hint: 'Pick any that fit. You can change these anytime in Settings.',
+  hint: 'You can change these anytime in Settings.',
   skip: 'Skip',
   next: 'Continue',
   replay: 'In a look back, your choices here aren’t saved.',

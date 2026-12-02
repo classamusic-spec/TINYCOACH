@@ -105,7 +105,7 @@ describe('"What helps you?": the step', () => {
     const onDone = vi.fn();
     step(false, onDone);
     expect(screen.getByRole('heading', { name: 'What helps you?' })).toBeInTheDocument();
-    expect(screen.getByText('Pick any that fit. You can change these anytime in Settings.')).toBeInTheDocument();
+    expect(screen.getByText('You can change these anytime in Settings.')).toBeInTheDocument();
     for (const name of [/Fewer surprises/, /Calm visuals/, /Quiet sounds/, /One thing at a time/, /Short steps/, /Reminders help me/]) {
       fireEvent.click(screen.getByRole('button', { name }));
     }

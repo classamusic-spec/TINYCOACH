@@ -525,7 +525,7 @@ export function CelebrationLayer() {
   const view = useStage((s) => s.view);
   const cinematic = useStage((s) => s.cinematic);
   const startCinematic = useStage((s) => s.startCinematic);
-  const held = useEvolutionHeld();
+  const held = useEvolutionHeld(); // calm
 
   // Evolutions play on Home, a moment after the XP orbs land, and never over an open dialog (welcome back,
   // the week card, a sheet…): they wait for it to close. (calm: with fewer surprises, for "Watch now" too.)
