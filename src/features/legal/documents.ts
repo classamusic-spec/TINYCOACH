@@ -37,7 +37,7 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   { slug: 'privacy', title: 'Privacy Policy', icon: Lock, summary: 'Local-first: your data stays on this device.' },
   { slug: 'terms', title: 'Terms of Service', icon: ScrollText, summary: 'The basics of using Tiny Coach.' },
   { slug: 'eula', title: 'End User License Agreement', icon: IdCard, summary: 'Your license to use the app.' },
-  // Little Sprouts was retired (D-0xx): its Parent Guide moved to docs/archive/; this notice stays for its saved data.
+  // Little Sprouts was retired (D-098): its Parent Guide moved to docs/archive/; this notice stays for its saved data.
   { slug: 'childrens-privacy', title: 'Children’s Privacy Notice', icon: Baby, summary: 'Little Sprouts (retired) collected nothing personal.' },
   { slug: 'ai-disclosure', title: 'AI Usage Disclosure', icon: Bot, summary: 'No AI in this build — and our rules for later.' },
   { slug: 'wellness-disclaimer', title: 'Wellness Disclaimer', icon: Heart, summary: 'Not medical care. Where to get help.' },

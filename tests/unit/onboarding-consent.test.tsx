@@ -3,7 +3,7 @@
  * - audit F14 + H3: a leftover draft can't pre-tick the Terms box, and a deep link past the welcome card can't skip it;
  * - first-run polish: Begin before ticking nudges instead of sitting dead; the Terms open in a sheet so the tick
  *   survives; Enter names the companion; long names greet by first name; the Experience step offers the two styles
- *   only (Little Sprouts was retired, D-0xx); habit picks read "Morning · 1 min"; "Tap instead" counts a breath.
+ *   only (Little Sprouts was retired, D-098); habit picks read "Morning · 1 min"; "Tap instead" counts a breath.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -112,7 +112,7 @@ it('long names greet by first name only', async () => {
   expect(screen.getByRole('button', { name: 'Nice to meet you, Bartholomew!' })).toBeInTheDocument();
 });
 
-it('the Experience step offers the two styles only: no Little Sprouts switch (retired, D-0xx)', () => {
+it('the Experience step offers the two styles only: no Little Sprouts switch (retired, D-098)', () => {
   consent();
   renderAt('/welcome?step=experience');
   const group = screen.getByRole('radiogroup', { name: 'How should it feel?' });

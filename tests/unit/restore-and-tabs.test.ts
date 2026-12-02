@@ -1,7 +1,7 @@
 /**
  * Data audit 2026-11-30 — backups and other tabs:
  * - a backup is trial-loaded key by key before anything is replaced: unusable stores and backups without a garden
- *   are refused (bug 3); the retired Little Sprouts data in a backup is ignored, whatever its shape (D-0xx);
+ *   are refused (bug 3); the retired Little Sprouts data in a backup is ignored, whatever its shape (D-098);
  * - only a real erase reloads other tabs: removing Little Sprouts saved data or a restore that doesn't fit never does
  *   (bug 9);
  * - a file that isn't a backup says so, not "that doesn't look like a transfer code" (bug 11).
@@ -66,7 +66,7 @@ describe('backups are trial-loaded before anything is replaced (bug 3)', () => {
     for (const k of Object.keys(garden)) expect(JSON.parse(b.entries[k]!)).toEqual(envelope(k));
   });
 
-  it('a backup’s Little Sprouts data (retired, D-0xx) is ignored: any shape passes, and it is never restored', async () => {
+  it('a backup’s Little Sprouts data (retired, D-098) is ignored: any shape passes, and it is never restored', async () => {
     for (const legacy of [{ state: { parent: null, progress: null, session: null }, version: 1 }, { state: 'oops', version: 99 }, 'garbage']) {
       const b = await readBackupText(JSON.stringify(fullGarden({ [LITTLE_SPROUTS_LEGACY_KEY]: legacy })));
       expect(LITTLE_SPROUTS_LEGACY_KEY in b.entries).toBe(false);

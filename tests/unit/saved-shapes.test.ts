@@ -101,7 +101,7 @@ const VARIANTS: Record<string, [string, (s: Record<string, unknown>, e: Envelope
   'focus-active-empty': ['tc.focus.v1', (s) => ((s.active = {}), (s.sessions = []))],
   'focus-sessions-null': ['tc.focus.v1', (s) => (s.sessions = null)],
   'expeditions-garbage': ['tc.expeditions.v1', (s) => Object.assign(s, { current: 'x', stories: [1, null, { id: 5 }], history: 'h', keepsakes: {}, tripsTaken: -4, tripsByWorld: [] })],
-  // Little Sprouts was retired (D-0xx): no store reads its key any more, and a damaged copy still breaks nothing.
+  // Little Sprouts was retired (D-098): no store reads its key any more, and a damaged copy still breaks nothing.
   'toddler-session-null': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: null, progress: null, session: null })],
   'toddler-parent-partial': ['tc.littleSprouts.v1', (s) => Object.assign(s, { parent: { sessionLimitMin: 10 } })],
   'bond-garbage': ['tc.bond.v1', (s) => Object.assign(s, { points: 'many', counts: null, milestones: 'x', tricks: 5 })],
@@ -166,7 +166,7 @@ describe('real saves from before this change still load, unchanged (build 400cd9
     expect(s.memories.notes).toEqual(saved('tc.memories.v1').notes);
     expect(s.focus.sessions).toEqual(saved('tc.focus.v1').sessions);
     expect(s.visitors.firstVisits).toEqual(saved('tc.visitors.v1').firstVisits);
-    // Little Sprouts was retired (D-0xx): its save stays on the device exactly as it was (never deleted by itself).
+    // Little Sprouts was retired (D-098): its save stays on the device exactly as it was (never deleted by itself).
     expect(localStorage.getItem('tc.littleSprouts.v1')).toBe((demo as Save)['tc.littleSprouts.v1']);
     expect(s.bond.points).toBe(saved('tc.bond.v1').points);
     expect({ ...s.safety }).toMatchObject(saved('tc.safety.v1'));
@@ -203,7 +203,7 @@ describe('real saves from before this change still load, unchanged (build 400cd9
     expect(knownStoreKeys()).toEqual(
       expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.coach.v1', 'tc.support.v1']),
     );
-    expect(knownStoreKeys()).not.toContain('tc.littleSprouts.v1'); // retired (D-0xx): a legacy key, not a store
+    expect(knownStoreKeys()).not.toContain('tc.littleSprouts.v1'); // retired (D-098): a legacy key, not a store
   });
 });
 

@@ -20,6 +20,9 @@ async function toHabitsStep(page: Page) {
   await page.getByLabel('Your name').press('Enter');
   await page.getByRole('button', { name: /Practice self.care/ }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
+  // calm batch: the optional "What helps you?" step follows the goals
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Pick 1–5 tiny habits' })).toBeVisible();
 }

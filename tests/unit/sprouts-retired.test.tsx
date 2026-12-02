@@ -1,5 +1,5 @@
 /**
- * Little Sprouts was retired (D-0xx):
+ * Little Sprouts was retired (D-098):
  * - its old addresses (/little-sprouts…, /parent…) go Home; the first time ever a literal note says so, in the Today
  *   sheet's notice slot when Home shows it, or as a toast otherwise; it waits for the splash and dialogs, leaves with
  *   Home, and never shows twice (the profile's `sproutsRetiredNoteSeen`, no version bump);

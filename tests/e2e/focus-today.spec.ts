@@ -136,7 +136,8 @@ test('brain dump: write thoughts down, keep one, let one go (and undo), make one
   expect((await saved(page, 'tc.braindump.v1')).items.map((x: { text: string }) => x.text)).toEqual(['Water the basil', 'Buy oat milk', 'Reply to Jo']);
   // Make it a task: the add screen opens with the thought as its name
   await pad.getByRole('button', { name: 'Make it a task: Water the basil' }).click();
-  await expect(page).toHaveURL(/\/habits\/new\?title=Water/);
+  // the editor, not the tasks batch's library: `write=1` (D-099)
+  await expect(page).toHaveURL(/\/habits\/new\?write=1&title=Water/);
   await expect(page.getByLabel('What’s the tiny habit?')).toHaveValue('Water the basil');
   await page.getByRole('button', { name: 'Plant this habit' }).click();
   await expect(page).toHaveURL(/\/habits$/);

@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — Richer days, calmer by choice (2026-12-02)
+- **Far more to choose from.** 95 ready-made tiny tasks (was 12), with new shelves for sensory resets, food and
+  meds, connection, creativity and rest. Each has a tiny version and small first steps. Add a whole routine in one
+  tap: Morning launch, Wind-down, Sensory reset and more. Pick up to 5 habits when you start, or let "Pick for me"
+  choose a gentle three.
+- **Bonus quests.** Three optional one-minute quests a day ("Find something blue"). Doing one counts as showing up.
+- **Help getting started.** "Pick one for me" chooses your next task. "Step by step" breaks a task into tiny steps,
+  and doing just the first one counts. Start a 2, 5 or 10-minute timer on any task, with Mallow working beside you.
+  See your day as Now, Next and Later, and empty your head into a brain-dump pad.
+- **Calm mode.** Low stimulation softens colours, sparkles and sounds. Fewer surprises keeps new moments waiting
+  until you tap "Show me". A new "What helps you?" step sets these up, and a check-in can ask how it is around you
+  and offer a short reset.
+- **Play with Mallow by touch.** Flick to spin, swipe up to jump, swipe down to squish, draw a circle, rub, hold for
+  a hug, double-tap to boop. Each form reacts its own way, and Garden keeps the ways you've found.
+- **Feed Mallow.** A snack tray with three snacks a day and seasonal treats; Mallow has favourites to discover, kept
+  in a Snack book. The care buttons are icons only, with a new play ball.
+- **A more cinematic opening.** The splash drifts in through the clouds, and on your first day the camera glides
+  down from the sky to your island.
+- **Little Sprouts has been retired.** The app now focuses on adults. Saved Little Sprouts data stays on your device
+  until you remove it in Settings → Your data.
+
 ## Unreleased — A cleaner care dock (2026-12-01)
 - **The care buttons are icons only.** Water, sunshine, play and tuck-in no longer have words under them, leaving more
   of the island in view (on many phones the mailbox now peeks out below them). Screen readers still hear each button's

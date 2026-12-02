@@ -51,7 +51,7 @@ describe('several tabs, one garden', () => {
     for (const k of ['tc.progress.v1', 'tc.habits.v1', 'tc.profile.v1', 'tc.pet.v1', 'tc.bond.v1', 'tc.memories.v1', 'tc.expeditions.v1']) {
       expect(keys).toContain(k);
     }
-    expect(keys).not.toContain('tc.littleSprouts.v1'); // retired (D-0xx): no store owns it
+    expect(keys).not.toContain('tc.littleSprouts.v1'); // retired (D-098): no store owns it
   });
 
   it("reads another tab's newer steps back instead of writing stale data over them", async () => {
@@ -71,7 +71,7 @@ describe('several tabs, one garden', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('the retired Little Sprouts data written or removed in another tab changes nothing here (D-0xx)', () => {
+  it('the retired Little Sprouts data written or removed in another tab changes nothing here (D-098)', () => {
     const session = { active: true, startedAt: 1, elapsedMs: 0, limitMin: 10 };
     otherTabWrites('tc.littleSprouts.v1', JSON.stringify({ state: { parent: null, progress: null, session }, version: 1 }));
     otherTabWrites('tc.littleSprouts.v1', null);

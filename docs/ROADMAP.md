@@ -36,6 +36,23 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 | Rooted habits (D-095) | Live | A habit done on 21 days grows as a named plant; blooms at 66 | The island reflects real habits |
 | Island decor (D-096) | Live | 18 pieces, 2,240 Dewdrops, framed sets for completed postcard sets | Something lasting to spend on |
 
+## Richer days batch (2 Dec)
+| Feature | Status | What it does |
+|---|---|---|
+| Task library and routines (D-099) | Ready to ship | 95 tiny tasks, 8 routines, up to 5 first picks with "Pick for me" |
+| Bonus quests (D-100) | Ready to ship | 3 optional one-minute quests a day that count as showing up |
+| Focus helpers (D-101) | Ready to ship | Pick one for me, Step by step, quick timers, Now / Next / Later, brain dump |
+| Calm mode, What helps you?, sensory check-in (D-102, D-103) | Ready to ship | Low stimulation, fewer surprises, preferences without labels |
+| Touch play (D-104) | Ready to ship | Nine gestures, Ways to play |
+| Feeding and the five-button dock (D-105) | Ready to ship | Snack tray, favourites, Snack book, new play ball |
+| Cinematic opening (D-106) | Ready to ship | Splash v4, first-run establishing shot |
+| Little Sprouts retired (D-098) | Ready to ship | Adult focus; legal drafts need review |
+
+**Next: the flavor pass** (owner request, competitive scan 2026-12-01): habits grow a living island (a plant per habit
+from day one); Mallow as a toy before a coach (Watch mode; rethink the Coach tab); calm by design (day one shows only
+Mallow, care and Today; features appear as you keep showing up); Mallow's own voice (a guide and a rewrite of every
+line); subtract (one Island journal for every collection; decor and islets hidden until earned; fewer HUD numbers).
+
 ## Week by week
 | Week | Focus | Notes |
 |---|---|---|
@@ -57,3 +74,7 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 3. **Measuring retention across people:** today it's on-device only. Opt-in, privacy-preserving aggregate counts would
    show real D1 / D7 / D30.
 4. **Native wrapper (optional):** an App Store build would give reliable iOS notifications without "Add to Home Screen".
+5. **Legal review after Little Sprouts (D-098):** the terms and privacy drafts lost their children's sections; decide
+   whether to state an 18+ age and have them reviewed before any store launch.
+6. **The app's name:** "Tiny Coach" reads as coaching; "Mallow" is taken in the same space (MyMallow, mallow – no buy
+   tracker). Pick a name around the island, after a trademark check.

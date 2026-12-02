@@ -1,4 +1,4 @@
-> **Retired 2026-12-01 (D-0xx).** Little Sprouts was removed from Tiny Coach, so this guide no longer describes the
+> **Retired 2026-12-01 (D-098).** Little Sprouts was removed from Tiny Coach, so this guide no longer describes the
 > app and is no longer shown in it (it was the in-app page `/legal/parent-guide`, sourced from `docs/legal/`). Kept for
 > reference only. Saved Little Sprouts progress stays on a device until the person removes it: Settings → Your data →
 > Little Sprouts saved data → Remove from this device, or Delete all data.

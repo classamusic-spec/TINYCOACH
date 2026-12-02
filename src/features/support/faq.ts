@@ -146,7 +146,7 @@ export const FAQ: FaqItem[] = [
     tags: ['delete', 'export', 'download', 'erase', 'remove', 'data', 'gdpr'],
   },
   {
-    // Little Sprouts was retired (D-0xx).
+    // Little Sprouts was retired (D-098).
     id: 'kids-retired',
     category: 'Privacy & data',
     q: 'Where did Little Sprouts go?',

@@ -7,7 +7,7 @@
  * Only a real erase reloads (data audit 2026-11-30): the storage cleared, the garden itself removed (profile or
  * progress), or the erase signal written by Delete all data and by a restore that landed. Any other key removed
  * elsewhere (a restore that didn't fit and put everything back) is just read back, so typing in this tab is never
- * lost to a reload. Keys no store owns (the retired Little Sprouts data, D-0xx) are ignored.
+ * lost to a reload. Keys no store owns (the retired Little Sprouts data, D-098) are ignored.
  */
 import { APP_STORAGE_PREFIX, ERASE_SIGNAL_KEY, GARDEN_KEYS, sealAppStorage } from '@/features/settings/dataTools';
 import { discardPendingWrite } from './safeStorage';

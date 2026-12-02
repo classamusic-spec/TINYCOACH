@@ -2,7 +2,7 @@
  * Offline (V6 acceptance: "Game works offline after required assets are installed").
  * Runs against the PRODUCTION preview (service workers don't run in Vite dev):
  *   npm run build && npm run preview   →   TC_PREVIEW_URL=http://127.0.0.1:4173 npx playwright test offline
- * (Little Sprouts, which this used to open offline too, was retired: D-0xx.)
+ * (Little Sprouts, which this used to open offline too, was retired: D-098.)
  */
 import { expect, test } from '@playwright/test';
 

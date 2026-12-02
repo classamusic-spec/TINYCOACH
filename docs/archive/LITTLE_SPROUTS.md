@@ -1,4 +1,4 @@
-> **Retired 2026-12-01 (D-0xx).** The owner decided Tiny Coach focuses on adults, so Little Sprouts and its parent
+> **Retired 2026-12-01 (D-098).** The owner decided Tiny Coach focuses on adults, so Little Sprouts and its parent
 > area were removed from the app. This is the design as it shipped, kept for reference only; nothing here describes
 > the current app. The code lives in git history (last at commit 2ff5317: `src/game/toddler/**`,
 > `src/features/parent/**`, `tests/unit/toddler/**`).

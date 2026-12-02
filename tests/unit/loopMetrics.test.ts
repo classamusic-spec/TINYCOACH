@@ -421,7 +421,7 @@ describe('loop metrics — passive listeners', () => {
     expect(ledger().days['2026-03-11']).toMatchObject({ opened: true, sessions: 1, bedtimeOpens: 0 });
   });
 
-  it('Little Sprouts was retired (D-0xx): its guard is always false, and stays harmless on the old address', () => {
+  it('Little Sprouts was retired (D-098): its guard is always false, and stays harmless on the old address', () => {
     for (const p of ['/', '/little-sprouts', '/little-sprouts/garden', '/parent']) expect(littleSproutsActive(p)).toBe(false);
     // The old address now goes Home; a write that sees it for a moment counts like anywhere else.
     path = '/little-sprouts';

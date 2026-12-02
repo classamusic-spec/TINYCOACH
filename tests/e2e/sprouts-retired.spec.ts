@@ -1,5 +1,5 @@
 /**
- * Little Sprouts was retired (D-0xx), through the real app (both projects):
+ * Little Sprouts was retired (D-098), through the real app (both projects):
  * - its old addresses land on Home, where the Today sheet says so once, word for word, and never again;
  * - a device that never set up Tiny Coach gets the same words as a toast over the welcome;
  * - nothing on Home, Settings or onboarding leads to Little Sprouts any more;
@@ -174,6 +174,9 @@ test('onboarding has no Little Sprouts question', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'What would feel good to grow?' })).toBeVisible();
   await expect(page.getByText(/Little Sprouts|my child/i)).toHaveCount(0);
   await shot(page, 'onboarding-goals');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // calm batch: the optional "What helps you?" step follows the goals
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'How should it feel?' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: 'How should it feel?' }).getByRole('radio')).toHaveCount(2);

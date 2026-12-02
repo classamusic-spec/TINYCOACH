@@ -1,5 +1,5 @@
 /**
- * Little Sprouts was retired (D-0xx). Its old addresses (/little-sprouts… from a bookmark or an installed shortcut,
+ * Little Sprouts was retired (D-098). Its old addresses (/little-sprouts… from a bookmark or an installed shortcut,
  * and the parent area /parent…) go to Home. The first time ever, a short note says so, in plain words:
  * - in the Today sheet's slot for one-time notes (#tc-today-notice) when Home shows it; it stays until "Close" or
  *   until Home is left;

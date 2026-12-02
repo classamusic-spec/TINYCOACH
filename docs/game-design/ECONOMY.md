@@ -55,3 +55,10 @@ Sunbeam stays full even if a step is undone.
   in their season and "Returns next …" out of it; owned hats are worn all year.
 - **Finds (D-091):** one per trip whose story is told, 36 in a fixed per-person order; no Dewdrops, no odds.
 - **Welcome back (D-088):** a pressed flower instead of Dewdrops (see the table).
+
+**Richer days (2026-12-02), no new currency:**
+- **Bonus quests (D-100):** +2 XP once per quest; a done quest counts as the day's tiny step; at most one Sunbeam ray a
+  day from quests.
+- **Feeding (D-105):** a care action like the others (joy, bond, a cooldown of about 2 hours); snacks are free and
+  never sold; favourites are fixed per person, found by trying.
+- **Touch play (D-104):** a gesture counts as a pat at most once per the pat cooldown; nothing else is earned.

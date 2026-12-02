@@ -33,7 +33,7 @@ export interface ProfileData {
   displayName: string;
   petName: string;
   goals: GoalId[];
-  /** Little Sprouts was retired (D-0xx): kept in the saved shape so older saves load unchanged; nothing reads it. */
+  /** Little Sprouts was retired (D-098): kept in the saved shape so older saves load unchanged; nothing reads it. */
   wantsLittleSprouts: boolean;
   /** First-run Home coach marks were finished or skipped. */
   tutorialDone: boolean;

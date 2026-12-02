@@ -106,7 +106,7 @@ function Screens() {
   return (
     <ErrorBoundary resetKey={pathname}>
       <Suspense fallback={<ScreenFallback />}>
-        {/* Little Sprouts was retired (D-0xx): /little-sprouts… and /parent… go Home, with a one-time note. */}
+        {/* Little Sprouts was retired (D-098): /little-sprouts… and /parent… go Home, with a one-time note. */}
         <RetiredSprouts>
           <Routes>
             <Route path="/welcome/*" element={<OnboardingFlow />} />

@@ -175,6 +175,19 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
 - **Stickers:** finds (36, `stickers/finds*.tsx`), pressed flowers (16, flattened and slightly translucent), decor
   pieces (27), seasonal hats and season badges, islet portraits, and 12 more story stickers, all lazy chunks.
 
+## Richer days (2026-12-02, D-104 … D-106)
+- **Care dock:** icons only (D-097), 52/48/44 px; five buttons. Play is a striped beach ball tilted −20° (tint
+  #d4553e), Feed a bowl with a berry and a leaf (green), both in the dock's 24 px, 2.4-stroke line style. The 3D toy is
+  the same striped ball, tilted, spinning as it flies.
+- **Snacks:** 24 drawn snack stickers in the sticker style (lazy); in 3D a small vertex-coloured snack that arcs to the
+  companion; the eat clip puffs the cheeks (the blush grows into round cheeks).
+- **Touch reactions:** squash-and-stretch clips in the kit's style: spin like a top, jump with a stretch, pancake
+  squish and boing, dizzy spiral with circling stars, giggle, hug lean with hearts, boop, content hum notes. Each form
+  adds its own touch (leaves flutter, petals, a sparkle trail, crystal chimes). Reduced motion: a nod, a blink, a lean.
+- **Low stimulation (Calm mode):** saturation −0.14, bloom 0.35, about a third of the particles, no sway or flashes.
+- **Splash v4:** a slow push (≤ 1.08×) with depth per layer, a rising sun or moon bloom, one slow glint on the title,
+  a fly-through hand-off; the first-run camera descends from the clouds to the island (~3 s) and lights the seed.
+
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,
 `ui__icon__{name}`. Current assets are procedural (code) and SVG; generated assets (Tripo/Gemini) are not used because

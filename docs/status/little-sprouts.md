@@ -1,6 +1,6 @@
 # Little Sprouts + Parent area — build status
 
-**RETIRED 2026-12-01 (D-0xx).** The owner decided Tiny Coach focuses on adults ("can we remove little sprouts").
+**RETIRED 2026-12-01 (D-098).** The owner decided Tiny Coach focuses on adults ("can we remove little sprouts").
 The toddler mode, its parent area and parental gate, its 12 activities in 5 worlds, its art, CSS and tests were
 removed. The design is archived in `docs/archive/LITTLE_SPROUTS.md` (the old status table is in git history, last at
 2ff5317).

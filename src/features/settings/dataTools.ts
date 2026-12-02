@@ -28,7 +28,7 @@ export const DEVICE_KEYS: readonly string[] = [SAFETY_STORAGE_KEY, 'tc.metrics.v
  */
 export const GARDEN_KEYS: readonly string[] = ['tc.profile.v1', 'tc.progress.v1'];
 
-/** What Little Sprouts saved: anonymous play progress and its parent settings (retired, D-0xx). */
+/** What Little Sprouts saved: anonymous play progress and its parent settings (retired, D-098). */
 export const LITTLE_SPROUTS_LEGACY_KEY = 'tc.littleSprouts.v1';
 
 /**

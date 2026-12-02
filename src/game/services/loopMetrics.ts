@@ -8,7 +8,7 @@
  *   values, notes, names, IDs or clock times (the clock hour only decides "bedtime open" and is not stored).
  * - Nothing leaves the device: no network, no analytics SDK. The studio's "Copy anonymous summary" puts
  *   aggregates on the clipboard only when a person taps it.
- * - Little Sprouts was retired (D-0xx): the child-mode check every write still makes (`littleSproutsActive`) is false.
+ * - Little Sprouts was retired (D-098): the child-mode check every write still makes (`littleSproutsActive`) is false.
  * - Passive: listeners observe gameEvents and stores read-only; no business rules live here.
  *
  * Top: pure functions (tests/unit/loopMetrics.test.ts). Bottom: `installLoopMetrics()`, called once from main.tsx.
@@ -561,7 +561,7 @@ interface Runtime {
 let runtime: Runtime | null = null;
 
 /**
- * Little Sprouts was retired (D-0xx); call sites are cleaned up in a follow-up. Kept with the same signature so every
+ * Little Sprouts was retired (D-098); call sites are cleaned up in a follow-up. Kept with the same signature so every
  * guard keeps compiling: no child session exists any more, and the old addresses go to Home (app/SproutsRetired.tsx).
  */
 export function littleSproutsActive(_pathname: string): boolean {

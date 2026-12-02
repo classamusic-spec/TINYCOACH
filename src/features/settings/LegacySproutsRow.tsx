@@ -1,5 +1,5 @@
 /**
- * Settings → Your data: "Little Sprouts saved data — Remove from this device". Little Sprouts was retired (D-0xx), and
+ * Settings → Your data: "Little Sprouts saved data — Remove from this device". Little Sprouts was retired (D-098), and
  * what it saved on this device (anonymous stars, stickers and the parent's settings) is never deleted by itself. This
  * row shows only while that data is here; it asks first, then removes just that, and everything else stays.
  */

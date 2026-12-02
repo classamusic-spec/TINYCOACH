@@ -313,7 +313,7 @@ export default function SettingsScreen() {
             <BackupRows />
             <LinkRow icon={<Sparkles size={20} />} label="Load demo data" description="Sample habits and progress to explore." onClick={() => setConfirm('demo')} />
             <LinkRow icon={<RefreshCcw size={20} />} label="Replay welcome" description="See the onboarding again." onClick={() => setConfirm('replay')} />
-            {/* only while Little Sprouts (retired, D-0xx) still has saved data on this device */}
+            {/* only while Little Sprouts (retired, D-098) still has saved data on this device */}
             <LegacySproutsRow />
             <LinkRow icon={<Trash2 size={20} />} label="Delete all data" description="Erase every Tiny Coach item on this device." onClick={() => setConfirm('delete')} />
           </div>
