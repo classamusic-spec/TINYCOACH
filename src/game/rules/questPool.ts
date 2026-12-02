@@ -42,7 +42,7 @@ export const QUESTS: readonly Quest[] = [
   { id: 'q-fold', text: 'Fold one thing', emoji: '👕' },
   { id: 'q-green', text: 'Look at something green for 20 seconds', emoji: '🌳' },
   { id: 'q-hand-chest', text: 'Rest a hand on your chest for 3 breaths', emoji: '🧘' },
-  { id: 'q-colors', text: 'Spot 3 different colors around you', emoji: '🌈' },
+  { id: 'q-colors', text: 'Find 3 different colors around you', emoji: '🌈' },
   { id: 'q-daylight', text: 'Stand in daylight for a moment', emoji: '🌞' },
   { id: 'q-smiley', text: 'Draw a smiley face', emoji: '🎨' },
   { id: 'q-smell', text: 'Smell something nice', emoji: '🌸' },
@@ -71,7 +71,7 @@ export const QUESTS: readonly Quest[] = [
   { id: 'q-pockets', text: 'Empty your pockets into one spot', emoji: '🔑' },
   { id: 'q-pillow', text: 'Fluff up one pillow', emoji: '🛏️' },
   { id: 'q-book-line', text: 'Open a book and read one line', emoji: '📖' },
-  { id: 'q-far-near', text: 'Look at something far away, then close', emoji: '🪟' },
+  { id: 'q-far-near', text: 'Look far away, then at something near', emoji: '🪟' },
 ];
 
 export const QUEST_IDS: readonly string[] = QUESTS.map((q) => q.id);

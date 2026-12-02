@@ -167,7 +167,8 @@ export function HabitsStep({
               Remove routine
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2">{routineTasks(routine).map((t) => card(t))}</div>
+          {/* one column: a routine is done in order */}
+          <div className="grid grid-cols-1 gap-2">{routineTasks(routine).map((t) => card(t))}</div>
         </section>
       )}
 

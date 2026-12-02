@@ -117,7 +117,8 @@ function TasksTab({ onWriteOwn }: { onWriteOwn: (title?: string) => void }) {
       </div>
 
       {!q && (
-        <div role="group" aria-label="Shelves" className="no-scrollbar -mx-[16px] mt-3 flex gap-2 overflow-x-auto px-[16px] pb-1">
+        <div role="group" aria-label="Shelves" className="no-scrollbar -mx-[16px] mt-3 flex gap-2 overflow-x-auto px-[16px] pb-1 lg:mx-0 lg:flex-wrap lg:px-0">
+          {/* phones: one scrolling row; wide screens: every shelf in view */}
           <Chip selected={shelf === 'suggested'} onToggle={() => setShelf('suggested')} className="shrink-0" icon={<HabitIcon emoji="⭐" size={22} />}>
             Suggested
           </Chip>
