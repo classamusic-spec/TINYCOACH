@@ -209,6 +209,8 @@ describe('the task library page (/habits/new)', () => {
     expect(cards).toHaveLength(6);
     fireEvent.click(screen.getByRole('button', { name: 'Add Tidy one surface' }));
     expect(titles()).toEqual(['Tidy one surface']);
+    // "Add" became "In your plan": focus stays on the card
+    expect(screen.getByRole('button', { name: /^Tidy one surface/ })).toHaveFocus();
     // the card stays where it was and says so (nothing jumps)
     expect(screen.getByText('In your plan')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Tidy one surface' })).toBeNull();

@@ -7,7 +7,7 @@
  * - "Show more" adds six more ideas on three shelves (twelve at most on screen).
  * In a replay (Settings → Replay welcome) nothing is planted: the button just moves on.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
 import { Check, ChevronDown, ListChecks, Plus, Sparkles } from 'lucide-react';
@@ -60,6 +60,15 @@ export function HabitsStep({
   const [routineId, setRoutineId] = useState<string | null>(() => routineOf(picked));
   const [sheetOpen, setSheetOpen] = useState(false);
   const routine = routineId ? routineById(routineId) : undefined;
+  // Buttons that disappear when pressed ("Show more", "Remove routine") hand keyboard focus on.
+  const moreRef = useRef<HTMLDivElement>(null);
+  const routineButton = useRef<HTMLButtonElement>(null);
+  const focusMore = useRef(false);
+  useEffect(() => {
+    if (!showMore || !focusMore.current) return;
+    focusMore.current = false;
+    moreRef.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [showMore]);
 
   // A routine's task and the same task in the grid are one pick.
   const pickedTemplates = [...new Set(picked.map((p) => resolvePick(p)?.template.id).filter((x): x is string => !!x))];
@@ -107,6 +116,7 @@ export function HabitsStep({
     onPicked(picked.filter((p) => !resolvePick(p)?.routine && !ids.includes(p)));
     setRoutineId(null);
     setNote(null);
+    routineButton.current?.focus();
   };
 
   const card = (t: HabitTemplate, highlight = false) => (
@@ -141,6 +151,7 @@ export function HabitsStep({
           <Sparkles size={16} aria-hidden /> Pick for me
         </button>
         <button
+          ref={routineButton}
           type="button"
           onClick={() => {
             sound.play('ui_tap_soft');
@@ -179,18 +190,20 @@ export function HabitsStep({
         })}
       </div>
 
-      {showMore &&
-        more.map((g) => (
-          <section key={g.category} aria-label={CATEGORY_META[g.category].label} className="mt-3">
-            <h3 className="mb-1.5 px-1 text-[0.7rem] font-extrabold tracking-[0.1em] text-ink-soft uppercase">{CATEGORY_META[g.category].label}</h3>
-            <div className="grid grid-cols-2 gap-2">
-              {g.ids.map((id) => {
-                const t = templateById(id);
-                return t ? card(t) : null;
-              })}
-            </div>
-          </section>
-        ))}
+      <div ref={moreRef}>
+        {showMore &&
+          more.map((g) => (
+            <section key={g.category} aria-label={CATEGORY_META[g.category].label} className="mt-3">
+              <h3 className="mb-1.5 px-1 text-[0.7rem] font-extrabold tracking-[0.1em] text-ink-soft uppercase">{CATEGORY_META[g.category].label}</h3>
+              <div className="grid grid-cols-2 gap-2">
+                {g.ids.map((id) => {
+                  const t = templateById(id);
+                  return t ? card(t) : null;
+                })}
+              </div>
+            </section>
+          ))}
+      </div>
 
       {writeOwn ? (
         <TextField
@@ -227,6 +240,7 @@ export function HabitsStep({
               type="button"
               onClick={() => {
                 sound.play('ui_tap_soft');
+                focusMore.current = true;
                 setShowMore(true);
               }}
               className="ml-auto flex min-h-11 items-center gap-1 rounded-full px-2 text-sm font-bold text-primary-strong hover:bg-surface-2"

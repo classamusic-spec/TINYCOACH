@@ -144,6 +144,8 @@ describe('the first-habits step', () => {
     expect(screen.getAllByRole('button', { pressed: false }).length + pressed().length).toBe(6);
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+    // the button is gone, so keyboard focus moves to the first new idea
+    expect(document.activeElement).toHaveTextContent('Take my meds');
     for (const shelf of ['Food & meds', 'Sensory & calm', 'Rest']) expect(screen.getByRole('region', { name: shelf })).toBeInTheDocument();
     const ideas = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
     expect(ideas).toHaveLength(12);
@@ -158,6 +160,7 @@ describe('the first-habits step', () => {
     for (const g of ['Every day', 'When you need it', 'Once a week']) expect(within(sheet).getByRole('region', { name: g })).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('button', { name: /^Wind-down/ }));
     const tasks = screen.getByRole('dialog', { name: 'Wind-down' });
+    expect(within(tasks).getByRole('button', { name: 'All routines' })).toHaveFocus();
     fireEvent.click(within(tasks).getByRole('checkbox', { name: /Put my phone away/ }));
     fireEvent.click(within(tasks).getByRole('button', { name: 'Pick these 3 tasks' }));
     expect(picked()).toEqual(['r-wind-down/t-dim', 'r-wind-down/t-teeth', 'r-wind-down/t-bedside-water']);
@@ -171,6 +174,7 @@ describe('the first-habits step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plant 3 habits' }));
     fireEvent.click(within(block).getByRole('button', { name: 'Remove routine' }));
     expect(screen.queryByRole('region', { name: 'Wind-down routine' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start with a routine' })).toHaveFocus();
     expect(picked()).toEqual([]);
     expect(screen.getByRole('button', { name: 'Pick at least one' })).toBeDisabled();
   });

@@ -17,7 +17,7 @@ import { haptic, toast } from '@/design-system';
 import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { QUEST_XP } from '@/game/rules/economy';
 import { questById, type Quest } from '@/game/rules/questPool';
-import { QUESTS_PER_DAY, questKey, questsFor, swapQuest, swapsLeft } from '@/game/rules/quests';
+import { QUEST_SWAPS_PER_DAY, QUESTS_PER_DAY, questKey, questsFor, swapQuest, swapsLeft } from '@/game/rules/quests';
 import { completeQuest, undoQuest } from '@/game/services/quests';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { BigCheck } from '@/features/home/TodayBits';
@@ -30,6 +30,13 @@ import type { DateKey } from '@/utils/time';
 
 /** Calm mode's low stimulation (settings.calm, added by the calm batch); false until it exists. */
 const useLowStim = () => useSettings((s) => (s as { calm?: { lowStim?: boolean } }).calm?.lowStim ?? false);
+
+/** The swap rule in plain words (no countdown): what you can still do today, or that new quests come tomorrow. */
+function swapNote(left: number): string {
+  if (left >= QUEST_SWAPS_PER_DAY) return `You can swap up to ${QUEST_SWAPS_PER_DAY} a day.`;
+  if (left > 0) return `You can swap ${left} more today.`;
+  return 'That’s all the swaps for today. New quests come tomorrow.';
+}
 
 /** Say a line once no other reply is showing (never over one: D-087's chip shares the toast lane). */
 function sayWhenFree(text: string, tries = 0): void {
@@ -175,7 +182,7 @@ export default function BonusQuests({ day }: { day: DateKey }) {
                 })}
               </ul>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 px-0.5">
-                <span className="text-[0.76rem] font-bold text-ink-soft">{left > 0 ? `Swaps left today: ${left}` : 'No swaps left today'}</span>
+                <span className="text-[0.76rem] font-bold text-ink-soft">{swapNote(left)}</span>
                 <button
                   type="button"
                   onClick={hide}

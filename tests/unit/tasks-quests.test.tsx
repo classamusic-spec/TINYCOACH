@@ -280,7 +280,7 @@ describe('the Bonus quests card', () => {
     expect(useQuests.getState().open).toBe(true);
     expect(screen.getAllByRole('button', { name: /^Mark done: / })).toHaveLength(3);
     expect(screen.getByText('Three tiny extras, about a minute each. Do any of them, all, or none.')).toBeInTheDocument();
-    expect(screen.getByText('Swaps left today: 3')).toBeInTheDocument();
+    expect(screen.getByText('You can swap up to 3 a day.')).toBeInTheDocument();
   });
 
   it('Mark done: a toast with Undo, a line from Mallow, the count goes up', () => {
@@ -307,10 +307,10 @@ describe('the Bonus quests card', () => {
     const block = questBlock(SEED, DAY);
     fireEvent.click(screen.getByRole('button', { name: `Swap: ${questById(block[0]!)!.text}` }));
     expect(screen.getByRole('button', { name: `Mark done: ${questById(block[3]!)!.text}` })).toBeInTheDocument();
-    expect(screen.getByText('Swaps left today: 2')).toBeInTheDocument();
+    expect(screen.getByText('You can swap 2 more today.')).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: /^Swap: / })[0]!);
     fireEvent.click(screen.getAllByRole('button', { name: /^Swap: / })[0]!);
-    expect(screen.getByText('No swaps left today')).toBeInTheDocument();
+    expect(screen.getByText('That’s all the swaps for today. New quests come tomorrow.')).toBeInTheDocument();
     expect(screen.queryAllByRole('button', { name: /^Swap: / })).toHaveLength(0);
   });
 

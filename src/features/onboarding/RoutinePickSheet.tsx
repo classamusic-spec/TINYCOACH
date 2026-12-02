@@ -3,7 +3,7 @@
  * its tasks, all ticked (untick any), and "Pick these 4 tasks" makes them the first habits. Nothing is planted here:
  * the step's own "Plant" button does that, as for any pick.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button, haptic, Sheet } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
@@ -33,8 +33,18 @@ export function RoutinePickSheet({
   if (state.open !== open) setState({ open, routineId: null, ticked: [], full: false });
   const routine = state.routineId ? routineById(state.routineId) : undefined;
   const count = state.ticked.length;
+  // The content swaps in place: keep keyboard focus inside it (the button pressed is gone).
+  const back = useRef<HTMLButtonElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  useEffect(() => {
+    if (!moved.current) return;
+    if (state.routineId) back.current?.focus();
+    else rows.current?.querySelector<HTMLElement>('button')?.focus();
+  }, [state.routineId]);
 
   const choose = (r: Routine) => {
+    moved.current = true;
     sound.play('ui_tap_confirm');
     setState((s) => ({ ...s, routineId: r.id, ticked: r.tasks.slice(0, max), full: false }));
   };
@@ -66,10 +76,7 @@ export function RoutinePickSheet({
             onClick={() => {
               sound.play('ui_tap_confirm');
               // In the routine's own order.
-              onUse(
-                routine,
-                routine.tasks.filter((id) => state.ticked.includes(id)),
-              );
+              onUse(routine, routine.tasks.filter((id) => state.ticked.includes(id)));
             }}
           >
             {count === 0 ? 'Tick at least one task' : `Pick these ${count} task${count === 1 ? '' : 's'}`}
@@ -80,8 +87,10 @@ export function RoutinePickSheet({
       {routine ? (
         <>
           <button
+            ref={back}
             type="button"
             onClick={() => {
+              moved.current = true;
               sound.play('ui_back_soft');
               setState((s) => ({ ...s, routineId: null, ticked: [], full: false }));
             }}
@@ -101,7 +110,9 @@ export function RoutinePickSheet({
       ) : (
         <>
           <p className="mb-3 text-ink-soft">A routine is a few tasks done together. Pick one, then untick anything you don’t want.</p>
-          <RoutineRows onChoose={choose} />
+          <div ref={rows}>
+            <RoutineRows onChoose={choose} />
+          </div>
         </>
       )}
     </Sheet>

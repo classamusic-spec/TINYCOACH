@@ -69,7 +69,7 @@ test('a bonus quest done is a tiny step: it packs the bag, pays once, and stays 
   const swapped = ((await swaps.first().getAttribute('aria-label'))!).replace('Swap: ', '');
   await swaps.first().click();
   await expect(page.getByRole('button', { name: `Mark done: ${swapped}` })).toHaveCount(0);
-  await expect(page.getByText('Swaps left today: 2')).toBeVisible();
+  await expect(page.getByText('You can swap 2 more today.')).toBeVisible();
 
   // after a reload: still done, still one award, the card remembers being open and the swap
   await page.reload();

@@ -7,7 +7,7 @@
  * - Routines: short groups of starter routines; each opens the "Add a routine" sheet.
  * - "Write my own" opens the editor (/habits/new?write=1), and a search with no match offers its words as a title.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { BatteryLow, Check, ChevronDown, PencilLine, Plus, Search, X } from 'lucide-react';
@@ -161,9 +161,12 @@ function TasksTab({ onWriteOwn }: { onWriteOwn: (title?: string) => void }) {
 function TemplateCard({ t, taken }: { t: HabitTemplate; taken: boolean }) {
   const [open, setOpen] = useState(false);
   const stepsId = useId();
+  const header = useRef<HTMLButtonElement>(null);
   const add = () => {
     const [habit] = addTasks([templateToInput(t)]);
     if (!habit) return;
+    // "Add" becomes "In your plan": keyboard focus stays on this card.
+    header.current?.focus();
     sound.play('success_soft_chime');
     haptic('success');
     const when = firstShowing(habit);
@@ -183,6 +186,7 @@ function TemplateCard({ t, taken }: { t: HabitTemplate; taken: boolean }) {
     <li className="card-soft p-2.5 hc:ring-2 hc:ring-ink">
       <div className="flex items-center gap-2">
         <button
+          ref={header}
           type="button"
           aria-expanded={open}
           aria-controls={stepsId}
