@@ -19,6 +19,7 @@ import { StorageNotice } from '@/features/safety/StorageNotice';
 import { ReminderNudge } from './ReminderNudge';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
+import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
 
 export function SimplifiedToday() {
   const today = useToday();
@@ -112,6 +113,8 @@ export function SimplifiedToday() {
       <Link to="/habits" className="mx-auto flex min-h-11 items-center gap-1.5 font-bold text-primary-strong">
         <ListChecks size={18} /> See everything
       </Link>
+      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it) */}
+      <BonusQuestsSlot day={today.day} />
     </div>
   );
 }

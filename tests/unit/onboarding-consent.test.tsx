@@ -127,8 +127,9 @@ it('habit picks say when and how long, not XP', () => {
   consent();
   useProfile.setState({ goals: ['selfcare'] });
   renderAt('/welcome?step=habits');
-  expect(screen.getByRole('heading', { name: 'Pick 1–3 tiny habits' })).toBeInTheDocument();
-  expect(screen.getByText('Start small. You can add more anytime.')).toBeInTheDocument();
+  // tasks batch: up to five first habits, and the copy says they can change
+  expect(screen.getByRole('heading', { name: 'Pick 1–5 tiny habits' })).toBeInTheDocument();
+  expect(screen.getByText('You can change these anytime.')).toBeInTheDocument();
   const water = screen.getByRole('button', { name: /Drink a glass of water/ });
   expect(water).toHaveTextContent('Morning · 1 min');
   expect(water).not.toHaveTextContent(/XP/);

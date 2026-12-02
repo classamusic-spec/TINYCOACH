@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { suggestFirstHabits, MAX_FIRST_HABITS, habitPickMeta } from '@/features/onboarding/habitPicks';
-import { HABIT_TEMPLATES } from '@/features/habits/catalog';
+import { HABIT_TEMPLATES } from '@/features/habits/library';
 
 describe('first-habit suggestions', () => {
   it('always offers six real, unique templates', () => {
@@ -21,7 +21,8 @@ describe('first-habit suggestions', () => {
 
   it('falls back to gentle defaults with no goals', () => {
     expect(suggestFirstHabits([])).toEqual(['t-water', 't-stretch', 't-breathe', 't-bed', 't-outside', 't-tidy']);
-    expect(MAX_FIRST_HABITS).toBe(3);
+    // tasks batch: up to five first habits (was three)
+    expect(MAX_FIRST_HABITS).toBe(5);
   });
 });
 

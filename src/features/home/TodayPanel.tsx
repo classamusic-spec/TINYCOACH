@@ -27,6 +27,7 @@ import { StagePortrait } from './StagePortrait';
 import { ReminderNudge } from './ReminderNudge';
 import { WeekStrip } from './WeekStrip';
 import { StorageNotice } from '@/features/safety/StorageNotice';
+import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -305,6 +306,8 @@ export function TodayPanel() {
           </button>
         </div>
       )}
+      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it) */}
+      <BonusQuestsSlot day={today.day} />
     </div>
   );
 }

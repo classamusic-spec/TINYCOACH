@@ -7,7 +7,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { HabitIcon, habitIconsReady } from '@/design-system/stickers/HabitIcon';
 import { HABIT_STICKERS, habitIconLabel, habitSticker } from '@/design-system/stickers/habits';
 import { habitIconKey, sameHabitIcon } from '@/design-system/stickers/habitIconKey';
-import { CATEGORY_META, HABIT_ICON_GROUPS, HABIT_TEMPLATES } from '@/features/habits/catalog';
+import { CATEGORY_META, HABIT_ICON_GROUPS } from '@/features/habits/catalog';
+import { HABIT_TEMPLATES, ROUTINES } from '@/features/habits/library';
+import { QUESTS } from '@/game/rules/questPool';
 import { EmojiPicker } from '@/features/habits/EmojiPicker';
 import { PART_EMOJI } from '@/features/habits/habitInsights';
 import { BREAKDOWN_EMOJI } from '@/features/coach/coachActions';
@@ -29,6 +31,9 @@ describe('habit icon coverage', () => {
   it('draws every template, category, coach suggestion and the breakdown ladder', () => {
     const used = [
       ...HABIT_TEMPLATES.map((t) => t.emoji),
+      // tasks batch: the routines and the bonus quests draw from the same set
+      ...ROUTINES.map((r) => r.emoji),
+      ...QUESTS.map((q) => q.emoji),
       ...Object.values(CATEGORY_META).map((c) => c.emoji),
       ...COACH_SUGGESTIONS.map((s) => s.emoji),
       BREAKDOWN_EMOJI,

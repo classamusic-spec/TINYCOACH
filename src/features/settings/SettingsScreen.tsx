@@ -27,6 +27,7 @@ import { useSeasons } from '@/stores/seasonStore';
 import { sound } from '@/sound/soundEngine';
 import type { SoundCategory } from '@/sound/soundEvents';
 import { BackupRows } from '@/features/safety/BackupSettings';
+import { QuestSettings } from '@/features/quests/QuestSettings';
 import { deleteAllLocalData, sealAppStorage } from './dataTools';
 import { CalendarReminder } from './CalendarReminder';
 import { LegacySproutsRow } from './LegacySproutsRow';
@@ -222,6 +223,8 @@ export default function SettingsScreen() {
             Simplified mode shows one task at a time, bigger timers, and fewer distractions. It’s an interface choice — not a
             diagnosis or treatment.
           </p>
+          {/* tasks batch: the Bonus quests switch */}
+          <QuestSettings />
         </SectionCard>
 
         <SectionCard

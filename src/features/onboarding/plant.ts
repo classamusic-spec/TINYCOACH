@@ -1,11 +1,15 @@
 /**
  * Planting the first habits picked during onboarding.
  *
+ * A pick is a library task ("t-water") or one of a routine's tasks ("r-sunday/t-laundry"), which keeps the
+ * routine's time of day and days (library.ts `pickInput`).
+ *
  * Going Back and changing the picks replaces what this onboarding planted before (the `replace` IDs, kept with
  * the onboarding draft), and nothing else: habits that were already there are never removed or duplicated (a
  * pick whose title is already on the list is skipped). Returns the IDs planted now, for the next replacement.
  */
-import { CATEGORY_META, HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
+import { CATEGORY_META } from '@/features/habits/catalog';
+import { pickInput, sameTitle } from '@/features/habits/library';
 import { useHabits, type HabitInput } from '@/stores/habitStore';
 
 /** A habit written in the person's own words. */
@@ -21,8 +25,6 @@ export function customHabitInput(title: string): HabitInput {
   };
 }
 
-const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
 export function plantFirstHabits({ picks, custom, replace }: { picks: readonly string[]; custom: string; replace: readonly string[] }): string[] {
   const store = useHabits.getState();
   // Undo this onboarding's earlier planting (a habit with any check-in is kept: it's real now).
@@ -32,8 +34,8 @@ export function plantFirstHabits({ picks, custom, replace }: { picks: readonly s
   }
   const inputs: HabitInput[] = [];
   for (const id of picks) {
-    const t = HABIT_TEMPLATES.find((x) => x.id === id);
-    if (t) inputs.push(templateToInput(t));
+    const input = pickInput(id);
+    if (input) inputs.push(input);
   }
   if (custom.trim()) inputs.push(customHabitInput(custom));
   const planted: string[] = [];

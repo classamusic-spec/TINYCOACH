@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { HabitSize } from '@/game/rules/economy';
-import type { HabitCategory, TimeOfDay } from '@/stores/habitStore';
+import { HABIT_CATEGORIES, type HabitCategory, type TimeOfDay } from '@/stores/habitStore';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { id, int, isRecord, list, num, oneOf, rec, simpleSpec, str, time } from '@/stores/shape';
@@ -43,7 +43,6 @@ export interface CoachData {
 /* ------------------------------------------------------------ saved shape */
 
 const MESSAGES_KEPT = 200;
-const CATEGORIES: readonly HabitCategory[] = ['hydration', 'organization', 'movement', 'mindfulness', 'household', 'learning', 'personal-care', 'other'];
 const SIZES: readonly HabitSize[] = ['tiny', 'small', 'big'];
 const PARTS: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
 
@@ -52,7 +51,7 @@ function toSuggestion(v: unknown): HabitSuggestion | null {
   return {
     title: v.title.slice(0, 120),
     emoji: str(v.emoji, '🌱', 32) || '🌱',
-    category: oneOf(v.category, CATEGORIES, 'other'),
+    category: oneOf(v.category, HABIT_CATEGORIES, 'other'),
     size: oneOf(v.size, SIZES, 'small'),
     timeOfDay: oneOf(v.timeOfDay, PARTS, 'anytime'),
     lowEnergy: str(v.lowEnergy, '', 200),

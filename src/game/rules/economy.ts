@@ -79,3 +79,11 @@ export function focusXp(minutesCompleted: number, alreadyEarnedToday: number): n
   const room = Math.max(0, FOCUS_XP_DAILY_CAP - alreadyEarnedToday);
   return Math.min(raw, room);
 }
+
+/*
+ * Bonus quests (tasks batch, 2026-12-01): an optional micro-quest is a tiny step worth a little XP, once per quest
+ * (`quest:<day>:<id>`), no Dewdrops; at most one Sunbeam ray a day comes from quests (like focus), so they can help
+ * the day along but never stand in for its plan.
+ */
+export const QUEST_XP = 2;
+export const QUEST_DEW = 0;

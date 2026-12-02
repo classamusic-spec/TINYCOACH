@@ -1,9 +1,9 @@
 /**
  * Habit icons, part 6: parts of the day and helpers (sun behind a cloud, sunrise, leaves on the wind, card box,
- * ladder). Moon, sun, tulip and the autumn leaf reuse the postcard motifs (habits.tsx).
+ * ladder, kitchen timer). Moon, sun, tulip and the autumn leaf reuse the postcard motifs (habits.tsx).
  * Asset names: ui__habit__{name}.
  */
-import { Blob, Gloss, Line, Sticker, Tube, circle, leaf, midrib, puffs, rrect, type StickerProps } from './core';
+import { Blob, Detail, Gloss, INK, Line, Sticker, Tube, circle, leaf, midrib, puffs, rrect, type StickerProps } from './core';
 import { softStar } from './motifsNight';
 import { BuddyFace, Twinkle } from './habitsKit';
 
@@ -123,6 +123,48 @@ export function LadderSticker(p: StickerProps) {
   );
 }
 
+/* ---------------------------------------------------------- kitchen timer */
+
+/** A point on a circle, `deg` clockwise from 3 o'clock. */
+const at = (cx: number, cy: number, r: number, deg: number) => {
+  const t = (deg * Math.PI) / 180;
+  return [cx + Math.cos(t) * r, cy + Math.sin(t) * r] as const;
+};
+const f = (n: number) => n.toFixed(2);
+/** The time left: a soft wedge from 12 o'clock round to 4. */
+const LEFT = (() => {
+  const [x0, y0] = at(32, 37, 15, -90);
+  const [x1, y1] = at(32, 37, 15, 30);
+  return `M32 37 L${f(x0)} ${f(y0)} A15 15 0 0 1 ${f(x1)} ${f(y1)} Z`;
+})();
+const TICKS = [-90, 0, 90, 180]
+  .map((deg) => {
+    const [a, b] = at(32, 37, 11.6, deg);
+    const [c, d] = at(32, 37, 13.6, deg);
+    return `M${f(a)} ${f(b)} L${f(c)} ${f(d)}`;
+  })
+  .join(' ');
+const [HX, HY] = at(32, 37, 10.5, 30);
+
+/** Tasks batch (2026-12-01): "Set a 10-minute timer for one task". */
+export function TimerSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      <Blob d={rrect(27, 6.5, 10, 7.5, 2.4)} fill="#ff9fbb" shade="#f06a92" off={[-0.5, -0.7]} sw={2.4} />
+      <Blob d={circle(32, 37, 21.5)} fill="#ffa07c" shade="#ef7c55" off={[-1.6, -2]} />
+      <Blob d={circle(32, 37, 15.5)} fill="#fffaf0" shade="#efe5d1" off={[-0.8, -1]} sw={2.2}>
+        <path d={LEFT} fill="#c9ec8a" />
+        <path d={TICKS} stroke="#9fb2c4" strokeWidth={1.7} strokeLinecap="round" />
+      </Blob>
+      <Detail>
+        <path d={`M32 37 L${f(HX)} ${f(HY)}`} stroke={INK} strokeWidth={2.4} strokeLinecap="round" />
+        <circle cx={32} cy={37} r={2.3} fill={INK} />
+      </Detail>
+      <Gloss x={18.6} y={26} rx={2.8} ry={1.4} rot={-42} />
+    </Sticker>
+  );
+}
+
 /** Keyed by emoji (habits.tsx drops variation selectors). */
 export const MORE_ICONS = {
   '🌤️': { label: 'Sun and cloud', Art: SunCloudSticker },
@@ -130,4 +172,5 @@ export const MORE_ICONS = {
   '🍃': { label: 'Leaves', Art: WindLeavesSticker },
   '🗃️': { label: 'Card box', Art: CardBoxSticker },
   '🪜': { label: 'Ladder', Art: LadderSticker },
+  '⏲️': { label: 'Timer', Art: TimerSticker },
 } as const;
