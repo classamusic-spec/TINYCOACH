@@ -77,8 +77,12 @@ function PlantGroup({ id, title, note, rows, created, onShow }: { id: string; ti
   );
 }
 
+/** Keep each part of a detail line together: the line only breaks between the parts (“·”). */
+const together = (s: string) => s.replace(/ /g, '\u00a0');
+
 function PlantItem({ row: r, planted, onShow }: { row: PlantRow; planted: string; onShow: ((r: PlantRow) => void) | null }) {
   const days = daysDoneText(r.days) ?? (planted ? `Planted ${plantedOn(planted)}` : 'Planted');
+  const parts = [...plantLabel(r.species, r.stage).split(' · '), days, ...(r.habitGone === 'archived' ? ['its habit is archived'] : r.habitGone === 'deleted' ? ['its habit was deleted'] : [])];
   const badge = r.stage === 'bloom' ? 'In bloom' : r.stage === 'rooted' ? 'Rooted' : null;
   const resting = r.place === 'resting';
   return (
@@ -95,10 +99,7 @@ function PlantItem({ row: r, planted, onShow }: { row: PlantRow; planted: string
             </span>
           )}
         </span>
-        <span className="mt-0.5 block text-xs font-bold text-ink-soft">
-          {plantLabel(r.species, r.stage)} · {days}
-          {r.habitGone === 'archived' ? ' · its habit is archived' : r.habitGone === 'deleted' ? ' · its habit was deleted' : ''}
-        </span>
+        <span className="mt-0.5 block text-xs font-bold text-ink-soft">{parts.map(together).join(' · ')}</span>
       </span>
       {onShow && r.place === 'island' && (
         <Button size="sm" variant="secondary" className="shrink-0 px-3" icon={<MapPin size={16} aria-hidden />} aria-label={`Show me “${r.name}” on the island`} onClick={() => onShow(r)}>
