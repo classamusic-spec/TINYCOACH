@@ -65,7 +65,8 @@ test('the Plants page lists every plant with its days done, and Show me frames o
   await expect(island).toContainText('Morning walk');
   await expect(island).toContainText('young birch · leafy · 9 days done');
   await expect(island).toContainText('Drink water');
-  await expect(island).toContainText(/reed pond · seedling · Planted/);
+  // (each part keeps its words together with no-break spaces: \s matches them)
+  await expect(island).toContainText(/reed\spond\s·\sseedling\s·\sPlanted/);
   await expect(list).not.toContainText(/missed|streak/i);
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-plants-page.png` });
   await island.getByRole('button', { name: 'Show me “Drink water” on the island' }).click();
