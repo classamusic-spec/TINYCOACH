@@ -437,6 +437,18 @@ class SoundEngine {
     this.ambient.stop();
   }
 
+  /**
+   * flavor pass (watch): what Watch mode's soft bed plays through (features/watch/watchSound.ts): the ambient bus (so
+   * volume, mute and ducking apply), the reverb and the noise. Null unless audio is running, not muted, and the
+   * person's "Ambient garden" is on.
+   */
+  ambientBed(): { ctx: AudioContext; bus: AudioNode; reverb: AudioNode; noise: AudioBuffer } | null {
+    const bus = this.buses.get('ambient');
+    if (!this.ctx || this.ctx.state !== 'running' || this.muted || !this.ambientWanted || this.ambientPausedByUser) return null;
+    if (!bus || !this.reverbIn || !this.noiseBuf || this.mode !== 'adult' || this.categoryVolume.ambient <= 0) return null;
+    return { ctx: this.ctx, bus, reverb: this.reverbIn, noise: this.noiseBuf };
+  }
+
   /** Duck the ambient bus (e.g. under speech). */
   duck(amount: number, seconds = 0.25): void {
     const bus = this.buses.get('ambient');

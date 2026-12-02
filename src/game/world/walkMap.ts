@@ -99,6 +99,8 @@ export interface WalkMapInput {
   plants?: readonly { x: number; z: number; r: number; top: number }[];
   /** The newest islet (world/islets.ts), after Prism: a look-out spot on its side of the lawn. */
   islet?: { x: number; z: number } | null;
+  /** flavor pass (watch): Watch mode adds a spot to sit and watch the snail from, when it has no greeting spot. */
+  watchSnail?: boolean;
 }
 
 /** A placed decor piece the companion may visit: it stands just outside `r`, facing it. */
@@ -376,6 +378,13 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
     if (v.perch) continue;
     const p = firstFree(map, ringAround(v.x, v.z, [v.r + reach + 0.08, v.r + reach + 0.3, v.r + reach + 0.55]), [v.x, v.z]);
     push(spotAt(`greet-${v.id}`, p, [v.x, v.z], 'greet', 1.3, v.id));
+  }
+  // flavor pass (watch): in Watch mode the bigger forms (no room beside the snail by the bench) sit a little way off
+  // and watch it instead (pet/watchPotter.ts)
+  const snail = input.watchSnail ? visitors.find((v) => v.id === 'snail') : undefined;
+  if (snail && !spots.some((s) => s.visitor === 'snail')) {
+    const p = firstFree(map, ringAround(snail.x, snail.z, [0.8, 1.05, 1.3, 1.55].map((d) => snail.r + reach + d)), [snail.x, snail.z]);
+    push(spotAt('watch-snail', p, [snail.x, snail.z], 'sit', 1.3, 'snail'));
   }
 
   // The newest islet: a look-out on its side of the lawn, gazing up toward it over a shoulder (a profile, not a back).
