@@ -25,7 +25,11 @@ export type PetAction =
   | 'focus'
   | 'evolve'
   // Bond tricks (rules/bond.ts), unlocked by care milestones and played through the same queue.
-  | BondTrick;
+  | BondTrick
+  // Care (feed): a snack from the tray. 'eat' catches it, chews with puffed cheeks, swallows and wiggles; 'nibble' is
+  // the calm version (reduced motion or low stimulation): the snack fades in and Mallow gives a small nod.
+  | 'eat'
+  | 'nibble';
 
 /**
  * A moment the person saw, for the on-device loop-health ledger (facts only: which kind, never its content).

@@ -6,11 +6,12 @@
  * never hungry, sick, sad, or in danger because the user was away.
  */
 
-export type CareAction = 'water' | 'sunlight' | 'pat' | 'play' | 'tuck';
+export type CareAction = 'water' | 'sunlight' | 'pat' | 'play' | 'tuck' | 'feed';
 
 /** Every kind of care, in the bond's tie-break order (bond.ts re-exports it). Lives here, not in bond.ts, so the
- * pet store can check saved care without pulling the bond rules into the first load. */
-export const CARE_ACTIONS: readonly CareAction[] = ['water', 'sunlight', 'play', 'tuck', 'pat'];
+ * pet store can check saved care without pulling the bond rules into the first load. Feed comes last, so a tie
+ * between the older kinds of care still resolves as it did before snacks existed. */
+export const CARE_ACTIONS: readonly CareAction[] = ['water', 'sunlight', 'play', 'tuck', 'pat', 'feed'];
 
 export const JOY_MAX = 5;
 export const JOY_FLOOR = 2; // "content" — still smiling
@@ -23,6 +24,8 @@ export interface CareDef {
   joy: number;
   /** Repeats inside this window still animate but don't add joy. */
   cooldownMinutes: number;
+  /** How the bond and the year page name it in a sentence ("Snacks"), when that differs from the button's label. */
+  noun?: string;
 }
 
 export const CARE: Record<CareAction, CareDef> = {
@@ -31,6 +34,9 @@ export const CARE: Record<CareAction, CareDef> = {
   pat: { id: 'pat', label: 'Pat', verb: 'Patting', joy: 0.5, cooldownMinutes: 10 },
   play: { id: 'play', label: 'Play', verb: 'Playing', joy: 1, cooldownMinutes: 45 },
   tuck: { id: 'tuck', label: 'Tuck in', verb: 'Tucking in', joy: 0.5, cooldownMinutes: 240 },
+  // A snack from the tray (features/care): about a meal's spacing, longer than water and sunshine (90), shorter than
+  // a tuck-in (240), so a few snacks a day grow joy and the bond; more still play the whole little meal.
+  feed: { id: 'feed', label: 'Feed', verb: 'Feeding', joy: 1, cooldownMinutes: 120, noun: 'Snacks' },
 };
 
 export function decayedJoy(joy: number, lastUpdatedMs: number, nowMs: number): number {

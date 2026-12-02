@@ -39,6 +39,10 @@ import { dateKey, localHour } from '@/utils/time';
 import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
 // calm: low stimulation (features/calm) — the share of sky particles drawn, for diagnostics
 import { particleDensity } from '@/game/world/atmosphere';
+// care: the feed's sounds and QA (a snack tossed to the companion, the toy ball)
+import { CARE_RIG_SOUNDS } from '@/game/world/careProps';
+import { cueSnack } from '@/game/world/careCue';
+import { isSnackId, type SnackId } from '@/game/rules/snacks';
 
 interface Quality {
   dpr: [number, number];
@@ -76,6 +80,7 @@ const RIG_SOUNDS: Record<string, Parameters<typeof sound.play>[0]> = {
   hearts: 'pet_happy_chime',
   wake: 'pet_wake',
   yawn: 'ambient_sleep_soft',
+  ...CARE_RIG_SOUNDS,
 };
 
 /** Completion count, recomputed only when the completions object changes (not every frame). */
@@ -163,6 +168,9 @@ const testState: {
   moments?: { solstice: boolean; fullMoon: boolean; newYear: boolean };
   /** Year trees forced: how many, and this year's growth step. */
   grove?: { count: number; step: number };
+  /** Care QA: the snack `action=feed` tosses (`snack=dew-drops`), and whether it's a favorite (`snackFav=1`). */
+  snack?: SnackId;
+  snackFav?: boolean;
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -306,6 +314,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           visitors: [...director.visitors.shown],
         };
       },
+      /** Care: the toy ball (visible, kind, tilt, spin) and the snack (id, state, bites, calm, favorite). */
+      get care() {
+        return director.care.info();
+      },
       /** QA: every visible draw source (name, kind, shadow caster) — for draw-call budgeting. */
       drawList: () => {
         const out: { name: string; kind: string; cast: boolean }[] = [];
@@ -365,6 +377,14 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'asleep') testState.asleep = v === '1';
           if (k === 'view') testState.view = v as StageView;
           if (k === 'action') director.play(v as PetAction);
+          // care: "snack=berry;snackFav=1;action=feed" tosses that snack and plays the eat clip (nibble when calm)
+          if (k === 'snack') testState.snack = isSnackId(v) ? v : undefined;
+          if (k === 'snackFav') testState.snackFav = v === '1';
+          if (k === 'action' && v === 'feed') {
+            const calm = prefersReducedMotion(useSettings.getState().motion);
+            cueSnack({ snack: testState.snack ?? 'berry', favorite: !!testState.snackFav, found: !!testState.snackFav, calm });
+            director.play(calm ? 'nibble' : 'eat');
+          }
           if (k === 'evolve') useStage.getState().startCinematic('evolve', Number(v) - 1, Number(v));
           if (k === 'season') setSeasonOverride(parseSeasonOverride(v));
           if (k === 'date') setSeasonDayOverride(dayKey(v));

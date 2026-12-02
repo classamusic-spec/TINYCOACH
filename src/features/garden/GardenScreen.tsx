@@ -32,6 +32,8 @@ import { PressedFlowers } from './PressedFlowers';
 import { CompleteMark } from './CompleteMark';
 import { IsletShelf } from './IsletShelf';
 import { RootedHabits } from './RootedHabits';
+// care: the Snack book (its own lazy chunk)
+import { LazySnackBook } from '@/features/care/lazy';
 
 type Tab = 'shop' | 'places' | 'evolutions' | 'keepsakes';
 const TABS: readonly Tab[] = ['shop', 'places', 'evolutions', 'keepsakes'];
@@ -519,6 +521,7 @@ export default function GardenScreen() {
               <KeepsakeShelf />
               <PressedFlowers />
               <VisitorBook />
+              <LazySnackBook />
               <RootedHabits />
               <section>
                 <h2 className="mb-2 font-display text-lg font-semibold text-ink">Achievements</h2>

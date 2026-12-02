@@ -12,6 +12,7 @@ import { usePet } from '@/stores/petStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useSeasons } from '@/stores/seasonStore';
 import { useFinds } from '@/stores/findsStore';
+import { useSnackBook } from '@/stores/snackStore';
 import { useMemories, weekStartOf } from '@/stores/memoryStore';
 import { addDays } from '@/utils/time';
 import { todayKey } from './progression';
@@ -29,6 +30,8 @@ export function seedDemo(): void {
   useSeasons.getState().resetGarden();
   // Daily finds point at those trips: the cabinet starts over with them (stories batch).
   useFinds.getState().reset();
+  // A new seed means new tastes: the Snack book starts over with it (care batch).
+  useSnackBook.getState().reset();
   for (const id of DEMO_HABITS) {
     const t = HABIT_TEMPLATES.find((x) => x.id === id);
     if (t) habits.addHabit(templateToInput(t));

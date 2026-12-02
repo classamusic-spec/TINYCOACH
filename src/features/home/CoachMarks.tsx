@@ -63,7 +63,7 @@ const MARKS: Mark[] = [
   {
     target: 'tc-care-dock',
     title: 'Care, whenever you like',
-    body: (pet) => `Water, sunshine, play and naps make ${pet} glow. It’s always optional — ${pet} never gets sad if you’re busy.`,
+    body: (pet) => `Water, sunshine, snacks, play and naps make ${pet} glow. It’s always optional — ${pet} never gets sad if you’re busy.`,
   },
   {
     target: 'tc-sunbeam',
