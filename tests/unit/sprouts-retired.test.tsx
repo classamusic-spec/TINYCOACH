@@ -8,8 +8,8 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { __resetSproutsNote, isRetiredSproutsPath, NOTE_SLOT_WAIT_MS, RetiredSprouts, SPROUTS_RETIRED_NOTE } from '@/app/SproutsRetired';
-import { __resetLayers, Dialog, useToasts } from '@/design-system';
+import { __resetSproutsNote, isRetiredSproutsPath, NOTE_SLOT_WAIT_MS, NOTE_TOAST_MS, RetiredSprouts, SPROUTS_RETIRED_NOTE } from '@/app/SproutsRetired';
+import { __resetLayers, Dialog, useToasts, useToastSlot } from '@/design-system';
 import { LegacySproutsRow } from '@/features/settings/LegacySproutsRow';
 import SettingsScreen from '@/features/settings/SettingsScreen';
 import { deleteAllLocalData, LEGACY_KEYS, LITTLE_SPROUTS_LEGACY_KEY } from '@/features/settings/dataTools';
@@ -32,6 +32,7 @@ beforeEach(() => {
   sessionStorage.clear();
   __resetSproutsNote();
   useToasts.getState().clear();
+  useToastSlot.setState({ slot: null, stackBottom: null });
   useProfile.getState().reset();
   useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
   useSettings.getState().set({ experience: 'standard' });
@@ -125,6 +126,47 @@ describe('the old addresses', () => {
     expect(note()).toBeNull();
     wait(NOTE_SLOT_WAIT_MS * 2);
     expect(useToasts.getState().toasts.length).toBeLessThanOrEqual(1);
+  });
+
+  it('on a phone the toast shows high, under the top buttons, and gives the place back afterwards', () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    try {
+      renderApp('/little-sprouts', { slot: false });
+      wait(NOTE_SLOT_WAIT_MS + 300);
+      expect(useToasts.getState().toasts).toHaveLength(1);
+      expect(useToastSlot.getState().slot).toMatchObject({ edge: 'top', left: 16, right: 16 });
+      expect(useToastSlot.getState().slot!.offset).toBeGreaterThanOrEqual(72);
+      wait(NOTE_TOAST_MS + 700);
+      expect(useToasts.getState().toasts).toEqual([]);
+      expect(useToastSlot.getState().slot).toBeNull();
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
+  });
+
+  it('a screen that placed its toasts keeps its place (and wide screens keep the usual one)', () => {
+    const width = window.innerWidth;
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 });
+    const theirs = { edge: 'bottom' as const, offset: 120, left: 16, right: 16 };
+    useToastSlot.getState().setSlot(theirs);
+    try {
+      renderApp('/little-sprouts', { slot: false });
+      wait(NOTE_SLOT_WAIT_MS + 300);
+      expect(useToasts.getState().toasts).toHaveLength(1);
+      expect(useToastSlot.getState().slot).toBe(theirs);
+      wait(NOTE_TOAST_MS + 700);
+      expect(useToastSlot.getState().slot).toBe(theirs);
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+    }
+    cleanup();
+    __resetSproutsNote();
+    useProfile.getState().set({ sproutsRetiredNoteSeen: false });
+    useToastSlot.setState({ slot: null });
+    renderApp('/parent', { slot: false });
+    wait(NOTE_SLOT_WAIT_MS + 300);
+    expect(useToastSlot.getState().slot).toBeNull(); // 1024 wide here: the usual place
   });
 
   it('waits for the splash and for an open dialog before it shows', () => {
