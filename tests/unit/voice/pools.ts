@@ -35,6 +35,10 @@ import { BOND_MILESTONES, FAVORITE_LINES, HAPPY_MEMORY_LINE, TRICKS } from '@/ga
 import { POSTCARD_SETS } from '@/game/rules/postcards';
 import { REMINDER_BODY, REMINDER_LINES } from '@/features/settings/reminderIcs';
 import { COACH_INTRO, NO_NEW_HABIT_REPLY, respondDeterministic, type CoachContext } from '@/game/services/coachService';
+// flavor pass, other scopes (lead, at merge): explore's trip and finds lines
+import { TRIP_COPY } from '@/features/home/lines/trips';
+import { FIND_COPY, FINDS, SEED_GROWN } from '@/game/rules/finds';
+import { STORY_TEXT } from '@/game/rules/expeditionStoryText';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -158,7 +162,24 @@ export function voicePools(): VoicePool[] {
  * (interface copy in those modules, such as button labels, stays out: it isn't Mallow speaking).
  */
 export function otherScopePools(): VoicePool[] {
-  return [];
+  // the longest companion name onboarding allows (20) and the longest story title, so caps hold for what is shown
+  const name = 'Pumpernickel Bramble';
+  const title = Object.values(STORY_TEXT).reduce((a, [t]) => (t.length > a.length ? t : a), '');
+  return [
+    // explore: the two lines Mallow says out loud (the rest of TRIP_COPY / FIND_COPY is interface copy)
+    pool('trips.TRIP_COPY.nightLine', `${LINES}trips.ts`, 'spoken', [TRIP_COPY.nightLine]),
+    pool('finds.FIND_COPY.islandNote', 'game/rules/finds.ts', 'spoken', [FIND_COPY.islandNote]),
+    // explore: card lines in Mallow's words (the repeat page, the find notes, the grown seeds, the story panels)
+    pool('trips.TRIP_COPY.repeatLine', `${LINES}trips.ts`, 'card', [TRIP_COPY.repeatLine(title, 'trip'), TRIP_COPY.repeatLine(title, 'dream')]),
+    pool('finds.FINDS.note', 'game/rules/finds.ts', 'card', FINDS.map((f) => f.note)),
+    pool('finds.SEED_GROWN', 'game/rules/finds.ts', 'card', Object.values(SEED_GROWN).filter((l): l is string => !!l)),
+    pool(
+      'stories.STORY_TEXT.panels',
+      'game/rules/expeditionStoryText.ts',
+      'card',
+      Object.values(STORY_TEXT).flatMap(([, panels]) => panels.map(([, , text]) => text.replaceAll('{name}', name))),
+    ),
+  ];
 }
 
 /** The `lines/*.ts` modules and what they hold; the lint fails for one that isn't here. */
