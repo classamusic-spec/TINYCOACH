@@ -113,15 +113,16 @@ const MOVE = new Set(['🤸', '🚶', '🏃', '🚴', '🏊', '🧗', '⚽', '�
 
 /**
  * A plant for a habit, from its category and its icon: water → reeds and a lily; movement → a young birch;
- * mind and breath → lavender; sleep → a moonflower; food → a berry bush; anything else → a round shrub.
- * (There's no sleep or food category, so their icons decide; a bed made in the morning stays a shrub.)
+ * mind and breath, and sensory calm → lavender; sleep and rest → a moonflower; food and meds → a berry bush;
+ * anything else (connection and creative too) → a round shrub. Icons decide for habits filed elsewhere; a bed made
+ * in the morning stays a shrub. (The rest, food & meds and sensory shelves arrived with the task library.)
  */
 export function plantSpecies(habit: Pick<PlantHabit, 'emoji' | 'category'>): PlantSpecies {
   const e = strip(habit.emoji ?? '');
-  if (SLEEP.has(e) || (e === '🛏' && habit.category !== 'household' && habit.category !== 'organization')) return 'moonflower';
-  if (FOOD.has(e)) return 'berry';
+  if (habit.category === 'rest' || SLEEP.has(e) || (e === '🛏' && habit.category !== 'household' && habit.category !== 'organization')) return 'moonflower';
+  if (habit.category === 'nourish' || FOOD.has(e)) return 'berry';
   if (e === '💧' || habit.category === 'hydration') return 'reeds';
-  if (MIND.has(e) || habit.category === 'mindfulness') return 'lavender';
+  if (MIND.has(e) || habit.category === 'mindfulness' || habit.category === 'sensory') return 'lavender';
   if (MOVE.has(e) || habit.category === 'movement') return 'birch';
   return 'shrub';
 }

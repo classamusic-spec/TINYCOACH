@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, Archive, Bell, Check, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { Page } from '@/app/AppShell';
@@ -19,7 +19,9 @@ import { sound } from '@/sound/soundEngine';
 import { uid } from '@/utils/id';
 import { addDays } from '@/utils/time';
 import { todayKey } from '@/game/services/progression';
-import { CATEGORY_META, HABIT_TEMPLATES, type HabitTemplate } from './catalog';
+import { CATEGORY_META } from './catalog';
+import { templateById } from './library';
+import { TaskLibrary } from './taskLibrary/TaskLibrary';
 import { EmojiPicker } from './EmojiPicker';
 import { HabitTile } from './HabitRow';
 import { PART_EMOJI } from './habitInsights';
@@ -73,8 +75,21 @@ const EMPTY: FormState = {
   reminder: '',
 };
 
+/**
+ * /habits/new opens the task library (taskLibrary/TaskLibrary.tsx); "Write my own" (?write=1) and /habits/:id/edit
+ * open the editor. The library's "Change it before adding" fills the editor from a template (?from=t-keys), and a
+ * search with no match fills in its words as the title (?title=…).
+ */
 export default function HabitEditorScreen() {
   const { id } = useParams<{ id: string }>();
+  const [params] = useSearchParams();
+  if (!id && params.get('write') !== '1') return <TaskLibrary />;
+  return <HabitEditor />;
+}
+
+function HabitEditor() {
+  const { id } = useParams<{ id: string }>();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const goBack = useGoBack('/habits');
   const habit = useHabits((s) => (id ? s.habits.find((h) => h.id === id) : undefined));
@@ -86,7 +101,22 @@ export default function HabitEditorScreen() {
   const editing = !!id;
 
   const initial = useMemo<FormState>(() => {
-    if (!habit) return EMPTY;
+    if (!habit) {
+      const t = templateById(params.get('from') ?? '');
+      if (t) {
+        return {
+          ...EMPTY,
+          title: t.title,
+          emoji: t.emoji,
+          category: t.category,
+          size: t.size,
+          timeOfDay: t.timeOfDay,
+          lowEnergy: t.lowEnergy,
+          steps: t.steps.map((title) => ({ id: uid('step'), title })),
+        };
+      }
+      return { ...EMPTY, title: (params.get('title') ?? '').slice(0, 80) };
+    }
     return {
       title: habit.title,
       emoji: habit.emoji,
@@ -163,19 +193,6 @@ export default function HabitEditorScreen() {
     navigate('/habits', { replace: true });
   };
 
-  const applyTemplate = (t: HabitTemplate) => {
-    set({
-      title: t.title,
-      emoji: t.emoji,
-      category: t.category,
-      size: t.size,
-      timeOfDay: t.timeOfDay,
-      lowEnergy: t.lowEnergy,
-      steps: (t.steps ?? []).map((title) => ({ id: uid('step'), title })),
-    });
-    sound.play('ui_tap_confirm');
-  };
-
   const addStep = () => {
     const title = newStep.trim();
     if (!title || form.steps.length >= 8) return;
@@ -216,28 +233,6 @@ export default function HabitEditorScreen() {
           save();
         }}
       >
-        {!editing && (
-          <section aria-label="Habit ideas">
-            <p className="mb-2 px-1 text-sm font-extrabold tracking-wide text-ink-soft uppercase">Start from an idea</p>
-            <div className="-mx-[16px] flex gap-2 overflow-x-auto px-[16px] pb-1 no-scrollbar">
-              {HABIT_TEMPLATES.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => applyTemplate(t)}
-                  className={clsx(
-                    'flex min-h-12 shrink-0 items-center gap-2 rounded-full px-4 font-semibold transition active:scale-95',
-                    form.title === t.title ? 'bg-forest text-cream dark:bg-lime dark:text-forest' : 'bg-surface text-ink ring-1 ring-line',
-                  )}
-                >
-                  <HabitIcon emoji={t.emoji} size={28} />
-                  {t.title}
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
         <section className="card-soft p-5">
           <div className="flex items-end gap-3">
             <button

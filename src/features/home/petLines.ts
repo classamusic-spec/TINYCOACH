@@ -272,6 +272,37 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
     'That one made my leaves wiggle.',
     'Step by step, we grow.',
   ],
+  // tasks batch (2026-12-01): the task library's new shelves
+  sensory: [
+    'Quieter now. My leaves feel soft and still.',
+    'A calm moment for your senses. I like that.',
+    'Less noise, more ease. Lovely.',
+    'You gave yourself some calm. That counts.',
+  ],
+  nourish: [
+    'Fuel for you! My roots say yum.',
+    'You looked after your body. I’m so glad.',
+    'Food and care: a big kind of tiny step.',
+    'Snack, sip or meds: it all counts.',
+  ],
+  connection: [
+    'Someone got a little hello from you. Sweet.',
+    'Reaching out takes courage. I did a happy wiggle.',
+    'Friends are like sunshine. Nice one.',
+    'A tiny hello can mean a lot.',
+  ],
+  creative: [
+    'Ooh, you made something! Can I see?',
+    'A little making makes the island brighter.',
+    'Doodles, songs, ideas: I love them all.',
+    'Making things is my favorite kind of magic.',
+  ],
+  rest: [
+    'Rest is a real step. I’m resting with you.',
+    'Ahh. Slow is good too.',
+    'You gave your body a break. Well done.',
+    'Cozy and still. Just right.',
+  ],
 };
 
 export const ALL_DONE: readonly string[] = [

@@ -3,7 +3,8 @@
  * without an account or any paid API. A Budling that showed up on six earlier
  * days, so a tester's first check-in (day seven) brings the Blossom cinematic.
  */
-import { HABIT_TEMPLATES, templateToInput } from '@/features/habits/catalog';
+import { templateToInput } from '@/features/habits/catalog';
+import { HABIT_TEMPLATES } from '@/features/habits/library';
 import { useHabits } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';

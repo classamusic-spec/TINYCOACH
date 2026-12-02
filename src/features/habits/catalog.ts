@@ -1,25 +1,42 @@
-import type { HabitCategory, HabitInput, TimeOfDay } from '@/stores/habitStore';
+import type { HabitCategory, HabitInput, Schedule, TimeOfDay } from '@/stores/habitStore';
 import type { HabitSize } from '@/game/rules/economy';
 
+/**
+ * A ready-made task in the library. The templates themselves (about 90, with their words) live in `library.ts`,
+ * which only lazy screens import (onboarding, the add-habit library, the demo), so their text never rides in the
+ * first load (tasks batch, 2026-12-01). This module stays small: it loads with Home (HabitRow reads the colours).
+ */
 export interface HabitTemplate {
   id: string;
+  /** Literal, starts with a verb ("Put my keys in the bowl"). */
   title: string;
+  /** Always one with a drawn sticker (design-system/stickers/habits.tsx). */
   emoji: string;
   category: HabitCategory;
   size: HabitSize;
   timeOfDay: TimeOfDay;
+  /** About how long it takes, in minutes ("Evening · 2 min"). */
+  minutes: number;
+  /** The tiny version for a low-energy day. */
   lowEnergy: string;
-  steps?: string[];
+  /** 2–4 short steps; the first one is tiny ("Open the dishwasher"). */
+  steps: string[];
 }
 
+/** Display order: the editor's category chips and the library's shelves follow it. */
 export const CATEGORY_META: Record<HabitCategory, { label: string; emoji: string; color: string }> = {
   hydration: { label: 'Hydration', emoji: '💧', color: '#8FD0F0' },
-  organization: { label: 'Organization', emoji: '🗂️', color: '#C9B8F2' },
-  movement: { label: 'Movement', emoji: '🤸', color: '#F7B9A4' },
+  nourish: { label: 'Food & meds', emoji: '🍎', color: '#F9C98F' },
+  sensory: { label: 'Sensory & calm', emoji: '🎧', color: '#D7C6EE' },
   mindfulness: { label: 'Mindfulness', emoji: '🫧', color: '#B8E0D2' },
+  rest: { label: 'Rest', emoji: '😴', color: '#B9C3E6' },
+  movement: { label: 'Movement', emoji: '🤸', color: '#F7B9A4' },
+  organization: { label: 'Organization', emoji: '🗂️', color: '#C9B8F2' },
   household: { label: 'Household', emoji: '🧺', color: '#F5D78E' },
-  learning: { label: 'Learning', emoji: '📖', color: '#A9C8F5' },
   'personal-care': { label: 'Personal care', emoji: '🛁', color: '#F3B8D0' },
+  learning: { label: 'Learning', emoji: '📖', color: '#A9C8F5' },
+  connection: { label: 'Connection', emoji: '💌', color: '#F6B3B9' },
+  creative: { label: 'Creative', emoji: '🎨', color: '#E3E98C' },
   other: { label: 'Other', emoji: '🌱', color: '#BFE3A1' },
 };
 
@@ -35,30 +52,16 @@ export const HABIT_ICON_GROUPS: readonly { label: string; emojis: readonly strin
   { label: 'Joy', emojis: ['🌱', '🌸', '🌈', '⭐', '✨', '🍵', '☕', '🐾', '📞', '💌', '🎧', '🕯️'] },
 ];
 
-export const HABIT_TEMPLATES: HabitTemplate[] = [
-  { id: 't-water', title: 'Drink a glass of water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'morning', lowEnergy: 'Take one sip' },
-  { id: 't-bed', title: 'Make the bed', emoji: '🛏️', category: 'household', size: 'small', timeOfDay: 'morning', lowEnergy: 'Straighten the pillow' },
-  { id: 't-stretch', title: 'Stretch for 2 minutes', emoji: '🤸', category: 'movement', size: 'small', timeOfDay: 'morning', lowEnergy: 'One big reach to the sky' },
-  { id: 't-outside', title: 'Step outside', emoji: '🌤️', category: 'movement', size: 'small', timeOfDay: 'afternoon', lowEnergy: 'Open a window' },
-  { id: 't-breathe', title: 'Three slow breaths', emoji: '🫧', category: 'mindfulness', size: 'tiny', timeOfDay: 'anytime', lowEnergy: 'One slow breath' },
-  { id: 't-tidy', title: 'Tidy one surface', emoji: '🧺', category: 'household', size: 'small', timeOfDay: 'evening', lowEnergy: 'Put away one item', steps: ['Clear what doesn’t belong', 'Wipe it down', 'Put one nice thing back'] },
-  { id: 't-read', title: 'Read 5 pages', emoji: '📖', category: 'learning', size: 'small', timeOfDay: 'evening', lowEnergy: 'Read one paragraph' },
-  { id: 't-teeth', title: 'Brush teeth', emoji: '🪥', category: 'personal-care', size: 'tiny', timeOfDay: 'evening', lowEnergy: 'Rinse with water' },
-  { id: 't-walk', title: '10-minute walk', emoji: '🚶', category: 'movement', size: 'big', timeOfDay: 'afternoon', lowEnergy: 'Walk to the end of the hall' },
-  { id: 't-inbox', title: 'Clear 5 emails', emoji: '📬', category: 'organization', size: 'small', timeOfDay: 'afternoon', lowEnergy: 'Open the inbox' },
-  { id: 't-plan', title: 'Plan tomorrow’s top 3', emoji: '🗒️', category: 'organization', size: 'small', timeOfDay: 'evening', lowEnergy: 'Write just one thing' },
-  { id: 't-room', title: 'Clean my room', emoji: '🧹', category: 'household', size: 'big', timeOfDay: 'anytime', lowEnergy: 'Collect any trash', steps: ['Put clothes away', 'Clear one surface', 'Collect trash'] },
-];
-
-export function templateToInput(t: HabitTemplate): HabitInput {
+/** A template as a new habit (daily unless a routine says otherwise, e.g. Sunday reset). */
+export function templateToInput(t: HabitTemplate, over: { timeOfDay?: TimeOfDay; schedule?: Schedule } = {}): HabitInput {
   return {
     title: t.title,
     emoji: t.emoji,
     category: t.category,
     size: t.size,
-    timeOfDay: t.timeOfDay,
-    schedule: { kind: 'daily' },
+    timeOfDay: over.timeOfDay ?? t.timeOfDay,
+    schedule: over.schedule ?? { kind: 'daily' },
     lowEnergy: t.lowEnergy,
-    steps: t.steps ?? [],
+    steps: [...t.steps],
   };
 }

@@ -18,7 +18,13 @@ export type HabitCategory =
   | 'household'
   | 'learning'
   | 'personal-care'
-  | 'other';
+  | 'other'
+  // tasks batch (2026-12-01): the task library's new shelves
+  | 'sensory'
+  | 'nourish'
+  | 'connection'
+  | 'creative'
+  | 'rest';
 
 export type Schedule =
   | { kind: 'daily' }
@@ -86,7 +92,22 @@ const normalizeSteps = (steps: HabitInput['steps']): HabitStep[] =>
 
 /* ------------------------------------------------------------ saved shape */
 
-const CATEGORIES: readonly HabitCategory[] = ['hydration', 'organization', 'movement', 'mindfulness', 'household', 'learning', 'personal-care', 'other'];
+/** Every category a saved habit may carry (anything else loads as 'other'). */
+export const HABIT_CATEGORIES: readonly HabitCategory[] = [
+  'hydration',
+  'organization',
+  'movement',
+  'mindfulness',
+  'household',
+  'learning',
+  'personal-care',
+  'other',
+  'sensory',
+  'nourish',
+  'connection',
+  'creative',
+  'rest',
+];
 const SIZES: readonly HabitSize[] = ['tiny', 'small', 'big'];
 const PARTS: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
 const COMPLETION_KEY = /^habit:(.+):(\d{4}-\d{2}-\d{2})$/;
@@ -115,7 +136,7 @@ function toHabit(v: unknown, i: number): Habit | null {
     id: id(v.id) ?? `habit_saved_${i}`,
     title: title.trim() ? title : 'Tiny habit',
     emoji: str(v.emoji, '🌱', 32) || '🌱',
-    category: oneOf(v.category, CATEGORIES, 'other'),
+    category: oneOf(v.category, HABIT_CATEGORIES, 'other'),
     size: oneOf(v.size, SIZES, 'small'),
     timeOfDay: oneOf(v.timeOfDay, PARTS, 'anytime'),
     schedule: toSchedule(v.schedule),

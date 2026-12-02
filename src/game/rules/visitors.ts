@@ -30,7 +30,7 @@ export interface VisitorDef {
 export const VISITORS: readonly VisitorDef[] = [
   { id: 'frog', name: 'Frog', emoji: '🐸', sticker: 'frog', needs: 2, condition: 'Hops over when you’ve had some water (a hydration habit) on 2 of the last 7 days.' },
   { id: 'owl', name: 'Owl', emoji: '🦉', sticker: 'owl', needs: 2, condition: 'Perches nearby after 2 focus sessions in the last 7 days.' },
-  { id: 'hedgehog', name: 'Hedgehog', emoji: '🦔', sticker: 'hedgehog', needs: 1, condition: 'Curls up for a nap when you’ve taken a rest day in the last 7 days.' },
+  { id: 'hedgehog', name: 'Hedgehog', emoji: '🦔', sticker: 'hedgehog', needs: 1, condition: 'Curls up for a nap when you’ve taken a rest day, or done a rest habit, in the last 7 days.' },
   { id: 'songbird', name: 'Songbird', emoji: '🐦', sticker: 'bird', needs: 2, condition: 'Sings along when you’ve checked in on your mood on 2 of the last 7 days.' },
   { id: 'bunny', name: 'Bunny', emoji: '🐰', sticker: 'bunny', needs: 2, condition: 'Bounds by when you’ve moved your body (a movement habit) on 2 of the last 7 days.' },
   { id: 'ladybug', name: 'Ladybug', emoji: '🐞', sticker: 'ladybug', needs: 2, condition: 'Lands when you’ve done a tidy or organizing habit on 2 of the last 7 days.' },
@@ -53,6 +53,7 @@ const HABIT_VISITOR: Partial<Record<HabitCategory, VisitorId>> = {
   movement: 'bunny',
   organization: 'ladybug',
   household: 'ladybug',
+  rest: 'hedgehog', // tasks batch: resting on purpose ("Lie down for 5 minutes") naps with the hedgehog
 };
 
 export function visitorById(id: string): VisitorDef | undefined {
