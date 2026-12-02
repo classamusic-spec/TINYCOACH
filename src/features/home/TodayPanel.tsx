@@ -1,14 +1,15 @@
 /**
  * Today sheet (standard experience). Reads top-down like a cosy journal:
- * greeting + "+" → the companion's suggestion → Sunbeam trail → routines
- * (open steps first; finished ones sink to the bottom) → gentle extras.
+ * greeting + brain dump + "+" → the companion's suggestion → Sunbeam trail → "Pick one for me" and the
+ * Now / Next / Later header (focus batch) → routines (open steps first; finished ones sink to the bottom) →
+ * gentle extras.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import clsx from 'clsx';
 import { sunbeamGoalToday } from '@/game/services/progression';
 import { motion, useReducedMotion } from 'motion/react';
-import { BatteryLow, ChevronRight, Moon, Plus } from 'lucide-react';
+import { BatteryLow, ChevronRight, Moon, NotebookPen, Plus } from 'lucide-react';
 import { Button, buttonClassName, ctaGreen, haptic } from '@/design-system';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
@@ -27,8 +28,29 @@ import { StagePortrait } from './StagePortrait';
 import { ReminderNudge } from './ReminderNudge';
 import { WeekStrip } from './WeekStrip';
 import { StorageNotice } from '@/features/safety/StorageNotice';
+import { NowNextBar } from '@/features/focus/NowNextBar';
+import { bucketCounts, inFilter, type DayFilter, type DayPart } from '@/features/focus/nowNext';
+import { openTool, startPick, useTodayTools } from '@/features/focus/todayTools';
+import { PickSlot } from '@/features/focus/TodaySlots';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
+
+/** Now / Next / Later with nothing in it (literal: what is shown, not what was missed). */
+const EMPTY_FILTER: Record<Exclude<DayFilter, 'all'>, string> = {
+  now: 'Nothing is planned for this part of the day.',
+  next: 'Nothing is planned for the next part of the day.',
+  later: 'Nothing is planned for later today.',
+  anytime: 'No anytime tasks today.',
+};
+
+/** "Thu, Dec 3": the header's short date on phones (the full one on desktop). */
+function shortDay(key: string): string {
+  try {
+    return new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${key}T12:00:00Z`));
+  } catch {
+    return key;
+  }
+}
 
 /** How long a just-finished suggestion stays (checked, inert) before the next one appears. */
 const SUGGESTION_HOLD_MS = 600;
@@ -71,41 +93,67 @@ export function TodayPanel() {
     complete(habit, el, lowEnergy);
   };
   const card = held ?? rec;
+  // Now / Next / Later: All by default (the list exactly as before); a segment filters it. Not saved.
+  const [filter, setFilter] = useState<DayFilter>('all');
+  const part = today.part as DayPart;
+  const picking = useTodayTools((s) => s.pick !== null);
+  const openCount = today.total - today.doneCount;
+  const groups = today.groups.filter((g) => inFilter(g.part, part, filter));
 
   return (
     <div className="flex flex-col gap-3.5">
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          {/* The greeting is never cut short: when it and the week strip don't fit side by side (a long name, the
-              night greeting on a small phone), the strip moves onto its own line below it. */}
-          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            {/* desktop shows the greeting in the HUD card already */}
-            <p className="min-w-0 text-[0.82rem] font-extrabold break-words text-ink-soft lg:hidden">
+          {/* The greeting and the date share the small top line, and the week strip sits beside "Today": the brain
+              dump and "+" fit on the right without the header growing (focus batch), so the next step still rests
+              above the nav. The greeting is never cut short (a long name wraps onto a second line). Desktop shows
+              the greeting in the HUD card already. */}
+          <p className="text-[0.82rem] font-extrabold break-words text-ink-soft">
+            <span className="lg:hidden">
               {greetingForHour(worldHour ?? today.hour)}
               {name ? `, ${name}` : ''}
-            </p>
-            <WeekStrip today={today.day} className="lg:-ml-1.5" />
-          </div>
+            </span>
+            <span className="lg:hidden" aria-hidden>
+              {' · '}
+            </span>
+            <span className="lg:hidden">{shortDay(today.day)}</span>
+            <span className="hidden lg:inline">{prettyDayKey(today.day)}</span>
+          </p>
           {gentleUntil && gentleUntil >= today.day && (
-            <p className="mb-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
+            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
               <HabitIcon emoji="🍃" size={18} /> Gentle week · tiny versions first
             </p>
           )}
-          <h2 className="mt-0.5 flex items-baseline gap-2 leading-none">
-            <span className="text-[1.65rem] font-semibold text-ink">Today</span>
-            <span className="truncate text-sm font-bold text-ink-faint">{prettyDayKey(today.day)}</span>
-          </h2>
+          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <h2 className="text-[1.65rem] leading-none font-semibold text-ink">Today</h2>
+            <WeekStrip today={today.day} />
+          </div>
         </div>
-        <Link
-          to="/habits/new"
-          aria-label="Add a tiny habit"
-          className={clsx(
-            'grid size-12 shrink-0 place-items-center rounded-full shadow-[0_6px_14px_-6px_rgba(37,106,60,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.4)_inset] transition active:scale-90',
-            ctaGreen,
-          )}
-        >
-          <Plus size={24} strokeWidth={3} />
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          {/* Brain dump (focus batch): write down what's in your head, sort it later */}
+          <button
+            type="button"
+            aria-label="Brain dump: write down what’s in your head"
+            title="Brain dump"
+            onClick={() => {
+              tapFeedback();
+              openTool({ kind: 'dump' });
+            }}
+            className="grid size-12 place-items-center rounded-full bg-surface-2 text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-90 dark:bg-surface-3"
+          >
+            <NotebookPen size={21} aria-hidden />
+          </button>
+          <Link
+            to="/habits/new"
+            aria-label="Add a tiny habit"
+            className={clsx(
+              'grid size-12 shrink-0 place-items-center rounded-full shadow-[0_6px_14px_-6px_rgba(37,106,60,0.9),0_-3px_0_rgba(0,0,0,0.12)_inset,0_2px_0_rgba(255,255,255,0.4)_inset] transition active:scale-90',
+              ctaGreen,
+            )}
+          >
+            <Plus size={24} strokeWidth={3} />
+          </Link>
+        </div>
       </header>
 
       {/* One-time notes that belong above today's steps (WelcomeBack's gift card) render here, in the sheet's flow,
@@ -239,7 +287,36 @@ export function TodayPanel() {
       {/* One-time, after-a-win offer of a calendar reminder (D-050); renders nothing otherwise. */}
       <ReminderNudge />
 
-      {today.groups.map((g) => {
+      {/* Choosing and the day's shape (focus batch): "Pick one for me" (its card shows here), Now / Next / Later. */}
+      {today.total > 0 && (picking || openCount >= 2 || today.total >= 3) && (
+        <div className="mt-1 flex flex-col gap-2.5">
+          {picking ? (
+            <PickSlot />
+          ) : (
+            openCount >= 2 && (
+              <button
+                type="button"
+                onClick={() => {
+                  tapFeedback();
+                  startPick();
+                }}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#fff3d1] px-4 font-display text-[1rem] font-semibold text-[#5c3f08] ring-1 ring-[#f0d68e] transition hover:bg-[#ffecbd] active:scale-[0.98] dark:bg-[#3a3320] dark:text-[#ffe08a] dark:ring-[#5a4e2a] hc:ring-2 hc:ring-ink"
+              >
+                <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-white/80 dark:bg-white/10" aria-hidden>
+                  <StagePortrait stage={Math.max(1, stage)} size={24} />
+                </span>
+                Pick one for me
+              </button>
+            )
+          )}
+          {today.total >= 3 && <NowNextBar value={filter} counts={bucketCounts(today.scheduled, today.isDone, part)} onChange={setFilter} />}
+        </div>
+      )}
+      {filter !== 'all' && groups.length === 0 && (
+        <p className="rounded-[1.2rem] bg-surface-2 px-4 py-3 text-center text-sm font-semibold text-ink-soft dark:bg-surface-3">{EMPTY_FILTER[filter]}</p>
+      )}
+
+      {groups.map((g) => {
         const sorted = [...g.items].sort((a, b) => Number(today.isDone(a)) - Number(today.isDone(b)));
         return (
           <section key={g.part} aria-label={`${TIME_OF_DAY_LABEL[g.part]} routine`} className="mt-1">
@@ -265,6 +342,8 @@ export function TodayPanel() {
           </section>
         );
       })}
+
+      {/* (tasks scope: the Bonus quests card mounts here, one line) */}
 
       <div className="mt-1 grid grid-cols-2 gap-3">
         <Link

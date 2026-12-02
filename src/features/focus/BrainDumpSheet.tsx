@@ -1,0 +1,152 @@
+/**
+ * The brain dump (focus batch): a quick pad for whatever is in your head, from Today's header and the Focus screen.
+ * Type thoughts, one per line or with Enter. Each one can be sorted later: "Make it a task" (the add-a-habit screen
+ * opens with it as the name), "Keep" (it stays, as a kept note) or "Let it go" (removed, with Undo).
+ * On this device only: never sent anywhere, and it never brings a reminder (stores/brainDumpStore.ts).
+ */
+import { useEffect, useId, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { Bookmark, ListPlus, Wind } from 'lucide-react';
+import clsx from 'clsx';
+import { Button, Sheet, toast } from '@/design-system';
+import { useBrainDump, DUMP_MAX_LEN, type DumpItem } from '@/stores/brainDumpStore';
+import { useHabits } from '@/stores/habitStore';
+import { closeTool } from './todayTools';
+import { sayFocusLine, toolSound } from './toolsShared';
+
+export const DUMP_COPY = {
+  title: 'Brain dump',
+  intro: 'Write down what’s in your head. You can sort it later.',
+  private: 'Saved on this device only. Nothing here sends a reminder.',
+};
+
+export function BrainDumpSheet({ open }: { open: boolean }) {
+  const items = useBrainDump((s) => s.items);
+  const [text, setText] = useState('');
+  const navigate = useNavigate();
+  const fieldId = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+
+  // Thoughts that became tasks (a habit with the same name now exists) leave the pad when it opens.
+  useEffect(() => {
+    if (open) useBrainDump.getState().settle(useHabits.getState().habits.filter((h) => !h.archived).map((h) => h.title));
+  }, [open]);
+
+  const add = () => {
+    const added = useBrainDump.getState().add(text);
+    if (!added.length) return;
+    setText('');
+    toolSound('add');
+    if (useBrainDump.getState().items.length === added.length) sayFocusLine('dump');
+    field.current?.focus();
+  };
+
+  const letGo = (item: DumpItem) => {
+    const removed = useBrainDump.getState().remove(item.id);
+    if (!removed) return;
+    toolSound('letGo');
+    toast({
+      title: 'Let go',
+      body: item.text,
+      icon: <Wind size={22} className="block" />,
+      actionLabel: 'Undo',
+      onAction: () => useBrainDump.getState().restore(removed.item, removed.index),
+    });
+  };
+
+  const toSort = items.filter((x) => !x.kept);
+  const kept = items.filter((x) => x.kept);
+
+  return (
+    <Sheet open={open} onClose={closeTool} title={DUMP_COPY.title} tall>
+      <p className="text-[0.95rem] text-ink-soft">{DUMP_COPY.intro}</p>
+      <label htmlFor={fieldId} className="sr-only">
+        A thought (one per line)
+      </label>
+      <textarea
+        ref={field}
+        id={fieldId}
+        value={text}
+        rows={3}
+        maxLength={DUMP_MAX_LEN * 10}
+        data-autofocus
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          // Enter writes it down; Shift+Enter starts a new line (several thoughts at once).
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            add();
+          }
+        }}
+        placeholder="One thought per line"
+        className="mt-3 w-full resize-none rounded-2xl bg-surface-2 px-4 py-3 text-base text-ink ring-1 ring-line outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-primary dark:bg-surface-3"
+      />
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p className="text-[0.78rem] font-semibold text-ink-soft">{DUMP_COPY.private}</p>
+        <Button size="sm" className="shrink-0 whitespace-nowrap" disabled={!text.trim()} onClick={add} sfx={false}>
+          Write it down
+        </Button>
+      </div>
+
+      {toSort.length > 0 && (
+        <section aria-label="To sort" className="mt-4">
+          <h3 className="mb-2 font-display text-[1.02rem] font-semibold text-ink">To sort ({toSort.length})</h3>
+          <ul className="flex flex-col gap-2">
+            {toSort.map((item) => (
+              <Thought key={item.id} item={item} onLetGo={letGo} onTask={() => makeTask(item, navigate)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {kept.length > 0 && (
+        <section aria-label="Kept" className="mt-4">
+          <h3 className="mb-2 font-display text-[1.02rem] font-semibold text-ink">Kept ({kept.length})</h3>
+          <ul className="flex flex-col gap-2">
+            {kept.map((item) => (
+              <Thought key={item.id} item={item} onLetGo={letGo} onTask={() => makeTask(item, navigate)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {items.length === 0 && <p className="mt-4 rounded-2xl bg-surface-2 p-4 text-center text-sm font-semibold text-ink-soft dark:bg-surface-3">The pad is empty.</p>}
+    </Sheet>
+  );
+}
+
+/** "Make it a task": the add-a-habit screen with the thought as its name. It leaves the pad once that task exists. */
+function makeTask(item: DumpItem, navigate: (to: string) => void) {
+  useBrainDump.getState().markTask(item.id);
+  closeTool();
+  navigate(`/habits/new?title=${encodeURIComponent(item.text)}`);
+}
+
+function Thought({ item, onLetGo, onTask }: { item: DumpItem; onLetGo: (i: DumpItem) => void; onTask: () => void }) {
+  return (
+    <li className={clsx('list-none rounded-2xl p-3 ring-1 ring-line', item.kept ? 'bg-surface-2 dark:bg-surface-3' : 'bg-surface')}>
+      <p className="text-[0.98rem] font-semibold break-words text-ink">{item.text}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" className="px-3" icon={<ListPlus size={17} />} onClick={onTask} aria-label={`Make it a task: ${item.text}`}>
+          Make it a task
+        </Button>
+        {!item.kept && (
+          <Button
+            size="sm"
+            variant="soft"
+            className="px-3"
+            icon={<Bookmark size={16} />}
+            onClick={() => {
+              useBrainDump.getState().keep(item.id);
+              toolSound('tick');
+            }}
+            aria-label={`Keep: ${item.text}`}
+          >
+            Keep
+          </Button>
+        )}
+        <Button size="sm" variant="ghost" className="px-3" icon={<Wind size={16} />} sfx={false} onClick={() => onLetGo(item)} aria-label={`Let it go: ${item.text}`}>
+          Let it go
+        </Button>
+      </div>
+    </li>
+  );
+}

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import clsx from 'clsx';
 import { ArrowDown, ArrowUp, Archive, Bell, Check, Plus, RotateCcw, Trash2, X } from 'lucide-react';
 import { Page } from '@/app/AppShell';
@@ -84,9 +84,12 @@ export default function HabitEditorScreen() {
   const restoreHabit = useHabits((s) => s.restoreHabit);
   const deleteHabit = useHabits((s) => s.deleteHabit);
   const editing = !!id;
+  // A new habit can arrive with its name filled in (`?title=`: the brain dump's "Make it a task", focus batch).
+  const [params] = useSearchParams();
+  const prefill = editing ? '' : (params.get('title') ?? '').trim().slice(0, 80);
 
   const initial = useMemo<FormState>(() => {
-    if (!habit) return EMPTY;
+    if (!habit) return prefill ? { ...EMPTY, title: prefill } : EMPTY;
     return {
       title: habit.title,
       emoji: habit.emoji,

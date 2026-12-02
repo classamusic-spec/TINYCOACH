@@ -115,6 +115,12 @@ function visitorsFor(today: string): VisitorId[] {
   return visitorMemo.ids;
 }
 
+/** Focus batch: a focus timer is running (not paused, not a break, time not up), e.g. a quick timer from Today. */
+function focusRunning(): boolean {
+  const a = useFocus.getState().active;
+  return !!a && a.kind === 'focus' && a.pausedAt === null && Date.now() < a.startedAt + a.pausedTotalMs + a.plannedMs;
+}
+
 /** The year trees for a day, recomputed only when the saved trees or the day change. */
 let groveMemo: { trees: readonly YearTree[] | null; day: string; grove: GroveTree[] } = { trees: null, day: '', grove: [] };
 function groveOn(trees: readonly YearTree[], day: string): GroveTree[] {
@@ -161,6 +167,8 @@ const testState: {
   moments?: { solstice: boolean; fullMoon: boolean; newYear: boolean };
   /** Year trees forced: how many, and this year's growth step. */
   grove?: { count: number; step: number };
+  /** Focus batch: working alongside a timer forced on or off (`along=1|0|auto`). */
+  focusAlong?: boolean;
 } = {};
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
@@ -276,6 +284,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get decor() {
         return { ...director.decorInfo(), focus: lastInput.current?.decor?.focus ?? null };
       },
+      /** Focus batch: working alongside a timer on Home, and the companion's base pose (idle / sleep / focus). */
+      get focus() {
+        return { along: !!lastInput.current?.focusAlong, base: director.pet.getBase() };
+      },
       /** Islets (after Prism) and rooted plants: where each is and where it lands on screen (islandsBridge.ts). */
       get islands() {
         return islandsDiagnostics(director, camera);
@@ -329,7 +341,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Strolls: "wander=on|off|auto" (on also strolls before the first-run tour and in the Studio), "walkTo=pond"
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
-       * Trips: "mailbox=up|down|auto" (the mailbox flag).
+       * Trips: "mailbox=up|down|auto" (the mailbox flag). Focus batch: "along=1|0|auto" (working alongside a timer).
        * Island decor: "decor=bench-swing,lantern-star,bed-tulip,paint-sage,decor-birdbath,frame-meadow" (commas or `+`;
        * "none" = nothing placed, "auto" = the saved pieces), "decorFocus=bench|lantern|bed|paint|decor-birdbath|none".
        * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
@@ -369,6 +381,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'decorFocus') testState.decorFocus = !v || v === 'auto' ? undefined : v === 'none' ? null : v;
           if (k === 'walkTo' && v) director.wander.walkTo(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
+          if (k === 'along') testState.focusAlong = v === '1' ? true : v === '0' ? false : undefined;
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -463,6 +476,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       mailboxFlag: testState.mailbox ?? useExpeditions.getState().stories.length > 0,
       decor: decorInput,
       islands: islandsInput(),
+      // focus batch: a focus timer running (not paused) while Home shows: the companion works alongside
+      focusAlong: testState.focusAlong ?? focusRunning(),
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;

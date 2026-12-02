@@ -31,6 +31,8 @@ import { useToastSlot } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
+import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
+import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -58,6 +60,12 @@ export function HomeScreen() {
   useEffect(() => {
     if (!expanded) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
   }, [expanded]);
+  // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside.
+  useEffect(() => {
+    const rest = () => setExpanded(false);
+    window.addEventListener(TODAY_REST_EVENT, rest);
+    return () => window.removeEventListener(TODAY_REST_EVENT, rest);
+  }, []);
   const [hudBottom, setHudBottom] = useState(96);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
   const hudRef = useRef<HTMLDivElement>(null);
@@ -114,9 +122,13 @@ export function HomeScreen() {
     measure();
     const t = window.setTimeout(measure, 300);
     window.addEventListener('resize', measure);
+    // (the HUD grows when a timer's pill shows, focus batch: the band, the dock and the lines move below it)
+    const ro = typeof ResizeObserver === 'undefined' || !hudRef.current ? null : new ResizeObserver(measure);
+    if (hudRef.current) ro?.observe(hudRef.current);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
+      ro?.disconnect();
       setBand(null);
     };
   }, [desktop, vh, restTop, setBand]);
@@ -165,6 +177,8 @@ export function HomeScreen() {
         transition={{ duration: 0.5 }}
       >
         <HomeHud hour={hour} showGreeting={desktop} />
+        {/* focus batch: a running timer's pill (part of the HUD, so the dock, toasts and lines stay below it) */}
+        <TimerPillSlot />
       </motion.div>
 
       <motion.div
@@ -247,6 +261,8 @@ export function HomeScreen() {
       </QuietBoundary>
       <IslandMoments />
       <SeasonMomentSlot />
+      {/* focus batch: Today's helpers (steps, timers, the brain dump) and the quick timer's watcher */}
+      <TodayToolsHost where="home" />
     </main>
   );
 }

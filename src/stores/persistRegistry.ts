@@ -5,6 +5,7 @@
  * imports stores that lazy screens own (coach, support).
  */
 import { BOND_PERSIST } from './bondStore';
+import { BRAINDUMP_PERSIST } from './brainDumpStore';
 import { COACH_PERSIST } from './coachStore';
 import { EXPEDITIONS_PERSIST } from './expeditionStore';
 import { FINDS_PERSIST } from './findsStore';
@@ -46,6 +47,7 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       METRICS_PERSIST,
       MOMENTS_PERSIST,
       SEASONS_PERSIST,
+      BRAINDUMP_PERSIST,
       LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
