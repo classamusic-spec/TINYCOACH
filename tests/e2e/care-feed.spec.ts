@@ -211,8 +211,8 @@ test('feed: the cooldown holds — a second snack plays but grows joy and the bo
   expect(bond.counts.feed).toBe(2);
   // the snack inside the cooldown leaves the time of the one that grew joy
   expect((await saved(page, 'tc.pet.v1')).state.lastCare.feed).toBe(fedAt);
-  // the dock marks it as recently fed
-  await expect(page.getByRole('button', { name: 'Feed Mallow' }).locator('span span')).toHaveCount(1);
+  // the dock marks it as recently fed (flavor pass, shell: a soft ring in the care's colour, no corner badge)
+  await expect(page.getByRole('button', { name: 'Feed Mallow' }).locator('[data-fresh]')).toHaveCount(1);
 });
 
 test('play throws the striped toy ball: shown, tilted and spinning', async ({ page }) => {

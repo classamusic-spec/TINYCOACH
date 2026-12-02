@@ -13,7 +13,7 @@
 import { useEffect, useRef, useState, type ComponentType } from 'react';
 import clsx from 'clsx';
 import { useCompanionAsleep } from './useCompanionAsleep';
-import { Droplets, Heart, Moon, Sun } from 'lucide-react';
+import { Droplets, Moon, Sun } from 'lucide-react';
 import type { CareAction } from '@/game/rules/care';
 import { careAvailable } from '@/game/rules/care';
 import { usePet } from '@/stores/petStore';
@@ -171,19 +171,22 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
             title={isWake ? 'Wake' : label}
             {...(isFeed ? { 'aria-haspopup': 'dialog' as const, 'aria-expanded': trayOpen, 'aria-controls': trayOpen ? 'tc-snack-tray' : undefined, id: 'tc-feed-button' } : {})}
           >
+            {/* Just given (inside its cooldown): a soft ring in the care's own colour instead of the pink corner heart,
+                which read as a notification badge (flavor pass: no badges on Home); solid ink in high contrast. */}
             <span
               className={clsx(
                 'relative grid size-[var(--b)] place-items-center rounded-full ring-2 transition group-active:scale-90',
                 isFeed && trayOpen ? 'ring-[#3f8a3c] hc:ring-ink' : 'ring-white/80',
+                fresh && !(isFeed && trayOpen) && 'outline-3 outline-[color:var(--fresh)] hc:outline-ink',
               )}
-              style={{ background: fill, boxShadow: `0 1px 0 rgba(255,255,255,0.8) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 10px 22px -12px ${tint}` }}
+              data-fresh={fresh || undefined}
+              style={{
+                background: fill,
+                boxShadow: `0 1px 0 rgba(255,255,255,0.8) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 10px 22px -12px ${tint}`,
+                ...(fresh ? { ['--fresh' as string]: `${tint}66` } : null),
+              }}
             >
               <Icon size={24} color={tint} strokeWidth={2.4} />
-              {fresh && (
-                <span className="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-[#ff8fb0] text-[10px] text-white ring-2 ring-white" aria-hidden>
-                  <Heart size={10} fill="currentColor" strokeWidth={0} />
-                </span>
-              )}
             </span>
           </button>
         );

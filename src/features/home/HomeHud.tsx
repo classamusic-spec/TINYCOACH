@@ -1,18 +1,25 @@
-import { useEffect, useRef } from 'react';
+/**
+ * Home's HUD (flavor pass, calm by design): the name and form, the growth ring and bar, joy as hearts — no numbers.
+ * A tap on the badge opens the details sheet (HudDetails.tsx) with days showed up, the next form, the next
+ * islet, the level and, once the wardrobe is shown, Dewdrops. Watch mode's button keeps the row's right end. A step's
+ * Dewdrop orb has no target on Home any more (flyOrb skips it); the XP orbs still fly to the growth bar.
+ */
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { motion } from 'motion/react';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
 import { evolutionProgress, stageDef } from '@/game/rules/evolution';
-import { isletGoal, isletGoalLabel, isletGoalText } from '@/game/rules/islets';
+import { isletGoal, isletGoalLabel } from '@/game/rules/islets';
 import { todayKey } from '@/game/services/progression';
-import { levelProgress, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { decayedJoy } from '@/game/rules/care';
-import { DewdropIcon, HeartJoyIcon, ProgressBar, SunbeamIcon } from '@/design-system';
+import { DewdropIcon, HeartJoyIcon, ProgressBar } from '@/design-system';
+import { sound } from '@/sound/soundEngine';
 import { greetingForHour } from '@/utils/time';
 import { StageBadge } from './StageBadge';
 import { WatchButton } from '@/features/watch/WatchButton';
+// (with the app: a separate chunk would split the shared stores it reads into extra first-load files)
+import { HudDetails } from './HudDetails';
 
 function usePulse(id: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -30,6 +37,7 @@ function usePulse(id: string) {
   return ref;
 }
 
+/** The Dewdrops pill (the Garden screen's header; Home's HUD no longer shows it). */
 export function DewPill() {
   const dew = useProgress((s) => s.dew);
   usePulse('tc-dew-target');
@@ -46,32 +54,7 @@ export function DewPill() {
   );
 }
 
-export function SunbeamMeter({ count, compact }: { count: number; compact?: boolean }) {
-  const filled = Math.min(SUNBEAM_GOAL, count);
-  return (
-    <div
-      className="flex items-center gap-1"
-      role="img"
-      aria-label={`Sunbeam: ${filled} of ${SUNBEAM_GOAL} tiny steps today`}
-      title="Sunbeam — fill it with tiny steps to get a postcard"
-    >
-      {Array.from({ length: SUNBEAM_GOAL }, (_, i) => (
-        <motion.span
-          key={i}
-          initial={false}
-          animate={{ scale: i < filled ? 1 : 0.82, opacity: i < filled ? 1 : 0.35, rotate: i < filled ? 0 : -20 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 18, delay: i * 0.03 }}
-          className="grid place-items-center"
-        >
-          <SunbeamIcon size={compact ? 18 : 22} />
-        </motion.span>
-      ))}
-    </div>
-  );
-}
-
 export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreeting?: boolean }) {
-  const xp = useProgress((s) => s.xpTotal);
   const stage = useProgress((s) => s.stage);
   const petName = useProfile((s) => s.petName) || 'Your sprout';
   const name = useProfile((s) => s.displayName);
@@ -79,13 +62,16 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
   const joyAt = usePet((s) => s.joyUpdatedAt);
   const joy = decayedJoy(joyRaw, joyAt, Date.now());
   usePulse('tc-xp-target');
+  // (no Dewdrops on Home's HUD: a step's Dewdrop orb has no target here, so flyOrb skips it — the XP orbs still fly to
+  // the growth bar; Dewdrops show in the Island tab's wardrobe)
+  const [open, setOpen] = useState(false);
+  const [asked, setAsked] = useState(false);
   const showedUp = useProgress((s) => s.showedUpDays);
   const days = showedUp.length;
   const evo = evolutionProgress(stage, days);
   // After Prism the growth line is the next islet (rules/islets.ts), counted in days showed up; before it, the next form.
   const islet = isletGoal(stage, showedUp, todayKey());
   const growth = islet ? (islet.kind === 'next' ? islet.ratio : 1) : evo.ratio;
-  const lvl = levelProgress(xp);
   const def = stageDef(stage);
 
   return (
@@ -96,12 +82,23 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
             {greetingForHour(hour)}
             {name ? `, ${name}` : ''}
           </p>
-          <p className="text-[0.8rem] font-bold text-ink-soft">Small steps. Big growth.</p>
         </div>
       )}
       <div className="flex items-start gap-2">
         <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-[1.35rem] p-2 pr-3.5 sm:max-w-[22rem] sm:flex-none">
-          <StageBadge stage={stage} level={lvl.level} ratio={growth} size={52} />
+          <button
+            type="button"
+            aria-label="Show growth details"
+            aria-haspopup="dialog"
+            onClick={() => {
+              sound.play('ui_tap_soft');
+              setAsked(true);
+              setOpen(true);
+            }}
+            className="shrink-0 rounded-full transition active:scale-95"
+          >
+            <StageBadge stage={stage} ratio={growth} size={52} />
+          </button>
           <div className="min-w-0 flex-1 sm:w-56">
             {/* Name and form share one line (the joy hearts sit beside the growth bar, which made the room), so a
                 phone-width card never strands "Mallow ·" on a line of its own. With larger text the form moves down
@@ -126,19 +123,12 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
                 ))}
               </div>
             </div>
-            <p className="tabular mt-1 text-[0.7rem] leading-tight font-bold text-ink">
-              {islet
-                ? `${isletGoalText(islet)} · Lv ${lvl.level}`
-                : evo.next
-                  ? `${evo.days}/${evo.daysNeeded} days to ${evo.next.name} · Lv ${lvl.level}`
-                  : `${evo.days} days together · Lv ${lvl.level}`}
-            </p>
           </div>
         </div>
-        <DewPill />
         {/* flavor pass (watch): Watch mode's button, at the row's right end */}
         <WatchButton />
       </div>
+      {asked && <HudDetails open={open} onClose={() => setOpen(false)} />}
     </div>
   );
 }

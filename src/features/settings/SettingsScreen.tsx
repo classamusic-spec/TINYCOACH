@@ -10,6 +10,7 @@ import {
   HeartHandshake,
   Info,
   LifeBuoy,
+  MessageCircleHeart,
   Palette,
   RefreshCcw,
   Sparkles,
@@ -34,6 +35,8 @@ import { LegacySproutsRow } from './LegacySproutsRow';
 import { LinkRow, SectionCard, Portal } from './chrome';
 // calm: Settings → Calm mode and What helps you (features/calm)
 import { CalmSettings } from '@/features/calm/CalmSettings';
+// flavor pass (shell): bonus quests' switch shows with the quests (from the third day showed up)
+import { useShown } from '@/features/disclosure/unlocks';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
   { id: 'ui', label: 'Taps & buttons', test: 'ui_tap_confirm' },
@@ -74,6 +77,7 @@ export default function SettingsScreen() {
   const zones = useTimeZones(s.timeZone);
   const [confirm, setConfirm] = useState<null | 'delete' | 'demo' | 'replay'>(null);
   const seasonsOn = useSeasons((x) => x.island);
+  const quests = useShown('quests');
   const setSeasonsOn = useSeasons((x) => x.setIsland);
 
   return (
@@ -227,8 +231,8 @@ export default function SettingsScreen() {
             Simplified mode shows one task at a time, bigger timers, and fewer distractions. It’s an interface choice — not a
             diagnosis or treatment.
           </p>
-          {/* tasks batch: the Bonus quests switch */}
-          <QuestSettings />
+          {/* tasks batch: the Bonus quests switch (once bonus quests are shown) */}
+          {quests && <QuestSettings />}
         </SectionCard>
 
         <SectionCard
@@ -319,7 +323,14 @@ export default function SettingsScreen() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Help & legal" icon={<LifeBuoy size={18} />}>
+        <SectionCard title="Help" icon={<LifeBuoy size={18} />}>
+          {/* flavor pass (shell): the demo coach left the tab bar; it lives here (and in Today's brain dump) */}
+          <LinkRow
+            to="/coach"
+            icon={<MessageCircleHeart size={20} />}
+            label="Talk it through (demo, offline)"
+            description={`Write to ${profile.petName || 'Mallow'} to break a task into steps or find a tiny habit. Nothing leaves this device.`}
+          />
           <LinkRow to="/support" icon={<HeartHandshake size={20} />} label="Help & support" description="Answers, contact, and your requests." />
           <LinkRow to="/legal/index" icon={<FileText size={20} />} label="Privacy & legal" description="Policies and disclaimers." />
           <LinkRow to="/studio" icon={<Wand2 size={20} />} label="Design studio" description="Preview every companion stage and animation." />

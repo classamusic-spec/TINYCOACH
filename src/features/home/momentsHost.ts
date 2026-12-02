@@ -3,7 +3,8 @@
  * Everything here is already in the first load; this object only hands the references over.
  */
 import { useNavigate } from 'react-router';
-import { Button, Dialog, haptic, modalLayerOpen, toast, useToasts } from '@/design-system';
+import { motion, useReducedMotion } from 'motion/react';
+import { Button, Dialog, focusQuietly, haptic, modalLayerOpen, Sheet, toast, useLayer, useToasts } from '@/design-system';
 import { LazyPostcardFront, LazyStampArt } from '@/design-system/stickers/lazy';
 import { storyIcon } from '@/design-system/stickers/storyLazy';
 import { companionAsleep, isBedtime } from '@/game/rules/care';
@@ -13,6 +14,8 @@ import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { usePresence } from '@/game/services/presence';
 import { todayKey } from '@/game/services/progression';
 import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
+import { canStart, isNight } from '@/game/services/expeditions';
+import { TRIP_COPY } from './lines/trips';
 import { useFocus } from '@/stores/focusStore';
 import { usePet } from '@/stores/petStore';
 import { MEMORY_MILESTONES, pickLine, recentLines } from './petLines';
@@ -47,4 +50,13 @@ export const MOMENTS_HOST: MomentsHost = {
   StagePortrait,
   PostcardFront: LazyPostcardFront,
   StampArt: LazyStampArt,
+  // flavor pass (shell): the tour
+  motion,
+  useReducedMotion,
+  focusQuietly,
+  useLayer,
+  Sheet,
+  canStart,
+  isNight,
+  TRIP_COPY,
 };

@@ -1,17 +1,22 @@
-import { NavLink, Outlet, useLocation } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system';
-import { NavCoach, NavGarden, NavHabits, NavHome, NavSettings } from '@/design-system/navIcons';
+import { NavHabits, NavHome, NavIsland, NavSettings } from '@/design-system/navIcons';
 import { useStage } from '@/game/scene/stageStore';
 import { useWatch } from '@/features/watch/watchStore';
+import { useShown } from '@/features/disclosure/unlocks';
 
+/**
+ * Home · Habits · Island · Settings (flavor pass). The Island tab appears from the second day showed up (on app open
+ * or a new day, with its introduction: features/disclosure); /garden still lights it until the journal's redirect.
+ * The demo coach left the bar: it lives at /coach, reached from Settings → Help and Today's brain dump.
+ */
 const NAV = [
-  { to: '/', label: 'Home', icon: NavHome, end: true },
+  { to: '/', label: 'Home', icon: NavHome },
   { to: '/habits', label: 'Habits', icon: NavHabits },
-  { to: '/coach', label: 'Coach', icon: NavCoach },
-  { to: '/garden', label: 'Garden', icon: NavGarden },
+  { to: '/island', label: 'Island', icon: NavIsland, id: 'tc-nav-island', also: '/garden' },
   { to: '/settings', label: 'Settings', icon: NavSettings },
 ] as const;
 
@@ -30,6 +35,7 @@ export function AppShell() {
   const loc = useLocation();
   const reduce = useReducedMotion();
   const worldPanel = WORLD_PANEL_ROUTES.some((r) => (r === '/' ? loc.pathname === '/' : loc.pathname.startsWith(r)));
+  const island = useShown('island');
   return (
     // On the world screens (Home, Garden) this full-height wrapper sits above the fixed 3D canvas, so it must let
     // taps through: otherwise R3F never sees a tap on the companion. Their own panels, HUD, dock and the nav below
@@ -51,22 +57,24 @@ export function AppShell() {
             'lg:max-w-[30rem] lg:rounded-[1.9rem] lg:border lg:pb-1.5 lg:shadow-[0_18px_40px_-20px_rgb(var(--tc-shadow)/0.55)]',
           )}
         >
-          {NAV.map((item) => {
-            const active = item.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(item.to);
+          {NAV.filter((item) => island || item.to !== '/island').map((item) => {
+            const active =
+              item.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(item.to) || ('also' in item && loc.pathname.startsWith(item.also));
             const Icon = item.icon;
             return (
-              <NavLink
+              // (a Link: the Island tab is also current on /garden, which NavLink's own matching can't say)
+              <Link
                 key={item.to}
                 to={item.to}
-                end={'end' in item ? item.end : false}
+                id={'id' in item ? item.id : undefined}
                 onClick={() => {
                   if (!active) {
                     sound.play('ui_tap_soft');
                     haptic('light');
                   }
                 }}
-                // min-w-0: five equal tabs even when a label is wide (larger text on a 320 px phone pushed "Settings"
-                // off the screen)
+                // min-w-0: equal tabs even when a label is wide (larger text on a 320 px phone pushed "Settings" off
+                // the screen)
                 className="group relative flex min-h-[3.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl"
                 aria-current={active ? 'page' : undefined}
               >
@@ -99,7 +107,7 @@ export function AppShell() {
                 >
                   {item.label}
                 </span>
-              </NavLink>
+              </Link>
             );
           })}
         </div>

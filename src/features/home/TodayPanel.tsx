@@ -32,6 +32,8 @@ import { BonusQuestsSlot } from '@/features/quests/BonusQuestsSlot';
 import type { DayFilter, DayPart } from '@/features/focus/nowNext';
 import { todayExtras } from '@/features/focus/todayTools';
 import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
+// flavor pass (shell): Week in bloom and bonus quests appear from the third day showed up (features/disclosure)
+import { useShown } from '@/features/disclosure/unlocks';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -68,6 +70,8 @@ export function TodayPanel() {
   const reduce = useReducedMotion();
   const rec = today.recommended;
   const hasHabits = useHabits((s) => s.habits.some((h) => !h.archived));
+  const week = useShown('week');
+  const quests = useShown('quests');
   // A tap on the suggestion's check (or its tiny version) keeps that card, checked and inert, for a moment before
   // the next suggestion slides in: a quick second tap (~120 ms) used to complete the next habit under the finger.
   const [held, setHeld] = useState<Habit | null>(null);
@@ -120,7 +124,7 @@ export function TodayPanel() {
           )}
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
             <h2 className="text-[1.65rem] leading-none font-semibold text-ink">Today</h2>
-            <WeekStrip today={today.day} />
+            {week && <WeekStrip today={today.day} />}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -288,15 +292,13 @@ export function TodayPanel() {
               <h3 className="flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink">
                 <HabitIcon emoji={PART_ICON[g.part]} size={26} /> {TIME_OF_DAY_LABEL[g.part]}
               </h3>
-              <span
-                className={
-                  g.done === g.items.length
-                    ? 'tabular rounded-full bg-[#dff0c9] px-2.5 py-1 text-xs font-extrabold text-[#3a7327] dark:bg-[#2c4a33] dark:text-lime'
-                    : 'tabular rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft dark:bg-surface-3'
-                }
-              >
-                {g.done === g.items.length ? 'All done' : `${g.done}/${g.items.length}`}
-              </span>
+              {/* calm by design: no running count on screen ("2/5"); "All done" once it is, and the count for screen
+                  readers */}
+              {g.done === g.items.length ? (
+                <span className="rounded-full bg-[#dff0c9] px-2.5 py-1 text-xs font-extrabold text-[#3a7327] dark:bg-[#2c4a33] dark:text-lime">All done</span>
+              ) : (
+                <span className="sr-only">{`${g.done} of ${g.items.length} done`}</span>
+              )}
             </div>
             <ul className="flex flex-col gap-2">
               {sorted.map((h) => (
@@ -346,8 +348,13 @@ export function TodayPanel() {
           </button>
         </div>
       )}
-      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it) */}
-      <BonusQuestsSlot day={today.day} />
+      {/* tasks batch: optional bonus quests (its own lazy card, last so it never moves anything above it); shown from
+          the third day (flavor pass) */}
+      {quests && (
+        <div id="tc-bonus-quests" className="empty:hidden">
+          <BonusQuestsSlot day={today.day} />
+        </div>
+      )}
     </div>
   );
 }

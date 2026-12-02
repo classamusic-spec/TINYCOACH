@@ -85,7 +85,7 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await shot(page, '03-hatch-reveal');
   await page.getByRole('button', { name: 'Let’s grow together' }).click();
 
-  // Home: the first-run tour walks the three spotlights once.
+  // Home: the first-run tour walks its spotlights once (day one: the next step and care — flavor pass).
   await expect(page).toHaveURL(/\/$/);
   await finishTour(page);
   // The name from onboarding greets you on Home (greeting text depends on the time of day).
@@ -99,14 +99,24 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await habit.click();
   // The first step after the hatch packs a little bag for a trip, and says when Mochi is back (trips batch). Hatching
   // was step one of two, so it also fills the Sunbeam: the postcard rides in the bag, home with the story.
+  // Flavor pass: trips are shown from the second day, so once the trips track consults its gate (shell's
+  // features/disclosure) day one packs no bag; until then this branch still packs it.
+  const gated = await page.evaluate(() => ((window as unknown as { __TC_DISCLOSURE__?: { asked: () => string[] } }).__TC_DISCLOSURE__?.asked() ?? []).includes('trips'));
   const packing = page.getByRole('dialog', { name: 'Mochi packed a little bag!' });
-  await expect(packing).toBeVisible({ timeout: 10_000 });
-  await expect(packing).toContainText(/Back (by lunchtime|this afternoon|this evening|by morning) with a story for you\./);
-  await expect(packing).toContainText('There’s a postcard in the bag, just for you.');
-  await shot(page, '05-packing');
-  await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
-  await expect(packing).toHaveCount(0);
-  await expect(page.getByText('Mochi packed a little bag').first()).toBeVisible();
+  if (!gated) {
+    await expect(packing).toBeVisible({ timeout: 10_000 });
+    await expect(packing).toContainText(/Back (by lunchtime|this afternoon|this evening|by morning) with a story for you\./);
+    await expect(packing).toContainText('There’s a postcard in the bag, just for you.');
+    await shot(page, '05-packing');
+    await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
+    await expect(packing).toHaveCount(0);
+    await expect(page.getByText('Mochi packed a little bag').first()).toBeVisible();
+  } else {
+    await page.waitForTimeout(2500);
+    await expect(packing).toHaveCount(0);
+    // (a full Sunbeam's postcard may still have its own card: close whatever opened)
+    for (let i = 0; i < 2 && (await page.getByRole('dialog').count()); i += 1) await page.keyboard.press('Escape');
+  }
   expect(await readXp(page)).toBe(10);
   // A second tap on the completed habit unchecks it (undo) — no double award.
   await page.getByRole('button', { name: 'Uncheck Drink a glass of water' }).first().click();
@@ -129,8 +139,9 @@ test('demo → day 7 showed up → evolution cinematic → Blossom', async ({ pa
   await expect(page).toHaveURL(/\/$/);
   await skipTour(page);
   await page.waitForTimeout(600);
-  // The demo Budling showed up on six earlier days; today's first tiny step is day seven.
-  await expect(page.getByText(/6\/7 days to Blossom/).first()).toBeVisible();
+  // The demo Budling showed up on six earlier days; today's first tiny step is day seven (the HUD's bar says it to
+  // screen readers; its details sheet in words — flavor pass).
+  await expect(page.getByRole('progressbar', { name: 'Growth: 6 of 7 days showed up toward Blossom' })).toBeVisible();
   const xpBefore = await readXp(page);
   await page.getByRole('button', { name: 'Complete Make the bed' }).last().click();
   await page.waitForTimeout(700);

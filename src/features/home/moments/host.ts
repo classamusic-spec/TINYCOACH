@@ -24,6 +24,11 @@ import type { usePet } from '@/stores/petStore';
 import type { MEMORY_MILESTONES, pickLine, recentLines } from '@/features/home/petLines';
 import type { StagePortrait } from '@/features/home/StagePortrait';
 import type { usePetLineStore } from '@/features/home/ThoughtBubble';
+// flavor pass (shell): what the first-run tour and "Show me" need (CoachMarks rides in this chunk)
+import type { motion, useReducedMotion } from 'motion/react';
+import type { focusQuietly, Sheet, useLayer } from '@/design-system';
+import type { canStart, isNight } from '@/game/services/expeditions';
+import type { TRIP_COPY } from '@/features/home/lines/trips';
 
 export interface MomentsHost {
   useStage: typeof useStage;
@@ -52,6 +57,15 @@ export interface MomentsHost {
   StagePortrait: typeof StagePortrait;
   PostcardFront: typeof LazyPostcardFront;
   StampArt: typeof LazyStampArt;
+  // flavor pass (shell): the tour (features/home/CoachMarks.tsx)
+  motion: typeof motion;
+  useReducedMotion: typeof useReducedMotion;
+  focusQuietly: typeof focusQuietly;
+  useLayer: typeof useLayer;
+  Sheet: typeof Sheet;
+  canStart: typeof canStart;
+  isNight: typeof isNight;
+  TRIP_COPY: typeof TRIP_COPY;
 }
 
 let current: MomentsHost | null = null;

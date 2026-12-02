@@ -55,6 +55,25 @@ export function NavGarden({ active, size = 26, ...p }: P) {
   );
 }
 
+/** The Island tab (flavor pass): a floating island with a round tree, and a small cloud beside it. */
+export function NavIsland({ active, size = 26, ...p }: P) {
+  return (
+    <svg {...base(size)} {...p}>
+      {active && (
+        <path
+          d="M3.6 15.6c2.4-1.5 6-2.2 10.4-2.2s8 .7 10.4 2.2c-.6 2.6-4.1 3.7-6 6.2-1.1 1.4-2.6 2.2-4.4 2.2s-3.3-.8-4.4-2.2c-1.9-2.5-5.4-3.6-6-6.2Z"
+          fill="#bfe69a"
+        />
+      )}
+      <path d="M3.6 15.6c2.4-1.5 6-2.2 10.4-2.2s8 .7 10.4 2.2" {...line} />
+      <path d="M3.6 15.6c.6 2.6 4.1 3.7 6 6.2 1.1 1.4 2.6 2.2 4.4 2.2s3.3-.8 4.4-2.2c1.9-2.5 5.4-3.6 6-6.2" {...line} />
+      <path d="M10.4 13.4v-2.1" {...line} />
+      <path d="M7.3 9.6a2.5 2.5 0 0 1 2-3.7 2.9 2.9 0 0 1 5.4.6 2 2 0 0 1-.3 4H9.1a1.9 1.9 0 0 1-1.8-.9Z" {...line} strokeWidth={1.9} />
+      <path d="M18.4 6.2h4.4a1.6 1.6 0 0 0 0-3.2 2.2 2.2 0 0 0-4.1-.3 1.8 1.8 0 0 0-.3 3.5Z" {...line} strokeWidth={1.7} />
+    </svg>
+  );
+}
+
 export function NavSettings({ active, size = 26, ...p }: P) {
   return (
     <svg {...base(size)} {...p}>

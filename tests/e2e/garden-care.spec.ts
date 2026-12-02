@@ -6,7 +6,6 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { skipIntro, skipSplash, skipTour } from './helpers';
-import { openIsland } from './island-nav';
 
 async function startDemo(page: Page) {
   await skipSplash(page);
@@ -33,8 +32,12 @@ async function joy(page: Page): Promise<number> {
 
 test('garden: buy + equip with Dewdrops, unaffordable never charges', async ({ page }) => {
   await startDemo(page);
-  // (journal track: the Garden is the Island screen; its Wardrobe has the hats)
-  await openIsland(page, 'wardrobe');
+  // (flavor pass, shell: the Garden's tab is the Island tab now; the demo shows it from the start)
+  await page.getByRole('link', { name: 'Island', exact: true }).click();
+  await expect(page).toHaveURL(/\/island/);
+  // (journal: the hats are on the Island screen's Wardrobe tab)
+  await page.getByRole('radio', { name: 'Wardrobe' }).click();
+  await expect(page.getByRole('heading', { name: 'Hats', exact: true })).toBeVisible({ timeout: 30_000 });
   const before = await dew(page);
   expect(before).toBeGreaterThanOrEqual(20);
 
