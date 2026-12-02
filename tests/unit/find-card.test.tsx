@@ -14,7 +14,9 @@ import { FIND_AFTER_MS, FindCard } from '@/features/finds/FindCard';
 import { ExpeditionCard } from '@/features/home/ExpeditionCard';
 import { withText } from '@/game/rules/expeditionStoryText';
 import { storyById } from '@/game/rules/expeditionStories';
-import { awardFinds, emptyFinds, FIND_IDS, findById, findOrder, openCabinet, type FindId } from '@/game/rules/finds';
+import { awardFinds, emptyFinds, FIND_IDS, findById, findOrder, findWhere, openCabinet, type FindId } from '@/game/rules/finds';
+import { useIslandFocus } from '@/game/scene/islandFocus';
+import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { useStage } from '@/game/scene/stageStore';
 import { emptyExpeditions, useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { useFinds } from '@/stores/findsStore';
@@ -113,8 +115,10 @@ describe('the find card', () => {
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(dialog).toHaveTextContent(first.name);
     expect(dialog).toHaveTextContent(first.note);
-    expect(dialog).toHaveTextContent('It’s in the Curiosity cabinet now.');
-    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Into the cabinet' }));
+    // explore: it says plainly where the find went on the island
+    expect(dialog).toHaveTextContent(`It’s ${findWhere(first.id).where} now.`);
+    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Show me where' }));
     act(() => {
       fireEvent.keyDown(window, { key: 'Escape' });
     });
@@ -130,10 +134,13 @@ describe('the find card', () => {
     render(createElement(FindCard));
     settle();
     const dialog = screen.getByRole('dialog', { name: 'Mallow found a few things' });
-    for (const id of findOrder(SEED).slice(0, 3)) expect(dialog).toHaveTextContent(findById(id)!.name);
-    expect(dialog).toHaveTextContent('They’re in the Curiosity cabinet now.');
+    for (const id of findOrder(SEED).slice(0, 3)) {
+      expect(dialog).toHaveTextContent(findById(id)!.name);
+      expect(dialog).toHaveTextContent(`It’s ${findWhere(id).where} now.`);
+    }
+    expect(dialog).toHaveTextContent('Each one has its own spot on the island now.');
     act(() => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Into the cabinet' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     });
     expect(screen.queryAllByRole('dialog')).toHaveLength(0);
     expect(useFinds.getState().unseen).toEqual([]);
@@ -183,15 +190,44 @@ describe('the find card', () => {
     settle();
     const dialog = screen.getByRole('dialog', { name: 'Mallow found something' });
     expect(dialog).toHaveTextContent('Every shelf is full');
-    expect(dialog).toHaveTextContent('The Curiosity cabinet is complete.');
+    expect(dialog).toHaveTextContent('Every find has a spot on the island now.');
     act(() => {
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Into the cabinet' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     });
     expect(useFinds.getState().completeShownOn).toBe('2026-12-01');
     settle(5000);
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('Show me where closes the card, shows the find on the island and asks the camera to frame it', () => {
+    giveFinds(1);
+    const first = findOrder(SEED)[0]!;
+    useIslandFocus.setState({ focus: null, n: 0 });
+    render(createElement(FindCard));
+    settle();
+    const dialog = screen.getByRole('dialog', { name: 'Mallow found something' });
+    act(() => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Show me where' }));
+    });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(useFinds.getState().unseen).toEqual([]); // (seen: it stands on the island now)
+    expect(useIslandFocus.getState().focus).toEqual({ kind: 'find', id: first });
+    act(() => vi.advanceTimersByTime(8000));
+    expect(useIslandFocus.getState().focus).toBeNull(); // the request ends after the camera's hold
+  });
+
+  it('a save whose finds were in the cabinet: Mallow says once, quietly, that it put them around the island', () => {
+    giveFinds(2);
+    useFinds.getState().apply((d) => ({ ...d, unseen: [], islandNote: 'due' }));
+    usePetLineStore.setState({ text: null });
+    render(createElement(FindCard));
+    settle(3200);
+    expect(usePetLineStore.getState().text).toBe('I put my finds around the island.');
+    expect(useFinds.getState().islandNote).toBeNull();
+    act(() => usePetLineStore.setState({ text: null }));
+    settle(6000);
+    expect(usePetLineStore.getState().text).toBeNull(); // once
+  });
 });
 
 /* -------------------------------------------------------- the cabinet */
@@ -200,35 +236,58 @@ describe('the Curiosity cabinet', () => {
   beforeEach(resetAll);
   afterEach(cleanup);
 
-  it('shelves each find with its art and name; spots still to fill are quiet outlines', () => {
+  it('lists the finds you have — no empty outlines — with where each sits and Show me where', () => {
     giveFinds(2);
-    const { container } = render(createElement(CuriosityCabinet));
-    expect(screen.getByRole('heading', { name: 'Curiosity cabinet' })).toBeInTheDocument();
-    expect(screen.getByText(`2 of ${FIND_IDS.length} finds on the shelves`)).toBeInTheDocument();
-    expect(screen.getByText('Every trip that comes home brings Mallow one small find.')).toBeInTheDocument();
+    useFinds.getState().apply((d) => ({ ...d, unseen: [] }));
+    useIslandFocus.setState({ focus: null, n: 0 });
+    const { container, unmount } = render(createElement(CuriosityCabinet));
+    expect(screen.getByRole('heading', { name: 'Finds' })).toBeInTheDocument();
+    expect(screen.getByText('2 finds on the island')).toBeInTheDocument();
+    expect(screen.getByText(/Every trip that comes home brings Mallow one small find\./)).toBeInTheDocument();
     const [a, b] = findOrder(SEED).map((id) => findById(id)!);
     expect(screen.getByRole('button', { name: `${a!.name}, look closer` })).toHaveTextContent(a!.name);
     expect(screen.getByRole('button', { name: `${b!.name}, look closer` })).toBeInTheDocument();
-    expect(container.querySelectorAll('li[aria-hidden="true"]')).toHaveLength(FIND_IDS.length - 2);
+    // grouped by where they sit on the island
+    expect(screen.getByRole('region', { name: findWhere(a!.id).label })).toHaveTextContent(a!.name);
+    expect(container.querySelectorAll('[aria-hidden="true"] li, li[aria-hidden="true"]')).toHaveLength(0);
     expect(container.textContent).not.toContain('?');
+    expect(container.textContent).not.toMatch(/of 36/);
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: `Show me where the ${a!.name.toLowerCase()} is` }));
+    });
+    expect(useIslandFocus.getState().focus).toEqual({ kind: 'find', id: a!.id });
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: `${a!.name}, look closer` }));
     });
     const dialog = screen.getByRole('alertdialog', { name: a!.name });
     expect(dialog).toHaveTextContent(a!.note);
-    expect(dialog).toHaveTextContent(/Found on a trip to the Sunny meadow · Dec 1/);
+    expect(dialog).toHaveTextContent(`It’s ${findWhere(a!.id).where}.`);
+    expect(dialog).toHaveTextContent(/Found on the trip to the Sunny meadow · Dec 1/);
+    expect(within(dialog).getByRole('button', { name: 'Show me where' })).toBeInTheDocument();
+    unmount();
+    expect(useIslandFocus.getState().focus).toBeNull(); // leaving the page ends its request
+  });
+
+  it('a find whose card hasn’t been shown yet joins the page with its card', () => {
+    giveFinds(2);
+    const [, b] = findOrder(SEED);
+    useFinds.getState().apply((d) => ({ ...d, unseen: [b!] }));
+    render(createElement(CuriosityCabinet));
+    expect(screen.getByText('1 find on the island')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `${findById(b!)!.name}, look closer` })).toBeNull();
   });
 
   it('starts empty with a gentle line, and says when it is complete', () => {
     const { unmount } = render(createElement(CuriosityCabinet));
-    expect(screen.getByText('When Mallow’s next trip comes home, its find will sit here.')).toBeInTheDocument();
-    expect(screen.getByText(`0 of ${FIND_IDS.length} finds on the shelves`)).toBeInTheDocument();
+    expect(screen.getByText('No finds yet. When Mallow’s next trip comes home, its find gets a spot on the island.')).toBeInTheDocument();
     unmount();
     giveFinds(FIND_IDS.length);
+    useFinds.getState().apply((d) => ({ ...d, unseen: [] }));
     render(createElement(CuriosityCabinet));
     expect(screen.getByText('Complete')).toBeInTheDocument();
-    expect(screen.getByText(/Every shelf filled · Dec 1/)).toBeInTheDocument();
+    expect(screen.getByText(/All 36 finds are on the island · Dec 1/)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /look closer/ })).toHaveLength(FIND_IDS.length);
+    expect(screen.getAllByRole('button', { name: /^Show me where the / })).toHaveLength(FIND_IDS.length);
   });
 });
 

@@ -26,6 +26,7 @@ import {
   tripStoryFor,
   WORLD_IDS,
 } from '@/game/rules/expeditionStories';
+import { tripPlaceById } from '@/game/rules/tripPlaces';
 import { withText } from '@/game/rules/expeditionStoryText';
 import { POSTCARDS } from '@/game/rules/postcards';
 import { storyTextReady } from '@/game/services/storyText';
@@ -676,7 +677,10 @@ describe('cards', () => {
     const dialog = screen.getByRole('dialog', { name: 'Mallow is home!' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Next' })); // focus moves into the card
-    expect(dialog).toHaveTextContent('Back from the Rainy greenhouse');
+    // explore: the kicker names the island place the trip explored, and so does a chip on the first page
+    const place = tripPlaceById(exp.place)!;
+    expect(dialog).toHaveTextContent(`Back from ${place.from}`);
+    expect(within(dialog).getByTestId('trip-place')).toHaveTextContent(place.label);
     expect(dialog).toHaveTextContent(fillName(story.panels[0].text, 'Mallow'));
 
     const next = () =>
@@ -793,7 +797,7 @@ describe('cards', () => {
     expect(screen.getByRole('heading', { name: 'Keepsake shelf' })).toBeInTheDocument();
     expect(screen.getByText(`1 of ${KEEPSAKES.length} keepsakes found`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: `${keepsake.name}, look closer` })).toBeInTheDocument();
-    expect(screen.getAllByText('Still out there')).toHaveLength(KEEPSAKES.length - 1);
+    expect(screen.getAllByText('Not found yet')).toHaveLength(KEEPSAKES.length - 1);
     expect(screen.getByText('3 trips · 0 dreams')).toBeInTheDocument();
     const row = screen.getByRole('button', { name: new RegExp(story.title) });
     expect(row).toHaveAttribute('aria-expanded', 'false');

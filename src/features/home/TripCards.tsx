@@ -9,6 +9,9 @@
  * - `RideAlongCard` — a later step filled the Sunbeam while today's bag is packed or away: the postcard rides along.
  * - `PostcardCard` — the classic Sunbeam postcard, when today's bag is already home or none could pack.
  *
+ * Explore (flavor pass): the bag's pill names the island place this trip explores ("Off to the reeds"), read from
+ * the packed trip itself (rules/tripPlaces.ts); a trip saved before places names its world as before.
+ *
  * Presentation only. Reduced motion: fades only.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -21,6 +24,8 @@ import type { StorySticker } from '@/design-system/stickers/story';
 import type { LazyStoryArt } from '@/design-system/stickers/storyLazy';
 import type { EXPEDITION_COPY } from '@/game/rules/expeditionStories';
 import type { Postcard, PostcardStamp } from '@/game/rules/postcards';
+import { tripPlaceById } from '@/game/rules/tripPlaces';
+import { useExpeditions } from '@/stores/expeditionStore';
 import { useSettings } from '@/stores/settingsStore';
 import { TRIP_COPY as TRIP } from './lines/trips';
 
@@ -38,6 +43,10 @@ export interface TripKit {
 /** The tinted picture at the top of the packing and ride-along cards: the bag (and the postcard), on its way. */
 function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean; envelope?: boolean }) {
   const { StoryArt, copy: COPY, place } = kit;
+  // explore: the packed trip's island place (the kit's place is its world: kept for trips saved before places)
+  const island = useExpeditions((s) => (s.current?.kind === 'trip' ? tripPlaceById(s.current.place) : undefined));
+  const badge = island?.sticker ?? place.sticker;
+  const where = COPY.packDestination(island ? island.to : `to the ${place.name}`);
   return (
     <div
       className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36', place.lookClass)}
@@ -59,9 +68,12 @@ function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean;
           {COPY.postcardStamp}
         </span>
       )}
-      <span className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream">
-        <StoryArt sticker={place.sticker} size={24} className="-my-1 shrink-0" />
-        <span className="truncate">{COPY.packDestination(place.name)}</span>
+      <span
+        className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.78rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream hc:bg-surface hc:text-ink hc:ring-1 hc:ring-ink"
+        data-testid="trip-destination"
+      >
+        <StoryArt sticker={badge} size={24} className="-my-1 shrink-0" />
+        <span className="truncate">{where}</span>
       </span>
     </div>
   );

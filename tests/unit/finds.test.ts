@@ -173,8 +173,10 @@ describe('finds: the saved cabinet (tc.finds.v1)', () => {
     expect(persistSpecFor(FINDS_STORE_KEY)).toBe(FINDS_PERSIST);
     expect(syncedStoreKeys()).toContain(FINDS_STORE_KEY);
     const saved = { found: [{ id: 'conker', expeditionId: 'trip-x', at: 9, dateKey: '2026-12-01' }], unseen: [], since: 1, baseTrips: 2, completeShownOn: null };
-    expect(trialLoad(FINDS_STORE_KEY, JSON.stringify({ state: saved, version: 1 }))).toEqual(saved);
-    expect(() => trialLoad(FINDS_STORE_KEY, JSON.stringify({ state: saved, version: 2 }))).toThrow(TrialLoadError);
+    // explore (shape v2): a v1 save that had finds gets Mallow's one line about putting them on the island
+    expect(trialLoad(FINDS_STORE_KEY, JSON.stringify({ state: saved, version: 1 }))).toEqual({ ...saved, islandNote: 'due' });
+    expect(trialLoad(FINDS_STORE_KEY, JSON.stringify({ state: { ...saved, islandNote: null }, version: 2 }))).toEqual({ ...saved, islandNote: null });
+    expect(() => trialLoad(FINDS_STORE_KEY, JSON.stringify({ state: saved, version: 3 }))).toThrow(TrialLoadError);
     expect(() => trialLoad(FINDS_STORE_KEY, '{nope')).toThrow(TrialLoadError);
     expect(FINDS_PERSIST.migrate({ found: 'x' }, 0)).toEqual(emptyFinds());
   });

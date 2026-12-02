@@ -1,6 +1,7 @@
 /**
- * Daily finds: every trip that comes home brings one small thing to keep, shelved in the Curiosity cabinet
- * (Garden → Keepsakes).
+ * Daily finds: every trip that comes home brings one small thing to keep. Explore (flavor pass): each find has its own
+ * fixed spot ON the island (`FIND_AREA` here; coordinates in world/findSpots.ts), so the island slowly fills up with
+ * found things; the journal's Finds page lists them (features/finds/CuriosityCabinet.tsx).
  *
  * - One find per trip whose story was told (read or closed: `toldAt` set). Dreams bring none.
  * - Every find is equal: no rarity, no odds, nothing random when one arrives. They come in this user's own fixed
@@ -9,8 +10,10 @@
  *   looked at, and a trip told in an earlier session is caught up on the next start.
  * - Trips told before the cabinet existed (an older save) predate it and bring nothing; a trip packed or told after
  *   it opened always counts.
- * - Nothing expires and nothing is tied to a missed day. Once every find has arrived the cabinet is complete (a
- *   small moment, once) and later trips bring no finds.
+ * - Nothing expires and nothing is tied to a missed day. Once every find has arrived the set is complete (a small
+ *   moment, once) and later trips bring no finds.
+ * - Seeds (`SEED_FINDS`) sprout where they lie, a step after each day you showed up, counted from past days only, so
+ *   nothing ever un-sprouts or wilts.
  * - Little Sprouts: none of this (services/finds.ts never writes there).
  *
  * Art: FIND_STICKERS (design-system/stickers/finds.tsx), keyed by `FindId`. Copy rules: warm, never guilt or loss
@@ -66,15 +69,15 @@ export interface Find {
 export const FINDS: readonly Find[] = [
   { id: 'blue-marble', name: 'Blue marble', note: 'A whole swirl of sky, small enough to hold.' },
   { id: 'acorn-cap', name: 'Acorn cap', note: 'A hat for a very small someone.' },
-  { id: 'speckled-feather', name: 'Speckled feather', note: 'Spotted like toast and soft as a yawn.' },
+  { id: 'speckled-feather', name: 'Speckled feather', note: 'Spotted like toast. Very soft.' },
   { id: 'tiny-key', name: 'Tiny key', note: 'Nobody knows what it opens. It’s nice to hold.' },
   { id: 'sea-glass', name: 'Sea glass', note: 'The sea smoothed it for a hundred years.' },
   { id: 'poppy-pod', name: 'Seed pod', note: 'Shake it gently: it’s a tiny maraca.' },
   { id: 'thimble', name: 'Thimble', note: 'A teacup for a ladybug, or a hat for me.' },
   { id: 'button', name: 'Red button', note: 'Four little holes, ready for a coat.' },
-  { id: 'snail-shell', name: 'Snail shell', note: 'Its snail moved somewhere roomier. Very cozy.' },
+  { id: 'snail-shell', name: 'Snail shell', note: 'Its snail moved somewhere roomier. I checked.' },
   { id: 'lavender', name: 'Lavender sprig', note: 'It smells like a long, lovely nap.' },
-  { id: 'pinecone', name: 'Pinecone', note: 'Every scale is a tiny door.' },
+  { id: 'pinecone', name: 'Pinecone', note: 'I counted the scales. Forty-one.' },
   { id: 'hag-stone', name: 'Wishing stone', note: 'Look through the hole: the world looks round.' },
   { id: 'maple-key', name: 'Maple key', note: 'Let it go and it twirls all the way down.' },
   { id: 'eggshell', name: 'Blue eggshell', note: 'Someone hatched here and flew off singing.' },
@@ -85,10 +88,10 @@ export const FINDS: readonly Find[] = [
   { id: 'paper-star', name: 'Paper star', note: 'Folded very patiently by someone kind.' },
   { id: 'fan-shell', name: 'Fan shell', note: 'Ridged like a tiny fan. It smells like the sea.' },
   { id: 'heart-pebble', name: 'Heart pebble', note: 'Shaped like a heart, warm from the sun.' },
-  { id: 'conker', name: 'Conker', note: 'Shiny as a polished boot, round as a giggle.' },
+  { id: 'conker', name: 'Conker', note: 'Shiny and brown. I polished it on my leaf.' },
   { id: 'teaspoon', name: 'Tiny spoon', note: 'Just right for stirring a dewdrop.' },
   { id: 'spool', name: 'Spool of thread', note: 'Enough mint thread for a very long scarf.' },
-  { id: 'ticket', name: 'Ticket stub', note: 'Admit one, to anywhere you like.' },
+  { id: 'ticket', name: 'Ticket stub', note: 'Admit one. It doesn’t say to what.' },
   { id: 'toy-block', name: 'Toy block', note: 'One wooden block with a star on it. A start.' },
   { id: 'spinning-top', name: 'Spinning top', note: 'It spins and spins, then lies down for a rest.' },
   { id: 'moss-ball', name: 'Moss ball', note: 'A soft green ball of moss. Very, very calm.' },
@@ -96,7 +99,7 @@ export const FINDS: readonly Find[] = [
   { id: 'moonstone', name: 'Moonstone', note: 'It glows a little brighter at bedtime.' },
   { id: 'bottle-cap', name: 'Bottle cap', note: 'Crinkly all round, like a tiny crown.' },
   { id: 'sunflower-seed', name: 'Sunflower seed', note: 'A whole sunflower, folded up small.' },
-  { id: 'paperclip-heart', name: 'Paperclip heart', note: 'Someone bent it into a heart. So sweet.' },
+  { id: 'paperclip-heart', name: 'Paperclip heart', note: 'Someone bent it into a heart. It still holds paper.' },
   { id: 'message-bottle', name: 'Bottle with a note', note: 'The note inside says: hello, friend.' },
   { id: 'whistle', name: 'Wooden whistle', note: 'It sounds just like a sleepy bird.' },
   { id: 'star-anise', name: 'Star anise', note: 'A spice star. It smells like warm cookies.' },
@@ -165,9 +168,14 @@ export interface FindsData {
   baseTrips: number;
   /** The day the "cabinet complete" moment was shown (it shows once), or null. */
   completeShownOn: string | null;
+  /**
+   * Explore (saved shape v2): 'due' when a save from before finds stood on the island already had finds — Mallow says
+   * once, quietly, that it put them around the island — and null otherwise (or once said).
+   */
+  islandNote: 'due' | null;
 }
 
-export const emptyFinds = (): FindsData => ({ found: [], unseen: [], since: null, baseTrips: 0, completeShownOn: null });
+export const emptyFinds = (): FindsData => ({ found: [], unseen: [], since: null, baseTrips: 0, completeShownOn: null, islandNote: null });
 
 /** What the award reads from an expedition (expeditionStore's `Expedition` fits). */
 export interface TripRecord {
@@ -237,27 +245,152 @@ export function markShown(d: FindsData, shown: readonly FindId[], complete: bool
   return { ...d, unseen, completeShownOn };
 }
 
+/* ------------------------------------------------------- on the island (explore) */
+
+/**
+ * Where on the island a find sits: an area with a landmark that stands in every place (the pond, the toadstools, the
+ * bench, the mailbox, the lantern, the stepping stones, the old fence, the far side), or under one of the meadow's
+ * two trees, which the realms don't have (there it is simply "at the back of the island").
+ */
+export type FindArea =
+  | 'pond'
+  | 'pond-water'
+  | 'reeds'
+  | 'toadstools'
+  | 'bench'
+  | 'mailbox'
+  | 'lantern'
+  | 'stones'
+  | 'big-tree'
+  | 'blossom-tree'
+  | 'fence'
+  | 'far-side';
+
+interface AreaWords {
+  /** After "It’s ": "by the pond". */
+  where: string;
+  /** On its own: "By the pond". */
+  label: string;
+}
+
+export const FIND_AREAS: Readonly<Record<FindArea, AreaWords & { needs?: 'trees'; elsewhere?: AreaWords }>> = {
+  pond: { where: 'by the pond', label: 'By the pond' },
+  'pond-water': { where: 'on the pond', label: 'On the pond' },
+  reeds: { where: 'at the far end of the pond', label: 'At the far end of the pond' },
+  toadstools: { where: 'in the toadstool ring', label: 'In the toadstool ring' },
+  bench: { where: 'by the bench', label: 'By the bench' },
+  mailbox: { where: 'by the mailbox', label: 'By the mailbox' },
+  lantern: { where: 'by the lantern', label: 'By the lantern' },
+  stones: { where: 'by the stepping stones', label: 'By the stepping stones' },
+  'big-tree': { where: 'under the big tree', label: 'Under the big tree', needs: 'trees', elsewhere: { where: 'at the back of the island', label: 'At the back of the island' } },
+  'blossom-tree': { where: 'under the blossom tree', label: 'Under the blossom tree', needs: 'trees', elsewhere: { where: 'at the back of the island', label: 'At the back of the island' } },
+  fence: { where: 'by the old fence', label: 'By the old fence' },
+  'far-side': { where: 'on the far side', label: 'On the far side' },
+};
+
+/** Each find's area (its exact spot: world/findSpots.ts `FIND_SPOTS`). */
+export const FIND_AREA: Readonly<Record<FindId, FindArea>> = {
+  'blue-marble': 'toadstools',
+  'acorn-cap': 'big-tree',
+  'speckled-feather': 'pond',
+  'tiny-key': 'mailbox',
+  'sea-glass': 'pond',
+  'poppy-pod': 'stones',
+  thimble: 'toadstools',
+  button: 'bench',
+  'snail-shell': 'reeds',
+  lavender: 'toadstools',
+  pinecone: 'big-tree',
+  'hag-stone': 'pond',
+  'maple-key': 'far-side',
+  eggshell: 'blossom-tree',
+  'pencil-stub': 'mailbox',
+  crayon: 'lantern',
+  'rubber-duck': 'pond-water',
+  'lace-leaf': 'blossom-tree',
+  'paper-star': 'lantern',
+  'fan-shell': 'pond',
+  'heart-pebble': 'stones',
+  conker: 'big-tree',
+  teaspoon: 'lantern',
+  spool: 'bench',
+  ticket: 'mailbox',
+  'toy-block': 'stones',
+  'spinning-top': 'stones',
+  'moss-ball': 'reeds',
+  fossil: 'fence',
+  moonstone: 'lantern',
+  'bottle-cap': 'fence',
+  'sunflower-seed': 'fence',
+  'paperclip-heart': 'mailbox',
+  'message-bottle': 'reeds',
+  whistle: 'far-side',
+  'star-anise': 'toadstools',
+};
+
+/** Where a find sits, in words, in a world with or without the meadow's trees (the realms have none). */
+export function findWhere(id: FindId, trees = true): AreaWords {
+  const a = FIND_AREAS[FIND_AREA[id]];
+  return a.needs === 'trees' && !trees && a.elsewhere ? a.elsewhere : a;
+}
+
+/** Finds that are seeds: they sprout where they lie (a seed pod → poppies, a sunflower seed, a maple key → a sapling). */
+export const SEED_FINDS: readonly FindId[] = ['poppy-pod', 'sunflower-seed', 'maple-key'];
+export const isSeedFind = (id: FindId): boolean => SEED_FINDS.includes(id);
+
+/** How far a seed grows: 0 the seed itself, 1 a sprout, 2 a young plant, 3 grown (it stays grown). */
+export const SPROUT_STAGES = 3;
+
+/**
+ * How far a seed that arrived on `arrivedDay` has grown by `today`: one step for each day showed up from its arrival
+ * day up to yesterday (never today, which an undone step could still un-count), so it only ever grows.
+ */
+export function sproutStage(arrivedDay: string, showedUpDays: readonly string[], today: string): number {
+  if (!arrivedDay) return 0;
+  let n = 0;
+  for (const d of showedUpDays) if (d >= arrivedDay && d < today) n += 1;
+  return Math.min(SPROUT_STAGES, n);
+}
+
+/** A grown seed's plant, for the Finds page (a seed still waiting to sprout says nothing more). */
+export const SEED_GROWN: Readonly<Partial<Record<FindId, string>>> = {
+  'poppy-pod': 'It grew into poppies.',
+  'sunflower-seed': 'It grew into a sunflower.',
+  'maple-key': 'It grew into a little maple.',
+};
+
 /* --------------------------------------------------------------------- copy */
 
-/** Every visible line of the finds, so one copy check covers all of it. */
+/**
+ * Every visible line of the finds, so one copy check covers all of it. Explore: the card and the Finds page say where
+ * each find sits on the island (`findWhere`) and offer Show me where. `to` is a trip's place after "the trip": "to the
+ * reeds", "under the island" (ExpeditionCard's `tripPlace`).
+ */
 export const FIND_COPY = {
-  cardKicker: 'From today’s trip',
+  cardKicker: 'From a trip',
+  cardKickerFrom: (from: string) => `From ${from}`,
   cardTitle: (name: string, n: number) => (n > 1 ? `${name} found a few things` : `${name} found something`),
-  cardKept: (n: number) => (n > 1 ? 'They’re in the Curiosity cabinet now.' : 'It’s in the Curiosity cabinet now.'),
-  cardButton: 'Into the cabinet',
+  /** Where it went: "It’s by the pond now." */
+  cardWhere: (where: string) => `It’s ${where} now.`,
+  cardManyWhere: 'Each one has its own spot on the island now.',
+  showMe: 'Show me where',
+  close: 'Close',
   completeTitle: 'Every shelf is full',
-  completeBody: (name: string) => `The Curiosity cabinet is complete. ${name} says thank you for every trip.`,
-  completeButton: 'How lovely',
-  cabinetTitle: 'Curiosity cabinet',
-  cabinetCount: (owned: number, total: number) => `${owned} of ${total}`,
-  cabinetCountLabel: (owned: number, total: number) => `${owned} of ${total} finds on the shelves`,
-  cabinetIntro: (name: string) => `Every trip that comes home brings ${name} one small find.`,
-  cabinetEmpty: (name: string) => `When ${name}’s next trip comes home, its find will sit here.`,
+  completeBody: (name: string) => `Every find has a spot on the island now. ${name} says thank you for every trip.`,
+  cabinetTitle: 'Finds',
+  cabinetCount: (owned: number) => (owned === 1 ? '1 find' : `${owned} finds`),
+  cabinetCountLabel: (owned: number) => (owned === 1 ? '1 find on the island' : `${owned} finds on the island`),
+  cabinetIntro: (name: string) => `Every trip that comes home brings ${name} one small find. Each one has its own spot on the island.`,
+  cabinetEmpty: (name: string) => `No finds yet. When ${name}’s next trip comes home, its find gets a spot on the island.`,
   cabinetComplete: 'Complete',
-  cabinetCompleteNote: (date: string) => `Every shelf filled${date ? ` · ${date}` : ''}`,
-  slotOpen: 'An empty spot on the shelf',
+  cabinetCompleteNote: (total: number, date: string) => `All ${total} finds are on the island${date ? ` · ${date}` : ''}`,
+  sits: (where: string) => `It’s ${where}.`,
   foundOn: (date: string) => `Found ${date}`,
-  foundOnTrip: (place: string, date: string) => `Found on a trip to the ${place}${date ? ` · ${date}` : ''}`,
+  foundOnTrip: (to: string, date: string) => `Found on the trip ${to}${date ? ` · ${date}` : ''}`,
+  sprouted: 'It has sprouted.',
   look: (name: string) => `${name}, look closer`,
-  back: 'Back to the cabinet',
+  showMeLabel: (name: string) => `Show me where the ${name.toLowerCase()} is`,
+  back: 'Back to finds',
+  /** Mallow's one line, once, for a save whose finds were in the cabinet before they stood on the island. */
+  islandNote: 'I put my finds around the island.',
 } as const;

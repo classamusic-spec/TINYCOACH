@@ -11,6 +11,9 @@
  * - The trip moments (a packed bag, the postcard riding along, the classic postcard) live in TripCards.tsx, a small
  *   lazy chunk that CelebrationLayer → PostcardModal shows.
  *
+ * Explore (flavor pass): a trip names the island place it explored (rules/tripPlaces.ts): the return card's kicker
+ * and a chip on its first page, the mailbox notice, and `tripPlace()` for the other surfaces (the story history).
+ *
  * Presentation only: no rules live here. Never shown in Little Sprouts.
  */
 import {
@@ -45,6 +48,7 @@ import {
   type WorldId,
 } from '@/game/rules/expeditionStories';
 import { postcardById } from '@/game/rules/postcards';
+import { tripPlaceById } from '@/game/rules/tripPlaces';
 import { useStage } from '@/game/scene/stageStore';
 import { finishStory, isNight, isRepeat, opensByItself, readStoryLater, openMailbox, useStoryRequest } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
@@ -86,6 +90,26 @@ export function lookStyle(key: WorldId | 'dream'): CSSProperties {
 export function placeOf(world: string): { name: string; sticker: StorySticker } {
   const item = itemById(normalizeWorld(world));
   return { name: item?.name ?? 'Sunny meadow', sticker: item?.sticker ?? 'sunny-meadow' };
+}
+
+/** Where a trip went, in words: `to` ("to the reeds"), `from` ("the reeds"), `label` ("The reeds") and its badge. */
+export interface TripPlaceWords {
+  to: string;
+  from: string;
+  label: string;
+  sticker: StorySticker;
+}
+
+/**
+ * Explore: where a trip went. Its island place (rules/tripPlaces.ts); a trip saved before places existed keeps its
+ * world's name ("the Sunny meadow"). Dreams have none (null).
+ */
+export function tripPlace(e: { kind: string; world: string; place?: string | null }): TripPlaceWords | null {
+  if (e.kind === 'dream') return null;
+  const p = tripPlaceById(e.place);
+  if (p) return { to: p.to, from: p.from, label: p.label, sticker: p.sticker };
+  const w = placeOf(e.world);
+  return { to: `to the ${w.name}`, from: `the ${w.name}`, label: w.name, sticker: w.sticker };
 }
 
 /** Reduced motion from Settings (Reduce / Full) or, on "System", the OS preference. */
@@ -210,13 +234,15 @@ export function ExpeditionCard() {
         </AnimatePresence>,
         document.body,
       )}
-      {notice && createPortal(<MailboxNotice name={name} count={inMailbox} />, slot)}
+      {notice && createPortal(<MailboxNotice name={name} count={inMailbox} oldest={waiting} />, slot)}
     </>
   );
 }
 
-/** "Mallow’s home — there’s a story in the mailbox": the Today sheet's quiet way in once stories wait. */
-function MailboxNotice({ name, count }: { name: string; count: number }) {
+/** "Mallow is back from the reeds. Its story is in the mailbox.": the Today sheet's quiet way in once stories wait. */
+function MailboxNotice({ name, count, oldest }: { name: string; count: number; oldest: Expedition | null }) {
+  // explore: the notice names where the oldest waiting trip went
+  const from = oldest ? (tripPlace(oldest)?.from ?? null) : null;
   return (
     <div
       className="card-soft pointer-events-auto flex items-center gap-2.5 p-2.5 pl-3 not-first:mt-2 not-last:mb-2"
@@ -226,7 +252,7 @@ function MailboxNotice({ name, count }: { name: string; count: number }) {
       <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-[#ffe9e3] dark:bg-[#3d2a26]" aria-hidden>
         <UiArt name="mailbox" size={30} />
       </span>
-      <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">{TRIP.mailbox(name, count)}</p>
+      <p className="min-w-0 flex-1 text-[0.84rem] leading-snug font-semibold text-ink">{TRIP.mailbox(name, count, from, oldest?.kind === 'dream')}</p>
       <Button size="sm" onClick={() => openMailbox()}>
         {TRIP.mailboxRead}
       </Button>
@@ -239,7 +265,8 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
   const reduce = useReduceMotion();
   const story = useStory(expedition) ?? waitingStory(expedition); // words in their own chunk (services/storyText.ts)
   const isDream = expedition.kind === 'dream';
-  const place = placeOf(expedition.world);
+  // explore: the island place it explored (or, for a trip saved before places, its world)
+  const place = tripPlace(expedition);
   const look = lookStyle(isDream ? 'dream' : normalizeWorld(expedition.world));
   const postcard = expedition.postcardId ? postcardById(expedition.postcardId) : undefined;
   const keepsake = expedition.keepsakeId ? keepsakeById(expedition.keepsakeId) : undefined;
@@ -347,8 +374,8 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
           <header className="flex items-start gap-2 px-5 pt-5">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-[0.72rem] leading-[1.35] font-extrabold tracking-widest text-ink-soft uppercase">
-                <StoryArt sticker={isDream ? 'sun' : place.sticker} size={22} className="-my-1 shrink-0" />
-                <span>{isDream ? COPY.dreamKicker : COPY.tripKicker(place.name)}</span>
+                <StoryArt sticker={place?.sticker ?? 'sun'} size={22} className="-my-1 shrink-0" />
+                <span>{place ? COPY.tripKicker(place.from) : COPY.dreamKicker}</span>
               </p>
               <h2 id="xp-title" className="mt-0.5 font-display text-[1.6rem] leading-tight font-semibold text-ink [@media(max-height:720px)]:text-[1.35rem]">
                 {isDream ? COPY.dreamTitle(name) : COPY.tripTitle(name)}
@@ -394,6 +421,8 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                       <span className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.72rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/75 dark:text-cream">
                         <span className="truncate">{story.title}</span>
                       </span>
+                      {/* explore: where it went, on the first page */}
+                      {place && step.panel === 0 && <PlaceChip place={place} />}
                     </div>
                     <StepDescription className="mt-4 min-h-[3.2em] font-display text-[1.2rem] leading-snug font-medium text-ink">
                       {fillName(story.panels[step.panel].text, name)}
@@ -417,9 +446,10 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                       <span className="absolute top-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-white/85 px-2.5 py-1 text-[0.72rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/75 dark:text-cream">
                         <span className="truncate">{story.title}</span>
                       </span>
+                      {place && <PlaceChip place={place} />}
                     </div>
                     <StepDescription className="mt-4 min-h-[3.2em] font-display text-[1.2rem] leading-snug font-medium text-ink">
-                      {TRIP.repeatLine(story.title, isDream ? 'dream' : normalizeWorld(expedition.world))}
+                      {TRIP.repeatLine(story.title, isDream ? 'dream' : 'trip')}
                     </StepDescription>
                   </>
                 )}
@@ -518,6 +548,19 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
         </motion.section>
       </div>
     </motion.div>
+  );
+}
+
+/** Explore: the place a trip explored, as a chip at the foot of the story's picture ("The reeds"). */
+function PlaceChip({ place }: { place: TripPlaceWords }) {
+  return (
+    <span
+      className="absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full bg-white/90 py-1 pr-2.5 pl-1.5 text-[0.75rem] font-extrabold text-[#4d5a50] shadow-[0_2px_8px_-3px_rgba(40,50,30,0.35)] dark:bg-[#0e1913]/80 dark:text-cream hc:bg-surface hc:text-ink hc:ring-1 hc:ring-ink"
+      data-testid="trip-place"
+    >
+      <StoryArt sticker={place.sticker} size={22} className="-my-1 shrink-0" />
+      <span className="truncate">{place.label}</span>
+    </span>
   );
 }
 

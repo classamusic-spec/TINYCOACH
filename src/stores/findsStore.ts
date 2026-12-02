@@ -1,16 +1,20 @@
 /**
- * Daily finds — the Curiosity cabinet's shelves (`tc.finds.v1`).
+ * Daily finds — every find so far (`tc.finds.v1`, saved shape v2).
  *
  * A plain container: the rules live in `src/game/rules/finds.ts` and `src/game/services/finds.ts` hands `apply`
- * pure transitions. Nothing here ever expires or is taken away. It loads with the find card and the cabinet (both
- * lazy), never in the first load; Little Sprouts never reads or writes it.
+ * pure transitions. Nothing here ever expires or is taken away. It loads with the find card, the Finds page and the
+ * 3D world (all lazy), never in the first load; Little Sprouts never reads or writes it.
+ *
+ * Explore (flavor pass): where a find sits on the island is derived from the find itself (rules/finds.ts
+ * `FIND_AREA`, world/findSpots.ts), so placing is idempotent across tabs and sessions by construction. Shape v2 adds
+ * `islandNote`: a v1 save that already had finds gets Mallow's one quiet line about putting them on the island.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { emptyFinds, isFindId, type FindId, type FindsData, type FoundItem } from '@/game/rules/finds';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { dayKey, id, int, isFiniteNumber, list, optNum, rec, simpleSpec } from '@/stores/shape';
+import { dayKey, id, int, isFiniteNumber, list, optNum, rec, type PersistSpec } from '@/stores/shape';
 
 export const FINDS_STORE_KEY = 'tc.finds.v1';
 
@@ -21,7 +25,7 @@ export interface FindsState extends FindsData {
 }
 
 export function pickFindsData(s: FindsData): FindsData {
-  return { found: s.found, unseen: s.unseen, since: s.since, baseTrips: s.baseTrips, completeShownOn: s.completeShownOn };
+  return { found: s.found, unseen: s.unseen, since: s.since, baseTrips: s.baseTrips, completeShownOn: s.completeShownOn, islandNote: s.islandNote };
 }
 
 /**
@@ -47,10 +51,23 @@ export function normalizeFinds(raw: unknown): FindsData {
     since: optNum(r.since),
     baseTrips: int(r.baseTrips, 0, 0),
     completeShownOn: dayKey(r.completeShownOn),
+    islandNote: r.islandNote === 'due' ? 'due' : null,
   };
 }
 
-export const FINDS_PERSIST = simpleSpec(FINDS_STORE_KEY, 1, normalizeFinds);
+/** Saved shape v2 (explore): finds stand on the island. */
+export const FINDS_VERSION = 2;
+
+/**
+ * v1 → v2: nothing is lost or moved; every find already found stands at its spot on the island from now on, and a
+ * save that had any gets Mallow's one quiet line about it (`islandNote: 'due'`).
+ */
+export function migrateFinds(state: unknown, version: number): FindsData {
+  const d = normalizeFinds(state);
+  return version < 2 ? { ...d, islandNote: d.found.length > 0 ? 'due' : null } : d;
+}
+
+export const FINDS_PERSIST: PersistSpec<FindsData> = { name: FINDS_STORE_KEY, version: FINDS_VERSION, normalize: normalizeFinds, migrate: migrateFinds };
 
 export const useFinds = create<FindsState>()(
   persist(

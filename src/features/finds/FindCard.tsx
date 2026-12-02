@@ -3,8 +3,14 @@
  * shows here once; several waiting finds share one card (a list, never a chain). When the last find arrives, the
  * card also carries the small "every shelf is full" moment, once.
  *
+ * Explore (flavor pass): every find has its own spot on the island. The card says plainly where it went ("It’s by the
+ * pond now."), names the place the trip explored, and offers **Show me where**, which closes the card (the find
+ * appears on the island as it does) and asks the island camera to frame its spot (features/finds/showMe.ts).
+ * A save whose finds were in the cabinet before they stood on the island gets Mallow's one quiet line about it, once,
+ * when Home is calm (after any find card).
+ *
  * - Waits its turn: only on Home, after a calm moment with nothing modal open (a story, the week card, a dialog),
- *   never during a cinematic, an evolution about to play or the first-run tour, never in Little Sprouts. The story
+ *   never during a cinematic, an evolution about to play, the first-run tour or Watch mode. The story
  *   card opens sooner after calm (900 ms vs 1.6 s), so a waiting story always comes first.
  * - One modal layer (layers.ts): portaled, the app behind is inert, Escape closes it, focus starts on its button
  *   without a ring and goes back where it was. Reduced motion: a fade only.
@@ -17,8 +23,14 @@ import clsx from 'clsx';
 import { Button, focusQuietly, haptic, modalLayerOpen, useLayer } from '@/design-system';
 import { FindArt } from '@/design-system/stickers/finds';
 import { StoryArt } from '@/design-system/stickers/story';
-import { reactIfAwake, useReduceMotion } from '@/features/home/ExpeditionCard';
-import { FIND_COPY as COPY, findById, markShown, pendingMoment, type FindId } from '@/game/rules/finds';
+import { reactIfAwake, tripPlace, useReduceMotion } from '@/features/home/ExpeditionCard';
+import { FIND_COPY as COPY, findById, findWhere, markShown, pendingMoment, type FindId } from '@/game/rules/finds';
+import { placeWorld } from '@/game/rules/tripPlaces';
+import { usePetLineStore } from '@/features/home/ThoughtBubble';
+import { isWatching } from '@/features/watch/watchStore';
+import { useExpeditions } from '@/stores/expeditionStore';
+import { usePet } from '@/stores/petStore';
+import { showFindOnIsland } from './showMe';
 import { useStage } from '@/game/scene/stageStore';
 import { installFinds } from '@/game/services/finds';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
@@ -38,6 +50,23 @@ interface Moment {
   complete: boolean;
 }
 
+/** Home is in view and nothing else is on screen or on its way (the card's own checks). */
+function busy(): boolean {
+  return (
+    littleSproutsActive(window.location.pathname) ||
+    window.location.pathname !== '/' ||
+    document.visibilityState === 'hidden' ||
+    modalLayerOpen() ||
+    // flavor pass (watch): nothing pops up while the island is being watched
+    isWatching() ||
+    !!useStage.getState().cinematic ||
+    useProgress.getState().pendingEvolution !== null
+  );
+}
+
+/** Calm time on Home before Mallow's one line about the finds now standing on the island. */
+export const NOTE_AFTER_MS = 2400;
+
 export function FindCard() {
   useEffect(() => {
     installFinds();
@@ -45,12 +74,13 @@ export function FindCard() {
   const unseen = useFinds((s) => s.unseen);
   const completeShownOn = useFinds((s) => s.completeShownOn);
   const found = useFinds((s) => s.found);
+  const islandNote = useFinds((s) => s.islandNote);
   const onboarded = useProfile((s) => s.onboarded);
   const tutorialDone = useProfile((s) => s.tutorialDone);
   const cinematic = useStage((s) => s.cinematic);
   const [moment, setMoment] = useState<Moment | null>(null);
 
-  const pending = pendingMoment({ found, unseen, completeShownOn, since: null, baseTrips: 0 });
+  const pending = pendingMoment({ found, unseen, completeShownOn, since: null, baseTrips: 0, islandNote: null });
   const waiting = pending.finds.length > 0 || pending.complete;
   const ready = waiting && onboarded && tutorialDone && !cinematic && moment === null;
   useEffect(() => {
@@ -58,15 +88,7 @@ export function FindCard() {
     let calmSince = 0;
     const id = window.setInterval(() => {
       const asked = canSurprise('find'); // calm: asked every tick, so it's listed while due
-      const busy =
-        !asked ||
-        littleSproutsActive(window.location.pathname) ||
-        window.location.pathname !== '/' ||
-        document.visibilityState === 'hidden' ||
-        modalLayerOpen() ||
-        !!useStage.getState().cinematic ||
-        useProgress.getState().pendingEvolution !== null;
-      if (busy) {
+      if (!asked || busy()) {
         calmSince = 0;
         return;
       }
@@ -81,11 +103,38 @@ export function FindCard() {
     return () => window.clearInterval(id);
   }, [ready]);
 
-  const close = () => {
+  // explore: a save whose finds were in the cabinet before they stood on the island — Mallow says so, once, quietly,
+  // when Home is calm and no find card is waiting (lines get cut off: it waits for any other line to end)
+  const noteReady = islandNote === 'due' && !waiting && moment === null && onboarded && tutorialDone && !cinematic;
+  useEffect(() => {
+    if (!noteReady) return;
+    let calmSince = 0;
+    const id = window.setInterval(() => {
+      const asked = canSurprise('finds-island'); // calm: one-time moments wait behind the Today note
+      if (!asked || busy()) {
+        calmSince = 0;
+        return;
+      }
+      const now = Date.now();
+      calmSince ||= now;
+      if (now - calmSince < NOTE_AFTER_MS) return;
+      const line = usePetLineStore.getState();
+      if (line.text && !line.ambient) return; // (never cut another line off)
+      window.clearInterval(id);
+      useFinds.getState().apply((d) => (d.islandNote === 'due' ? { ...d, islandNote: null } : d));
+      line.say(COPY.islandNote, 5200);
+      reactIfAwake('happy');
+    }, 250);
+    return () => window.clearInterval(id);
+  }, [noteReady]);
+
+  const close = (show?: FindId) => {
     if (!moment) return;
     useFinds.getState().apply((d) => markShown(d, moment.finds, moment.complete, todayKey()));
     setMoment(null);
-    reactIfAwake('happy');
+    // Show me where: the find appears on the island as the card goes, and the camera frames it
+    if (show) showFindOnIsland(show);
+    else reactIfAwake('happy');
   };
 
   if (typeof document === 'undefined') return null;
@@ -95,7 +144,7 @@ export function FindCard() {
   );
 }
 
-function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }) {
+function FindDialog({ moment, onClose }: { moment: Moment; onClose: (show?: FindId) => void }) {
   const name = useProfile((s) => s.petName) || 'Mallow';
   const reduce = useReduceMotion();
   const button = useRef<HTMLButtonElement>(null);
@@ -103,13 +152,20 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }
   const finds = moment.finds.map((id) => findById(id)).filter((f) => f !== undefined);
   const many = finds.length > 1;
   const only = finds.length === 1 ? finds[0]! : null;
-  const finish = () => {
+  // explore: where each find went (the realms have no meadow trees) and the place the trip explored
+  const trees = usePet((s) => placeWorld(s.environment).trees);
+  const from = useExpeditions((s) => {
+    const item = useFinds.getState().found.find((f) => f.id === moment.finds[0]);
+    const trip = item ? [...s.history, ...s.stories].find((e) => e.id === item.expeditionId) : undefined;
+    return trip ? (tripPlace(trip)?.from ?? null) : null;
+  });
+  const finish = (show?: FindId) => {
     if (done.current) return;
     done.current = true;
-    onClose();
+    onClose(show);
   };
   // Escape (topmost layer only) closes it; while it's open the app behind is inert.
-  useLayer(true, { onEscape: finish });
+  useLayer(true, { onEscape: () => finish() });
   useEffect(() => {
     const before = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     sound.play(moment.complete ? 'achievement_unlock' : 'reward_star_collect');
@@ -133,7 +189,7 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }
     >
       {/* Above the toasts (z-80) and the tab bar; below the parental gate (z-90). Phones: anchored low, like the story. */}
       <div className="relative grid min-h-full items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] sm:items-center sm:p-6">
-        <div className="absolute inset-0 bg-[rgba(20,32,26,0.38)]" aria-hidden onClick={finish} />
+        <div className="absolute inset-0 bg-[rgba(20,32,26,0.38)]" aria-hidden onClick={() => finish()} />
         <motion.section
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 50, scale: 0.94 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
@@ -170,7 +226,7 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }
           </div>
 
           <div className="px-5 pt-4 pb-5">
-            <p className="text-[0.72rem] font-extrabold tracking-widest text-ink-soft uppercase">{COPY.cardKicker}</p>
+            <p className="text-[0.72rem] font-extrabold tracking-widest text-ink-soft uppercase">{from ? COPY.cardKickerFrom(from) : COPY.cardKicker}</p>
             <h2 id="find-title" className="mt-0.5 font-display text-[1.55rem] leading-tight font-semibold text-ink [@media(max-height:720px)]:text-[1.35rem]">
               {titleText}
             </h2>
@@ -187,7 +243,9 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }
                     <FindArt find={f.id} size={40} className="shrink-0" />
                     <span className="min-w-0">
                       <span className="block font-display font-semibold text-ink">{f.name}</span>
-                      <span className="block text-sm font-semibold text-ink-soft">{f.note}</span>
+                      <span className="block text-sm font-semibold text-ink-soft" data-testid="find-where">
+                        {COPY.cardWhere(findWhere(f.id, trees).where)}
+                      </span>
                     </span>
                   </li>
                 ))}
@@ -202,12 +260,19 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: () => void }
                 </span>
               </div>
             )}
-            <p id="find-kept" className={clsx('mt-3 text-sm font-bold text-ink-soft', !finds.length && 'sr-only')}>
-              {COPY.cardKept(finds.length)}
+            <p id="find-kept" className={clsx('mt-3 font-bold text-ink', !finds.length && 'sr-only')} data-testid={only ? 'find-where' : undefined}>
+              {only ? COPY.cardWhere(findWhere(only.id, trees).where) : finds.length ? COPY.cardManyWhere : COPY.completeTitle}
             </p>
-            <Button ref={button} size="md" variant="sun" block className="mt-4" sfx="ui_tap_confirm" onClick={finish}>
-              {finds.length ? COPY.cardButton : COPY.completeButton}
-            </Button>
+            <div className="mt-4 flex items-center gap-2">
+              <Button ref={finds.length ? undefined : button} variant="secondary" size="md" sfx="ui_back_soft" className={clsx(!finds.length && 'flex-1')} onClick={() => finish()}>
+                {COPY.close}
+              </Button>
+              {finds.length > 0 && (
+                <Button ref={button} size="md" variant="sun" className="min-w-0 flex-1" sfx="ui_tap_confirm" onClick={() => finish(finds[0]!.id)}>
+                  {COPY.showMe}
+                </Button>
+              )}
+            </div>
           </div>
         </motion.section>
       </div>

@@ -306,17 +306,19 @@ export function fillName(text: string, name: string): string {
 
 /**
  * Every visible line of the feature lives here, so one copy check covers all of it. `name` is the companion's
- * name; `place` is a world's display name from the garden catalog (e.g. "Sunny meadow").
+ * name; `place` is a world's display name from the garden catalog (e.g. "Sunny meadow"). Explore (flavor pass): a
+ * trip's island place comes as its own phrases (rules/tripPlaces.ts): `to` ("to the reeds", "under the island") and
+ * `from` ("the reeds", "under the island"); trips saved before places use "to the Sunny meadow" / "the Sunny meadow".
  */
 export const EXPEDITION_COPY = {
   // The packing card (the day's first step; its return time and the other trip moments: features/home/lines/trips.ts).
   packKicker: 'Today’s Sunbeam is full!',
   packTitle: (name: string) => `${name} packed a little bag!`,
-  packDestination: (place: string) => `Off to the ${place}`,
+  packDestination: (to: string) => `Off ${to}`,
   packPostcardHint: 'There’s a postcard in the bag, just for you.',
   packButton: 'Have a lovely trip',
   // The return card.
-  tripKicker: (place: string) => `Back from the ${place}`,
+  tripKicker: (from: string) => `Back from ${from}`,
   tripTitle: (name: string) => `${name} is home!`,
   dreamKicker: 'Good morning!',
   dreamTitle: (name: string) => `${name} had a dream`,
@@ -340,7 +342,7 @@ export const EXPEDITION_COPY = {
   shelfCount: (owned: number, total: number) => `${owned} of ${total}`,
   shelfIntro: (name: string) => `Every third trip, ${name} brings home a little keepsake.`,
   shelfEmpty: (name: string) => `Take a tiny step and ${name} packs a little bag for a trip.`,
-  shelfUnfound: 'Still out there',
+  shelfUnfound: 'Not found yet',
   shelfUnfoundHint: 'On a future trip',
   shelfCopies: (n: number) => `×${n}`,
   shelfFoundOn: (place: string, date: string) => `Found on a trip to the ${place}${date ? ` · ${date}` : ''}`,
@@ -356,6 +358,9 @@ export const EXPEDITION_COPY = {
   showAll: (n: number) => `Show all ${n}`,
   showFewer: 'Show fewer',
   packedNote: (name: string, place: string) => `${name}’s bag is packed for the ${place}. It sets off when you step away.`,
-  awayNote: (name: string) => `${name} has a story brewing. It’ll be ready on a later visit.`,
+  awayNote: (name: string) => `${name} is out exploring. Its story will be ready on a later visit.`,
+  // Explore: the same notes with the trip's island place (`to`: "to the reeds", "under the island").
+  packedNoteTo: (name: string, to: string) => `${name}’s bag is packed. It goes ${to} when you step away.`,
+  awayNoteTo: (name: string, to: string) => `${name} went ${to}. Its story will be ready on a later visit.`,
   waitingNote: (name: string) => `${name} has a story for you in the mailbox on Home.`,
 } as const;
