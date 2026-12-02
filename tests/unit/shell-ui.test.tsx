@@ -14,7 +14,10 @@ import { IntroNotes } from '@/features/disclosure/IntroNotes';
 import { INTRO_COPY, introMarks } from '@/features/disclosure/copy';
 import { showSpotlight, useSpotlight } from '@/features/disclosure/spotlight';
 import { __resetDisclosure, useDisclosure } from '@/features/disclosure/unlocks';
-import { qaRecord, QUIET } from '@/features/disclosure/rules';
+import { QUIET } from '@/features/disclosure/rules';
+import { qaRecord } from '@/features/disclosure/intro';
+import { setHost } from '@/features/home/moments/host';
+import { MOMENTS_HOST } from '@/features/home/momentsHost';
 import { CoachMarks } from '@/features/home/CoachMarks';
 import { hudDetailRows } from '@/features/home/HudDetails';
 import { ThoughtBubble, usePetLineStore } from '@/features/home/ThoughtBubble';
@@ -62,6 +65,7 @@ beforeEach(() => {
   usePetLineStore.setState({ text: null, ambient: false, waiting: false });
   useStage.setState({ view: 'home', cinematic: null, petScreen: { x: 0.5, y: 0.45, visible: true }, band: { top: 0.2, bottom: 0.6, left: 0, right: 1 } });
   showSpotlight(null);
+  setHost(MOMENTS_HOST); // (HomeMoments lends the notes what Home's first load has)
   Element.prototype.scrollIntoView ??= () => undefined;
   Element.prototype.scrollTo ??= () => undefined;
   setViewport(390, 844);

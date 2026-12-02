@@ -1,7 +1,7 @@
 /**
  * The HUD's details (flavor pass, calm by design): the always-on HUD shows no numbers (the name and form, the growth
  * ring and bar, the joy hearts); a tap on the badge opens this small sheet with the literal numbers, for people who
- * want them. Its own lazy chunk (HomeHud.tsx), fetched on the first tap.
+ * want them. Mounted on the first tap (HomeHud.tsx).
  */
 import { Sheet } from '@/design-system';
 import { evolutionProgress, stageDef } from '@/game/rules/evolution';

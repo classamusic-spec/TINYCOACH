@@ -235,6 +235,7 @@ describe('flavor pass (shell): what is shown yet', () => {
     seed(dayone as Save);
     const { isUnlocked, useDisclosure } = await (async () => {
       await loadStores();
+      await import('@/features/disclosure/check'); // Home loads it with the app
       return import('@/features/disclosure/unlocks');
     })();
     (await import('@/game/services/presence')).noteWake();

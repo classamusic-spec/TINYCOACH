@@ -9,15 +9,10 @@ import demo from './fixtures/saves/demo-6699d8a.json';
 import onboarded400 from './fixtures/saves/onboarded-400cd95.json';
 import {
   dayNumber,
-  dueNote,
   emptyDisclosure,
   hasHistory,
-  introduce,
   nextDisclosure,
   NO_HISTORY,
-  normalizeDisclosure,
-  pendingGroups,
-  qaRecord,
   QUIET,
   shownIn,
   UNLOCK_DAY,
@@ -25,6 +20,8 @@ import {
   type DisclosureContext,
   type DisclosureData,
 } from '@/features/disclosure/rules';
+import { dueNote, introduce, pendingGroups, qaRecord } from '@/features/disclosure/intro';
+import { normalizeDisclosure } from '@/features/disclosure/record';
 import { persistSpecFor, trialLoad } from '@/stores/persistRegistry';
 
 const ctx = (o: Partial<DisclosureContext> = {}): DisclosureContext => ({
@@ -138,8 +135,12 @@ describe('gardens from before this version (6699d8a saves) keep everything they 
       vi.setSystemTime(new Date(iso));
       vi.resetModules();
       const unlocks = await import('@/features/disclosure/unlocks');
+      await import('@/features/disclosure/check'); // Home loads it with the app
       const presence = await import('@/game/services/presence');
-      return { ...unlocks, noteWake: presence.noteWake };
+      const markMovedSeen = () => {
+        if (unlocks.useDisclosure.getState().moved === 'due') unlocks.useDisclosure.setState({ moved: 'seen' });
+      };
+      return { ...unlocks, markMovedSeen, noteWake: presence.noteWake };
     }
     beforeEach(() => vi.useFakeTimers({ toFake: ['Date'] }));
     afterEach(() => vi.useRealTimers());
@@ -207,18 +208,18 @@ describe('gardens from before this version (6699d8a saves) keep everything they 
 
     it('QA: all, none, day:<n>, kept; and which keys other code asked about', async () => {
       const m = await boot({}, '2026-12-03T18:00:00Z');
-      const qa = (window as unknown as { __TC_DISCLOSURE__: { set: (s: string) => boolean; asked: () => string[] } }).__TC_DISCLOSURE__;
-      expect(qa.set('day:2')).toBe(true);
+      const qa = (window as unknown as { __TC_DISCLOSURE__: { set: (s: string) => Promise<boolean>; asked: () => string[] } }).__TC_DISCLOSURE__;
+      expect(await qa.set('day:2')).toBe(true);
       expect(UNLOCK_KEYS.filter((k) => m.shownNow(k))).toEqual(['island', 'trips', 'watch']);
       expect(dueNote(m.useDisclosure.getState())).toEqual({ kind: 'new', keys: ['island', 'trips', 'watch'] });
-      expect(qa.set('unlock=day:3')).toBe(true);
+      expect(await qa.set('unlock=day:3')).toBe(true);
       expect(dueNote(m.useDisclosure.getState())).toEqual({ kind: 'new', keys: ['week', 'quests', 'wardrobe'] });
-      expect(qa.set('none')).toBe(true);
+      expect(await qa.set('none')).toBe(true);
       expect(UNLOCK_KEYS.filter((k) => m.shownNow(k))).toEqual([]);
-      expect(qa.set('kept')).toBe(true);
+      expect(await qa.set('kept')).toBe(true);
       expect(dueNote(m.useDisclosure.getState())).toEqual({ kind: 'moved' });
-      expect(qa.set('all')).toBe(true);
-      expect(qa.set('nonsense')).toBe(false);
+      expect(await qa.set('all')).toBe(true);
+      expect(await qa.set('nonsense')).toBe(false);
       expect(qa.asked()).toEqual([]);
       m.isUnlocked('trips');
       expect(qa.asked()).toEqual(['trips']);

@@ -21,6 +21,10 @@ import { CollectionCard, CollectionMoment, type CollectionShow } from './Collect
 import { setHost, type MomentsHost } from './host';
 import { MorningWake, wakeUp } from './MorningWake';
 import { greetVisitor, VisitorArrivals } from './VisitorArrivals';
+// flavor pass (shell): the quiet note when parts of the app appear, the "what moved" note (features/disclosure), and
+// the first-run tour with its "Show me" spotlights (not part of every first load any more)
+import { IntroNotes } from '@/features/disclosure/IntroNotes';
+import { CoachMarks } from '../CoachMarks';
 
 /** QA: edit the saved envelopes directly (no store is mid-write on a QA call), then start Home again. */
 function away(days: number, today: string) {
@@ -66,6 +70,8 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
       <VisitorArrivals />
       <CollectionMoment />
       <AnniversaryMoment />
+      <IntroNotes />
+      <CoachMarks />
       <CollectionCard show={preview.collection} onClose={() => setPreview((p) => ({ ...p, collection: null }))} />
       <AnniversaryCard days={preview.anniversary} onClose={() => setPreview((p) => ({ ...p, anniversary: null }))} />
     </>

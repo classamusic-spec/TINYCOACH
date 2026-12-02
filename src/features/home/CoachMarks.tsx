@@ -16,25 +16,22 @@
  *
  * "Show me" (flavor pass): an introduction note's request (features/disclosure/spotlight.ts) walks through what just
  * appeared with the same spotlight — never over the first-run tour, and only the parts that are on screen.
+ *
+ * It rides in Home's moments chunk (moments/HomeMoments.tsx renders it), so the tour most people see once is not part
+ * of every first load; like the moments, it takes what Home's first load has from the moments host (moments/host.ts).
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
-import { Button, focusQuietly, modalLayerOpen, useLayer } from '@/design-system';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
-import { usePet } from '@/stores/petStore';
-import { useExpeditions } from '@/stores/expeditionStore';
-import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
-import { canStart, isNight } from '@/game/services/expeditions';
 import { sound } from '@/sound/soundEngine';
 import { localHour } from '@/utils/time';
-import { usePetLineStore } from './ThoughtBubble';
-import { TRIP_COPY as TRIP } from './lines/trips';
-import { shownNow } from '@/features/disclosure/unlocks';
+import { useWatch } from '@/features/watch/watchStore';
+import { shownNow } from '@/features/disclosure/store';
 import { findTarget, showable, showSpotlight, useSpotlight } from '@/features/disclosure/spotlight';
+import { host } from './moments/host';
 
 interface Mark {
   target: string;
@@ -45,18 +42,19 @@ interface Mark {
 }
 
 /** The last tip for a night start: a tuck-in tonight brings a dream story in the morning. */
-const NIGHT_MARK: Mark = { target: 'tc-care-dock', title: TRIP.nightTitle, body: TRIP.nightBody, night: true };
+const nightMark = (): Mark => ({ target: 'tc-care-dock', title: host().TRIP_COPY.nightTitle, body: host().TRIP_COPY.nightBody, night: true });
 
 /** Evening or the bedtime window, trips shown, and nothing packed or away (so a tuck-in really starts a dream). */
 function nightStart(): boolean {
   const s = useSettings.getState();
-  return shownNow('trips') && isNight(localHour(new Date(), s.timeZone), s) && canStart(useExpeditions.getState());
+  const h = host();
+  return shownNow('trips') && h.isNight(localHour(new Date(), s.timeZone), s) && h.canStart(h.useExpeditions.getState());
 }
 
 /** The care dock's tuck-in (CareDock `act('tuck')`), from the night tip's button: a dream sets off (expeditions.ts). */
 function tuckIn() {
-  const { rewarded } = usePet.getState().care('tuck');
-  useStage.getState().trigger('yawn');
+  const { rewarded } = host().usePet.getState().care('tuck');
+  host().useStage.getState().trigger('yawn');
   sound.play('pet_sleep');
   gameEvents.emit('care:done', { action: 'tuck', rewarded });
 }
@@ -85,7 +83,8 @@ const SUNBEAM_MARK: Mark = {
 /** The tour for now: day one's two tips, the Sunbeam's once trips are shown, and the night tip at night. */
 function tourMarks(): Mark[] {
   const marks = [...MARKS, ...(shownNow('trips') ? [SUNBEAM_MARK] : [])].filter((m) => document.getElementById(m.target));
-  return marks.length && nightStart() && document.getElementById(NIGHT_MARK.target) ? [...marks, NIGHT_MARK] : marks;
+  const night = nightMark();
+  return marks.length && nightStart() && document.getElementById(night.target) ? [...marks, night] : marks;
 }
 
 interface Run {
@@ -115,11 +114,15 @@ function companionBox(pet: { x: number; y: number; visible: boolean }, band: { t
 }
 
 export function CoachMarks() {
+  const { useStage, usePetLineStore, useReducedMotion, useLayer, modalLayerOpen, focusQuietly, motion, Button, TRIP_COPY: TRIP } = host();
+  // (Watch mode: the tour and "Show me" wait, like everything else on Home's interface)
+  const watching = useWatch((s) => s.watching);
   const tutorialDone = useProfile((s) => s.tutorialDone);
   const onboarded = useProfile((s) => s.onboarded);
   const setProfile = useProfile((s) => s.set);
   const petName = useProfile((s) => s.petName) || 'Your companion';
-  const cinematic = useStage((s) => s.cinematic);
+  // A cinematic or Watch mode pauses the tour (it comes back after).
+  const paused = useStage((s) => !!s.cinematic) || watching;
   const pet = useStage((s) => s.petScreen);
   const band = useStage((s) => s.band);
   const motionPref = useSettings((s) => s.motion);
@@ -140,7 +143,7 @@ export function CoachMarks() {
   const tried = useRef<string | null>(null);
   const maskId = `tc-tour-${useId().replace(/[^\w-]/g, '')}`;
   const touring = onboarded && !tutorialDone;
-  const active = touring && !cinematic;
+  const active = touring && !paused;
 
   // Wait for the companion's hello on Home (its first thought bubble), then start — never over another dialog.
   useEffect(() => {
@@ -178,7 +181,7 @@ export function CoachMarks() {
 
   // "Show me" from an introduction note: the parts on screen, one at a time (never over the first-run tour).
   useEffect(() => {
-    if (!request || touring || cinematic || run) return;
+    if (!request || touring || paused || run) return;
     const found: Mark[] = request.marks.filter((m) => showable(m.target)).map((m) => ({ target: m.target, title: m.title, body: () => m.body }));
     if (!found.length) {
       showSpotlight(null);
@@ -187,10 +190,10 @@ export function CoachMarks() {
     }
     setI(0);
     setRun({ kind: 'spot', marks: found });
-  }, [request, touring, cinematic, run]);
+  }, [request, touring, paused, run]);
 
   const mark = marks?.[i] ?? null;
-  const open = !!run && !!mark && !cinematic && (run.kind === 'spot' || touring);
+  const open = !!run && !!mark && !paused && (run.kind === 'spot' || touring);
 
   const close = () => {
     document.getElementById('tc-today-scroll')?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });

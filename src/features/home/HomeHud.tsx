@@ -1,6 +1,6 @@
 /**
  * Home's HUD (flavor pass, calm by design): the name and form, the growth ring and bar, joy as hearts — no numbers.
- * A tap on the badge opens the details sheet (HudDetails.tsx, lazy) with days showed up, the next form, the next
+ * A tap on the badge opens the details sheet (HudDetails.tsx) with days showed up, the next form, the next
  * islet, the level and, once the wardrobe is shown, Dewdrops. Watch mode's button keeps the row's right end.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -13,19 +13,13 @@ import { isletGoal, isletGoalLabel } from '@/game/rules/islets';
 import { todayKey } from '@/game/services/progression';
 import { decayedJoy } from '@/game/rules/care';
 import { DewdropIcon, HeartJoyIcon, ProgressBar } from '@/design-system';
-import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { sound } from '@/sound/soundEngine';
 import { greetingForHour } from '@/utils/time';
 import { useShown } from '@/features/disclosure/unlocks';
 import { StageBadge } from './StageBadge';
 import { WatchButton } from '@/features/watch/WatchButton';
-
-/** The details sheet: its own small chunk, fetched on the first tap. */
-const details = lazyModule(() => import('./HudDetails'));
-function Details({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const m = details.use();
-  return m ? <m.HudDetails open={open} onClose={onClose} /> : null;
-}
+// (with the app: a separate chunk would split the shared stores it reads into extra first-load files)
+import { HudDetails } from './HudDetails';
 
 function usePulse(id: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -137,7 +131,7 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
         {/* flavor pass (watch): Watch mode's button, at the row's right end */}
         <WatchButton />
       </div>
-      {asked && <Details open={open} onClose={() => setOpen(false)} />}
+      {asked && <HudDetails open={open} onClose={() => setOpen(false)} />}
     </div>
   );
 }

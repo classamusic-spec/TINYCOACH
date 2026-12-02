@@ -59,6 +59,8 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { __resetDisclosure } from '@/features/disclosure/unlocks';
+import { setHost } from '@/features/home/moments/host';
+import { MOMENTS_HOST } from '@/features/home/momentsHost';
 
 // motion runs exit animations on jsdom's own animation frames, which don't follow fake timers (see expeditions.test).
 vi.mock('motion/react', async (importOriginal) => {
@@ -750,8 +752,10 @@ describe('night start (first-run tour)', () => {
 
   beforeEach(() => {
     resetWorld();
-    // flavor pass (shell): trips are shown for this garden (a dream is a trip; day one's tour has no night tip)
+    // flavor pass (shell): trips are shown for this garden (a dream is a trip; day one's tour has no night tip), and the
+    // tour rides in Home's moments chunk, which lends it what Home's first load has
     __resetDisclosure({ all: true });
+    setHost(MOMENTS_HOST);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     useProfile.setState({ onboarded: true, tutorialDone: false, petName: 'Mallow' });
     useProgress.getState().hatch();

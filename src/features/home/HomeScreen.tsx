@@ -17,7 +17,6 @@ import { CareDock } from './CareDock';
 import { ThoughtBubble } from './ThoughtBubble';
 import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
-import { CoachMarks } from './CoachMarks';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
 import { FindMoment } from './FindMoment';
@@ -35,9 +34,11 @@ import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { useWatch } from '@/features/watch/watchStore';
-// flavor pass (shell): what's shown yet, and the quiet notes that introduce what just appeared
+// flavor pass (shell): what's shown yet (its quiet notes ride with the moments chunk: features/disclosure/IntroNotes),
+// and the checks that let new parts appear when the app opens or a new day begins. Imported here for its effects:
+// Home loads with the app on every route and no lazy screen imports it, so the stores it reads stay where they are.
 import { useShown } from '@/features/disclosure/unlocks';
-import { IntroNotesSlot } from '@/features/disclosure/IntroNotesSlot';
+import '@/features/disclosure/check';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -254,7 +255,7 @@ export function HomeScreen() {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[calc(var(--nav-h)+var(--safe-bottom)+14px)] rounded-b-[inherit] bg-[linear-gradient(to_bottom,transparent_0,var(--tc-surface)_14px)] lg:h-8 lg:bg-[linear-gradient(to_bottom,transparent,var(--tc-surface))]"
         />
       </motion.section>
-      {!hide && <CoachMarks />}
+      {/* (the first-run tour and "Show me" ride in the moments chunk below: CoachMarks.tsx) */}
       {/* One-time moments stay mounted through an evolution (each hides itself during a cinematic), so a
           welcome back or a week card that was waiting is still there when the reveal ends. */}
       <WelcomeBack />
@@ -269,8 +270,6 @@ export function HomeScreen() {
       <SeasonMomentSlot />
       {/* calm: Calm mode's Today notes — what's waiting ("Show me"), an evolution to watch, resets added to today */}
       <CalmNotesSlot />
-      {/* flavor pass (shell): one quiet note when something new appears ("Show me" · "OK"), and the "what moved" note */}
-      <IntroNotesSlot />
       {/* focus batch: Today's helpers (steps, timers, the brain dump) and the quick timer's watcher */}
       <TodayToolsHost where="home" />
     </main>

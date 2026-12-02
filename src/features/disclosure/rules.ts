@@ -12,8 +12,10 @@
  * - A garden from before this version (no record yet, already onboarded) keeps everything it had: every part shown,
  *   no introductions, and one "what moved" note.
  * - Nothing is ever taken away again: a shown part stays shown.
+ *
+ * No imports at run time (types only), so any chunk can use these without moving shared modules around (the record's
+ * saved shape is record.ts; the introductions' queue is intro.ts, loaded with the notes).
  */
-import { bool, dayKey, isRecord, oneOf, rec, simpleSpec } from '@/stores/shape';
 import type { DateKey } from '@/utils/time';
 import type { UnlockKey } from './unlocks';
 
@@ -127,85 +129,3 @@ export function nextDisclosure(d: DisclosureData, c: DisclosureContext): Disclos
 export function shownIn(d: DisclosureData, key: UnlockKey): boolean {
   return d.all || d.origin === null || !!d.unlocked[key];
 }
-
-/**
- * Parts shown but not yet introduced, grouped by the day they appeared (oldest first): one quiet note per group,
- * one note at a time.
- */
-export function pendingGroups(d: DisclosureData): UnlockKey[][] {
-  if (d.all) return [];
-  const byDay = new Map<string, UnlockKey[]>();
-  for (const key of UNLOCK_KEYS) {
-    const day = d.unlocked[key];
-    if (!day || d.introduced[key]) continue;
-    byDay.set(day, [...(byDay.get(day) ?? []), key]);
-  }
-  return [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, keys]) => keys);
-}
-
-/** The note that is due now: the "what moved" note first, then the oldest group of new parts, or nothing. */
-export function dueNote(d: DisclosureData): { kind: 'moved' } | { kind: 'new'; keys: UnlockKey[] } | null {
-  if (d.all) return null;
-  if (d.moved === 'due') return { kind: 'moved' };
-  const first = pendingGroups(d)[0];
-  return first ? { kind: 'new', keys: first } : null;
-}
-
-/** These parts' introduction was answered today. */
-export function introduce(d: DisclosureData, keys: readonly UnlockKey[], today: DateKey): DisclosureData {
-  const introduced = { ...d.introduced };
-  for (const key of keys) if (d.unlocked[key] && !introduced[key]) introduced[key] = today;
-  return { ...d, introduced };
-}
-
-/**
- * QA (`window.__TC_DISCLOSURE__.set(…)`): `all` (everything, no notes), `none` (a brand-new garden's day one),
- * `day:<n>` (as if today were the n-th day showed up: earlier days' parts already introduced, today's waiting for
- * their note), `kept` (a garden from before this version, with its "what moved" note). Null for anything else.
- */
-export function qaRecord(spec: string, today: DateKey): DisclosureData | null {
-  const v = spec.trim().replace(/^unlock\s*=\s*/, '');
-  if (v === 'all') return { ...emptyDisclosure(), all: true, origin: 'new' };
-  if (v === 'none') return { ...emptyDisclosure(), origin: 'new' };
-  if (v === 'kept') return keptRecord({ ...emptyDisclosure(), moved: 'due' }, today);
-  const m = /^day:(\d+)$/.exec(v);
-  if (!m) return null;
-  const n = Number(m[1]);
-  const unlocked: DisclosureData['unlocked'] = {};
-  const introduced: DisclosureData['introduced'] = {};
-  for (const key of UNLOCK_KEYS) {
-    if (n < UNLOCK_DAY[key]) continue;
-    unlocked[key] = today;
-    if (UNLOCK_DAY[key] < n) introduced[key] = QUIET;
-  }
-  return { ...emptyDisclosure(), origin: 'new', unlocked, introduced };
-}
-
-/* ------------------------------------------------------------ saved shape */
-
-export const DISCLOSURE_STORE_KEY = 'tc.disclosure.v1';
-
-/** Any saved record → a well-formed one (unknown parts dropped; the override's `{ all: true }` alone is enough). */
-export function normalizeDisclosure(raw: unknown): DisclosureData {
-  const s = rec(raw);
-  const days = (v: unknown, quiet: boolean) => {
-    const out: Partial<Record<UnlockKey, string>> = {};
-    if (!isRecord(v)) return out;
-    for (const key of UNLOCK_KEYS) {
-      const x = v[key];
-      const day = quiet && x === QUIET ? QUIET : dayKey(x);
-      if (day) out[key] = day;
-    }
-    return out;
-  };
-  const origin = s.origin === 'new' || s.origin === 'kept' ? s.origin : null;
-  return {
-    all: bool(s.all, false),
-    origin,
-    unlocked: days(s.unlocked, false),
-    introduced: days(s.introduced, true),
-    moved: s.moved === null || s.moved === undefined ? null : oneOf(s.moved, ['due', 'seen'] as const, 'seen'),
-  };
-}
-
-export const DISCLOSURE_PERSIST = simpleSpec(DISCLOSURE_STORE_KEY, 1, normalizeDisclosure);

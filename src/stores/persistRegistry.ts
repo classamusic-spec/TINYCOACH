@@ -30,7 +30,7 @@ import { SUPPORT_PERSIST } from './supportStore';
 import { TRICKS_PERSIST } from './trickStore';
 import { VISITORS_PERSIST } from './visitorStore';
 // flavor pass (shell): what's shown yet and what was introduced (features/disclosure)
-import { DISCLOSURE_PERSIST } from '@/features/disclosure/rules';
+import { DISCLOSURE_PERSIST } from '@/features/disclosure/record';
 import { isRecord, type PersistSpec } from './shape';
 
 const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
