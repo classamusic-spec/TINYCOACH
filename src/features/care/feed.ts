@@ -34,6 +34,7 @@ import { useProgress } from '@/stores/progressStore';
 import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import { useSnackBook } from '@/stores/snackStore';
 import { localHour } from '@/utils/time';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 
 /** When the meal's line is said: the eat clip (3.2 s) has swallowed; the calm nibble is shorter. */
 export const LINE_AFTER_MS = { eat: 3200, nibble: 2300 } as const;
@@ -122,14 +123,16 @@ export function feedSnack(id: SnackId, opts: { navigate?: (to: string) => void; 
     sayWhenFree(line);
     if (!step.foundFavorite) return;
     const snack = snackById(id);
+    // (flavor pass: the Island tab is shown from the 2nd day; before it, the toast doesn't point at the journal)
+    const island = isUnlocked('island');
     later(500, () =>
       toast({
         icon: createElement(SnackArt, { snack: id, size: TOAST_ART_SIZE }),
         iconOnNarrow: true,
         title: FEED_COPY.foundTitle(name, snack?.name ?? ''),
-        body: FEED_COPY.foundBody,
+        body: island ? FEED_COPY.foundBody : undefined,
         durationMs: 6000,
-        ...(opts.navigate ? { actionLabel: 'Open book', onAction: () => openSnackBook(opts.navigate!) } : {}),
+        ...(opts.navigate && island ? { actionLabel: 'Open book', onAction: () => openSnackBook(opts.navigate!) } : {}),
       }),
     );
   });

@@ -80,7 +80,7 @@ test('a long break 16 days after the last fresh start: the hello and the gift, n
   await expect(page.getByRole('alertdialog', { name: /fresh start/ })).toHaveCount(0);
 });
 
-test('the welcome gift is a pressed flower: opened on Today, kept in Garden → Keepsakes', async ({ page }) => {
+test('the welcome gift is a pressed flower: opened on Today, kept in the Island journal', async ({ page }) => {
   const today = '2026-12-09';
   const now = nyAt(today, 10, 0);
   await openSeeded(page, now, buildSave({ today, now, lastActive: 3, pressed: [{ id: 'forget-me-not', daysAgo: 20 }] }));
@@ -90,7 +90,7 @@ test('the welcome gift is a pressed flower: opened on Today, kept in Garden → 
   await open.click();
   const flower = page.getByTestId('welcome-flower');
   await expect(flower).toContainText('A pressed meadow daisy'); // the second in the fixed order
-  await expect(flower).toContainText('Kept in Garden → Keepsakes');
+  await expect(flower).toContainText('Kept in your Island journal');
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-flower.png` });
   // (journal track: the Island journal's Pressed flowers page lists the flowers themselves, no count)
   await openIsland(page, 'flowers');

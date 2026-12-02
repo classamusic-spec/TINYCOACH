@@ -105,7 +105,7 @@ export const FAQ: FaqItem[] = [
     id: 'pet-dewdrops',
     category: 'Your companion',
     q: 'What are Dewdrops?',
-    a: 'Dewdrops are earned (never bought) by checking in. Spend them in the Garden on decorations, hats, and new environments. There are no random or paid rewards.',
+    a: 'Dewdrops are earned (never bought) by checking in. Spend them on hats, island pieces and new places, in the Island tab’s Wardrobe and Places. There are no random or paid rewards.',
     tags: ['dewdrops', 'currency', 'shop', 'garden'],
   },
   // Sound & accessibility

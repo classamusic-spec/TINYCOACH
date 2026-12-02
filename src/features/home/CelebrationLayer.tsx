@@ -114,9 +114,9 @@ function EvolutionOverlay() {
       // the companion moves into the place made for its new form (switch back any time in Garden → Places)
       usePet.getState().grant(world.id);
       usePet.getState().setEnvironment(world.id);
-      toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time in Garden → Places' });
+      toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time on the Island tab → Places' });
     } else {
-      toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in Garden → Forms' });
+      toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in the Island journal → Forms' });
     }
   };
 

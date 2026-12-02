@@ -54,7 +54,7 @@ it('after a 3-day break: a pressed flower you can see, then never twice in a wee
   await flowerLoaded();
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(useProfile.getState().pressedFlowers).toEqual([{ id: 'forget-me-not', day: today }]);
-  expect(screen.getByTestId('welcome-flower').textContent).toMatch(/A pressed forget-me-not.*Kept in Garden → Keepsakes/);
+  expect(screen.getByTestId('welcome-flower').textContent).toMatch(/A pressed forget-me-not.*Kept in your Island journal/);
   expect(useProgress.getState().dew).toBe(dew); // no currency: the gift is the flower
   expect(useProfile.getState().welcomedOn).toBe(today);
   expect(useProfile.getState().lastActiveDay).toBe(today);

@@ -24,6 +24,7 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { useSnackBook } from '@/stores/snackStore';
+import { __resetDisclosure } from '@/features/disclosure/unlocks';
 
 const SEED = 'care-e2e-2';
 const NOW = new Date('2026-12-03T10:00:00Z');
@@ -96,6 +97,7 @@ describe('feeding: the flow', () => {
   });
 
   it('a favorite found says so once, with a toast to the Snack book; the next time is just a happy line', () => {
+    __resetDisclosure({ all: true }); // (the toast points at the Island journal once the Island tab is shown)
     const fav = todaysSnacks(SEED, '2026-12-03', 'winter').find((id) => isFavoriteSnack(SEED, id))!;
     expect(fav).toBeDefined();
     const nav = vi.fn();
@@ -105,7 +107,7 @@ describe('feeding: the flow', () => {
     expect(usePetLineStore.getState().text).toBe(FAVORITE_FOUND_LINE);
     const toast = useToasts.getState().toasts.at(-1)!;
     expect(toast.title).toBe('Mallow’s favorite: Honey drop');
-    expect(toast.body).toBe('Saved in the Snack book, in Garden.');
+    expect(toast.body).toBe('Saved in the Snack book, in your Island journal.');
     toast.onAction?.();
     // (journal track: the Snack book is its own page in the Island journal)
     expect(nav).toHaveBeenCalledWith('/island/journal/snacks');

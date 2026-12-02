@@ -58,7 +58,7 @@ export const FEED_COPY = {
   favoriteMark: 'Favorite',
   // A favorite found (a toast after the line)
   foundTitle: (name: string, snack: string) => `${name}’s favorite: ${snack}`,
-  foundBody: 'Saved in the Snack book, in Garden.',
+  foundBody: 'Saved in the Snack book, in your Island journal.',
   // The Snack book (Garden → Keepsakes)
   bookTitle: 'Snack book',
   bookCount: (tried: number, total: number) => `${tried} of ${total}`,

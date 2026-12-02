@@ -25,6 +25,7 @@ import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
 import { toast, useToasts } from '@/design-system/feedback';
 import { trickIcon } from '@/design-system/stickers/tricksLazy';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import { sound } from '@/sound/soundEngine';
 import type { SoundEventKey } from '@/sound/soundEvents';
 import { usePet } from '@/stores/petStore';
@@ -113,7 +114,7 @@ function tickAnnounce(): void {
   if (now - a.calmSince < SETTLE_MS) return;
   const def = TRICKS[a.trick];
   sound.play('reward_star_collect', { volume: lowStim() ? 0.4 : 0.7 });
-  toast({ icon: trickIcon(a.trick), iconOnNarrow: true, title: `New way to play: ${def.name}!`, body: 'It’s in Garden → Keepsakes.', durationMs: 4200 });
+  toast({ icon: trickIcon(a.trick), iconOnNarrow: true, title: `New way to play: ${def.name}!`, body: isUnlocked('island') ? 'It’s in your Island journal → Ways to play.' : undefined, durationMs: 4200 }); // (the Island tab: from the 2nd day)
   nextAnnounce();
 }
 
