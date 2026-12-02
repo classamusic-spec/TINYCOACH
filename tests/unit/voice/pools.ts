@@ -42,6 +42,8 @@ import { STORY_TEXT } from '@/game/rules/expeditionStoryText';
 // …and plants' island lines
 import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine, stageUpLine, tendLine } from '@/features/home/lines/islands';
 import { PLANT_SPECIES, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
+// …and Watch mode's ambient lines
+import { WATCH_LINES } from '@/features/home/lines/watch';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -192,6 +194,8 @@ export function otherScopePools(): VoicePool[] {
         ]).filter((l): l is string => !!l),
       ),
     ),
+    // watch: Mallow's rare ambient lines in Watch mode (no "you", no questions)
+    ...entries(WATCH_LINES).map(([k, lines]) => pool(`watch.WATCH_LINES.${k}`, `${LINES}watch.ts`, 'spoken', lines)),
     pool(
       'stories.STORY_TEXT.panels',
       'game/rules/expeditionStoryText.ts',
@@ -214,6 +218,7 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'week.ts': 'voice',
   'islands.ts': 'plants',
   'trips.ts': 'explore',
+  'watch.ts': 'watch',
 };
 
 export { CAPS };

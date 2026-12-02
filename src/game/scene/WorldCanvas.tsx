@@ -47,6 +47,8 @@ import { cueSnack } from '@/game/world/careCue';
 import { isSnackId, type SnackId } from '@/game/rules/snacks';
 // touch: gestures on the companion (swipes, circles, a hug…) replace the plain tap; taps still pat, wake and hatch
 import { createTouchBridge } from './touchBridge';
+// flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
+import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 
 interface Quality {
   dpr: [number, number];
@@ -357,6 +359,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         });
         return out;
       },
+      /** flavor pass (watch): Watch mode — the drift (weight, loop time, pose), the camera, naps, what it's doing. */
+      get watch() {
+        return { watching: isWatching(), ...director.watchInfo() };
+      },
       /** touch: the last gesture recognized on the companion, and whether a finger holds it now (touchBridge.ts). */
       get touch() {
         return touch.info();
@@ -392,6 +398,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
        * "plants=<n>|<n>:bloom|<n>:rooted|auto", "plantGrow=<spot>".
        * Touch (touchBridge.ts): "gesture=spin-left|spin-right|jump|squish|dizzy|giggle|hug|boop|content|boing".
+       * Watch mode (flavor pass): "watch=on|off" (the real mode: the interface hides), "watchT=<seconds into the drift's
+       * loop>|play" (stills), "nap=on|off|auto", "potterSeed=<n>", "watchLine=now" (its next line, now).
        */
       setState: (spec: string) => {
         // (the decor list may use commas, so it is read before the rest is split)
@@ -441,6 +449,12 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
           if (k === 'along') testState.focusAlong = v === '1' ? true : v === '0' ? false : undefined;
+          // flavor pass (watch): Watch mode itself, the drift held at a moment, a nap, the pottering's seed
+          if (k === 'watch') setWatching(v === 'on' || v === '1');
+          if (k === 'watchT') director.watchCam.hold(!v || v === 'play' ? null : Number(v));
+          if (k === 'nap') director.watchPotter.force(v === 'on' || v === '1' ? true : v === 'off' || v === '0' ? false : null);
+          if (k === 'potterSeed') director.watchPotter.seed(Number(v) || 1);
+          if (k === 'watchLine') window.dispatchEvent(new Event(WATCH_LINE_EVENT));
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -453,6 +467,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         clearIslandsQa();
         clearFindsQa(); // explore
         setSeasonDayOverride(null);
+        // flavor pass (watch)
+        director.watchCam.hold(null);
+        director.watchPotter.force(null);
       },
     };
     return () => {
@@ -540,6 +557,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       lowStim: settings.calm?.lowStim ?? false,
       // focus batch: a focus timer running (not paused) while Home shows: the companion works alongside
       focusAlong: testState.focusAlong ?? focusRunning(),
+      // flavor pass (watch): Watch mode (features/watch)
+      watching: isWatching(),
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;
@@ -557,6 +576,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
     findsFrame(director, dt, input); // explore: finds on the island
+    // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
+    setWatchDoing(input.watching ? director.watchDoing() : null);
     touch.update(dt, input.reduced);
     pollIslandMoments(director);
 

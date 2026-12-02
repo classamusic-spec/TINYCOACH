@@ -29,6 +29,7 @@ import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { localHour } from '@/utils/time';
 import { Button, DewdropIcon, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
 import { isUnlocked } from '@/features/disclosure/unlocks';
+import { useWatch } from '@/features/watch/watchStore';
 import { useCinematicFallback } from '@/app/worldStatus';
 import { preloadStickers } from '@/design-system/stickers/lazy';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
@@ -242,11 +243,12 @@ function LevelBanner() {
   const cinematic = useStage((s) => s.cinematic);
   const pending = useProgress((s) => s.pendingEvolution);
   const onMood = useLocation().pathname.startsWith('/mood');
+  const watching = useWatch((s) => s.watching); // (watch: a level-up waits until Watch mode ends, like a cinematic)
   useEffect(() => gameEvents.on('level:up', ({ level: l }) => setQueue((q) => [...q, l])), []);
   // Show queued level-ups one at a time, never on top of an evolution or right before one starts, and never over
   // the mood screen (they wait until you leave it).
   useEffect(() => {
-    if (level !== null || queue.length === 0 || cinematic || pending !== null || onMood) return;
+    if (level !== null || queue.length === 0 || cinematic || pending !== null || onMood || watching) return;
     const t = window.setTimeout(() => {
       const l = queue[queue.length - 1]!;
       setQueue([]);
@@ -261,7 +263,7 @@ function LevelBanner() {
       window.setTimeout(() => setLevel(null), 2700);
     }, 900);
     return () => window.clearTimeout(t);
-  }, [level, queue, cinematic, pending, onMood]);
+  }, [level, queue, cinematic, pending, onMood, watching]);
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+118px)] z-[72] flex justify-center lg:top-[calc(var(--safe-top)+12px)]">
       <AnimatePresence>
@@ -535,11 +537,12 @@ export function CelebrationLayer() {
   const cinematic = useStage((s) => s.cinematic);
   const startCinematic = useStage((s) => s.startCinematic);
   const held = useEvolutionHeld(); // calm
+  const watching = useWatch((s) => s.watching); // (watch: a due evolution starts 1.7 s after Watch mode ends)
 
   // Evolutions play on Home, a moment after the XP orbs land, and never over an open dialog (welcome back,
   // the week card, a sheet…): they wait for it to close. (calm: with fewer surprises, for "Watch now" too.)
   useEffect(() => {
-    if (pending === null || !hatched || cinematic || view !== 'home' || held) return;
+    if (pending === null || !hatched || cinematic || view !== 'home' || held || watching) return;
     const startAt = Date.now() + 1700;
     const id = window.setInterval(() => {
       if (Date.now() < startAt || modalLayerOpen()) return;
@@ -554,7 +557,7 @@ export function CelebrationLayer() {
       startCinematic('evolve', stage, pending);
     }, 150);
     return () => window.clearInterval(id);
-  }, [pending, hatched, cinematic, view, stage, startCinematic, held]);
+  }, [pending, hatched, cinematic, view, stage, startCinematic, held, watching]);
 
   return (
     <>

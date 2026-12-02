@@ -37,6 +37,24 @@ export interface WanderInput {
   faceHeading: number;
   /** 0 by day … 1 at night: looking at the stars gets likelier. */
   night: number;
+  /** flavor pass (watch): Watch mode's pottering tempo (pet/watchPotter.ts); absent = WANDER's own. */
+  tempo?: WanderTempo | null;
+}
+
+/**
+ * flavor pass (watch): how often it strolls and what it does. WANDER is Home's tempo; Watch mode passes its own in
+ * `WanderInput.tempo` (pet/watchPotter.ts): shorter rests, longer visits, more second spots, and its own picks of
+ * what to do at a spot or at home (null keeps the usual one).
+ */
+export interface WanderTempo {
+  rest: readonly [number, number];
+  firstRest: readonly [number, number];
+  activity: readonly [number, number];
+  chainChance: number;
+  homeActChance: number;
+  homeAct: readonly [number, number];
+  vary?: (spot: Spot, rng: () => number, night: number) => Activity | null;
+  homeActivity?: (rng: () => number, night: number) => Activity | null;
 }
 
 export interface WanderFrame {
@@ -212,6 +230,9 @@ export class WanderBrain {
   private lastTurnRate = 0;
   private lastWant: WanderWant = 'snap';
   private faceHeading = 0;
+  /** flavor pass (watch): the tempo in use (WANDER, or Watch mode's) and the night it was last told. */
+  private tempo: WanderTempo = WANDER;
+  private night = 0;
   readonly frame: WanderFrame = {
     x: HOME.x,
     z: HOME.z,
@@ -327,6 +348,13 @@ export class WanderBrain {
     f.greet = null;
     f.hold = 0;
     this.faceHeading = input.faceHeading;
+    // flavor pass (watch): a new tempo (Watch mode starting or ending) shortens a rest already under way
+    const tempo = input.tempo ?? WANDER;
+    if (tempo !== this.tempo) {
+      this.tempo = tempo;
+      if (this.state === 'rest') this.restLeft = Math.min(this.restLeft, this.range(tempo.firstRest));
+    }
+    this.night = input.night;
     const want = input.want;
     const step = Math.max(0, Math.min(dt, 0.1));
 
@@ -338,7 +366,7 @@ export class WanderBrain {
     } else {
       if (this.lastWant === 'snap' || this.lastWant === 'glide') {
         // back from a snap or a cinematic: a fresh moment at home before any stroll
-        this.restLeft = Math.max(this.restLeft, this.range(WANDER.firstRest));
+        this.restLeft = Math.max(this.restLeft, this.range(this.tempo.firstRest));
       }
       this.homeAsap = want !== 'roam';
       this.updateState(step, want, input);
@@ -429,6 +457,8 @@ export class WanderBrain {
   }
 
   private pickHomeActivity(night: number): Activity {
+    const own = this.tempo.homeActivity?.(this.rng, night);
+    if (own) return own;
     const r = this.rng();
     const sky = 0.25 + 0.35 * night;
     if (r < sky) return 'sky';
@@ -442,11 +472,11 @@ export class WanderBrain {
     this.resume = null;
     if (!fresh) return;
     this.strollSpots = 0;
-    this.restLeft = this.range(WANDER.rest);
+    this.restLeft = this.range(this.tempo.rest);
     this.homeActAt = -1;
     this.homeActLeft = 0;
-    if (this.rng() < WANDER.homeActChance) {
-      this.homeActHold = this.range(WANDER.homeAct);
+    if (this.rng() < this.tempo.homeActChance) {
+      this.homeActHold = this.range(this.tempo.homeAct);
       this.homeActAt = this.restLeft * (0.3 + 0.4 * this.rng());
     }
   }
@@ -470,7 +500,7 @@ export class WanderBrain {
 
   /** After an activity: one more spot now and then, otherwise home. */
   private next() {
-    if (this.strollSpots < 2 && this.rng() < WANDER.chainChance && this.beginStroll()) return;
+    if (this.strollSpots < 2 && this.rng() < this.tempo.chainChance && this.beginStroll()) return;
     this.goHome();
   }
 
@@ -632,10 +662,12 @@ export class WanderBrain {
 
   private startActivity() {
     this.state = 'activity';
-    this.activityLeft = this.range(WANDER.activity);
-    this.frame.activity = this.dest ? this.dest.activity : 'look';
+    this.activityLeft = this.range(this.tempo.activity);
+    const act = this.dest ? (this.tempo.vary?.(this.dest, this.rng, this.night) ?? this.dest.activity) : 'look';
+    this.frame.activity = act;
     this.frame.hold = this.activityLeft;
-    this.greetAt = this.dest?.visitor ? 0.9 : -1;
+    // (a visitor's spot waves at it; Watch mode may sit and watch it instead)
+    this.greetAt = this.dest?.visitor && act === 'greet' ? 0.9 : -1;
   }
 
   private faceViewer(then: Then, quick: boolean) {

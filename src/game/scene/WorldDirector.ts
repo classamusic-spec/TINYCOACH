@@ -48,6 +48,10 @@ import type { StageView } from './stageStore';
 import { IntroCamera } from './introCamera';
 // plants: "Show me on the island" — a page's request frames one spot on the island (focusCamera.ts)
 import { IslandFocusCamera } from './focusCamera';
+// flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
+import { WatchCamera } from './watchCamera';
+import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
+import type { WatchDoing } from '@/features/watch/watchStore';
 import {
   bandFocus,
   clampPitch,
@@ -108,6 +112,8 @@ export interface DirectorInput {
    * keeps the Focus screen's calm focus pose, working alongside (no new clip). Never while asleep or in a cinematic.
    */
   focusAlong?: boolean;
+  /** flavor pass (watch): Watch mode is on (features/watch): the camera drifts and the companion potters. */
+  watching?: boolean;
 }
 
 /** Focus batch: working alongside a timer on Home (awake). */
@@ -305,6 +311,11 @@ export class WorldDirector {
   readonly intro = new IntroCamera();
   /** plants: "Show me on the island" (focusCamera.ts): frames a plant or a find, holds, lets go. */
   readonly islandFocus = new IslandFocusCamera();
+  /** flavor pass (watch): Watch mode's drift, and its pottering tempo and naps (seeded per session; QA reseeds). */
+  readonly watchCam = new WatchCamera();
+  readonly watchPotter = new WatchPotter((Math.random() * 0x7fffffff) | 0);
+  private napping = false;
+  private readonly watchLens = { x: 0.5, y: 0.5 };
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
   private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
@@ -604,6 +615,8 @@ export class WorldDirector {
   }
 
   play(action: PetAction): void {
+    // flavor pass (watch): a nap in Watch mode isn't broken by an idle trick (any tap leaves Watch mode first)
+    if (this.napping && action !== 'wake' && action !== 'sleep') return;
     // any reaction stops a stroll: it turns to you, acts where it stands, lingers, then carries on
     if (action !== 'sleep' && action !== 'focus') this.wander.interrupt();
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
@@ -706,13 +719,22 @@ export class WorldDirector {
       reduced: input.reduced,
       hidden: input.view === 'onboarding',
     });
+    // flavor pass (watch): Watch mode's naps (pet/watchPotter.ts): it walks home and sleeps the way it does at bedtime
+    this.napping = this.watchPotter.update(dt, {
+      watching: !!input.watching && input.view === 'home',
+      reduced: input.reduced,
+      night: this.night,
+      asleep: input.asleep,
+      busy: !!input.cinematic || this.cine.active || alongHome(input),
+    });
     this.updateWander(dt, input);
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
     // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree. The seed
     // dozes on onboarding's intro and wakes on the "You" step (the onboarding override sets `asleep`).
     // Out on a stroll it walks home first, then settles (sleep, focus).
-    const shouldSleep = !this.cine.active && input.view !== 'focus' && input.asleep && (this.pet.stage > 0 || input.view === 'onboarding');
+    // (flavor pass, watch: a Watch-mode nap sleeps the same way)
+    const shouldSleep = !this.cine.active && input.view !== 'focus' && (input.asleep || this.napping) && (this.pet.stage > 0 || input.view === 'onboarding');
     const base = this.pet.getBase();
     const atHome = this.wander.frame.atHome;
     // (focus batch: a quick timer on Home keeps the focus pose too)
@@ -797,13 +819,15 @@ export class WorldDirector {
     let blooms = 0;
     for (const d of week) if (d) blooms += 1;
     const stage = this.pet.stage;
-    const key = `${env}|${season}|${grove}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}`;
+    // flavor pass (watch): Watch mode adds a spot to sit and watch the snail from (walkMap.ts `watchSnail`)
+    const watchSnail = !!input.watching && input.view === 'home' && this.visitors.shown.includes('snail');
+    const key = `${env}|${season}|${grove}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}|${watchSnail ? 'w' : ''}`;
     if (key !== this.walkKey) {
       this.walkKey = key;
       const g = gaitFor(stage);
       this.wander.setStage(stage);
       const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
-      this.wander.setMap(buildWalkMap({ env, season, grove, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput() }));
+      this.wander.setMap(buildWalkMap({ env, season, grove, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput(), watchSnail }));
     }
     const P = this.pet.root.position;
     const c = this.wantCtx;
@@ -811,7 +835,8 @@ export class WorldDirector {
     c.view = input.view;
     c.reduced = input.reduced;
     c.cinematic = !!input.cinematic || this.cine.active;
-    c.asleep = input.asleep;
+    // (flavor pass, watch: a Watch-mode nap goes home like bedtime)
+    c.asleep = input.asleep || this.napping;
     // (focus batch: no strolls while it works alongside a quick timer: it walks home and stays)
     c.roam = alongHome(input) ? false : input.roam;
     c.force = input.wander ?? null;
@@ -820,6 +845,8 @@ export class WorldDirector {
     w.want = this.wantNow = wanderWant(c);
     w.busy = this.pet.busy;
     w.night = this.night;
+    // flavor pass (watch): it potters while watched (pet/watchPotter.ts): shorter rests, longer visits, its own picks
+    w.tempo = input.watching && input.view === 'home' ? WATCH_TEMPO : null;
     // it faces the viewer: the camera on Home and in the Garden, straight ahead elsewhere (the Studio orbits)
     const cam = this.camera.position;
     w.faceHeading = input.view === 'home' || input.view === 'garden' ? Math.atan2(cam.x - P.x, cam.z - P.z) : 0;
@@ -874,6 +901,29 @@ export class WorldDirector {
       }
     }
     return { left: +x0.toFixed(4), right: +x1.toFixed(4), top: +y0.toFixed(4), bottom: +y1.toFixed(4) };
+  }
+
+  /** flavor pass (watch): what the companion is up to while watched (Watch mode's lines follow it; asleep = 'nap'). */
+  watchDoing(): WatchDoing {
+    if (this.napping || this.pet.getBase() === 'sleep') return 'nap';
+    const f = this.wander.frame;
+    if (f.state === 'walk') return 'walk';
+    if (f.state === 'activity' && f.spot === 'pond') return 'pond';
+    if (f.state === 'activity' && (f.spot === 'greet-snail' || f.spot === 'watch-snail')) return 'snail';
+    const clip = this.pet.clip;
+    return clip === 'sky' ? 'sky' : clip === 'sit' ? 'sit' : null;
+  }
+
+  /** flavor pass (watch): diagnostics for Watch mode — the drift, the follow, naps, and what it's doing. */
+  watchInfo() {
+    const p = this.camera.position;
+    return {
+      ...this.watchCam.info(),
+      camera: { x: +p.x.toFixed(4), y: +p.y.toFixed(4), z: +p.z.toFixed(4) },
+      followShare: +this.watchCam.followShare(this.camera.aspect < 0.95).toFixed(3),
+      potter: this.watchPotter.info(),
+      doing: this.watchDoing(),
+    };
   }
 
   /** QA / diagnostics: the island decor standing in this place. */
@@ -1309,6 +1359,13 @@ export class WorldDirector {
     const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
+    // flavor pass (watch): Watch mode's slow drift bends the Home framing (watchCamera.ts); a cinematic overrides it
+    const lens = this.watchLens;
+    lens.x = fx;
+    lens.y = fy;
+    this.watchCam.shape(dt, input, this.pet.height * this.stageScale(), target, offset, lens);
+    fx = lens.x;
+    fy = lens.y;
     if (this.cine.active) {
       const c = this.cine;
       // (phones ease in twice as fast: the Today sheet leaves at once, and a slow push showed the island's underside)
@@ -1369,7 +1426,8 @@ export class WorldDirector {
     // Home (and Focus) frame the companion wherever it strolls: the follow anchor is added on top of the view's
     // framing, so switching views still glides calmly and the framing never re-centres on small steps.
     this.updateFollow(dt, input);
-    const fw = this.followW;
+    // (flavor pass, watch: Watch mode takes only part of the follow, so the camera strolls along rather than chasing)
+    const fw = this.followW * this.watchCam.followShare(portrait);
     this.camera.position.copy(this.camPos).addScaledVector(this.follow, fw);
     this.camera.lookAt(this.tmp2.copy(this.camTarget).addScaledVector(this.follow, fw));
     if (Math.abs(this.camera.fov - shot.fov) > 0.01) {
@@ -1400,7 +1458,9 @@ export class WorldDirector {
     this.followW += (want - this.followW) * (1 - Math.exp(-dt * 2.2));
     const fr = this.wander.frame;
     this.followIdle = fr.moving || fr.state === 'turn' || fr.state === 'glide' ? 0 : this.followIdle + dt;
-    followStep(f, P.x, P.z, this.followIdle, dt, input.aspect < 0.95 ? FOLLOW : FOLLOW_WIDE);
+    // (flavor pass, watch: a looser follow while Watch mode's framing shows: watchCamera.ts)
+    const portrait = input.aspect < 0.95;
+    followStep(f, P.x, P.z, this.followIdle, dt, this.watchCam.followTuning(portrait) ?? (portrait ? FOLLOW : FOLLOW_WIDE));
     f.y += (P.y - f.y) * (1 - Math.exp(-dt * 2));
   }
 
