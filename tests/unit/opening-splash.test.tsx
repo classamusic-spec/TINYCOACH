@@ -87,6 +87,8 @@ describe('the hand-off', () => {
     tick(1500);
     expect(splash()).toHaveClass('tcs-leave');
     expect(splash()!.style.getPropertyValue('--ds')).toBe('0.30');
+    // …and dissolves into the clouds on the way, so it never sits over the seed as a second companion
+    expect(splash()).toHaveClass('tcs-deep');
   });
 
   it('a later onboarding step, or a world that cannot run, keeps the v3 dive (the camera is not up in the clouds)', () => {
@@ -117,6 +119,7 @@ describe('the hand-off', () => {
     tick(500);
     expect(splash()).toHaveClass('tcs-leave');
     expect(splash()!.style.getPropertyValue('--ds')).toBe('0.55');
+    expect(splash()).not.toHaveClass('tcs-deep');
   });
 
   it('low stimulation keeps the v3 dive too (the world’s camera does not fly)', () => {
@@ -183,8 +186,19 @@ describe('v4 motion stays cheap, calm and flash-free', () => {
   it('everything v4 adds leaves with the hand-off (nothing lingers over the world, nothing pops off at unmount)', () => {
     const fades = /\.tcs-leave :is\((\.tcs-stars[^)]*)\) \{ animation: tcs-out/.exec(block)![1]!;
     for (const cls of ['.tcs-stars', '.tcs-orb', '.tcs-rays', '.tcs-motes', '.tcs-bloom']) expect(fades).toContain(cls);
-    // the streak lives in the lockup, which leaves first
+    // the streak lives in the lockup, which leaves first (returning: up and away from Home's sheet, quicker)
     expect(block).toMatch(/\.tcs-leave \.tcs-lockup \{ animation: tcs-title-out/);
+    expect(block).toMatch(/\.tcs-quick\.tcs-leave \.tcs-lockup \{ animation: tcs-up-out calc\(var\(--to\) \* \.2\)/);
+    // a first run's companion dissolves on its way down to the far seed
+    expect(block).toMatch(/\.tcs-leave\.tcs-deep \.tcs-enter \{ animation: tcs-out/);
+  });
+
+  it('the title beat is a soft angled glint, never a line through the letters', () => {
+    const rule = /\.tcs-streak \{[^}]*\}/.exec(block)![0];
+    expect(rule).toMatch(/radial-gradient\(9% 56% at 50% 50%/); // a soft ellipse, skewed into a diagonal as it moves
+    expect(keyframes('tcs-streak')).toMatch(/skewX\(-16deg\)/);
+    expect(rule).not.toMatch(/100% \.0\d+em/); // no hairline layer
+    expect(rule).toMatch(/mix-blend-mode: screen/);
   });
 
   it('the streak crosses once, slowly (no flashing): one run, at least half a second', () => {

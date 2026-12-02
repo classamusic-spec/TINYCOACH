@@ -48,6 +48,8 @@ export interface Bend {
 
 /** First run: high in the clouds above the island, a third of the way round. */
 export const SHOT: Bend = { dist: 1.75, minPitch: 52, addPitch: 0, orbit: -34 };
+/** Phones start a little lower (the island is framed smaller there, so the haze would hide the seed). */
+export const SHOT_PHONE_DIST = 1.55;
 /** Returning: a touch further out and higher, settling in. */
 export const SETTLE: Bend = { dist: 1.07, minPitch: 0, addPitch: 2.5, orbit: 0 };
 /** Seconds: the descent on phones and on wide screens (more island to cross), and the returning settle. */
@@ -59,6 +61,8 @@ export const HURRY = 5;
 export const HURRY_RAMP_S = 0.25;
 /** How quickly the camera follows the bent framing (per second; the director's own glide is 2.2). */
 const TRACK_RATE = 9;
+/** The longest step the shot takes in one frame (s): after a stall (a busy main thread) it carries on, never jumps. */
+export const MAX_STEP_S = 0.05;
 
 export type OpeningKind = 'shot' | 'settle' | 'none';
 export type OpeningPhase = 'pending' | 'hold' | 'run' | 'done';
@@ -108,7 +112,7 @@ export function bendOffset<T extends { x: number; y: number; z: number }>(offset
 /** Advance the descent's clock: real time, or up to HURRY× once hurried `hurriedFor` seconds ago (null = not). */
 export function stepClock(clock: number, dt: number, hurriedFor: number | null): number {
   const rate = hurriedFor === null ? 1 : 1 + (HURRY - 1) * clamp01(hurriedFor / HURRY_RAMP_S);
-  return clock + Math.max(0, dt) * rate;
+  return clock + Math.min(MAX_STEP_S, Math.max(0, dt)) * rate;
 }
 
 /** The pool of light on the seed: it gathers as the camera arrives and fades away after it settles. */
@@ -116,9 +120,9 @@ export function poolLight(s: number, after: number): number {
   return smooth(0.45, 0.95, s) * (1 - smooth(0.5, 2.1, after));
 }
 
-/** The clouds thin as the camera drops. */
-export function cloudFade(s: number): number {
-  return 1 - smooth(0.22, 0.72, s);
+/** The clouds thin as the camera drops, and clear at once (0.3 s) when it's hurried. */
+export function cloudFade(s: number, hurriedFor: number | null = null): number {
+  return (1 - smooth(0.15, 0.62, s)) * (hurriedFor === null ? 1 : 1 - smooth(0, 0.3, hurriedFor));
 }
 
 /** Calm mode's low stimulation (calm scope: `settings.calm.lowStim`), read loosely so this compiles before it merges. */
@@ -182,7 +186,7 @@ const VERT = /* glsl */ `
   uniform mat4 uRig;
   uniform vec3 uAnchor;
   uniform float uTanH, uSizeK, uFade, uGlow;
-  varying vec2 vP;
+  varying vec2 vP, vNdc;
   varying float vKind, vA, vSeed;
   void main(){
     vP = position.xy;
@@ -207,12 +211,14 @@ const VERT = /* glsl */ `
       vA = aInfo.w * uGlow;
     }
     gl_Position = projectionMatrix * mv;
+    vNdc = gl_Position.xy / max(gl_Position.w, 1e-4);
   }`;
 
 const FRAG = /* glsl */ `
   uniform vec3 uCloud, uShade, uLight;
+  uniform vec4 uClear;
   uniform float uNight;
-  varying vec2 vP;
+  varying vec2 vP, vNdc;
   varying float vKind, vA, vSeed;
   float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float n2(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -230,12 +236,16 @@ const FRAG = /* glsl */ `
       float d = min(min(length(q - vec2(-0.42 * w, -0.16)) - 0.38, length(q - vec2(0.4 * w, -0.2)) - 0.34),
                     min(length(q - vec2(-0.04, 0.12)) - 0.5 * w, length(q - vec2(0.0, -0.3)) - 0.32));
       d = max(d, -(q.y + 0.52));
-      float nn = n2(q * 3.2 + vSeed * 13.0) * 0.65 + n2(q * 7.0 - vSeed * 5.0) * 0.35;
-      d += (nn - 0.5) * 0.18;
-      float a = (1.0 - smoothstep(-0.08, 0.14, d)) * vA;
+      // (the quad's corners are well outside the silhouette: skip them before any noise or blending)
+      if (d > 0.24) discard;
+      float nn = n2(q * 3.4 + vSeed * 13.0);
+      d += (nn - 0.5) * 0.2;
+      // the clouds part around the seed: the hero is never veiled while it's introduced
+      float clear = smoothstep(uClear.z * 0.35, uClear.z, length((vNdc - uClear.xy) * vec2(1.0, uClear.w)));
+      float a = (1.0 - smoothstep(-0.08, 0.14, d)) * vA * clear;
       vec3 c = mix(uShade, uCloud, smoothstep(-0.5, 0.42, q.y + (nn - 0.5) * 0.3));
-      // by night the clouds are moonlit (silver), never murky navy smoke over the island
-      c = mix(c, c * 0.55 + vec3(0.36, 0.4, 0.56), uNight * 0.6);
+      // by night the clouds are moonlit, with a soft silver lift (never murky smoke, never daytime-bright)
+      c = mix(c, c * 0.75 + vec3(0.12, 0.14, 0.22), uNight * 0.6);
       gl_FragColor = vec4(c * a, a);
     } else if (vKind < 1.5) {
       float a = 1.0 - min(1.0, length(p));
@@ -297,6 +307,7 @@ export class IntroCamera {
   private readonly sv = new THREE.Vector3();
   /** The start pose's offset (the settled one, bent all the way back). */
   private readonly start = new THREE.Vector3();
+  private readonly ndc = new THREE.Vector3();
   private readonly u = {
     uRig: { value: new THREE.Matrix4() },
     uAnchor: { value: new THREE.Vector3() },
@@ -304,6 +315,8 @@ export class IntroCamera {
     uSizeK: { value: 1 },
     uFade: { value: 1 },
     uGlow: { value: 0 },
+    /** The seed on screen (NDC x, y), how wide a gap the clouds leave around it (in NDC widths), and 1 / aspect. */
+    uClear: { value: new THREE.Vector4(0, 0, 0.4, 1) },
     uCloud: CLOUD_UNIFORMS.uCloud,
     uShade: CLOUD_UNIFORMS.uCloudShade,
     uLight: PET_GLOBALS.uLightColor,
@@ -361,7 +374,7 @@ export class IntroCamera {
    * kept, so the island stays in the free band all the way down) and return how fast the camera should follow it this
    * frame (0..1), or -1 for the director's own glide.
    */
-  shape(dt: number, input: IntroInput, pet: THREE.Vector3, target: THREE.Vector3, offset: THREE.Vector3): number {
+  shape(dt: number, input: IntroInput, pet: THREE.Vector3, target: THREE.Vector3, offset: THREE.Vector3, camera?: THREE.Camera): number {
     if (this.kind === null) {
       if (input.view === 'hidden') return -1;
       this.kind = decided ? 'none' : decideOpening(input, useStage.getState().splashUp, splashThisLoad(), lowStim());
@@ -384,7 +397,7 @@ export class IntroCamera {
     }
     if (this.phase === 'hold') {
       // the clouds wait where the start pose looks, and stay put in the world once the camera moves off
-      if (shot) this.placeClouds(target, bendOffset(this.start.copy(offset), 0, SHOT), input.aspect);
+      if (shot) this.placeClouds(target, bendOffset(this.start.copy(offset), 0, this.bend(input)), input.aspect);
       if (!useStage.getState().splashUp && this.frozen === null) {
         this.phase = 'run';
         if (shot) this.listen(true);
@@ -397,12 +410,17 @@ export class IntroCamera {
     }
     const u = this.frozen ?? this.clock / (shot ? (input.aspect < 0.95 ? SHOT_S : SHOT_WIDE_S) : SETTLE_S);
     this.s = shot ? easeInOut(u) : easeOut(u);
-    bendOffset(offset, this.s, shot ? SHOT : SETTLE);
+    bendOffset(offset, this.s, shot ? this.bend(input) : SETTLE);
     this.lastTarget.copy(target);
     if (shot) {
       this.u.uAnchor.value.copy(pet);
-      this.u.uFade.value = cloudFade(this.s);
+      this.u.uFade.value = cloudFade(this.s, this.hurriedFor);
       this.u.uGlow.value = poolLight(this.s, 0);
+      // where the seed is on screen (last frame's camera is close enough for a soft gap in the clouds)
+      if (camera) {
+        const c = this.ndc.set(pet.x, pet.y + 0.4, pet.z).project(camera);
+        this.u.uClear.value.set(c.x, c.y, 0.4, 1 / Math.max(0.3, input.aspect));
+      }
       this.mesh.visible = true;
     }
     if (u >= 1 && this.frozen === null) this.finish(false);
@@ -410,6 +428,12 @@ export class IntroCamera {
     this.snap = false;
     return k;
   }
+
+  /** The first-run start pose: phones start a little lower than wide screens. */
+  private bend(input: IntroInput): Bend {
+    return input.aspect < 0.95 ? this.phoneShot : SHOT;
+  }
+  private readonly phoneShot: Bend = { ...SHOT, dist: SHOT_PHONE_DIST };
 
   /** After the shot: the pool of light fades out, then the mesh hides (no draw call). */
   private paintAfter(dt: number, pet: THREE.Vector3) {

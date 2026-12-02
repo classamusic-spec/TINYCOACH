@@ -104,13 +104,23 @@ function heroFor(returning: boolean, reduce: boolean, timeZone: string): { stage
 }
 
 /**
+ * On the intro card a first run's world camera waits high above the island (game/scene/introCamera.ts, same
+ * conditions), so the seed is small and far below: the dive goes deeper and the companion dissolves on the way. Never
+ * over the 2D seed of a world that can't run.
+ */
+function farBelow(first: boolean): boolean {
+  const { view, onboardingProgress } = useStage.getState();
+  return first && view === 'onboarding' && !(onboardingProgress! > 0) && !useWorldStatus.getState().failed;
+}
+
+/**
  * Where the hand-off lands. On screens that frame the companion in their free band (Home, Focus) the world's camera is
  * still settling when the splash lifts, so the hero aims at the framing the camera settles on: the middle of the band,
  * 56% down it, at the size SkyCompanion gives the 2D form (measured within ~10% of the 3D one). Elsewhere it dives
  * into the companion's head where the world shows it (the seed on the first run), shrinking as it goes in.
  */
 function exitTarget(root: HTMLElement | null, deep: boolean): Vars {
-  const { petScreen: pet, band, view, onboardingProgress } = useStage.getState();
+  const { petScreen: pet, band, view } = useStage.getState();
   const w = window.innerWidth;
   const h = window.innerHeight;
   const box = root?.querySelector('.tcs-hero')?.getBoundingClientRect();
@@ -118,10 +128,7 @@ function exitTarget(root: HTMLElement | null, deep: boolean): Vars {
   if (!box || !body) return {};
   const framed = !!band && (view === 'home' || view === 'focus') && body.height > 0;
   const room = band ? band.bottom - band.top : 0;
-  // (on the intro card a first run's world camera waits high above the island, so the seed is small and far: the dive
-  // goes deeper; the same conditions as game/scene/introCamera.ts, and never over the 2D seed of a world that can't run)
-  const far = deep && view === 'onboarding' && !(onboardingProgress! > 0) && !useWorldStatus.getState().failed;
-  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : far ? 0.3 : 0.55;
+  const s = framed ? Math.min(1.8, Math.max(0.6, Math.min(300, room * h * 0.62) / body.height)) : deep ? 0.3 : 0.55;
   // the point of the hero that should land: its middle when framed, its head otherwise
   const px = body.left + body.width / 2;
   const py = body.top + body.height * (framed ? 0.5 : 0.4);
@@ -142,6 +149,8 @@ interface BodyProps {
   mode: Mode;
   /** Calm mode's low stimulation: v3's motion, without v4's push, streak and fly-through. */
   low: boolean;
+  /** The companion dives to a seed far below the waiting camera (farBelow). */
+  deep: boolean;
   hero: { stage: number; mode: HeroMode };
   level: 0 | 1 | 2 | 3;
   waiting: boolean;
@@ -161,14 +170,14 @@ const Stage = memo(function Stage({ sky, stage, heroMode }: { sky: SplashSky; st
   );
 });
 
-const SplashBody = memo(function SplashBody({ sky, mode, low, hero, level, waiting, leaving, target, rootRef }: BodyProps) {
+const SplashBody = memo(function SplashBody({ sky, mode, low, deep, hero, level, waiting, leaving, target, rootRef }: BodyProps) {
   return (
     <div
       ref={rootRef}
       role="status"
       aria-label="Loading Tiny Coach"
       data-sky={sky}
-      className={`tcs tcs-${mode}${low ? ' tcs-lowstim' : ''}${leaving ? ' tcs-leave' : ''}`}
+      className={`tcs tcs-${mode}${low ? ' tcs-lowstim' : ''}${leaving ? ' tcs-leave' : ''}${deep ? ' tcs-deep' : ''}`}
       // From the first frame of the hand-off it takes no taps (audit: it swallowed taps while invisible).
       style={{ ...target, pointerEvents: leaving ? 'none' : 'auto' }}
     >
@@ -210,6 +219,7 @@ export function SplashScreen() {
   const [elapsed, setElapsed] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [target, setTarget] = useState<Vars>({});
+  const [deep, setDeep] = useState(false);
   const startedAt = useRef(typeof performance !== 'undefined' ? performance.now() : 0);
   const rootRef = useRef<HTMLDivElement>(null);
   const mode: Mode = reduce ? 'calm' : returning ? 'quick' : 'full';
@@ -247,7 +257,9 @@ export function SplashScreen() {
 
   useEffect(() => {
     if (!show || !liftDue({ elapsed, mounted, worldDone, returning, reduce })) return;
-    setTarget(exitTarget(rootRef.current, !returning && !reduce && !low));
+    const far = farBelow(!returning && !reduce && !low);
+    setTarget(exitTarget(rootRef.current, far));
+    setDeep(far);
     setPhase('leave');
     markSplashSeen();
   }, [show, elapsed, mounted, worldDone, returning, reduce, low]);
@@ -266,6 +278,7 @@ export function SplashScreen() {
       sky={sky}
       mode={mode}
       low={low && !reduce}
+      deep={deep}
       hero={hero}
       level={loadLevel(booted, mounted, worldDone)}
       waiting={waiting}

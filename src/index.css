@@ -493,11 +493,11 @@
   animation: tcs-gloss .6s ease-out calc(var(--i) * 42ms + 660ms) both; }
 .tcs-dot { position: absolute; left: 50%; top: -.06em; width: .44em; height: .44em; transform: translateX(-42%); }
 .tcs-tag { margin-top: .55em; font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; line-height: 1.3; letter-spacing: .01em; animation: tcs-in-up .6s cubic-bezier(.2,.8,.2,1) .7s both; }
-/* the title beat: once the letters land, one slow anamorphic streak crosses them (hot core, thin line, soft halo),
-   in step with the gloss */
-.tcs-streak { position: absolute; left: -34%; top: 50%; width: 168%; height: .9em; margin-top: -.45em; opacity: 0; pointer-events: none; mix-blend-mode: screen;
-  background: radial-gradient(closest-side, #fff, #fff0) 50% / .36em .36em no-repeat, linear-gradient(90deg, rgba(var(--lt),0), rgba(var(--lt),.9) 50%, rgba(var(--lt),0)) 50% / 100% .05em no-repeat,
-    radial-gradient(closest-side, rgba(var(--lt),.3), rgba(var(--lt),0)) 50% / 26% 90% no-repeat; animation: tcs-streak .64s cubic-bezier(.42,.05,.3,1) .76s both; }
+/* the title beat: once the letters land, one slow glint of light sweeps across them (a soft angled sheen, screen-blended
+   so it brightens the letters; never a line through them), in step with the gloss */
+.tcs-streak { position: absolute; inset: -12% 0; opacity: 0; pointer-events: none; mix-blend-mode: screen;
+  background: radial-gradient(9% 56% at 50% 50%, #ffffffc7, rgba(var(--lt),.45) 45%, rgba(var(--lt),0));
+  animation: tcs-streak .64s cubic-bezier(.42,.05,.3,1) .76s both; }
 
 /* dewdrop: fills with the real load signals (lift.ts loadLevel); its empty state is the boot sky's drop */
 .tcs-drop { position: absolute; left: 50%; bottom: max(46px, calc(var(--safe-bottom) + 36px)); width: 26px; height: 34px; margin-left: -13px; }
@@ -533,7 +533,10 @@
 .tcs-leave .tcs-islet { animation: tcs-islet-out var(--to) cubic-bezier(.4,0,.6,1) both; }
 .tcs-leave .tcs-halo { animation: tcs-out calc(var(--to) * .5) ease both; }
 .tcs-leave :is(.tcs-drop, .tcs-hint) { animation: tcs-up-out calc(var(--to) * .22) ease-in both; }
-.tcs-leave .tcs-lockup { animation: tcs-title-out calc(var(--to) * .3) cubic-bezier(.4,0,1,1) both; }
+.tcs-leave .tcs-lockup { animation: tcs-title-out calc(var(--to) * .22) cubic-bezier(.4,0,1,1) both; }
+.tcs-quick.tcs-leave .tcs-lockup { animation: tcs-up-out calc(var(--to) * .2) ease-in both; } /* up and away from Home's sheet */
+/* a first run's companion dives toward the seed far below and dissolves into the clouds on the way (no double image) */
+.tcs-leave.tcs-deep .tcs-enter { animation: tcs-out calc(var(--to) * .26) ease-in calc(var(--to) * .22) both; }
 /* Calm mode's low stimulation: v3's motion (no push, rise, bloom, streak or fly-through) */
 .tcs-lowstim :is(.tcs-pz, .tcs-stage, .tcs-rise) { animation: none; }
 .tcs-lowstim :is(.tcs-bloom, .tcs-streak) { display: none; }
@@ -575,8 +578,8 @@
 @keyframes tcs-rise { to { transform: translate3d(0, -5vmin, 0); } }
 @keyframes tcs-bloom { from { opacity: 0; transform: translate(-50%, -50%) scale(.6); } }
 @keyframes tcs-swell { 0% { opacity: 0; } 40% { opacity: .7; } 70% { opacity: 1; } 85% { opacity: .86; } }
-@keyframes tcs-streak { 0% { opacity: 0; transform: translate3d(-32%, 0, 0) scaleX(.7); } 22%, 70% { opacity: 1; } 100% { opacity: 0; transform: translate3d(32%, 0, 0) scaleX(1.05); } }
-@keyframes tcs-title-out { to { opacity: 0; transform: scale(1.1); } }
+@keyframes tcs-streak { 0% { opacity: 0; transform: translate3d(-58%, 0, 0) skewX(-16deg); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translate3d(58%, 0, 0) skewX(-16deg); } }
+@keyframes tcs-title-out { to { opacity: 0; transform: scale(1.08); } }
 @keyframes tcs-dive { 16% { opacity: 1; transform: translate3d(0, -8px, 0) scale(1.04); animation-timing-function: cubic-bezier(.45,0,.2,1); }
   58% { opacity: 1; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); animation-timing-function: ease-out; }
   100% { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(var(--ds, .55)); } }

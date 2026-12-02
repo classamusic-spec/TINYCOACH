@@ -1363,7 +1363,7 @@ export class WorldDirector {
     }
     clampPitch(offset, MIN_PITCH);
     // (opening) the first-run establishing shot, or the returning settle, bends this framing (introCamera.ts)
-    const lead = this.intro.shape(dt, input, this.pet.root.position, target, offset);
+    const lead = this.intro.shape(dt, input, this.pet.root.position, target, offset, this.camera);
     const desiredPos = this.tmp2.copy(target).add(offset);
     // reduced motion: framings snap instead of gliding
     const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * 2.2);

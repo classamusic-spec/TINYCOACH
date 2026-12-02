@@ -560,6 +560,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
 
 export default function WorldCanvas() {
   const view = useStage((s) => s.view);
+  // (opening) while the splash covers the canvas it appears at once, so the splash's hand-off reveals the world itself,
+  // never a canvas still fading in over the flat sky
+  const splashUp = useStage((s) => s.splashUp);
   const graphics = useSettings((s) => s.graphics);
   const [ready, setReady] = useState(false);
   const [dprScale, setDprScale] = useState(1);
@@ -574,7 +577,8 @@ export default function WorldCanvas() {
   return (
     <div
       className={clsx(
-        'fixed inset-0 z-0 transition-opacity duration-700',
+        'fixed inset-0 z-0 transition-opacity',
+        splashUp ? 'duration-0' : 'duration-700',
         visible && ready ? 'opacity-100' : 'pointer-events-none opacity-0',
       )}
       data-testid="world-canvas"

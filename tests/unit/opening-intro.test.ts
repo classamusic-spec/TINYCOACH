@@ -15,10 +15,12 @@ import {
   HURRY,
   HURRY_RAMP_S,
   IntroCamera,
+  MAX_STEP_S,
   poolLight,
   SETTLE,
   SETTLE_S,
   SHOT,
+  SHOT_PHONE_DIST,
   SHOT_S,
   SHOT_WIDE_S,
   stepClock,
@@ -32,6 +34,8 @@ import { useSettings } from '@/stores/settingsStore';
 const PHONE_SETTLED = new THREE.Vector3(0, 4.61, 14.04);
 const DT = 1 / 60;
 
+/** Phones start a little lower (SHOT_PHONE_DIST). */
+const PHONE_SHOT = { ...SHOT, dist: SHOT_PHONE_DIST };
 const input = (o: Partial<IntroInput> = {}): IntroInput => ({ view: 'onboarding', reduced: false, stage: 0, aspect: 390 / 844, onboardingProgress: 0, cinematic: null, ...o });
 
 /** Run the camera's bend for `seconds` of frames; returns the last offset (a fresh copy of the settled one each frame). */
@@ -117,19 +121,26 @@ describe('the curve', () => {
     expect(bendOffset(PHONE_SETTLED.clone(), 1, SETTLE).toArray()).toEqual(PHONE_SETTLED.toArray());
   });
 
-  it('the clouds thin as the camera drops, and the light gathers at the end then fades', () => {
+  it('the clouds thin as the camera drops (and clear within 0.3 s of a hurry), and the light gathers at the end then fades', () => {
     expect(cloudFade(0)).toBe(1);
-    expect(cloudFade(0.8)).toBe(0);
+    expect(cloudFade(0.7)).toBe(0);
+    expect(cloudFade(0.1, 0)).toBe(1);
+    expect(cloudFade(0.1, 0.3)).toBe(0);
     expect(poolLight(0.2, 0)).toBe(0);
     expect(poolLight(1, 0)).toBe(1);
     expect(poolLight(1, 2.2)).toBe(0);
   });
 
   it('a hurry speeds the clock up to 5× within a quarter second, never jumps', () => {
-    expect(stepClock(1, 0.1, null)).toBeCloseTo(1.1);
-    expect(stepClock(1, 0.1, 0)).toBeCloseTo(1.1);
-    expect(stepClock(1, 0.1, HURRY_RAMP_S)).toBeCloseTo(1 + 0.1 * HURRY);
+    expect(stepClock(1, 0.02, null)).toBeCloseTo(1.02);
+    expect(stepClock(1, 0.02, 0)).toBeCloseTo(1.02);
+    expect(stepClock(1, 0.02, HURRY_RAMP_S)).toBeCloseTo(1 + 0.02 * HURRY);
     expect(stepClock(1, -1, null)).toBe(1);
+  });
+
+  it('after a stall (a long frame) the shot carries on instead of jumping ahead', () => {
+    expect(stepClock(1, 0.5, null)).toBeCloseTo(1 + MAX_STEP_S);
+    expect(stepClock(1, 0.5, HURRY_RAMP_S)).toBeCloseTo(1 + MAX_STEP_S * HURRY);
   });
 });
 
@@ -164,7 +175,8 @@ describe('IntroCamera', () => {
   it('first run: waits at the start pose while the splash is up, then descends to today’s framing in ~3 s', () => {
     useStage.setState({ splashUp: true });
     const cam = new IntroCamera();
-    const start = bendOffset(PHONE_SETTLED.clone(), 0, SHOT);
+    const start = bendOffset(PHONE_SETTLED.clone(), 0, PHONE_SHOT);
+    expect(start.y).toBeGreaterThan(16); // high above the island (the settled camera is ~4.6 up)
     const first = run(cam, DT, input());
     expect(first.k).toBe(1); // the first frame snaps to the start pose
     const held = run(cam, 1.2, input());
@@ -315,12 +327,39 @@ describe('IntroCamera', () => {
     cam.qa('0.5');
     const r = run(cam, 1, input());
     expect(info(cam)).toMatchObject({ phase: 'hold', progress: 0.5 });
-    expect(r.offset.toArray()).toEqual(bendOffset(PHONE_SETTLED.clone(), 0.5, SHOT).toArray());
+    expect(r.offset.toArray()).toEqual(bendOffset(PHONE_SETTLED.clone(), 0.5, PHONE_SHOT).toArray());
     cam.qa('replay');
     run(cam, 0.5, input());
     expect(info(cam).phase).toBe('run');
     cam.qa('off');
     expect(info(cam).phase).toBe('done');
+    cam.dispose();
+  });
+
+  it('the clouds part around the seed: the gap follows it on screen, round in pixels', () => {
+    const cam = new IntroCamera();
+    const camera = new THREE.PerspectiveCamera(30, 390 / 844, 0.1, 200);
+    camera.position.set(0, 20, 12);
+    camera.lookAt(0, 0.3, 0);
+    camera.updateMatrixWorld();
+    const pet = new THREE.Vector3();
+    const offset = PHONE_SETTLED.clone();
+    cam.shape(DT, input(), pet, new THREE.Vector3(0, 0.3, 0), offset, camera);
+    const clear = (cam.mesh.material as THREE.ShaderMaterial).uniforms.uClear!.value as THREE.Vector4;
+    const seed = new THREE.Vector3(0, 0.4, 0).project(camera);
+    expect(clear.x).toBeCloseTo(seed.x, 5);
+    expect(clear.y).toBeCloseTo(seed.y, 5);
+    expect(clear.w).toBeCloseTo(844 / 390, 5);
+    cam.dispose();
+  });
+
+  it('a hurry clears the clouds within 0.3 s, whatever the camera’s progress', () => {
+    const cam = new IntroCamera();
+    run(cam, 0.3, input());
+    expect(info(cam).clouds).toBeGreaterThan(0.9);
+    window.dispatchEvent(new Event('keydown'));
+    run(cam, 0.32, input());
+    expect(info(cam).clouds).toBe(0);
     cam.dispose();
   });
 

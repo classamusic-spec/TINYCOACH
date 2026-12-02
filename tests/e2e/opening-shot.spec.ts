@@ -110,14 +110,16 @@ test('a tap on the first card hurries the descent to its end', async ({ page }) 
   await page.goto('/welcome');
   await expect.poll(async () => (await intro(page))?.phase, { timeout: 15_000 }).toBe('run');
   await page.waitForTimeout(300);
-  await page.getByRole('button', { name: 'Next' }).click();
+  // (timed from just before the tap: with the hurry the rest can end before a round trip would report the click)
   const tapped = await page.evaluate(() => Math.round(performance.now()));
+  await page.getByRole('button', { name: 'Next' }).click();
   await expect.poll(async () => (await intro(page))?.phase, { timeout: 5_000 }).toBe('done');
+  await page.waitForTimeout(200);
   const s = await samples(page);
   const done = s.find((x) => x.phase === 'done' && x.t >= tapped);
   expect(done?.hurried).toBe(true);
   // the rest of a ~3 s descent finished in well under its own time
-  expect(done!.t - tapped).toBeLessThan(1600);
+  expect(done!.t - tapped).toBeLessThan(1800);
   await expect(page.getByRole('heading', { name: /forms to discover/ })).toBeVisible();
 });
 
