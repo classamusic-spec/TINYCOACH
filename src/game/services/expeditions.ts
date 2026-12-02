@@ -51,8 +51,7 @@ import { todayKey } from '@/game/services/progression';
 import { storyWithText } from '@/game/services/storyText';
 import { currentSeason } from '@/game/world/seasons';
 // explore: where each trip goes on the island, and the disclosure gate for packing (shared contract 1)
-import { placeExists, placeWorld, tripPlaceFor } from '@/game/rules/tripPlaces';
-import { isletsArrived } from '@/game/rules/islets';
+import { firstIsletArrived, placeExists, placeWorld, tripPlaceFor } from '@/game/rules/tripPlaces';
 import { isUnlocked } from '@/features/disclosure/unlocks';
 import {
   HISTORY_LIMIT,
@@ -473,7 +472,7 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
   // explore: the island places this person's trips go to (their deck seed, and islets once one has arrived)
   const explore = (c: Clock) => {
     const p = useProgress.getState();
-    return { seed: p.deckSeed, islets: isletsArrived(p.stage, p.showedUpDays, c.today) };
+    return { seed: p.deckSeed, islets: firstIsletArrived(p.stage, p.showedUpDays, c.today) ? 1 : 0 };
   };
   // A bag un-packed by an undo remembers the postcard it carried, so the same day's next step packs it again with
   // the postcard still riding along (this session only; otherwise the postcard simply waits in the album).

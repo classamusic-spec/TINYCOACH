@@ -9,7 +9,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EXPEDITION_COPY } from '@/game/rules/expeditionStories';
 import { FIND_AREAS, FIND_COPY, FINDS, SEED_GROWN } from '@/game/rules/finds';
-import { placeExists, placeOrder, placeWorld, TRIP_PLACE_IDS, TRIP_PLACES, tripPlaceById, tripPlaceFor, type TripPlaceId } from '@/game/rules/tripPlaces';
+import { firstIsletArrived, placeExists, placeOrder, placeWorld, TRIP_PLACE_IDS, TRIP_PLACES, tripPlaceById, tripPlaceFor, type TripPlaceId } from '@/game/rules/tripPlaces';
+import { isletsArrived } from '@/game/rules/islets';
 import { comeHome, depart, installExpeditions, packTrip, retargetTrip, startDream, unpackTrip, type Clock } from '@/game/services/expeditions';
 import { completeHabit, undoHabit } from '@/game/services/habitService';
 import { gameEvents } from '@/game/core/events';
@@ -78,6 +79,19 @@ describe('places: where trips go', () => {
     }
     const withIslets = Array.from({ length: TRIP_PLACES.length }, (_, i) => tripPlaceFor('s', i + 1, placeWorld('env-prism', 1)));
     expect(withIslets).toContain('islets');
+  });
+});
+
+describe('places: islets', () => {
+  it('“an islet has arrived” agrees with the islet rules (kept out of the first load)', () => {
+    const days = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    for (const stage of [4, 5]) {
+      for (const n of [0, 59, 60, 61, 80]) {
+        for (const today of [days[59] ?? '2026-03-01', '2026-06-01']) {
+          expect(firstIsletArrived(stage, days.slice(0, n), today), `${stage} ${n} ${today}`).toBe(isletsArrived(stage, days.slice(0, n), today) > 0);
+        }
+      }
+    }
   });
 });
 

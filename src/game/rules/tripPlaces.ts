@@ -44,21 +44,27 @@ export interface TripPlace {
   needs?: 'trees' | 'cottage' | 'islets';
 }
 
-export const TRIP_PLACES: readonly TripPlace[] = [
-  { id: 'reeds', to: 'to the reeds', from: 'the reeds', label: 'The reeds', sticker: 'fern' },
-  { id: 'lily-pads', to: 'to the lily pads', from: 'the lily pads', label: 'The lily pads', sticker: 'frog' },
-  { id: 'toadstools', to: 'to the toadstool ring', from: 'the toadstool ring', label: 'The toadstool ring', sticker: 'mushroom' },
-  { id: 'bench', to: 'under the bench', from: 'under the bench', label: 'Under the bench', sticker: 'bird' },
-  { id: 'big-tree', to: 'to the big tree', from: 'the big tree', label: 'The big tree', sticker: 'round-tree', needs: 'trees' },
-  { id: 'blossom-tree', to: 'to the blossom tree', from: 'the blossom tree', label: 'The blossom tree', sticker: 'petal', needs: 'trees' },
-  { id: 'cottage', to: 'behind the cottage', from: 'behind the cottage', label: 'Behind the cottage', sticker: 'watering-can', needs: 'cottage' },
-  { id: 'fence', to: 'to the old fence', from: 'the old fence', label: 'The old fence', sticker: 'log' },
-  { id: 'stones', to: 'to the stepping stones', from: 'the stepping stones', label: 'The stepping stones', sticker: 'footprints' },
-  { id: 'far-side', to: 'to the far side', from: 'the far side', label: 'The far side', sticker: 'compass' },
-  { id: 'roots', to: 'under the island', from: 'under the island', label: 'Under the island', sticker: 'sprout-soil' },
-  { id: 'rocks', to: 'to the floating rocks', from: 'the floating rocks', label: 'The floating rocks', sticker: 'pebble' },
-  { id: 'islets', to: 'to the islets', from: 'the islets', label: 'The islets', sticker: 'map', needs: 'islets' },
+/** [id, `to` phrase, badge, needs]: "from" drops the leading "to ", the label capitalizes it (first load: kept small). */
+const P: readonly (readonly [TripPlaceId, string, StorySticker, TripPlace['needs']?])[] = [
+  ['reeds', 'to the reeds', 'fern'],
+  ['lily-pads', 'to the lily pads', 'frog'],
+  ['toadstools', 'to the toadstool ring', 'mushroom'],
+  ['bench', 'under the bench', 'bird'],
+  ['big-tree', 'to the big tree', 'round-tree', 'trees'],
+  ['blossom-tree', 'to the blossom tree', 'petal', 'trees'],
+  ['cottage', 'behind the cottage', 'watering-can', 'cottage'],
+  ['fence', 'to the old fence', 'log'],
+  ['stones', 'to the stepping stones', 'footprints'],
+  ['far-side', 'to the far side', 'compass'],
+  ['roots', 'under the island', 'sprout-soil'],
+  ['rocks', 'to the floating rocks', 'pebble'],
+  ['islets', 'to the islets', 'map', 'islets'],
 ];
+
+export const TRIP_PLACES: readonly TripPlace[] = P.map(([id, to, sticker, needs]) => {
+  const from = to.replace(/^to /, '');
+  return { id, to, from, label: from[0]!.toUpperCase() + from.slice(1), sticker, ...(needs ? { needs } : {}) };
+});
 
 export const TRIP_PLACE_IDS: readonly TripPlaceId[] = TRIP_PLACES.map((p) => p.id);
 const PLACE_BY_ID = new Map<string, TripPlace>(TRIP_PLACES.map((p) => [p.id, p]));
@@ -67,6 +73,16 @@ export const isTripPlaceId = (v: unknown): v is TripPlaceId => typeof v === 'str
 
 export function tripPlaceById(id: unknown): TripPlace | undefined {
   return typeof id === 'string' ? PLACE_BY_ID.get(id) : undefined;
+}
+
+/**
+ * Has the first islet arrived? rules/islets.ts `isletsArrived(…) > 0` in two lines (Prism Guardian, and the 60th day
+ * showed up was an earlier day): the packing listener is in the first load, which rules/islets' copy should not join.
+ * tests/unit/explore-places.test.ts keeps the two in step.
+ */
+export function firstIsletArrived(stage: number, showedUpDays: readonly string[], today: string): boolean {
+  const reachedOn = showedUpDays[59];
+  return stage >= 5 && !!reachedOn && reachedOn < today;
 }
 
 /** What stands on the island in a world (walkMap.ts `isRealm` / `cottageShown`, kept here so the first load stays small). */

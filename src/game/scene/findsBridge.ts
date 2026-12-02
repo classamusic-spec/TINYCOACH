@@ -14,8 +14,7 @@ import { findSpotIn } from '@/game/world/findSpots';
 import { NIGHT } from '@/game/world/palette';
 import { todayKey } from '@/game/services/progression';
 import { comeHome, depart, packTrip, RETURN_AFTER_MS } from '@/game/services/expeditions';
-import { isTripPlaceId } from '@/game/rules/tripPlaces';
-import { isletsArrived } from '@/game/rules/islets';
+import { firstIsletArrived, isTripPlaceId } from '@/game/rules/tripPlaces';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useFinds } from '@/stores/findsStore';
 import { usePet } from '@/stores/petStore';
@@ -88,7 +87,7 @@ function tripQa(v: string): void {
   const today = todayKey();
   const clock = { now, today, hour: localHour(new Date(now), s.timeZone), sleep: { bedtimeHour: s.bedtimeHour, wakeHour: s.wakeHour } };
   useExpeditions.getState().apply((d) => {
-    let next = d.current ? d : packTrip(d, { dateKey: today, world: usePet.getState().environment, seed: p.deckSeed, islets: isletsArrived(p.stage, p.showedUpDays, today), places: usePet.getState().owned }, now);
+    let next = d.current ? d : packTrip(d, { dateKey: today, world: usePet.getState().environment, seed: p.deckSeed, islets: firstIsletArrived(p.stage, p.showedUpDays, today) ? 1 : 0, places: usePet.getState().owned }, now);
     if (place && isTripPlaceId(place) && next.current?.kind === 'trip') next = { ...next, current: { ...next.current, place } };
     if (what === 'packed') return next;
     next = depart(next, clock);
