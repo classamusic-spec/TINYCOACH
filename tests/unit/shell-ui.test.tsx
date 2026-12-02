@@ -158,6 +158,27 @@ describe('quiet introductions', () => {
     expect(screen.queryByTestId('moved-note')).toBeNull();
   });
 
+  it('with fewer surprises it waits behind the Calm note: listed as waiting, shown on its turn, then it stays', async () => {
+    const gate = await import('@/features/calm/momentGate');
+    gate.__resetMomentGate();
+    useSettings.setState({ calm: { lowStim: false, fewerSurprises: true } } as never);
+    day('day:2');
+    today();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.queryByTestId('intro-note')).toBeNull();
+    expect(gate.useMomentGate.getState().waiting).toContain('introductions');
+    act(() => {
+      gate.showNext(); // the Calm note's "Show me"
+    });
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByTestId('intro-note')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(10_000)); // its turn ends (it stopped asking); the note stays until answered
+    expect(screen.getByTestId('intro-note')).toBeInTheDocument();
+    expect(gate.useMomentGate.getState().turn).toBeNull();
+    gate.__resetMomentGate();
+    useSettings.setState({ calm: { lowStim: false, fewerSurprises: false } } as never);
+  });
+
   it('the override (and an answered garden) shows no notes; no other line or toast is cut into', () => {
     day('all');
     today();
