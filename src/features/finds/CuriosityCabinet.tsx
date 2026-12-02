@@ -152,8 +152,8 @@ function FindRow({ item, onOpen }: { item: FoundItem; onOpen: () => void }) {
           <FindArt find={item.id} size={36} />
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-display font-semibold text-ink">{find.name}</span>
-          <span className="block truncate text-xs font-bold text-ink-soft">{find.note}</span>
+          <span className="line-clamp-2 font-display leading-tight font-semibold text-ink">{find.name}</span>
+          <span className="line-clamp-2 text-xs leading-snug font-bold text-ink-soft">{find.note}</span>
         </span>
       </button>
       <Button
