@@ -1,9 +1,11 @@
 /**
  * Mallow's voice (flavor pass, docs/design/VOICE.md), in the running app:
  * - the longest line of every pool, said through the moments QA hook (`__TC_MOMENTS__.say`), fits the speech chip
- *   (a short phone, 390×664: two lines, never cut with "…") and the thought bubble (390×844 and desktop: three lines
- *   at most, inside the screen);
+ *   (a short phone, 390×664, at 100 % and 130 % text: two lines, never cut with "…") and the thought bubble (390×844
+ *   and desktop: three lines at most, inside the screen);
+ * - Calm mode's low stimulation says lines plainer ("!" → ".");
  * - Talk it through (the demo coach) answers as Mallow: every reply passes the voice lint, the safety text is exact.
+ * Seeds unlock everything with no introductions (`tc.disclosure.v1`, flavor-pass contract 1).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { voicePools } from '../unit/voice/pools';
