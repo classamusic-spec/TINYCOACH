@@ -5,6 +5,7 @@ import { haptic, toast } from '@/design-system';
 import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { useHabits, type Habit } from '@/stores/habitStore';
 import type { DateKey } from '@/utils/time';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 
 /**
  * Check / uncheck a habit for today with the full feedback stack. `day` is the day the row shows: unchecking
@@ -24,7 +25,8 @@ export function toggleHabitToday(habit: Habit, done: boolean, opts: { lowEnergy?
   if (res.status !== 'completed') return;
   sound.play('habit_complete');
   haptic('success');
-  const extras = [`+${res.xp} XP`, `+${res.dew} Dewdrops`];
+  // (Dewdrops appear with the wardrobe, as on Today's chips)
+  const extras = isUnlocked('wardrobe') ? [`+${res.xp} XP`, `+${res.dew} Dewdrops`] : [`+${res.xp} XP`];
   if (res.routineBonus) extras.push('Routine bonus!');
   toast({
     title: opts.lowEnergy ? 'The tiny version counts!' : pickPraise(habit.title),

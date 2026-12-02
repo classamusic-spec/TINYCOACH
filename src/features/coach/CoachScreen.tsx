@@ -25,6 +25,7 @@ import { uid } from '@/utils/id';
 import { localHour } from '@/utils/time';
 import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
 import { BREAKDOWN_EMOJI, addBreakdownAsHabit, addSuggestedHabit, existingHabit, freshSuggestion } from './coachActions';
+import { NO_NEW_HABIT_REPLY } from '@/game/services/coachService';
 import { Badge, Portal, useGoBack } from '@/features/settings/chrome';
 import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { StagePortrait } from '@/features/home/StagePortrait';
@@ -102,7 +103,7 @@ export default function CoachScreen() {
       if (fresh) card = { ...card, suggestion: fresh };
       else {
         card = undefined;
-        reply = 'You already have every tiny habit idea I know — what a garden. Want to break a task down instead?';
+        reply = NO_NEW_HABIT_REPLY; // (voice: Mallow's words, in the voice lint)
       }
     }
     add({ id: uid('msg'), role: 'coach', text: reply, at: new Date().toISOString(), ...(card ? { card } : {}) });

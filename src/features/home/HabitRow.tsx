@@ -19,6 +19,7 @@ import { useTodayTools } from '@/features/focus/todayTools';
 import { Extra } from '@/features/focus/TodaySlots';
 // plants: the habit's plant on its row (a lazy sticker on the icon tile's corner)
 import { PlantChipSlot } from '@/features/plants/PlantChipSlot';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 
 export { CheckCircle } from './TodayBits';
 
@@ -39,7 +40,8 @@ export function useCompleteHabit() {
     say(afterStepLine(habit.category));
     toast({
       icon: habitToastIcon('🌱'),
-      title: `+${res.xp} XP · +${res.dew} Dewdrop${res.dew === 1 ? '' : 's'}`,
+      // (Dewdrops appear with the wardrobe, as on Today's chips: before it, the toast names only the XP)
+      title: isUnlocked('wardrobe') ? `+${res.xp} XP · +${res.dew} Dewdrop${res.dew === 1 ? '' : 's'}` : `+${res.xp} XP`,
       body: res.routineBonus ? 'Routine complete — bonus bloom!' : lowEnergy ? 'The tiny version counts. Nice.' : habit.title,
       actionLabel: 'Undo',
       onAction: () => {
