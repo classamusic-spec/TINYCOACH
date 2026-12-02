@@ -91,35 +91,62 @@ export function WatchLayer() {
 }
 
 /**
+ * History moves Watch mode made itself, kept outside React so a remount (StrictMode in development, a hot update)
+ * never repeats one: the entry it last pushed or popped from, and a Back of its own still on its way.
+ */
+const moves = { inFlight: false, timer: 0 };
+
+/** Tests only: forget Watch mode's own history moves. */
+export function __resetWatchMoves(): void {
+  window.clearTimeout(moves.timer);
+  moves.inFlight = false;
+}
+
+/**
  * Back and Forward. Entering adds a history entry (same address, router state marked); Back (or Android's back
  * gesture) pops it, which leaves Watch mode, and Forward comes back to it; leaving any other way pops it too, so
- * history is as it was. A reload never opens Watch mode (the entry it finds carries another load's token).
+ * history is as it was. The router applies a move a moment later (as a transition), so while one of Watch mode's own
+ * moves is on its way nothing else is decided; when it lands, history is brought in line with Watch mode (leaving
+ * before the entry landed takes it back off; starting again before the Back landed adds a fresh one). A reload never
+ * opens Watch mode (the entry it finds carries another load's token).
  */
 function useWatchHistory(watching: boolean) {
   const location = useLocation();
   const navigate = useNavigate();
   const state = location.state as Record<string, unknown> | null;
   const ours = state?.[MARK] === TOKEN;
-  // (one push or pop per entry: StrictMode runs a mounting effect twice)
-  const movedFrom = useRef<string | null>(null);
+  /** Add or take off Watch mode's entry so history matches `want`; true if it moved. */
+  const align = (want: boolean): boolean => {
+    if (want === ours) return false;
+    moves.inFlight = true;
+    // (should a move never land, history sync carries on after a moment)
+    window.clearTimeout(moves.timer);
+    moves.timer = window.setTimeout(() => (moves.inFlight = false), 1500);
+    if (want) navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { state: { ...state, [MARK]: TOKEN } });
+    else navigate(-1);
+    return true;
+  };
+  // Watch mode started or ended: add or take off its entry (unless a move of its own is still on its way)
   useEffect(() => {
-    if (movedFrom.current === location.key) return;
-    if (watching && !ours) {
-      movedFrom.current = location.key;
-      navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, { state: { ...state, [MARK]: TOKEN } });
-    } else if (!watching && ours) {
-      movedFrom.current = location.key;
-      navigate(-1);
-    }
+    if (!moves.inFlight) align(watching);
     // (only when Watch mode starts or ends: history's own moves are the effect below)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watching]);
+  // History moved
   const key = useRef(location.key);
   useEffect(() => {
     if (key.current === location.key) return;
     key.current = location.key;
-    movedFrom.current = null;
+    if (moves.inFlight) {
+      // our own move landed: bring history in line with Watch mode as it is now
+      moves.inFlight = false;
+      window.clearTimeout(moves.timer);
+      align(isWatching());
+      return;
+    }
+    // the person's own Back or Forward: Watch mode follows history
     if (ours !== isWatching()) setWatching(ours);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.key, ours]);
 }
 

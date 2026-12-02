@@ -35,9 +35,10 @@ function Layer() {
 function TelescopeIcon() {
   return (
     <svg width={24} height={24} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      <path d="M4.3 12.7 17.4 5.4l2.3 4.8L5.7 15.7Z" fill="currentColor" fillOpacity={0.22} />
-      <path d="m15.5 6.5 2.2 4.6" />
-      <path d="M12 13.4 8.7 20.6M12 13.4l3.3 7.2" />
+      {/* the tube, its lens rim at the front and the eyepiece at the back, on a little tripod */}
+      <path d="M5.2 13.1 16.6 6.6l1.8 3.6L6.6 15.9Z" fill="currentColor" fillOpacity={0.22} />
+      <path d="m19.2 4.5 1.9 3.8M3.9 14.6l-1.3.7" />
+      <path d="M11.6 13.6 8.6 20.4M11.6 13.6l3 6.8" />
     </svg>
   );
 }
