@@ -48,10 +48,22 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 | Cinematic opening (D-106) | Ready to ship | Splash v4, first-run establishing shot |
 | Little Sprouts retired (D-098) | Ready to ship | Adult focus; legal drafts need review |
 
-**Next: the flavor pass** (owner request, competitive scan 2026-12-01): habits grow a living island (a plant per habit
-from day one); Mallow as a toy before a coach (Watch mode; rethink the Coach tab); calm by design (day one shows only
-Mallow, care and Today; features appear as you keep showing up); Mallow's own voice (a guide and a rewrite of every
-line); subtract (one Island journal for every collection; decor and islets hidden until earned; fewer HUD numbers).
+## Living island batch, the flavor pass (2 Dec)
+Owner request after the competitive scan (2026-12-01): own one metaphor and differ from every rival.
+| Feature | Status | What it does |
+|---|---|---|
+| Calm by design (D-107) | Ready to ship | Day one is Mallow, care and Today; the rest appears by days showed up, one quiet note each |
+| The app's frame (D-108) | Ready to ship | Home · Habits · Island · Settings; Talk it through in Help; a HUD without numbers |
+| Habit plants (D-109) | Ready to ship | A plant per habit from day one; Mallow tends it; Show me on the island |
+| Trips explore the island (D-110) | Ready to ship | 13 named places; 36 finds stand on the island; seeds sprout |
+| The Island and its journal (D-111) | Ready to ship | One journal, pages appear as they fill; hidden until earned |
+| Mallow's own voice (D-112) | Ready to ship | VOICE.md, every line rewritten, a voice lint |
+| Integration rules (D-114) | Ready to ship | Dewdrops appear with the wardrobe; pages show only what you have |
+
+**Follow-ups:** a wider phone framing on the Island screen so rim plants and finds show without Show me; finds read
+small among the grass at the normal camera distance; Ways to play (the gestures' button alternative) is only reachable
+from day 2, when the Island tab appears; bond names ("Cozy buddies", "Kindred spirits") are generic; islet bridge posts
+sit 0.175 from the woodland's plant spot 9.
 
 ## Week by week
 | Week | Focus | Notes |

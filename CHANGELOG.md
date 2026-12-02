@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — The living island (2026-12-02)
+- **Your habits grow the island.** Every habit is a plant from its first day: a seedling, then leafy, in bud, rooted
+  at 21 days and in bloom at 66. Days count in any order and tiny versions count. When you check a habit on Home,
+  Mallow walks over and tends its plant. Each habit's row shows its plant, and "Show me on the island" takes you there.
+- **Mallow explores its own island.** Trips now go to places you can see: the reeds, the lily pads, the toadstool
+  ring, behind the cottage and more. Everything Mallow finds stays where it was put, so the island fills up over the
+  weeks, and some seeds even sprout. "Show me where" points the camera at each find.
+- **A calmer first day.** Day one is just Mallow, care and Today. The Island tab, exploring and Watch appear on your
+  second day, and the week, bonus quests and the wardrobe on the third, each with one short note you can open or
+  dismiss. If you already use the app, you keep everything you have.
+- **Fewer numbers on Home.** No level or day counts at the top; tap Mallow's badge to see them. Dewdrops appear with
+  the wardrobe. There are no red badges, and on short phones a notice and Mallow's speech take turns so its face
+  stays clear.
+- **The Garden is now the Island.** Its Journal keeps everything you and Mallow collect, one page per kind of thing.
+  A page appears once it has something in it, and nothing is locked or greyed out. The Wardrobe shows what you own and
+  what you can get now, with your Dewdrops.
+- **Mallow sounds like itself.** Every line has been rewritten: Mallow is curious and literal, counts bees, names
+  clouds and admires the snail. It no longer cheers, nags or guilt-trips. In Calm mode it speaks more plainly.
+- **The demo coach moved.** It's now "Talk it through", in Settings → Help and in the brain dump, and it speaks as
+  Mallow. It's still offline, with the same safety information.
+
 ## Unreleased — Richer days, calmer by choice (2026-12-02)
 - **Far more to choose from.** 95 ready-made tiny tasks (was 12), with new shelves for sensory resets, food and
   meds, connection, creativity and rest. Each has a tiny version and small first steps. Add a whole routine in one

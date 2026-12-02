@@ -188,6 +188,19 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
 - **Splash v4:** a slow push (≤ 1.08×) with depth per layer, a rising sun or moon bloom, one slow glint on the title,
   a fly-through hand-off; the first-run camera descends from the clouds to the island (~3 s) and lights the seed.
 
+## The island grows (2026-12-02, D-107 … D-114)
+- **Habit plants:** young stages share the rooted plant's one mesh (0 new draw calls): a seedling (two leaves on a
+  soil cap), leafy (five leaves), in bud (a closed bud whose colour hints at the kind), then the existing rooted and
+  bloom looks. A tend is a wiggle and a few sparkles; a new stage pops (scale overshoot) when Mallow arrives. Drawn
+  stage stickers for the Today row's badge and the Plants page, in the sticker style.
+- **Finds on the island:** 36 tiny vinyl-toy models (≤ 420 triangles each) in one merged mesh, grown in with a small
+  overshoot (faded under reduced motion); three seeds grow into poppies, a sunflower and a little maple (≤ 700 each).
+  Finds sit on the ground in walk-free areas; the rubber duck floats on the pond.
+- **The Island journal:** 12 drawn page stickers in the sticker style (lazy), one per page, on calm tiles; one page
+  template (sticker, noun title, one sentence, cards, one detail sheet). No padlocks, silhouettes or empty slots.
+- **Frame:** a drawn Island tab icon in the nav icon style; the HUD keeps the name, form, growth bar and joy hearts only.
+- **Voice on screen:** Mallow's lines fit the speech chip in two lines (≤ 56 characters; see `docs/design/VOICE.md`).
+
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,
 `ui__icon__{name}`. Current assets are procedural (code) and SVG; generated assets (Tripo/Gemini) are not used because
