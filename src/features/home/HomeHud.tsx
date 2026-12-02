@@ -1,7 +1,8 @@
 /**
  * Home's HUD (flavor pass, calm by design): the name and form, the growth ring and bar, joy as hearts — no numbers.
  * A tap on the badge opens the details sheet (HudDetails.tsx) with days showed up, the next form, the next
- * islet, the level and, once the wardrobe is shown, Dewdrops. Watch mode's button keeps the row's right end.
+ * islet, the level and, once the wardrobe is shown, Dewdrops. Watch mode's button keeps the row's right end. A step's
+ * Dewdrop orb has no target on Home any more (flyOrb skips it); the XP orbs still fly to the growth bar.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -15,7 +16,6 @@ import { decayedJoy } from '@/game/rules/care';
 import { DewdropIcon, HeartJoyIcon, ProgressBar } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { greetingForHour } from '@/utils/time';
-import { useShown } from '@/features/disclosure/unlocks';
 import { StageBadge } from './StageBadge';
 import { WatchButton } from '@/features/watch/WatchButton';
 // (with the app: a separate chunk would split the shared stores it reads into extra first-load files)
@@ -62,10 +62,8 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
   const joyAt = usePet((s) => s.joyUpdatedAt);
   const joy = decayedJoy(joyRaw, joyAt, Date.now());
   usePulse('tc-xp-target');
-  // Dewdrops' orbs fly to the badge once the wardrobe is shown (before that, nothing on screen talks of Dewdrops and
-  // flyOrb skips the orb when there's no target).
-  const wardrobe = useShown('wardrobe');
-  usePulse(wardrobe ? 'tc-dew-target' : '');
+  // (no Dewdrops on Home's HUD: a step's Dewdrop orb has no target here, so flyOrb skips it — the XP orbs still fly to
+  // the growth bar; Dewdrops show in the Island tab's wardrobe)
   const [open, setOpen] = useState(false);
   const [asked, setAsked] = useState(false);
   const showedUp = useProgress((s) => s.showedUpDays);
@@ -90,7 +88,6 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
         <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-[1.35rem] p-2 pr-3.5 sm:max-w-[22rem] sm:flex-none">
           <button
             type="button"
-            id={wardrobe ? 'tc-dew-target' : undefined}
             aria-label="Show growth details"
             aria-haspopup="dialog"
             onClick={() => {

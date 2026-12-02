@@ -19,6 +19,9 @@ import { qaRecord } from '@/features/disclosure/intro';
 import { setHost } from '@/features/home/moments/host';
 import { MOMENTS_HOST } from '@/features/home/momentsHost';
 import { CoachMarks } from '@/features/home/CoachMarks';
+import { CareDock } from '@/features/home/CareDock';
+import { HomeHud } from '@/features/home/HomeHud';
+import { usePet } from '@/stores/petStore';
 import { hudDetailRows } from '@/features/home/HudDetails';
 import { ThoughtBubble, usePetLineStore } from '@/features/home/ThoughtBubble';
 import { TodayPanel } from '@/features/home/TodayPanel';
@@ -292,6 +295,25 @@ describe('the short-phone lane: one thing at a time', () => {
     act(() => usePetLineStore.getState().say('Done. I will tell the reeds.'));
     unmount();
     expect(usePetLineStore.getState().text).toBeNull();
+  });
+});
+
+describe('the care dock and the HUD: no badges, no Dewdrop target on Home', () => {
+  it('care just given shows a soft ring in its own colour, not a pink corner heart', () => {
+    usePet.getState().reset();
+    render(createElement(MemoryRouter, null, createElement(CareDock)));
+    const water = screen.getByRole('button', { name: /^Water / });
+    expect(water.querySelector('[data-fresh]')).toBeNull();
+    fireEvent.click(water);
+    expect(screen.getByRole('button', { name: /^Water / }).querySelector('[data-fresh]')).not.toBeNull();
+    expect(document.querySelector('[class*="ff8fb0"]')).toBeNull();
+  });
+
+  it('Home’s HUD has no Dewdrops target (a step’s Dewdrop orb is skipped there), whatever is shown', () => {
+    day('all');
+    render(createElement(MemoryRouter, null, createElement(HomeHud, { hour: 10 })));
+    expect(document.getElementById('tc-dew-target')).toBeNull();
+    expect(document.getElementById('tc-xp-target')).not.toBeNull();
   });
 });
 

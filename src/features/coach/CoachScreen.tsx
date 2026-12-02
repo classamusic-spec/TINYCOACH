@@ -82,7 +82,7 @@ export default function CoachScreen() {
     const now = Date.now();
     if (isRateLimited(useCoach.getState().sentAt, now)) {
       sound.play('ui_error_gentle');
-      toast({ title: 'Let’s take a breath', body: 'Try again in a minute — I’m not going anywhere.', icon: habitToastIcon('🫧') });
+      toast({ title: 'Let’s take a breath', body: 'You can send another message in a minute.', icon: habitToastIcon('🫧') });
       return;
     }
     recordSend(now);

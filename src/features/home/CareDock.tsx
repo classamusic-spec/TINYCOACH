@@ -172,17 +172,18 @@ export function CareDock({ orientation = 'vertical', compact = false }: { orient
             {...(isFeed ? { 'aria-haspopup': 'dialog' as const, 'aria-expanded': trayOpen, 'aria-controls': trayOpen ? 'tc-snack-tray' : undefined, id: 'tc-feed-button' } : {})}
           >
             {/* Just given (inside its cooldown): a soft ring in the care's own colour instead of the pink corner heart,
-                which read as a notification badge (flavor pass: no badges on Home). (The inline shadow draws it: it
-                replaces the ring utilities' shadow.) */}
+                which read as a notification badge (flavor pass: no badges on Home); solid ink in high contrast. */}
             <span
               className={clsx(
                 'relative grid size-[var(--b)] place-items-center rounded-full ring-2 transition group-active:scale-90',
                 isFeed && trayOpen ? 'ring-[#3f8a3c] hc:ring-ink' : 'ring-white/80',
+                fresh && !(isFeed && trayOpen) && 'outline-3 outline-[color:var(--fresh)] hc:outline-ink',
               )}
               data-fresh={fresh || undefined}
               style={{
                 background: fill,
-                boxShadow: `${fresh ? `0 0 0 3px ${tint}55, ` : ''}0 1px 0 rgba(255,255,255,0.8) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 10px 22px -12px ${tint}`,
+                boxShadow: `0 1px 0 rgba(255,255,255,0.8) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 10px 22px -12px ${tint}`,
+                ...(fresh ? { ['--fresh' as string]: `${tint}66` } : null),
               }}
             >
               <Icon size={24} color={tint} strokeWidth={2.4} />
