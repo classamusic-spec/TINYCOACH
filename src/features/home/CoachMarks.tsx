@@ -375,7 +375,8 @@ export function CoachMarks() {
         transition={reduce ? { duration: 0.12 } : { type: 'spring', stiffness: 380, damping: 30 }}
       >
         <p className="text-[0.7rem] font-extrabold tracking-[0.12em] text-[#4b7a3a] uppercase dark:text-lime">
-          {spot ? (marks.length > 1 ? `New · ${i + 1} of ${marks.length}` : 'New') : `Quick tour · ${i + 1} of ${marks.length}`}
+          {spot ? 'New' : 'Quick tour'}
+          {marks.length > 1 ? ` · ${i + 1} of ${marks.length}` : ''}
         </p>
         <h2 id="tc-coach-title" className={clsx('mt-0.5 font-display leading-tight font-semibold text-balance text-ink', compact ? 'text-[1.1rem]' : 'text-[1.2rem]')}>
           {mark.title}
