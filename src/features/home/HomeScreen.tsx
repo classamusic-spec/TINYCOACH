@@ -34,6 +34,7 @@ import { MOMENTS_HOST } from './momentsHost';
 import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
+import { useWatch } from '@/features/watch/watchStore';
 
 /** The quiet milestones (morning wake, visitors' first arrivals, collections, anniversaries) ride in a lazy chunk. */
 const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
@@ -77,7 +78,9 @@ export function HomeScreen() {
   useEffect(() => {
     if (cinematic?.kind === 'hatch' && hatched) endCinematic();
   }, [cinematic, hatched, endCinematic]);
-  const hide = !!cinematic && cinematic.kind === 'evolve';
+  // flavor pass (watch): Watch mode hides the interface the same way an evolution does
+  const watching = useWatch((s) => s.watching);
+  const hide = (!!cinematic && cinematic.kind === 'evolve') || watching;
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
   const textScale = useSettings((s) => s.textScale);

@@ -5,6 +5,7 @@ import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system';
 import { NavCoach, NavGarden, NavHabits, NavHome, NavSettings } from '@/design-system/navIcons';
 import { useStage } from '@/game/scene/stageStore';
+import { useWatch } from '@/features/watch/watchStore';
 
 const NAV = [
   { to: '/', label: 'Home', icon: NavHome, end: true },
@@ -15,7 +16,7 @@ const NAV = [
 ] as const;
 
 /** Routes whose desktop layout keeps a 470px panel on the right (the nav centres in the world area). */
-const WORLD_PANEL_ROUTES = ['/', '/garden'];
+const WORLD_PANEL_ROUTES = ['/', '/garden', '/island'];
 
 /**
  * Docked soft tab bar: an opaque surface that grows out of the bottom edge on
@@ -24,6 +25,8 @@ const WORLD_PANEL_ROUTES = ['/', '/garden'];
  */
 export function AppShell() {
   const cinematic = useStage((s) => s.cinematic);
+  // flavor pass (watch): the nav also steps aside in Watch mode
+  const watching = useWatch((s) => s.watching);
   const loc = useLocation();
   const reduce = useReducedMotion();
   const worldPanel = WORLD_PANEL_ROUTES.some((r) => (r === '/' ? loc.pathname === '/' : loc.pathname.startsWith(r)));
@@ -38,7 +41,7 @@ export function AppShell() {
         className={clsx(
           'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center transition-[transform,opacity] duration-500 lg:bottom-5 lg:px-6',
           worldPanel && 'lg:right-[470px]',
-          cinematic && 'translate-y-[120%] opacity-0',
+          (cinematic || watching) && 'translate-y-[120%] opacity-0',
         )}
       >
         <div

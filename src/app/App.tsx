@@ -141,6 +141,8 @@ function Screens() {
               <Route path="habits/:id" element={<HabitEditorScreen />} />
               <Route path="coach" element={<CoachScreen />} />
               <Route path="garden/*" element={<GardenScreen />} />
+              {/* flavor pass: the Garden becomes the Island (the journal track renames the screen and redirects /garden) */}
+              <Route path="island/*" element={<GardenScreen />} />
               <Route path="settings/*" element={<SettingsScreen />} />
               <Route path="support" element={<SupportScreen />} />
               <Route path="memories" element={<MemoriesScreen />} />

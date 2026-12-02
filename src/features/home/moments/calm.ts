@@ -11,6 +11,7 @@ import { localHour } from '@/utils/time';
 import { host } from './host';
 // calm: fewer surprises (Calm mode) — the gate loads with this chunk, never with Home's first load
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
+import { isWatching } from '@/features/watch/watchStore';
 
 /** The companion is awake (not tucked in, not napping through bedtime): reactions and lines can be seen. */
 export function awake(): boolean {
@@ -27,6 +28,8 @@ export function calmNow(): boolean {
   return (
     st.view === 'home' &&
     !st.cinematic &&
+    // flavor pass (watch): nothing pops up while the island is being watched
+    !isWatching() &&
     !st.splashUp &&
     useProfile.getState().tutorialDone &&
     useProgress.getState().pendingEvolution === null &&

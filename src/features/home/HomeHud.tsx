@@ -12,6 +12,7 @@ import { decayedJoy } from '@/game/rules/care';
 import { DewdropIcon, HeartJoyIcon, ProgressBar, SunbeamIcon } from '@/design-system';
 import { greetingForHour } from '@/utils/time';
 import { StageBadge } from './StageBadge';
+import { WatchButton } from '@/features/watch/WatchButton';
 
 function usePulse(id: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -135,6 +136,8 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
           </div>
         </div>
         <DewPill />
+        {/* flavor pass (watch): Watch mode's button, at the row's right end */}
+        <WatchButton />
       </div>
     </div>
   );
