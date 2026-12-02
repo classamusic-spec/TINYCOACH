@@ -14,7 +14,7 @@ import { focusLost, journalFocus } from './focus';
 import { islandPath, journalMore, journalTiles, type JournalPageId } from './pages';
 import { useJournalCounts } from './useJournalCounts';
 
-export function JournalLanding({ onOpenPage }: { onOpenPage?: () => void }) {
+export function JournalLanding() {
   const tiles = journalTiles(useJournalCounts());
   const name = useProfile((s) => s.petName) || 'Mallow';
   // back from a page: the tile you came from takes focus again (only if nothing else has it)
@@ -33,10 +33,7 @@ export function JournalLanding({ onOpenPage }: { onOpenPage?: () => void }) {
             <li key={t.id} className="list-none">
               <Link
                 to={islandPath(t.id)}
-                onClick={() => {
-                  sound.play('ui_tap_soft');
-                  onOpenPage?.();
-                }}
+                onClick={() => sound.play('ui_tap_soft')}
                 className="flex min-h-[8.6rem] w-full flex-col items-center justify-center gap-1 rounded-[1.4rem] bg-surface px-2 py-3 text-center shadow-[0_8px_18px_-14px_rgba(40,60,30,0.55)] ring-1 ring-line transition hover:ring-2 hover:ring-primary/50 active:scale-[0.97] reduced:active:scale-100 dark:bg-surface-2 hc:ring-2 hc:ring-ink"
               >
                 <LazyJournalArt page={t.id} size={56} className="shrink-0" />

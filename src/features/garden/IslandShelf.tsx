@@ -168,17 +168,14 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
     setConfirm(null);
   };
 
-  const placedCount = placedIds.length;
   const boughtAny = owned.some((id) => DECOR_SECTIONS.some((s) => s.items.some((i) => i.id === id && !i.isDefault)));
 
   return (
     <section ref={ref} aria-labelledby="island-shelf-title" className={className}>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h2 id="island-shelf-title" className="font-display text-lg font-semibold text-ink">
-          Island pieces
-        </h2>
-        <span className="text-sm font-bold text-ink-soft tabular-nums">{placedCount === 0 ? 'Nothing placed yet' : `${placedCount} placed`}</span>
-      </div>
+      {/* (no "Nothing placed yet" count: the free defaults are out and say "Placed"; each card says what it is) */}
+      <h2 id="island-shelf-title" className="mb-1 font-display text-lg font-semibold text-ink">
+        Island pieces
+      </h2>
       <p className="mb-3 text-sm font-semibold text-ink-soft">
         {boughtAny ? 'Your pieces stay yours. Swap or take them off any time.' : 'Make the island yours. Pieces stay yours for good, and you can swap them any time.'}
       </p>
