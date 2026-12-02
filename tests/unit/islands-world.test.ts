@@ -159,7 +159,7 @@ describe('rooted plants in 3D', () => {
   it('stay light: every species, rooted or in bloom, ≤ 1.2k triangles with its mound and name tag', () => {
     for (const species of ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'] as PlantSpecies[]) {
       for (const bloom of [false, true]) {
-        const g = buildPlant({ habitId: 'h', name: 'Drink water', species, spot: 0, bloom }, 1.7, 2.2);
+        const g = buildPlant({ habitId: 'h', name: 'Drink water', species, spot: 0, stage: bloom ? 'bloom' : 'rooted' }, 1.7, 2.2);
         expect(tris(g), `${species} ${bloom}`).toBeLessThanOrEqual(1200);
         expect(g.getAttribute('uv')).toBeTruthy(); // the name tag samples the atlas; plants its white corner
       }
@@ -169,12 +169,12 @@ describe('rooted plants in 3D', () => {
   it('grow in when they take root (fade in under reduced motion); on first sight they are simply there', () => {
     const layer = new PlantLayer();
     const u = (layer as unknown as { uniforms: { uGrow: { value: number[] }; uShow: { value: number[] } } }).uniforms;
-    layer.set([{ habitId: 'a', name: 'A', species: 'shrub', spot: 0, bloom: false }], 'env-meadow', [], false);
+    layer.set([{ habitId: 'a', name: 'A', species: 'shrub', spot: 0, stage: 'rooted' }], 'env-meadow', [], false);
     expect(u.uGrow.value[0]).toBe(1);
     layer.set(
       [
-        { habitId: 'a', name: 'A', species: 'shrub', spot: 0, bloom: false },
-        { habitId: 'b', name: 'B', species: 'birch', spot: 1, bloom: false },
+        { habitId: 'a', name: 'A', species: 'shrub', spot: 0, stage: 'rooted' },
+        { habitId: 'b', name: 'B', species: 'birch', spot: 1, stage: 'rooted' },
       ],
       'env-meadow',
       [],
@@ -186,15 +186,16 @@ describe('rooted plants in 3D', () => {
     // a bloom pops (reduced motion: fades)
     layer.set(
       [
-        { habitId: 'a', name: 'A', species: 'shrub', spot: 0, bloom: true },
-        { habitId: 'b', name: 'B', species: 'birch', spot: 1, bloom: false },
+        { habitId: 'a', name: 'A', species: 'shrub', spot: 0, stage: 'bloom' },
+        { habitId: 'b', name: 'B', species: 'birch', spot: 1, stage: 'rooted' },
       ],
       'env-meadow',
       [],
       true,
     );
     expect(u.uGrow.value[0]).toBe(1);
-    expect(u.uShow.value[0]).toBe(0);
+    // (plants batch: a plant that was already there fades from 35% into its new stage, not from nothing)
+    expect(u.uShow.value[0]).toBe(0.35);
     expect(layer.info().map((p) => [p.spot, p.bloom])).toEqual([
       [0, true],
       [1, false],

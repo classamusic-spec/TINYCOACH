@@ -1,0 +1,271 @@
+/**
+ * plants (the world side): Mallow tends a habit's plant when the habit is checked on Home. Run once a frame from
+ * islandsBridge's poll (so WorldCanvas needs no hook of its own); the decisions about where to stand are pure
+ * (world/plantTend.ts).
+ *
+ * - A check on Home, with strolls allowed (the wander brain's want is `roam`: awake, no cinematic, the first-run tour
+ *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after its own little hop (the step's
+ *   reaction) and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and
+ *   bends to it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of
+ *   sparkles crosses to it; the plant gives a small happy wiggle and a few sparkles.
+ * - One tend at a time: checks made while one is on its way only sparkle their plants.
+ * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the plant only sparkles —
+ *   under reduced motion a few still sparkles that fade in and out; with low stimulation a third of them.
+ * - A check that brings a young plant to a new stage (leafy at 7 days, a bud at 14) keeps the old look on the island
+ *   until Mallow gets there, then it pops up into the new stage.
+ * - Each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
+ */
+import * as THREE from 'three';
+import { gameEvents } from '@/game/core/events';
+import { groundHeight } from '@/game/world/island';
+import { islandStage, plantName, stageRank, type PlantStage } from '@/game/rules/rooted';
+import { tendSpot, TEND_SPOT } from '@/game/world/plantTend';
+import { modalLayerOpen } from '@/design-system/layers';
+import { isWatching } from '@/features/watch/watchStore';
+import { publishTended } from '@/features/plants/tendState';
+import { useHabits } from '@/stores/habitStore';
+import { useIslands } from '@/stores/islandStore';
+import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
+import { useStage } from './stageStore';
+import type { WorldDirector } from './WorldDirector';
+
+/** After the check: the step's own hop and line come first (seconds). */
+const AFTER_CHECK_S = 1.2;
+/** Give up waiting to set off (a dialog stayed up, it stayed busy) after this long. */
+const WAIT_S = 25;
+/** A walk that hasn't arrived by now is over (it was sent home, say). */
+const WALK_S = 30;
+/** The sparkle lands as it bends to the plant. */
+const BEND_S = 0.55;
+/** A reaction on the way can make it decide afresh: it sets off again this many times at most. */
+const MAX_RETRIES = 2;
+/** Waving from further off: the trail sets off as the arm goes up, for TRAIL_S, each sparkle flying TRAIL_FLIGHT. */
+const TRAIL_AT = 0.45;
+const TRAIL_S = 0.3;
+const TRAIL_FLIGHT = 0.45;
+const TRAIL_COLORS = ['#fff6c8', '#d8f5a8', '#ffffff'];
+const trailFrom = new THREE.Vector3();
+const trailVel = new THREE.Vector3();
+
+interface Check {
+  habitId: string;
+  /** Checked while Home was showing (elsewhere the world isn't drawn: nothing to see). */
+  home: boolean;
+  /** The island stage before and after this check. */
+  before: PlantStage;
+  after: PlantStage;
+}
+
+interface Tend {
+  habitId: string;
+  phase: 'wait' | 'walk' | 'tend';
+  since: number;
+  fireAt: number;
+  fired: boolean;
+  stageUp: boolean;
+  undone: boolean;
+  /** Waving from further off: the sparkle trail's window (seconds, performance clock); 0 when bending close by. */
+  trailFrom: number;
+  trailTo: number;
+  /** (QA) the walk map it set off on, and where it was going. */
+  map: unknown;
+  spot: { x: number; z: number } | null;
+  /** Times it set off again after a reaction on the way made it decide afresh. */
+  retries: number;
+}
+
+const checks: Check[] = [];
+let tend: Tend | null = null;
+/** The stage a plant keeps on the island until its tend lands (a new stage pops then). */
+const holds = new Map<string, PlantStage>();
+let holdVersion = 0;
+/** Why the last tend ended without a walk (QA): it couldn't stroll then, it waited too long, no spot, lost its way. */
+type NoWalk = 'one-at-a-time' | 'no-stroll' | 'waited' | 'no-spot' | 'sent-elsewhere' | 'walk-timeout' | 'undone';
+const stats = {
+  tends: 0,
+  cheers: 0,
+  last: null as null | { habitId: string; walked: boolean; stageUp: boolean },
+  noWalk: null as NoWalk | null,
+  /** (QA) where the stroll was when a tend lost its way. */
+  lost: null as null | Record<string, unknown>,
+};
+
+/** What a habit's plant shows on the island from its live days (and its rooted record). */
+function stageNow(habitId: string, extraDays = 0): PlantStage {
+  let days = extraDays;
+  for (const c of Object.values(useHabits.getState().completions)) if (c.habitId === habitId) days += 1;
+  const rooted = useIslands.getState().plants.find((p) => p.habitId === habitId) ?? null;
+  return islandStage(Math.max(0, days), rooted);
+}
+
+gameEvents.on('habit:completed', ({ habitId }) => {
+  const after = stageNow(habitId);
+  const before = stageNow(habitId, -1);
+  const home = useStage.getState().view === 'home';
+  // (held from this very moment, so the island never shows the new stage for a frame before Mallow gets there)
+  if (home && stageRank(after) > stageRank(before)) {
+    holds.set(habitId, before);
+    holdVersion += 1;
+  }
+  checks.push({ habitId, home, before, after });
+});
+
+gameEvents.on('habit:undone', ({ habitId }) => {
+  if (tend?.habitId === habitId) tend.undone = true;
+  release(habitId);
+});
+
+function release(habitId: string): void {
+  if (holds.delete(habitId)) holdVersion += 1;
+}
+
+/** The stage the island should show for this habit while its tend is on the way (else null). */
+export function heldStage(habitId: string): PlantStage | null {
+  return holds.get(habitId) ?? null;
+}
+
+/** Changes whenever a held stage is set or released (the islands input's memo follows it). */
+export function plantHoldVersion(): number {
+  return holdVersion;
+}
+
+const reducedNow = () => prefersReducedMotion(useSettings.getState().motion);
+
+/** Can Mallow walk over now? Strolls allowed (want `roam`), Home showing, not watching. */
+function canWalk(director: WorldDirector): boolean {
+  return useStage.getState().view === 'home' && !isWatching() && !reducedNow() && director.wanderInfo().want === 'roam';
+}
+
+/** The plant sparkles (and wiggles, motion allowing) where it stands; published for Home's line. */
+function cheer(director: WorldDirector, habitId: string, walked: boolean, stageUp: boolean): void {
+  release(habitId);
+  const ok = director.islands.plants.cheer(habitId, { reduced: reducedNow(), lowStim: useSettings.getState().calm?.lowStim ?? false });
+  if (!ok) return;
+  if (walked) stats.tends += 1;
+  else stats.cheers += 1;
+  stats.last = { habitId, walked, stageUp };
+  const info = director.islands.plants.where(habitId);
+  // (the stage from the data: the layer shows a released stage from its next frame on; QA's sample plants have none)
+  const isl = useIslands.getState();
+  const record = isl.young.find((y) => y.habitId === habitId) ?? isl.plants.find((p) => p.habitId === habitId);
+  const name = record ? plantName(record, useHabits.getState().habits) : '';
+  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked });
+}
+
+/** Stop this tend; the plant still answers the check (sparkles) when Home is showing. */
+function abort(director: WorldDirector, sparkle: boolean, why: NoWalk): void {
+  const t = tend;
+  tend = null;
+  if (!t) return;
+  stats.noWalk = why;
+  release(t.habitId);
+  if (sparkle && !t.undone && useStage.getState().view === 'home') cheer(director, t.habitId, false, t.stageUp);
+}
+
+/** Once a frame (after the director's update). Allocates nothing on an ordinary frame. */
+export function pollPlants(director: WorldDirector): void {
+  const now = performance.now() / 1000;
+  if (checks.length) {
+    const batch = checks.splice(0, checks.length);
+    for (const c of batch) {
+      if (!c.home || !director.islands.plants.where(c.habitId)) {
+        release(c.habitId);
+        continue;
+      }
+      const stageUp = stageRank(c.after) > stageRank(c.before);
+      if (tend || !canWalk(director)) {
+        // one tend at a time; and no walk while it can't stroll: the plant only sparkles
+        stats.noWalk = tend ? 'one-at-a-time' : 'no-stroll';
+        cheer(director, c.habitId, false, stageUp);
+        continue;
+      }
+      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false, trailFrom: 0, trailTo: 0, map: null, spot: null, retries: 0 };
+    }
+  }
+  const t = tend;
+  if (!t) return;
+  const f = director.wander.frame;
+  if (t.phase === 'wait') {
+    if (t.undone) return abort(director, false, 'undone');
+    if (now - t.since > WAIT_S) return abort(director, true, 'waited');
+    if (now - t.since < AFTER_CHECK_S || director.pet.busy || modalLayerOpen()) return;
+    if (!canWalk(director)) return abort(director, true, 'no-stroll');
+    const plant = director.islands.plants.where(t.habitId);
+    const spot = plant ? tendSpot(director.wander.walkMap, plant, f) : null;
+    if (!spot || !director.wander.visit(spot)) return abort(director, true, 'no-spot');
+    t.phase = 'walk';
+    t.since = now;
+    t.map = director.wander.walkMap;
+    t.spot = { x: spot.x, z: spot.z };
+    return;
+  }
+  if (t.phase === 'walk') {
+    // (the brain shows the new destination from its next update on)
+    if (now - t.since > 0.2 && f.spot !== TEND_SPOT) {
+      // A reaction on the way (a tap, closing the packing card waves) makes it linger and then decide afresh if it
+      // had just arrived: once the reaction is over, set off again (twice at most).
+      if (t.retries < MAX_RETRIES && !t.undone && canWalk(director)) {
+        if (director.pet.busy || modalLayerOpen()) return;
+        const plant = director.islands.plants.where(t.habitId);
+        const spot = plant ? tendSpot(director.wander.walkMap, plant, f) : null;
+        if (spot && director.wander.visit(spot)) {
+          t.retries += 1;
+          t.since = now;
+          t.map = director.wander.walkMap;
+          t.spot = { x: spot.x, z: spot.z };
+          return;
+        }
+      }
+      stats.lost = { state: f.state, spot: f.spot, x: +f.x.toFixed(2), z: +f.z.toFixed(2), after: +(now - t.since).toFixed(2), mapChanged: director.wander.walkMap !== t.map, to: t.spot, retries: t.retries };
+      return abort(director, true, 'sent-elsewhere');
+    }
+    if (now - t.since > WALK_S) return abort(director, true, 'walk-timeout');
+    if (f.activity && f.spot === TEND_SPOT) {
+      t.phase = 'tend';
+      if (f.activity === 'greet') {
+        t.trailFrom = now + TRAIL_AT;
+        t.trailTo = t.trailFrom + TRAIL_S;
+        t.fireAt = t.trailFrom + TRAIL_FLIGHT;
+      } else t.fireAt = now + BEND_S;
+    }
+    return;
+  }
+  // tending: (waving) the sparkle trail; then the wiggle and sparkles; done once it moves on
+  if (!t.fired && !t.undone && now >= t.trailFrom && now < t.trailTo) trail(director, t.habitId);
+  if (!t.fired && now >= t.fireAt) {
+    t.fired = true;
+    if (t.undone) release(t.habitId);
+    else cheer(director, t.habitId, true, t.stageUp);
+  }
+  if (t.fired && (f.spot !== TEND_SPOT || f.state !== 'activity' || now - t.since > WALK_S + 15)) tend = null;
+}
+
+/** One sparkle of the trail from Mallow's raised paw toward the plant (no allocation: reused vectors). */
+function trail(director: WorldDirector, habitId: string): void {
+  const p = director.islands.plants.where(habitId);
+  if (!p) return;
+  const P = director.pet.root.position;
+  trailFrom.set(P.x, P.y + director.pet.height * 0.62, P.z);
+  trailVel.set(p.x, groundHeight(p.x, p.z) + p.top * 0.7 + 0.05, p.z).sub(trailFrom).multiplyScalar(1 / TRAIL_FLIGHT);
+  director.vfx.emit('sparkle', trailFrom, trailVel, { color: TRAIL_COLORS, size: 0.075, life: TRAIL_FLIGHT + 0.05 });
+}
+
+/** QA (`tend=<habitId>`): as if that habit were checked on Home just now. */
+export function qaTend(habitId: string): void {
+  const s = stageNow(habitId);
+  checks.push({ habitId, home: true, before: s, after: s });
+}
+
+/** Diagnostics: the tend on its way (if any) and what happened last. */
+export function plantsDiagnostics() {
+  return {
+    phase: tend?.phase ?? null,
+    habitId: tend?.habitId ?? null,
+    tends: stats.tends,
+    cheers: stats.cheers,
+    last: stats.last ? { ...stats.last } : null,
+    noWalk: stats.noWalk,
+    lost: stats.lost,
+    held: [...holds.entries()].map(([habitId, stage]) => ({ habitId, stage })),
+  };
+}

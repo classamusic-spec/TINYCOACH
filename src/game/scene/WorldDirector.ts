@@ -46,6 +46,8 @@ import type { PetAction } from '@/game/core/events';
 import type { StageView } from './stageStore';
 // (opening) the first-run establishing shot and the returning settle bend the camera's framing
 import { IntroCamera } from './introCamera';
+// plants: "Show me on the island" — a page's request frames one spot on the island (focusCamera.ts)
+import { IslandFocusCamera } from './focusCamera';
 import {
   bandFocus,
   clampPitch,
@@ -301,6 +303,8 @@ export class WorldDirector {
   private focusV = new THREE.Vector2();
   /** (opening) The first-run descent from the clouds, or the returning settle (introCamera.ts). */
   readonly intro = new IntroCamera();
+  /** plants: "Show me on the island" (focusCamera.ts): frames a plant or a find, holds, lets go. */
+  readonly islandFocus = new IslandFocusCamera();
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
   private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
@@ -1301,6 +1305,10 @@ export class WorldDirector {
     const islandShot = this.islands.frame(input.view, portrait, target, offset, fx, fy);
     fx = islandShot.x;
     fy = islandShot.y;
+    // plants: "Show me on the island" — while a request holds, its spot is framed instead (focusCamera.ts)
+    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false }, target, offset, fx, fy);
+    fx = shown.x;
+    fy = shown.y;
     if (this.cine.active) {
       const c = this.cine;
       // (phones ease in twice as fast: the Today sheet leaves at once, and a slow push showed the island's underside)
@@ -1381,7 +1389,8 @@ export class WorldDirector {
   private updateFollow(dt: number, input: DirectorInput) {
     const P = this.pet.root.position;
     const f = this.follow;
-    const want = (input.view === 'home' || input.view === 'focus') && !this.cine.active ? 1 : 0;
+    // (plants: it steps aside while "Show me on the island" frames something else)
+    const want = (input.view === 'home' || input.view === 'focus') && !this.cine.active && !this.islandFocus.active ? 1 : 0;
     if (input.reduced) {
       f.copy(P);
       this.followW = want;

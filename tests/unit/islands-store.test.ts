@@ -31,7 +31,7 @@ describe('islands store', () => {
       { id: 'star-well', day: '2026-12-18' },
     ]);
     const saved = JSON.parse(localStorage.getItem('tc.islands.v1')!);
-    expect(saved.version).toBe(1);
+    expect(saved.version).toBe(2); // plants batch: v2 adds every habit's young plant
     expect(saved.state.islets).toHaveLength(2);
   });
 
@@ -61,8 +61,8 @@ describe('islands store', () => {
   });
 
   it('turns any damaged save into a well-formed one without losing good records', () => {
-    expect(normalizeIslands(null)).toEqual({ islets: [], plants: [] });
-    expect(normalizeIslands({ islets: 'many', plants: 5 })).toEqual({ islets: [], plants: [] });
+    expect(normalizeIslands(null)).toEqual({ islets: [], plants: [], young: [] });
+    expect(normalizeIslands({ islets: 'many', plants: 5 })).toEqual({ islets: [], plants: [], young: [] });
     const out = normalizeIslands({
       islets: [{ id: 'star-well', day: '2026-12-03' }, { id: 'star-well', day: '2026-12-04' }, { id: 'castle', day: '2026-12-03' }, { id: 'tea-islet', day: 'soon' }, null],
       plants: [
@@ -81,8 +81,8 @@ describe('islands store', () => {
       { habitId: 'c', name: '', species: 'reeds', spot: 9, rootedOn: '2026-11-02', bloomedOn: '2027-01-01' },
     ]);
     expect(normalizeIslands(JSON.parse(JSON.stringify(out)))).toEqual(out);
-    expect(migrateIslands({ islets: [{ id: 'tea-islet', day: '2026-12-03' }] }, 0)).toEqual({ islets: [{ id: 'tea-islet', day: '2026-12-03' }], plants: [] });
-    expect(ISLANDS_PERSIST).toMatchObject({ name: 'tc.islands.v1', version: 1 });
+    expect(migrateIslands({ islets: [{ id: 'tea-islet', day: '2026-12-03' }] }, 0)).toEqual({ islets: [{ id: 'tea-islet', day: '2026-12-03' }], plants: [], young: [] });
+    expect(ISLANDS_PERSIST).toMatchObject({ name: 'tc.islands.v1', version: 2 });
   });
 
   it('is registered like every saved store: backups trial-load it, other tabs sync it', async () => {
@@ -91,6 +91,7 @@ describe('islands store', () => {
     expect(trialLoad('tc.islands.v1', JSON.stringify({ state: { islets: [{ id: 'star-well', day: '2026-12-03' }] }, version: 1 }))).toEqual({
       islets: [{ id: 'star-well', day: '2026-12-03' }],
       plants: [],
+      young: [],
     });
     await freshStores();
     const { syncedStoreKeys } = await import('@/stores/crossTab');
@@ -104,8 +105,9 @@ describe('islands store', () => {
     progress.state = { ...progress.state, stage: 5, showedUpDays: days(70, '2026-12-02') };
     localStorage.setItem('tc.progress.v1', JSON.stringify(progress));
     const { habits, islands } = await freshStores();
-    expect(localStorage.getItem('tc.islands.v1')).toBeNull();
+    // plants batch: no islets or rooted plants yet; the habit's young plant is planted (and saved) as the store loads
     expect(islands.getState()).toMatchObject({ islets: [], plants: [] });
+    expect(islands.getState().young).toEqual([expect.objectContaining({ habitId: habits.getState().habits[0]!.id, spot: 0 })]);
     const p = (await import('@/stores/progressStore')).useProgress.getState();
     // one islet waits for its card (the one at 60), the next counts from there
     expect(isletsArrived(p.stage, p.showedUpDays, '2026-12-03')).toBe(1);

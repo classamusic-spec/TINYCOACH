@@ -28,6 +28,8 @@ import { PART_EMOJI } from './habitInsights';
 import { useGoBack, Portal } from '@/features/settings/chrome';
 import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { habitIconLabel } from '@/design-system/stickers/habits';
+// plants: the habit's plant at the top of its page
+import { PlantHeader } from '@/features/plants/PlantHeader';
 
 type ScheduleKind = Schedule['kind'];
 
@@ -233,6 +235,7 @@ function HabitEditor() {
           save();
         }}
       >
+        {habit && <PlantHeader habit={habit} />}
         <section className="card-soft p-5">
           <div className="flex items-end gap-3">
             <button

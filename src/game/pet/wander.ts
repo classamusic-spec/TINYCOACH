@@ -270,7 +270,8 @@ export class WanderBrain {
       this.snapHome();
       return;
     }
-    if (this.dest) this.dest = map.spots.find((s) => s.id === this.dest!.id) ?? null;
+    // (plants: a visit's own spot isn't on any map; it holds while it stays walkable)
+    if (this.dest) this.dest = map.spots.find((s) => s.id === this.dest!.id) ?? (this.dest === this.visiting && walkable(map, this.dest.x, this.dest.z) ? this.dest : null);
     if (this.state === 'walk' || this.state === 'turn') this.replan();
     else if (this.state !== 'linger' && !this.dest) this.goHome();
   }
@@ -302,6 +303,17 @@ export class WanderBrain {
     }
     const spot = this.map.spots.find((s) => s.id === id) ?? this.map.spots.find((s) => s.id.startsWith(id));
     if (!spot) return false;
+    this.strollSpots = 1;
+    this.resume = null;
+    return this.planTo(spot);
+  }
+
+  // plants: walk to a spot that isn't on the walk map (Mallow tends a habit's plant: world/plantTend.ts,
+  // scene/plantsBridge.ts). Like `walkTo`: one visit and its activity, then home (or one more spot now and then). The
+  // map may be rebuilt on the way (visitors, the week bed, a plant growing): the visit's spot holds while walkable.
+  private visiting: Spot | null = null;
+  visit(spot: Spot): boolean {
+    this.visiting = spot;
     this.strollSpots = 1;
     this.resume = null;
     return this.planTo(spot);

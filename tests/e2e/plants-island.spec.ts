@@ -1,0 +1,112 @@
+/**
+ * Plants (flavor pass): every habit is a plant from its first day. A fresh onboarding's habits stand on the island as
+ * seedlings (3D diagnostics, saved spots); checking a habit on Home brings Mallow over to its plant, which wiggles and
+ * sparkles — and a 7th day turns it leafy as Mallow gets there, with a line about it; under reduced motion there is no
+ * walk, only a few still sparkles at the plant.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { finishTour, skipIntro, skipSplash } from './helpers';
+import { openSeeded } from './islands-seed';
+import { closePackingIfAny, plantsDiag, plantsSeed } from './plantsSeed';
+
+test.use({ timezoneId: 'UTC' });
+
+// (a failing run keeps what the world reported: the plants, the tend, the stroll)
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return;
+  const diag = await page.evaluate(() => {
+    const d = (window as unknown as { __THREE_GAME_DIAGNOSTICS__?: { islands: unknown; wander: unknown } }).__THREE_GAME_DIAGNOSTICS__;
+    return d ? { islands: d.islands, wander: d.wander } : null;
+  }).catch(() => null);
+  await info.attach('plants-diagnostics', { body: JSON.stringify(diag, null, 2), contentType: 'application/json' });
+  console.log('plants-diagnostics', JSON.stringify(diag));
+});
+
+const WALK = { id: 'h-walk', title: 'Morning walk', emoji: '🚶', category: 'movement', done: 6 };
+const WATER = { id: 'h-water', title: 'Drink water', emoji: '💧', category: 'hydration', done: 2 };
+
+async function toHabitsStep(page: Page) {
+  await skipIntro(page);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByLabel('Your name').fill('Sam');
+  await page.getByLabel('Your name').press('Enter');
+  await page.getByRole('button', { name: /Practice self.care/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'What helps you?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Pick 1–5 tiny habits' })).toBeVisible();
+}
+
+async function checkWalk(page: Page) {
+  const check = page.getByRole('button', { name: 'Complete Morning walk' }).last();
+  await expect(check).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(1500);
+  await check.click();
+  await expect(page.getByText('Undo').first()).toBeVisible();
+}
+
+test('a fresh onboarding plants a seedling for each habit on the island', async ({ page }) => {
+  await skipSplash(page);
+  await page.goto('/welcome');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('tc.disclosure.v1', JSON.stringify({ state: { all: true }, version: 1 }));
+  });
+  await page.goto('/welcome');
+  await toHabitsStep(page);
+  await page.getByRole('button', { name: 'Pick for me' }).click();
+  await page.getByRole('button', { name: 'Plant 3 habits' }).click();
+  await page.getByLabel('Companion name').fill('Mallow');
+  await page.getByLabel('Companion name').press('Enter');
+  for (let i = 0; i < 3; i += 1) {
+    await page.getByRole('button', { name: 'Tap instead' }).click();
+    await page.waitForTimeout(400);
+  }
+  await expect(page.getByRole('heading', { name: 'Meet Mallow!' })).toBeVisible({ timeout: 25_000 });
+  await page.getByRole('button', { name: 'Let’s grow together' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await finishTour(page);
+  // three seedlings on the three most visible spots, saved so they never move
+  await expect.poll(async () => (await plantsDiag(page)).plants.map((p) => [p.spot, p.stage]), { timeout: 20_000 }).toEqual([
+    [0, 'seedling'],
+    [1, 'seedling'],
+    [2, 'seedling'],
+  ]);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('tc.islands.v1') ?? 'null'));
+  expect(saved.version).toBe(2);
+  expect(saved.state.young.map((y: { spot: number }) => y.spot)).toEqual([0, 1, 2]);
+  // and the Today rows show each habit's plant
+  await expect(page.getByRole('img', { name: /^Its plant: .+, seedling$/ })).toHaveCount(3);
+});
+
+test('checking a habit on Home: Mallow walks over, the plant turns leafy as it gets there, and says so', async ({ page }) => {
+  await openSeeded(page, plantsSeed({ days: 10, stage: 3, env: 'env-meadow', habits: [WALK, WATER] }));
+  await expect.poll(async () => (await plantsDiag(page)).plants.length, { timeout: 30_000 }).toBe(2);
+  await checkWalk(page);
+  // the 7th day: the island keeps the seedling until Mallow gets there
+  expect((await plantsDiag(page)).plants.find((p) => p.habitId === 'h-walk')!.stage).toBe('seedling');
+  await closePackingIfAny(page);
+  await expect.poll(async () => (await plantsDiag(page)).tend.tends, { timeout: 40_000 }).toBe(1);
+  const d = await plantsDiag(page);
+  expect(d.tend.last).toEqual({ habitId: 'h-walk', walked: true, stageUp: true });
+  await expect.poll(async () => (await plantsDiag(page)).plants.find((p) => p.habitId === 'h-walk')!.stage).toBe('leafy');
+  // (the line shows in the bubble or the chip; a polite live region repeats it for screen readers)
+  await expect(page.getByText('“Morning walk” has five leaves now.').and(page.locator(':not([aria-live])'))).toBeVisible({ timeout: 20_000 });
+  await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-plants-tend.png` });
+});
+
+test('under reduced motion there is no walk: the plant only sparkles where it stands', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openSeeded(page, plantsSeed({ days: 10, stage: 3, env: 'env-meadow', habits: [{ ...WALK, done: 3 }, WATER] }));
+  await expect.poll(async () => (await plantsDiag(page)).plants.length, { timeout: 30_000 }).toBe(2);
+  await checkWalk(page);
+  await expect.poll(async () => (await plantsDiag(page)).tend.cheers, { timeout: 10_000 }).toBe(1);
+  const d = await plantsDiag(page);
+  expect(d.tend).toMatchObject({ tends: 0, phase: null, last: { habitId: 'h-walk', walked: false } });
+  await closePackingIfAny(page);
+  await page.waitForTimeout(3000);
+  const wander = await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { wander: { spot: string | null; atHome: boolean } } }).__THREE_GAME_DIAGNOSTICS__.wander);
+  expect(wander).toMatchObject({ spot: null, atHome: true });
+});

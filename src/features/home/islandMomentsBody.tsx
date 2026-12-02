@@ -32,6 +32,11 @@ import { useProgress } from '@/stores/progressStore';
 import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } from './lines/islands';
 // calm: with fewer surprises the cards wait on the Today note until they're asked for (features/calm)
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
+// plants: Mallow may say something about a plant it just tended
+import { PlantTendLines } from '@/features/plants/PlantTendLines';
+// plants: the Today row's plant chip rides in this chunk (PlantChipSlot loads it from here: a chunk of its own split
+// the first load's stores into more files, +0.7 KB gz measured)
+export { PlantChip } from '@/features/plants/PlantChip';
 
 /**
  * What Home hands in (IslandMoments.tsx): Mallow's `say()`, reduced motion, the logical day and the Little Sprouts
@@ -42,6 +47,8 @@ export interface IslandMomentsProps {
   reduce: boolean;
   today: () => string;
   childMode: () => boolean;
+  /** plants: another line is showing (a plant's line waits for it to end). */
+  lineBusy?: () => boolean;
 }
 
 /** Calm time on Home (nothing modal, no cinematic, app in view) before a card opens. */
@@ -351,7 +358,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
     const name = p ? plantName(p, useHabits.getState().habits) : '';
     window.setTimeout(() => {
       if (cs.length > 1) say(ROOTED_MANY_LINE);
-      else if (first.kind === 'bloom') say(bloomLine(name));
+      else if (first.kind === 'bloom') say(bloomLine(name, p?.species ?? 'shrub'));
       else say(rootedLine(name, p?.species ?? 'shrub'));
     }, 700);
   };
@@ -390,7 +397,7 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
           <div id="rooted-title-text">
             <p className="mt-1 font-semibold text-ink-soft">
               {bloom ? `${BLOOM_DAYS} days, in your own time.` : `${ROOT_DAYS} days, in your own time.`}{' '}
-              {bloom ? PLANT_SPECIES[species].bloom : planted ? `It’s a ${PLANT_SPECIES[species].name} on the island now.` : 'It joins your rooted habits in the Garden.'}
+              {bloom ? PLANT_SPECIES[species].bloom : planted ? `It’s a ${PLANT_SPECIES[species].name} on the island now.` : 'It is waiting for a spot on the island.'}
             </p>
             {cs.length > 1 && (
               <ul className="mt-2 flex flex-col gap-1 text-[0.9rem] font-bold text-[#5f7035] dark:text-lime hc:text-ink">
@@ -407,11 +414,14 @@ function RootedCeremony({ say, reduce, childMode }: IslandMomentsProps) {
   );
 }
 
+const neverBusy = () => false;
+
 export function IslandMomentsBody(props: IslandMomentsProps) {
   return (
     <>
       <IsletReveal {...props} />
       <RootedCeremony {...props} />
+      <PlantTendLines say={props.say} lineBusy={props.lineBusy ?? neverBusy} />
     </>
   );
 }

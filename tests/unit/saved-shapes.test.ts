@@ -225,6 +225,32 @@ describe('explore: a save from 6699d8a with trips and finds', () => {
   });
 });
 
+// plants (flavor pass): islands v2 adds every habit's young plant. A 6699d8a save (islands v1: islets and rooted
+// plants) loads with every islet and rooted plant exactly where it was, and the other habits planted around them.
+describe('a 6699d8a islands save (v1, rooted plants) still loads (plants batch, islands v2)', () => {
+  it('keeps islets and rooted plants as saved and plants the other habits on the free spots, in list order', async () => {
+    const habits = JSON.parse((demo as Save)['tc.habits.v1']!).state.habits as { id: string }[];
+    const v1 = {
+      islets: [{ id: 'tea-islet', day: '2026-11-25' }],
+      plants: [
+        { habitId: habits[1]!.id, name: 'Make the bed', species: 'shrub', spot: 0, rootedOn: '2026-11-20', bloomedOn: null },
+        { habitId: habits[3]!.id, name: 'Step outside', species: 'birch', spot: 1, rootedOn: '2026-11-21', bloomedOn: '2026-12-01' },
+      ],
+    };
+    seed({ ...(demo as Save), 'tc.islands.v1': JSON.stringify({ state: v1, version: 1 }) });
+    await loadStores();
+    const islands = (await import('@/stores/islandStore')).useIslands.getState();
+    expect(islands.islets).toEqual(v1.islets);
+    expect(islands.plants).toEqual(v1.plants);
+    expect(islands.young.map((y) => [y.habitId, y.spot])).toEqual([0, 2, 4, 5, 6].map((i, k) => [habits[i]!.id, k + 2]));
+    expect(JSON.parse(localStorage.getItem('tc.islands.v1')!).version).toBe(2);
+    // and its shape check is stable
+    const spec = persistSpecFor('tc.islands.v1')!;
+    const once = spec.normalize({ ...islands });
+    expect(spec.normalize(JSON.parse(JSON.stringify(once)))).toEqual(once);
+  });
+});
+
 describe('sound volumes (bug 10)', () => {
   it('a saved sound setting missing a category gets its default volume', async () => {
     seed(onboarded as Save, 'tc.settings.v1', (s) => (s.sound = { muted: false, master: 0.8, categories: { ui: 0.5, pet: 0.9, reward: 0.9, ambient: 0.45, voice: 1, toddler: 0.6 }, ambient: true, voice: false }));
