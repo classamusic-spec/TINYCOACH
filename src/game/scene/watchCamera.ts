@@ -34,8 +34,12 @@ export const CALM_SWING = 0.6;
 export const WATCH_MAX_SPEED = 0.3;
 /** How steeply the camera looks down at rest (degrees): phones look down more, so the island fills the tall screen. */
 export const EL_BASE_DEG = { portrait: 24, wide: 19 } as const;
-/** The share of the view's height the companion takes (Home: about a fifth on phones, 30% on wide screens). */
-export const FRAME_SHARE = { portrait: 0.17, wide: 0.2 } as const;
+/**
+ * The share of the view's height the companion takes (Home: about a fifth on phones, 30% on wide screens). Wide screens
+ * stay a little closer than phones: the whole island still fits across, and fewer of the floating rocks around it come
+ * into frame (each is its own draw call).
+ */
+export const FRAME_SHARE = { portrait: 0.17, wide: 0.25 } as const;
 /** The camera's distance stays inside this range (world units). */
 export const DIST_RANGE: readonly [number, number] = [6.5, 15];
 /** Where the companion sits on screen (0..1, y from the top): the middle, a little low, with sky above. */

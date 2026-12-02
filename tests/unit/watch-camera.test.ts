@@ -203,10 +203,24 @@ describe('the blender', () => {
     }
   });
 
-  it('a wide screen (far from Home’s close-up) takes longer to glide in than a phone', () => {
-    const firstFull = (aspect: number) => run(new WatchCamera(), 40, input({ aspect })).findIndex((p) => p.w >= 1) / 60;
-    expect(firstFull(0.46)).toBeGreaterThanOrEqual(ENTER_S - 0.05);
-    expect(firstFull(1.6)).toBeGreaterThan(firstFull(0.46));
+  it('a framing far from Watch’s (a close-up) glides in for longer, so the glide never speeds up', () => {
+    const glide = (dist: number) => {
+      const cam = new WatchCamera();
+      const el = 16 * DEG;
+      const path: { x: number; y: number; z: number; w: number }[] = [];
+      for (let i = 0; i < 60 * 40; i += 1) {
+        const target = { x: 0, y: 0.46, z: 0 };
+        const offset = { x: 0, y: Math.sin(el) * dist, z: Math.cos(el) * dist };
+        cam.shape(1 / 60, input({ aspect: 1.6 }), 1, target, offset, { x: 0.31, y: 0.57 });
+        path.push({ x: target.x + offset.x, y: target.y + offset.y, z: target.z + offset.z, w: cam.weight });
+      }
+      return { full: path.findIndex((p) => p.w >= 1) / 60, peak: peakSpeed(path) };
+    };
+    const near = glide(8);
+    const far = glide(3.5);
+    expect(near.full).toBeGreaterThanOrEqual(ENTER_S - 0.05);
+    expect(far.full).toBeGreaterThan(near.full + 1);
+    expect(far.peak).toBeLessThanOrEqual(ENTER_SPEED + WATCH_MAX_SPEED * 0.5);
   });
 
   it('eases back out over LEAVE_S to Home exactly', () => {
