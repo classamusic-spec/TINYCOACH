@@ -20,7 +20,7 @@ test('a visitor’s first arrival: the frog (water on two days) gets a line and 
   await expect(toast.getByRole('button', { name: 'Say hi' })).toBeVisible();
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-visitor.png` });
   // the companion notices (on a short phone, once the toast has had its moment)
-  await expect(page.locator('p[aria-live="polite"]').filter({ hasText: 'A frog hopped by! It likes your water days.' })).toBeAttached({ timeout: 12_000 });
+  await expect(page.locator('p[aria-live="polite"]').filter({ hasText: 'A frog! It sits by the pond on your water days.' })).toBeAttached({ timeout: 12_000 });
   expect((await saved(page, 'tc.visitors.v1')).greeted).toContain('frog');
   // later arrivals stay quiet
   await page.reload();

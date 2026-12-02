@@ -352,8 +352,8 @@ describe('seasonal lines', () => {
       expect((line.match(/!/g) ?? []).length, line).toBeLessThanOrEqual(1);
       expect(line.length, line).toBeLessThanOrEqual(90);
     }
-    expect(ARRIVALS.spring.line).toBe('The first blossoms are out!');
-    expect(ARRIVALS.winter.line).toBe('Snow! The whole island’s gone quiet and sparkly.');
+    expect(ARRIVALS.spring.line).toBe('The first blossoms are out. I counted three.');
+    expect(ARRIVALS.winter.line).toBe('Snow! The island is white and very quiet.');
     for (const s of SEASONS) expect(SEASON_AMBIENT[s].length).toBeGreaterThanOrEqual(4);
     expect(seedMoment({ newYear: true, ribbon: false }).line).toMatch(/new year/i);
   });

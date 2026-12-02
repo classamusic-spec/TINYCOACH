@@ -14,7 +14,7 @@ import { usePet } from '@/stores/petStore';
 import { useHabits } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
-import { idleLine, type LineContext } from './petLines';
+import { idleLine, plainLine, skipIdleTurn, type LineContext } from './petLines';
 import { seasonIdleLine } from './lines/seasonHook';
 
 /** What the companion knows right now: its form, its place, how long you've been friends, today's steps. */
@@ -51,6 +51,11 @@ export const usePetLineStore = create<LineState>((set, get) => ({
   say: (text, ms = 4200, ambient = false, sleepTalk = false) => {
     // Idle chatter never cuts off a reply that is still showing (a return, a step, the morning hello).
     if (ambient && get().text && !get().ambient) return;
+    // voice (flavor pass, docs/design/VOICE.md): Calm mode's low stimulation is plainer: no "!", half the idle thoughts.
+    if (useSettings.getState().calm?.lowStim) {
+      if (ambient && skipIdleTurn()) return;
+      text = plainLine(text);
+    }
     window.clearTimeout(hideTimer);
     set({ text, id: get().id + 1, ambient, sleepTalk });
     hideTimer = window.setTimeout(() => set({ text: null }), ms);

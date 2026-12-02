@@ -31,6 +31,7 @@ import { addDays, dateKey, diffDays } from '@/utils/time';
 import { WELCOME_BACK_GAP, WEEK_THEMES, weekCardDecision, weekRecap, type WeekCardDecision, type WeekRecap } from '@/features/memories/recap';
 import { StagePortrait } from './StagePortrait';
 import { usePetLine } from './ThoughtBubble';
+import { WEEK_LINES } from './lines/week';
 
 /** First look a moment after Home settles, then keep checking for a calm moment for a little while. */
 const CALM_CHECK_MS = 700;
@@ -179,7 +180,7 @@ export function WeekCard() {
                     sound.play('success_soft_chime');
                     haptic('light');
                     toast({ icon: storyIcon(t.sticker), title: `This week: ${t.label}`, body: `${petName} likes that one.` });
-                    close(`A ${t.label.toLowerCase()} week. I like it!`);
+                    close(WEEK_LINES.theme(t.label));
                   }}
                 >
                   <StoryArt sticker={t.sticker} size={30} className="-my-1 shrink-0" />
@@ -194,7 +195,7 @@ export function WeekCard() {
         </div>
       ) : (
         <div className="flex flex-col gap-2">
-          <Button block icon={<Sprout size={18} />} onClick={() => close('Same cozy plan. One tiny step at a time.')}>
+          <Button block icon={<Sprout size={18} />} onClick={() => close(WEEK_LINES.keep)}>
             Keep my plan
           </Button>
           <Button
@@ -204,7 +205,7 @@ export function WeekCard() {
             onClick={() => {
               useProfile.getState().set({ gentleUntil: addDays(plan.today, 6) });
               toast({ icon: storyIcon('leaves'), title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
-              close('A gentle week. I’ll go slow with you.');
+              close(WEEK_LINES.gentle);
             }}
           >
             Start gentle

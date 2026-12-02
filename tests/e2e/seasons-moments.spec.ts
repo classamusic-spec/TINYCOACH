@@ -80,7 +80,7 @@ test('seasonal hats are on the shelf in their season and rest gently out of it',
 
 test('the longest night: lanterns from dusk and Mallow’s line, once', async ({ page }) => {
   await startDemo(page, '2026-12-21T19:00:00-05:00');
-  await expect(line(page)).toHaveText('The longest night. I lit a few lanterns for us.', { timeout: 20_000 });
+  await expect(line(page)).toHaveText('The longest night of the year. I lit some lanterns.', { timeout: 20_000 });
   expect((await world(page)).moments.solstice).toBe(true);
   await expect.poll(() => drawn(page, 'solstice-lanterns')).toBe(true);
   expect((await seasonsSaved(page)).solstices).toEqual(['2026-12']);
@@ -89,7 +89,7 @@ test('the longest night: lanterns from dusk and Mallow’s line, once', async ({
 test('a seed for the year: Mallow plants a sapling by the cottage on the first visit of the year', async ({ page }) => {
   await startDemo(page, '2027-01-02T12:00:00-05:00');
   await expect(toastTitled(page, 'A seed for the year')).toBeVisible({ timeout: 20_000 });
-  await expect(line(page)).toHaveText('A new year! I planted a little tree for it by the cottage.');
+  await expect(line(page)).toHaveText('A new year. I planted a tree for it by the cottage.');
   expect((await seasonsSaved(page)).trees).toEqual([{ year: 2027, planted: '2027-01-02' }]);
   await expect.poll(async () => (await world(page)).moments.grove).toEqual([{ spot: 0, year: 2027, step: 1, ribbons: 0 }]);
   // (the year trees are drawn in the island's season-dressing mesh: in winter, that's all it holds)
@@ -98,7 +98,7 @@ test('a seed for the year: Mallow plants a sapling by the cottage on the first v
 
 test('a full moon: the moon over the island and one line', async ({ page }) => {
   await startDemo(page, '2026-12-23T20:30:00-05:00');
-  await expect(line(page)).toHaveText('Full moon tonight. Everything looks silver.', { timeout: 20_000 });
+  await expect(line(page)).toHaveText('Full moon. The pond has the whole moon in it.', { timeout: 20_000 });
   expect((await world(page)).moments.fullMoon).toBe(true);
   expect((await seasonsSaved(page)).fullMoons).toHaveLength(1);
 });

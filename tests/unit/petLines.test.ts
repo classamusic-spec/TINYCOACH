@@ -7,6 +7,7 @@ import {
   BY_FORM,
   BY_PART,
   BY_WORLD,
+  CARE_FALLBACK,
   CARE_LINES,
   IDLE,
   MEMORY,
@@ -139,14 +140,14 @@ describe('the companion notices', () => {
       expect(CARE_LINES[action].length, action).toBeGreaterThanOrEqual(4);
       expect(CARE_LINES[action]).toContain(careLine(action));
     }
-    expect(careLine('hug')).toBe('Yay!');
+    expect(careLine('hug')).toBe(CARE_FALLBACK); // a kind of care with no pool of its own (voice: was 'Yay!')
   });
 
   it('remembers how long you have been friends', () => {
-    expect(memoryLines(12)).toContain('Day 12 together!');
+    expect(memoryLines(12)).toContain('Day 12 together.');
     expect(memoryLines(12).every((l) => l.includes('12'))).toBe(true);
     expect(memoryLines(7)).toEqual([MEMORY_MILESTONES[7]]);
-    expect(memoryLines(1)).toEqual(['Our very first day together!']);
+    expect(memoryLines(1)).toEqual(['This is our first day. I hatched today.']);
     expect(memoryLines(null)).toEqual([]);
     expect(memoryLines(0)).toEqual([]);
     expect(memoryLines(Number.NaN)).toEqual([]);
@@ -156,7 +157,7 @@ describe('the companion notices', () => {
     expect(todayLines(0)).toEqual([]);
     expect(todayLines(undefined)).toEqual([]);
     expect(todayLines(1).every((l) => !/\{n\}/.test(l))).toBe(true);
-    expect(todayLines(4)).toContain('4 tiny steps today. I noticed every one.');
+    expect(todayLines(4)).toContain('4 tiny steps today. I noticed each one.');
   });
 
   it('greets with a fresh milestone first, then mixes in form, place and time of day', () => {

@@ -198,10 +198,13 @@ export class DemoCoachProvider implements CoachProvider {
   }
 }
 
+/**
+ * The replies are Mallow's (Talk it through: Mallow is the speaker; docs/design/VOICE.md): literal and helpful, short,
+ * no hype, no therapy-speak, never its own name. `CRISIS_TEXT` and the provider's label never change.
+ */
 export function respondDeterministic(message: string, context: CoachContext): CoachResponse {
   const intent = classify(message);
   const seed = seedOf(message);
-  const name = context.petName || 'your sprout';
   switch (intent) {
     case 'crisis':
       return { intent, text: CRISIS_TEXT, card: { type: 'crisis' } };
@@ -211,9 +214,9 @@ export function respondDeterministic(message: string, context: CoachContext): Co
         intent,
         text: pick(
           [
-            `Let’s make “${task}” smaller. You only ever need the first step:`,
-            `Here’s “${task}” in tiny pieces. Start with step one and see how it feels:`,
-            `Big things get easier in small bites. Try this for “${task}”:`,
+            `Here is “${task}” in small pieces. Only the first one matters now:`,
+            `I made “${task}” smaller. I would start with step one:`,
+            `I carry pebbles one at a time. Here is “${task}” the same way:`,
           ],
           seed,
         ),
@@ -224,7 +227,7 @@ export function respondDeterministic(message: string, context: CoachContext): Co
       const suggestion = suggestHabit(message, seed);
       return {
         intent,
-        text: 'Here’s a tiny habit idea. Small enough to do on a low day — you can tweak it before adding:',
+        text: 'Here is one tiny habit. It is small enough for a slow day. You can change it before you add it:',
         card: { type: 'habit', suggestion, status: 'pending' },
       };
     }
@@ -232,13 +235,13 @@ export function respondDeterministic(message: string, context: CoachContext): Co
       const { completedToday, habitsToday, stageName } = context;
       const line =
         completedToday === 0
-          ? 'Today is still wide open — and that’s okay. One tiny step counts.'
+          ? 'Nothing is checked off yet today. One tiny step counts, and so does resting.'
           : completedToday >= habitsToday && habitsToday > 0
-            ? 'You showed up for everything on today’s list. That’s lovely.'
-            : `You’ve done ${completedToday} ${completedToday === 1 ? 'thing' : 'things'} today. Every one of them counts.`;
+            ? 'Everything on today’s list is done. I counted.'
+            : `${completedToday} ${completedToday === 1 ? 'thing' : 'things'} done today. I counted each one.`;
       return {
         intent,
-        text: `${line} ${name} is growing right alongside you.`,
+        text: `${line} I am growing too. Slowly, like the snail.`,
         card: { type: 'progress', completedToday, habitsToday, stageName },
       };
     }
@@ -247,20 +250,20 @@ export function respondDeterministic(message: string, context: CoachContext): Co
         intent,
         text: pick(
           [
-            'Rest counts too. How about a 5-minute break — water, a stretch, or just looking out a window?',
-            'Sounds like your battery is low. A short break is a perfectly good next step.',
+            'Resting is a real next step. Five minutes: some water, a stretch, or a window. I will rest too.',
+            'You said you are tired. A short break is a good next step. I am having one too.',
           ],
           seed,
         ),
         card: { type: 'break', minutes: 5 },
       };
     case 'thanks':
-      return { intent, text: pick(['Anytime. I’m cheering for you.', 'Happy to help. Small steps, big growth.'], seed) };
+      return { intent, text: pick(['You’re welcome. I liked thinking about that.', 'You’re welcome. Small problems are my favorite kind.'], seed) };
     case 'greeting': {
       const part = context.hour < 12 ? 'morning' : context.hour < 18 ? 'afternoon' : 'evening';
       return {
         intent,
-        text: `Hi! Hope your ${part} is gentle so far. Want to break something down, find a tiny habit, or check your progress?`,
+        text: `Hello. It is ${part} here too. I can make a task smaller, find a tiny habit, or look at today with you.`,
       };
     }
     default:
@@ -268,9 +271,9 @@ export function respondDeterministic(message: string, context: CoachContext): Co
         intent,
         text: pick(
           [
-            'I can help break a task into tiny steps, suggest a small habit, or cheer on your progress. Which sounds useful?',
-            'Tell me something you’re putting off, and I’ll help shrink it into a first step.',
-            'I’m a simple offline coach in this preview. Try “help me clean my room” or “suggest a habit for sleep”.',
+            'I can make a task smaller, find one tiny habit, or look at today with you. Which one?',
+            'Tell me one thing you keep putting off. I will make a first step out of it.',
+            'I am a simple helper: offline, no AI, a few rules. Try “help me clean my room” or “suggest a habit for sleep”.',
           ],
           seed,
         ),
@@ -284,7 +287,8 @@ export function isRateLimited(sentAt: readonly number[], now: number): boolean {
   return sentAt.filter((t) => now - t < 60_000).length >= COACH_RATE_LIMIT_PER_MINUTE;
 }
 
+/** Mallow's hello on Talk it through. The safety sentence ("I’m not a therapist, doctor, or emergency service") stays word for word. */
 export const COACH_INTRO =
-  'Hi! I’m your tiny coach. I can break big things into small steps, suggest a tiny habit, or cheer you on. I’m not a therapist, doctor, or emergency service — just a friendly helper.';
+  'Hello, it’s me, from the island. I can make a big task into small steps, find one tiny habit, or look at today with you. I work offline, with a few simple rules. I’m not a therapist, doctor, or emergency service — I’m a small plant with a few good ideas.';
 
 export const defaultCoachProvider: CoachProvider = new DemoCoachProvider();
