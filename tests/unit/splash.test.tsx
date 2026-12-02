@@ -13,7 +13,6 @@ import { EXIT_MS, FIRST_RUN_MIN_MS, HARD_MAX_MS, liftDue, loadLevel, minShowMs, 
 import { CLOUD, INK, ORB } from '@/app/splash/looks';
 import { __resetLayers } from '@/design-system';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
@@ -151,14 +150,6 @@ describe('SplashScreen', () => {
     render(<SplashScreen />);
     expect(hero()).toHaveAttribute('data-mode', 'asleep');
     expect(document.querySelector('.tcs-zz')).not.toBeNull();
-  });
-
-  it('a child session sees the Sprout, not the grown-up companion', () => {
-    returning(5);
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: true } }));
-    render(<SplashScreen />);
-    expect(hero()).toHaveAttribute('data-stage', '1');
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: false } }));
   });
 
   it('reduced motion (the app setting): the calm version, its shorter minimum and a quick crossfade', () => {

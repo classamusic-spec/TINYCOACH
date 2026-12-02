@@ -14,7 +14,6 @@ import '@/stores/memoryStore';
 import '@/stores/habitStore';
 import '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { emptyExpeditions } from '@/stores/expeditionStore';
 import { isDueHome, startDream, type Clock } from '@/game/services/expeditions';
 import { Dialog, __resetLayers, haptic, modalLayerOpen, useLayer } from '@/design-system';
@@ -49,9 +48,10 @@ describe('several tabs, one garden', () => {
 
   it('registers every saved store', () => {
     const keys = syncedStoreKeys();
-    for (const k of ['tc.progress.v1', 'tc.habits.v1', 'tc.profile.v1', 'tc.pet.v1', 'tc.littleSprouts.v1', 'tc.bond.v1', 'tc.memories.v1', 'tc.expeditions.v1']) {
+    for (const k of ['tc.progress.v1', 'tc.habits.v1', 'tc.profile.v1', 'tc.pet.v1', 'tc.bond.v1', 'tc.memories.v1', 'tc.expeditions.v1']) {
       expect(keys).toContain(k);
     }
+    expect(keys).not.toContain('tc.littleSprouts.v1'); // retired (D-0xx): no store owns it
   });
 
   it("reads another tab's newer steps back instead of writing stale data over them", async () => {
@@ -71,12 +71,12 @@ describe('several tabs, one garden', () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
-  it('a child session started in another tab reaches this one', async () => {
-    useLittleSprouts.getState().deleteAll();
-    const raw = JSON.parse(localStorage.getItem('tc.littleSprouts.v1') ?? '{"state":{},"version":1}');
-    raw.state.session = { ...(raw.state.session ?? {}), active: true };
-    await act(async () => otherTabWrites('tc.littleSprouts.v1', JSON.stringify(raw)));
-    expect(useLittleSprouts.getState().session.active).toBe(true);
+  it('the retired Little Sprouts data written or removed in another tab changes nothing here (D-0xx)', () => {
+    const session = { active: true, startedAt: 1, elapsedMs: 0, limitMin: 10 };
+    otherTabWrites('tc.littleSprouts.v1', JSON.stringify({ state: { parent: null, progress: null, session }, version: 1 }));
+    otherTabWrites('tc.littleSprouts.v1', null);
+    expect(seal).not.toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
   });
 
   it('ignores keys that are not ours', () => {

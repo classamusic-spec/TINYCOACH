@@ -21,6 +21,7 @@ import {
   DEVICE_KEYS,
   EXPORT_VERSION,
   GARDEN_KEYS,
+  LEGACY_KEYS,
   type ExportPayload,
 } from '@/features/settings/dataTools';
 
@@ -110,6 +111,8 @@ export function validateBackupPayload(value: unknown): Backup {
   let garden = 0;
   for (const [key, raw] of Object.entries(data)) {
     if (!KEY_RE.test(key)) throw new BackupError('unknown-keys');
+    // Retired features' saved data (Little Sprouts, D-0xx) is never restored, so whatever shape it has can't stop one.
+    if (LEGACY_KEYS.includes(key)) continue;
     // Exports keep each store as parsed JSON (or the raw text if it wasn't JSON); storage holds strings.
     const stored: unknown = typeof raw === 'string' ? raw : JSON.stringify(raw);
     if (typeof stored !== 'string') throw new BackupError('damaged');

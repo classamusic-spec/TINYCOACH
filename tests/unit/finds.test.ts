@@ -1,7 +1,7 @@
 /**
  * Daily finds: one small find per told trip, in a fixed per-user order (seeded like the postcard deck), idempotent by
  * expedition id, nothing for dreams or for trips told before the cabinet existed, a complete cabinet brings nothing
- * more; the `tc.finds.v1` store (shape checks, registry, cross-tab); the award listener (Little Sprouts, reloads).
+ * more; the `tc.finds.v1` store (shape checks, registry, cross-tab); the award listener (reloads).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -22,7 +22,6 @@ import {
 } from '@/game/rules/finds';
 import { tellStory } from '@/game/services/expeditions';
 import { installFinds } from '@/game/services/finds';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { syncedStoreKeys } from '@/stores/crossTab';
 import { emptyExpeditions, useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { FINDS_PERSIST, FINDS_STORE_KEY, normalizeFinds, pickFindsData, useFinds } from '@/stores/findsStore';
@@ -226,7 +225,6 @@ describe('finds: the award listener', () => {
     useProgress.setState({ deckSeed: 'listener-seed' });
     useExpeditions.getState().reset();
     useFinds.getState().reset();
-    useLittleSprouts.getState().endSession();
     localStorage.clear();
   });
   afterEach(() => {
@@ -271,19 +269,6 @@ describe('finds: the award listener', () => {
     expect(useFinds.getState()).toMatchObject({ since: T0, baseTrips: 3, found: [] });
     useExpeditions.getState().apply((d) => tellStory(d, told(3, null).id, T0 + 5000));
     expect(useFinds.getState().found.map((f) => f.expeditionId)).toEqual([told(3, null).id]);
-  });
-
-  it('never writes in Little Sprouts (session or route)', () => {
-    useExpeditions.setState({ ...emptyExpeditions(), history: [told(1, T0 + 10)], tripsTaken: 1 });
-    useLittleSprouts.getState().startSession();
-    install();
-    expect(localStorage.getItem(FINDS_STORE_KEY)).toBeNull();
-    useLittleSprouts.getState().endSession();
-    uninstall!();
-    path = '/little-sprouts/garden';
-    install();
-    expect(useFinds.getState().found).toEqual([]);
-    expect(localStorage.getItem(FINDS_STORE_KEY)).toBeNull();
   });
 
   it('is installed once and stops listening after uninstall', () => {

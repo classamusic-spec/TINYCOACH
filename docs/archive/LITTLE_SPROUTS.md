@@ -1,7 +1,22 @@
+> **Retired 2026-12-01 (D-0xx).** The owner decided Tiny Coach focuses on adults, so Little Sprouts and its parent
+> area were removed from the app. This is the design as it shipped, kept for reference only; nothing here describes
+> the current app. The code lives in git history (last at commit 2ff5317: `src/game/toddler/**`,
+> `src/features/parent/**`, `tests/unit/toddler/**`).
+>
+> What remains in the app:
+> - `/little-sprouts…` and `/parent…` go to Home; the first time ever, a note says "Little Sprouts has been retired.
+>   Everything else works as before." (`src/app/SproutsRetired.tsx`).
+> - Saved data under `tc.littleSprouts.v1` is never deleted by itself. Settings → Your data shows "Little Sprouts saved
+>   data — Remove from this device" while it exists; Delete all data clears it too; a backup restore ignores it
+>   (`LEGACY_KEYS` in `src/features/settings/dataTools.ts`).
+> - The profile's `wantsLittleSprouts` stays in the saved shape, unused.
+>
+> The world map as it looked: [little-sprouts-map.jpg](little-sprouts-map.jpg).
+
 # Tiny Coach — Little Sprouts Adventure (design + privacy)
 
 Parent-supervised play for ages ~2–5. A real little game world, not big adult buttons.
-Spec: MASTER prompt §13–14. Code: `src/game/toddler/**`, parent area `src/features/parent/**`.
+Spec: MASTER prompt §13–14. Code (removed): `src/game/toddler/**`, parent area `src/features/parent/**`.
 
 ## Player promise
 "Help Sprout and friends with tiny, happy jobs." Calm, tactile, always successful.

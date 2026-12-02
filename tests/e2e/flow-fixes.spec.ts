@@ -6,7 +6,7 @@
  * - the evolution reveal is a real modal (focus, inert app, Escape);
  * - the Habits tab rolls over at midnight and the habit can be checked for the new day;
  * - a failed art chunk or 3D world chunk, and a browser without WebGL, never blank the app;
- * - a low check-in is never covered by the Sunbeam card; the parent area is reachable on a fresh device.
+ * - a low check-in is never covered by the Sunbeam card.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { skipSplash } from './helpers';
@@ -295,14 +295,4 @@ test('a low check-in is never covered: the Sunbeam card waits for Home', async (
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('dialog', { name: /packed a little bag/ })).toBeVisible({ timeout: 10_000 });
-});
-
-test('a fresh device reaches the parent area from Little Sprouts', async ({ page }) => {
-  await skipSplash(page);
-  await page.goto('/little-sprouts');
-  await page.evaluate(() => localStorage.clear());
-  await page.goto('/little-sprouts');
-  await page.getByRole('button', { name: 'Parent settings' }).click();
-  await expect(page).toHaveURL(/\/parent$/);
-  await expect(page.getByRole('heading', { name: 'Parent area' })).toBeVisible();
 });

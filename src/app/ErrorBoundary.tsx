@@ -100,7 +100,7 @@ export function RecoveryCard({ child, actions = RECOVERY }: { child: boolean; ac
           <div className="mt-3">
             <h2 className="font-display text-lg font-semibold text-ink">Start over?</h2>
             <p className="mt-1 text-ink-soft">
-              This erases everything Tiny Coach keeps on this device: habits, progress, your companion, moods, chats and Little Sprouts. Save a
+              This erases everything Tiny Coach keeps on this device: habits, progress, your companion, moods and chats. Save a
               backup first if you might want it back.
             </p>
             <div className="mt-4 flex flex-col gap-2">

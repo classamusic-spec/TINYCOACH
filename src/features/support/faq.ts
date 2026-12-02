@@ -130,21 +130,6 @@ export const FAQ: FaqItem[] = [
     a: 'A calmer interface that shows one task at a time with fewer things on screen. It’s an accessibility choice — not a diagnosis or treatment.',
     tags: ['adhd', 'simplified', 'one task', 'focus'],
   },
-  // Little Sprouts
-  {
-    id: 'kids-what',
-    category: 'Little Sprouts & parents',
-    q: 'What is Little Sprouts?',
-    a: 'A parent-supervised play space for ages about 2–5 with gentle mini-games. It runs entirely on this device: no ads, no purchases, no chat, no AI, and no data sent anywhere.',
-    tags: ['kids', 'toddler', 'little sprouts', 'child'],
-  },
-  {
-    id: 'kids-exit',
-    category: 'Little Sprouts & parents',
-    q: 'How do I leave Little Sprouts or set time limits?',
-    a: 'Use the parent gate in the corner to exit. In the Parent area you can choose activities, set a 5, 10, or 15-minute session limit, adjust volume and voice, and reset local progress.',
-    tags: ['exit', 'parent', 'gate', 'pin', 'limit', 'time'],
-  },
   // Privacy
   {
     id: 'privacy-where',
@@ -159,6 +144,14 @@ export const FAQ: FaqItem[] = [
     q: 'How do I export or delete my data?',
     a: 'Settings → Your data. “Export my data” downloads everything as a JSON file; “Delete all data” erases every Tiny Coach item from this device. Deletion can’t be undone, so export first if you want a copy.',
     tags: ['delete', 'export', 'download', 'erase', 'remove', 'data', 'gdpr'],
+  },
+  {
+    // Little Sprouts was retired (D-0xx).
+    id: 'kids-retired',
+    category: 'Privacy & data',
+    q: 'Where did Little Sprouts go?',
+    a: 'Little Sprouts has been retired. Everything else works as before. If it was played on this device, what it saved stays here until you remove it: Settings → Your data → Little Sprouts saved data → Remove from this device. “Delete all data” removes it too.',
+    tags: ['kids', 'toddler', 'little sprouts', 'child', 'parent', 'retired'],
   },
   {
     id: 'privacy-mood',

@@ -27,7 +27,6 @@ import { useReducedMotion } from 'motion/react';
 import { useLayer } from '@/design-system/layers';
 import { companionAsleep } from '@/game/rules/care';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { usePet } from '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -90,7 +89,7 @@ function screenMounted(): boolean {
  * their own companion's current form, asleep if it's asleep in the world right now.
  */
 function heroFor(returning: boolean, reduce: boolean, timeZone: string): { stage: number; mode: HeroMode } {
-  const child = useLittleSprouts.getState().session.active || (typeof location !== 'undefined' && /^\/(little-sprouts|parent)/.test(location.pathname));
+  const child = typeof location !== 'undefined' && /^\/(little-sprouts|parent)/.test(location.pathname);
   const { hatched, stage } = useProgress.getState();
   if (!returning || child || !hatched) return { stage: 1, mode: reduce || returning ? 'awake' : 'wake' };
   const asleep = companionAsleep(usePet.getState(), useSettings.getState(), localHour(new Date(), timeZone), Date.now());

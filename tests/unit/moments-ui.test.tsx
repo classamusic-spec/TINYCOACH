@@ -20,7 +20,6 @@ import { gameEvents } from '@/game/core/events';
 import { POSTCARDS } from '@/game/rules/postcards';
 import { useStage } from '@/game/scene/stageStore';
 import { todayKey } from '@/game/services/progression';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useHabits } from '@/stores/habitStore';
 import { useMemories } from '@/stores/memoryStore';
@@ -319,20 +318,13 @@ describe('Home’s quiet milestones', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('waits its turn: never during the first-run tour or over another dialog, and nothing in Little Sprouts', () => {
+  it('waits its turn: never during the first-run tour', () => {
     hatch(49);
     useProfile.setState({ tutorialDone: false });
     moments();
     act(() => vi.advanceTimersByTime(8000));
     expect(screen.queryByRole('alertdialog')).toBeNull();
-    cleanup();
-    useProfile.setState({ tutorialDone: true });
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: true } }));
-    moments();
-    act(() => vi.advanceTimersByTime(8000));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(useMoments.getState().anniversaries).toEqual([]);
-    useLittleSprouts.setState((s) => ({ session: { ...s.session, active: false } }));
   });
 });
 

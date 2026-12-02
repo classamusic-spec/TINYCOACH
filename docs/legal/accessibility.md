@@ -10,7 +10,7 @@ We want Tiny Coach to be comfortable for everyone. We aim for **WCAG 2.2 AA** wh
 - Reduced-motion mode that respects your system setting.
 - Every sound has a visual cue; sound can be muted or tuned per category.
 - Keyboard navigation, visible focus, and screen-reader labels.
-- Touch targets of at least 44px, and much larger in Little Sprouts.
+- Touch targets of at least 44px.
 - Haptics can be turned off.
 
 ## Known limitations

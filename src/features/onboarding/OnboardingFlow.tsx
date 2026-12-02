@@ -159,9 +159,8 @@ export default function OnboardingFlow() {
   // Consent was given when this garden began, so a replay starts ticked (and records nothing).
   const [accepted, setAccepted] = useState(replay);
   // A replay keeps the style answers on the card only (onboarding saves them as you pick).
-  const [replayStyle, setReplayStyle] = useState<{ experience: Experience; littleSprouts: boolean }>(() => ({
+  const [replayStyle, setReplayStyle] = useState<{ experience: Experience }>(() => ({
     experience: settings.experience,
-    littleSprouts: profile.wantsLittleSprouts,
   }));
   useEffect(() => {
     if (replay) return;
@@ -471,8 +470,6 @@ export default function OnboardingFlow() {
         <ExperienceStep
           experience={replay ? replayStyle.experience : settings.experience}
           onExperience={(e) => (replay ? setReplayStyle((s) => ({ ...s, experience: e })) : settings.set({ experience: e }))}
-          littleSprouts={replay ? replayStyle.littleSprouts : profile.wantsLittleSprouts}
-          onLittleSprouts={(v) => (replay ? setReplayStyle((s) => ({ ...s, littleSprouts: v })) : profile.set({ wantsLittleSprouts: v }))}
           onNext={next}
         />
       );

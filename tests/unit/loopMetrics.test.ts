@@ -17,6 +17,7 @@ import {
   installLoopMetrics,
   isBedtimeHour,
   KEEP_DAYS,
+  littleSproutsActive,
   lowEnergyShare,
   percentile,
   platformFamily,
@@ -32,7 +33,6 @@ import {
   withDay,
 } from '@/game/services/loopMetrics';
 import { LoopHealthPanel } from '@/features/studio/LoopHealthPanel';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useHabits } from '@/stores/habitStore';
 import {
   emptyDay,
@@ -328,7 +328,6 @@ describe('loop metrics — passive listeners', () => {
     useProgress.getState().reset();
     useHabits.getState().reset();
     useProfile.getState().reset();
-    useLittleSprouts.getState().endSession();
     useMetrics.getState().reset();
     localStorage.clear(); // after the resets, so nothing is persisted yet
   });
@@ -422,38 +421,16 @@ describe('loop metrics — passive listeners', () => {
     expect(ledger().days['2026-03-11']).toMatchObject({ opened: true, sessions: 1, bedtimeOpens: 0 });
   });
 
-  it('records nothing while Little Sprouts is active (session flag or route)', () => {
+  it('Little Sprouts was retired (D-0xx): its guard is always false, and stays harmless on the old address', () => {
+    for (const p of ['/', '/little-sprouts', '/little-sprouts/garden', '/parent']) expect(littleSproutsActive(p)).toBe(false);
+    // The old address now goes Home; a write that sees it for a moment counts like anywhere else.
+    path = '/little-sprouts';
     install();
     useProgress.getState().hatch();
-    const before = stored();
-    expect(before).not.toBe('');
-
-    useLittleSprouts.getState().startSession();
-    const h = addHabit();
-    completeHabit(h.id, { now: clock });
     gameEvents.emit('care:done', { action: 'pat', rewarded: true });
-    gameEvents.emit('mood:logged', { mood: 'calm' });
-    useHabits.getState().toggleRestDay(DAY);
-    setVisible(false);
-    advance(SESSION_GAP_MS * 2);
-    setVisible(true);
-    expect(stored()).toBe(before);
-    useLittleSprouts.getState().endSession();
-
-    path = '/little-sprouts/garden';
-    gameEvents.emit('care:done', { action: 'pat', rewarded: true });
-    setVisible(false);
-    advance(SESSION_GAP_MS * 2);
-    setVisible(true);
-    expect(stored()).toBe(before);
-  });
-
-  it('starts nothing at all when the app opens straight into Little Sprouts', () => {
-    useLittleSprouts.getState().startSession();
-    install();
-    expect(ledger().install).toBeNull();
-    expect(ledger().days).toEqual({});
-    expect(localStorage.getItem(METRICS_STORE_KEY)).toBeNull();
+    expect(ledger().install).not.toBeNull();
+    expect(ledger().days[DAY]!.careActions).toBe(1);
+    expect(stored()).not.toBe('');
   });
 
   it('ignores studio previews and only counts forms the progress store really reached', () => {

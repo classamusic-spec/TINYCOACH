@@ -74,7 +74,6 @@ describe('blocked site storage (bug 1)', () => {
       await import('@/stores/expeditionStore');
       await import('@/stores/metricsStore');
       await import('@/features/safety/safetyStore');
-      await import('@/game/toddler/local-storage/toddlerStore');
       expect(useSettings.persist).toBeDefined();
       expect(syncedStoreKeys()).toEqual(expect.arrayContaining(['tc.settings.v1', 'tc.profile.v1', 'tc.progress.v1', 'tc.safety.v1']));
       expect(safe.getStorageStatus()).toBe('memory');

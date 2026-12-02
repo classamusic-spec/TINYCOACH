@@ -33,6 +33,7 @@ export interface ProfileData {
   displayName: string;
   petName: string;
   goals: GoalId[];
+  /** Little Sprouts was retired (D-0xx): kept in the saved shape so older saves load unchanged; nothing reads it. */
   wantsLittleSprouts: boolean;
   /** First-run Home coach marks were finished or skipped. */
   tutorialDone: boolean;
@@ -51,6 +52,11 @@ export interface ProfileData {
   freshStartOn: string | null;
   /** Welcome-back gifts: one pressed flower each, oldest first (rules/pressedFlowers.ts). */
   pressedFlowers: { id: PressedFlowerId; day: string }[];
+  /**
+   * The one-time "Little Sprouts has been retired" note was shown (app/SproutsRetired.tsx). Added without a version
+   * bump: a save without it reads false.
+   */
+  sproutsRetiredNoteSeen: boolean;
 }
 
 export interface ProfileState extends ProfileData {
@@ -61,13 +67,13 @@ export interface ProfileState extends ProfileData {
         | 'displayName'
         | 'petName'
         | 'goals'
-        | 'wantsLittleSprouts'
         | 'demo'
         | 'tutorialDone'
         | 'lastActiveDay'
         | 'welcomedOn'
         | 'gentleUntil'
         | 'freshStartOn'
+        | 'sproutsRetiredNoteSeen'
       >
     >,
   ) => void;
@@ -93,6 +99,7 @@ const defaults = (): ProfileData => ({
   gentleUntil: null as string | null,
   freshStartOn: null as string | null,
   pressedFlowers: [] as { id: PressedFlowerId; day: string }[],
+  sproutsRetiredNoteSeen: false,
 });
 
 const GOAL_IDS: readonly GoalId[] = GOALS.map((g) => g.id);
@@ -129,6 +136,7 @@ export function normalizeProfile(raw: unknown): ProfileData {
       const day = dayKey(r.day);
       return day && isPressedFlowerId(r.id) ? { id: r.id, day } : null;
     }),
+    sproutsRetiredNoteSeen: bool(s.sproutsRetiredNoteSeen, d.sproutsRetiredNoteSeen),
   };
 }
 

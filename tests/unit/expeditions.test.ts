@@ -1,7 +1,7 @@
 /**
  * Little Expeditions — time away brings a gift, never a loss.
  * State machine (pack → away → home → told), return thresholds (4h / new day), dreams vs trips, one at a time,
- * nothing expires, a keepsake every third trip, persistence, Little Sprouts, copy, and the three UI pieces.
+ * nothing expires, a keepsake every third trip, persistence, copy, and the three UI pieces.
  * (The trips batch — a bag on any step day, the postcard riding along, the mailbox, Read later, repeats, the night
  * start — is covered in tests/unit/trips.test.ts.)
  */
@@ -47,7 +47,6 @@ import {
 } from '@/game/services/expeditions';
 import { completeHabit } from '@/game/services/habitService';
 import { useStage } from '@/game/scene/stageStore';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
 import { MemoryRouter } from 'react-router';
 import { ExpeditionCard } from '@/features/home/ExpeditionCard';
@@ -424,7 +423,6 @@ function resetWorld() {
   useHabits.getState().reset();
   useProfile.getState().reset();
   usePet.getState().reset();
-  useLittleSprouts.getState().endSession();
   useExpeditions.getState().reset();
   useStage.setState({ view: 'hidden', cinematic: null, queued: [] });
   localStorage.clear(); // after the resets, so nothing is persisted yet
@@ -569,39 +567,6 @@ describe('listeners (installExpeditions)', () => {
     useProgress.getState().addSunbeamStep('2026-03-10', key, 3);
     gameEvents.emit('sunbeam:progress', { count: 1, goal: 3, dateKey: '2026-03-10' });
   };
-
-  it('records nothing in Little Sprouts (session flag or route)', () => {
-    install();
-    useLittleSprouts.getState().startSession();
-    step();
-    gameEvents.emit('sunbeam:full', { dateKey: '2026-03-10', postcardId: 'pc-acorn' });
-    clock = new Date('2026-03-10T22:30:00Z');
-    gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
-    setVisible(false);
-    setVisible(true);
-    expect(x().current).toBeNull();
-    expect(stored()).toBeNull();
-    useLittleSprouts.getState().endSession();
-
-    path = '/little-sprouts/garden';
-    step('habit:y:2026-03-10');
-    gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
-    expect(x().current).toBeNull();
-    expect(stored()).toBeNull();
-
-    // A trip that is away stays away while a child plays (no departures, no returns recorded).
-    path = '/';
-    clock = new Date('2026-03-10T09:00:00Z');
-    step('habit:z:2026-03-10');
-    expect(x().current?.kind).toBe('trip');
-    setVisible(false);
-    const away = stored();
-    path = '/little-sprouts';
-    clock = new Date('2026-03-12T09:00:00Z');
-    setVisible(true);
-    expect(stored()).toBe(away);
-    expect(x().stories).toEqual([]);
-  });
 
   it('is installed once and stops listening after uninstall', () => {
     install();
@@ -815,15 +780,7 @@ describe('cards', () => {
     expect(screen.getByRole('dialog', { name: 'Mallow is home!' })).toBeInTheDocument();
   });
 
-  it('never shows the return card in Little Sprouts', () => {
-    useExpeditions.getState().apply((d) => tripHome(d, '2026-03-10'));
-    useLittleSprouts.getState().startSession();
-    render(createElement(ExpeditionCard));
-    act(() => vi.advanceTimersByTime(5000));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('the keepsake shelf lists keepsakes and past trips (read again), and stays out of Little Sprouts', () => {
+  it('the keepsake shelf lists keepsakes and past trips (read again)', () => {
     useExpeditions.getState().apply((d) => {
       let next = tripHome({ ...d, tripsTaken: 2 }, '2026-03-10', 'env-blossom', 'pc-bee');
       next = tellStory(next, next.stories[0]!.id, at('2026-03-10T16:00:00Z').now);
@@ -847,9 +804,5 @@ describe('cards', () => {
     expect(screen.getByText(fillName(story.panels[2].text, 'Mallow'))).toBeInTheDocument();
     expect(BANNED_VISIBLE.test(visibleText())).toBe(false);
     unmount();
-
-    useLittleSprouts.getState().startSession();
-    const { container } = render(createElement(KeepsakeShelf));
-    expect(container).toBeEmptyDOMElement();
   });
 });

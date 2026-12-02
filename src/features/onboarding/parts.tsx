@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { motion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { Check } from 'lucide-react';
-import { Button, Chip, TextField, Toggle } from '@/design-system';
+import { Button, Chip, TextField } from '@/design-system';
 import { GOALS, PET_NAME_IDEAS, type GoalId } from '@/stores/profileStore';
 import type { Experience } from '@/stores/settingsStore';
 import { sound } from '@/sound/soundEngine';
@@ -281,14 +281,10 @@ const EXPERIENCES: { id: Experience; icon: OnboardingIconName; title: string; bo
 export function ExperienceStep({
   experience,
   onExperience,
-  littleSprouts,
-  onLittleSprouts,
   onNext,
 }: {
   experience: Experience;
   onExperience: (e: Experience) => void;
-  littleSprouts: boolean;
-  onLittleSprouts: (v: boolean) => void;
   onNext: () => void;
 }) {
   const radios = useRef<(HTMLButtonElement | null)[]>([]);
@@ -344,15 +340,6 @@ export function ExperienceStep({
             </button>
           );
         })}
-      </div>
-      {/* Not one of the styles: its own switch, outside the radio group. */}
-      <div className="mt-3 rounded-[1.3rem] bg-surface-2 px-3.5 dark:bg-surface-3/60">
-        <Toggle
-          checked={littleSprouts}
-          onChange={onLittleSprouts}
-          label="I’ll also play Little Sprouts with my child"
-          description="A separate, parent-supervised game for ages 2–5."
-        />
       </div>
       <Button block size="lg" className="mt-4" onClick={onNext}>
         Continue

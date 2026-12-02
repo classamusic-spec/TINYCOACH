@@ -213,9 +213,10 @@ test('only a real erase in another tab reloads this one', async ({ page, context
   page.on('framenavigated', (f) => {
     if (f === page.mainFrame()) reloaded = true;
   });
-  // Another tab deletes Little Sprouts data (written over) and a store it doesn't need (removed).
+  // Another tab removes the retired Little Sprouts data (Settings → Your data, D-0xx) and a store it doesn't need.
   await other.evaluate(() => {
     localStorage.setItem('tc.littleSprouts.v1', JSON.stringify({ state: { parent: null, progress: null, session: null }, version: 1 }));
+    localStorage.removeItem('tc.littleSprouts.v1');
     localStorage.removeItem('tc.mood.v1');
   });
   await page.waitForTimeout(1500);

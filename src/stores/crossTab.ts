@@ -2,13 +2,12 @@
  * Several tabs, one garden (audit 2026-11-29). Every saved store registers here. When another tab writes a
  * store's key, this tab reads it back, so it never writes stale data over newer steps. When another tab erases
  * the garden (Delete all data) or restores a backup, this tab seals its storage and reloads, so nothing it holds
- * in memory can bring old data back. A child session started in another tab reaches this one too: the Little
- * Sprouts store reloads and the session guard takes over.
+ * in memory can bring old data back.
  *
  * Only a real erase reloads (data audit 2026-11-30): the storage cleared, the garden itself removed (profile or
  * progress), or the erase signal written by Delete all data and by a restore that landed. Any other key removed
- * elsewhere (Little Sprouts data deleted, a restore that didn't fit and put everything back) is just read back,
- * so typing in this tab is never lost to a reload.
+ * elsewhere (a restore that didn't fit and put everything back) is just read back, so typing in this tab is never
+ * lost to a reload. Keys no store owns (the retired Little Sprouts data, D-0xx) are ignored.
  */
 import { APP_STORAGE_PREFIX, ERASE_SIGNAL_KEY, GARDEN_KEYS, sealAppStorage } from '@/features/settings/dataTools';
 import { discardPendingWrite } from './safeStorage';

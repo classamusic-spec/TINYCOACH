@@ -24,7 +24,6 @@ import {
 import { postcardById } from '@/game/rules/postcards';
 import { phaseOf } from '@/game/services/expeditions';
 import { useStory } from '@/game/services/storyText';
-import { useLittleSprouts } from '@/game/toddler/local-storage/toddlerStore';
 import { useExpeditions, type Expedition, type KeepsakeFind } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
@@ -51,7 +50,6 @@ export function KeepsakeShelf({ className }: { className?: string }) {
   const current = useExpeditions((s) => s.current);
   const trips = useExpeditions((s) => s.tripsTaken);
   const dreams = useExpeditions((s) => s.dreamsDreamt);
-  const childSession = useLittleSprouts((s) => s.session.active);
   const [viewing, setViewing] = useState<Keepsake | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [openStory, setOpenStory] = useState<string | null>(null);
@@ -68,7 +66,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
   }, [finds]);
   const told = useMemo(() => [...history].reverse(), [history]);
 
-  if (childSession || (typeof window !== 'undefined' && window.location.pathname.startsWith('/little-sprouts'))) return null;
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/little-sprouts')) return null;
 
   const owned = KEEPSAKES.filter((k) => firstFind.has(k.id)).length;
   const listed = showAll ? told : told.slice(0, FIRST_STORIES);

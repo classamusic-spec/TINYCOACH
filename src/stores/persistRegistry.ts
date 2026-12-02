@@ -22,7 +22,6 @@ import { SEASONS_PERSIST } from './seasonStore';
 import { SETTINGS_PERSIST } from './settingsStore';
 import { SUPPORT_PERSIST } from './supportStore';
 import { VISITORS_PERSIST } from './visitorStore';
-import { LITTLE_SPROUTS_PERSIST } from '@/game/toddler/local-storage/toddlerStore';
 import { isRecord, type PersistSpec } from './shape';
 
 const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
@@ -46,7 +45,6 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       METRICS_PERSIST,
       MOMENTS_PERSIST,
       SEASONS_PERSIST,
-      LITTLE_SPROUTS_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );
