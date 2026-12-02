@@ -90,6 +90,22 @@ describe('the habit page’s plant', () => {
   });
 });
 
+describe('the habit page without the 3D world', () => {
+  it('still names the plant, and offers no Show me (there is no island to show)', async () => {
+    const { useWorldStatus } = await import('@/app/worldStatus');
+    const h = useHabits.getState().addHabit(input('Walk'));
+    useWorldStatus.getState().markFailed();
+    render(
+      <MemoryRouter>
+        <PlantHeader habit={useHabits.getState().habits.find((x) => x.id === h.id)!} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('heading', { name: 'Its plant: young birch · seedling' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show me on the island' })).toBeNull();
+    useWorldStatus.setState({ failed: false });
+  });
+});
+
 describe('the Plants page', () => {
   it('lists the plants waiting for a spot and the resting ones after the island, plainly', () => {
     // twelve habits, one archived: ten on the island, one waiting for a spot, one resting

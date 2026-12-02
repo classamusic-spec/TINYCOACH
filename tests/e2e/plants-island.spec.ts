@@ -93,7 +93,7 @@ test('checking a habit on Home: Mallow walks over, the plant turns leafy as it g
   expect(d.tend.last).toEqual({ habitId: 'h-walk', walked: true, stageUp: true });
   await expect.poll(async () => (await plantsDiag(page)).plants.find((p) => p.habitId === 'h-walk')!.stage).toBe('leafy');
   // (the line shows in the bubble or the chip; a polite live region repeats it for screen readers)
-  await expect(page.getByText('“Morning walk” has five leaves now.').filter({ visible: true })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText('“Morning walk” has five leaves now.').and(page.locator(':not([aria-live])'))).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-plants-tend.png` });
 });
 
