@@ -251,7 +251,7 @@ export function respondDeterministic(message: string, context: CoachContext): Co
         text: pick(
           [
             'Resting is a real next step. Five minutes: some water, a stretch, or a window. I will rest too.',
-            'You said you are tired. A short break is a good next step. I am having one too.',
+            'A short break is a good next step. I will sit with you while it runs.',
           ],
           seed,
         ),

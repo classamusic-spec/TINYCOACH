@@ -10,6 +10,7 @@ import { voicePools } from '../unit/voice/pools';
 import { lintLine } from '../unit/voice/rules';
 import { CRISIS_TEXT } from '../../src/game/services/coachService';
 import { buildSave, nyAt, openSeeded, TZ } from './momentsSeed';
+import { calmSave, NOW } from './calmSeed';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
@@ -119,6 +120,16 @@ test('every pool’s longest line fits the speech chip or the thought bubble, un
     await page.waitForTimeout(500);
     await page.screenshot({ path: `artifacts/e2e/${info.project.name}-voice-longest-${size.width}x${size.height}-text${size.text * 100}.png` });
   }
+});
+
+test('Calm mode’s low stimulation: Mallow’s lines are plainer, with no exclamation marks', async ({ page }) => {
+  await openSeeded(page, NOW, { ...calmSave({ calm: { lowStim: true } }), ...QUIET });
+  await page.waitForFunction(() => !!(window as unknown as { __TC_MOMENTS__?: unknown }).__TC_MOMENTS__, null, { timeout: 60_000 });
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => (window as unknown as { __TC_MOMENTS__: { say: (t: string) => void } }).__TC_MOMENTS__.say('Cold! Good cold.'));
+  await expect(page.locator('p[aria-live="polite"]')).toHaveText('Cold. Good cold.');
+  await expect(page.getByText('Cold. Good cold.', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('Cold! Good cold.')).toHaveCount(0);
 });
 
 test('Talk it through answers as Mallow: every reply reads in its voice, and the safety text is exact', async ({ page }, info) => {

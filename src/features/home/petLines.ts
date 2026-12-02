@@ -214,44 +214,49 @@ export const AFTER_STEP: readonly string[] = [
   'There. The day has that in it now.',
 ];
 
+/**
+ * After a step, by its shelf. Every line has to be true for every task on that shelf (hydration includes "Fill my
+ * water bottle", nourish includes "Take my meds", learning includes podcasts), so they say what Mallow did or what
+ * the kind of step is, never what exactly you did.
+ */
 export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = {
   hydration: [
     'Water. Good. I had some too.',
-    'A glass of water. My roots like that idea.',
-    'You drank water. So did the frog, probably.',
-    'Water in you, water in me. We match.',
+    'Something with water. My roots like that idea.',
+    'A water step. The frog would like that.',
+    'Water for you, water for me. We match.',
     'Water is my favorite drink. It is my only drink.',
   ],
   organization: [
     'Sorted. I like it when things have a place.',
-    'One thing put away. I do this with pebbles.',
+    'One thing sorted. I do this with pebbles.',
     'Neat. Like my pebble row.',
-    'That looks sorted. I sorted my pebbles too. By size.',
-    'Less clutter. More room for the breeze.',
+    'Sorted. I sorted my pebbles too. By size.',
+    'Organized. Even the bees look organized now.',
   ],
   movement: [
     'You moved. I did a small hop at the same time.',
     'I stretched too. My leaves went up first.',
     'Moving. I like moving. I mostly hop.',
-    'I tried that stretch. My stem bent a bit.',
+    'I tried it too. My stem bent a bit.',
     'You moved and I watched. The snail watched too.',
   ],
   mindfulness: [
-    'I breathed with you. In, and out.',
+    'I sat still with you. The breeze did too.',
     'That was quiet. The breeze went quiet too.',
-    'A slow breath. I did one with my leaves.',
+    'I took a slow breath too. With my leaves.',
     'Quiet. I could hear the pond after that.',
-    'A still minute. The snail has those all day.',
+    'A slow moment. The snail has those all day.',
   ],
   household: [
-    'Clean. I can see it from here.',
-    'One corner done. I do one leaf at a time.',
-    'Tidy. The cottage would like that.',
-    'Swept. I sweep the step with a leaf sometimes.',
-    'That is a nice clean spot now.',
+    'Done. I swept the cottage step at the same time.',
+    'One thing done at home. I do one leaf at a time.',
+    'Home things count. The cottage agrees.',
+    'Done. A home is a lot of small things.',
+    'That is one less job in the house.',
   ],
   learning: [
-    'A page done. I like the sound pages make.',
+    'Learning done. I learned that snails have teeth.',
     'You learned a thing. I learned that pebbles sink.',
     'I learned one too. Bees have five eyes.',
     'Pages are like flat leaves. I like them.',
@@ -259,7 +264,7 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
   ],
   'personal-care': [
     'Fresh. I wash my leaves in the dew.',
-    'Washed and done. Like a leaf after rain.',
+    'Done. I did my leaves too. They are shiny.',
     'Done. I combed my leaves too. With a twig.',
     'Fresh and done. The breeze smells nicer now.',
     'That is done. I polished a pebble at the same time.',
@@ -273,20 +278,20 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
   ],
   // tasks batch (2026-12-01): the task library's new shelves
   sensory: [
-    'Quieter now. My leaves went still.',
-    'Less noise. I can hear the pond again.',
-    'The light is softer. I like soft light.',
-    'Calm now. Even the bees slowed down.',
+    'That was a gentle thing. My leaves went still.',
+    'Done. I went still for a bit too.',
+    'Soft things are good. I like soft light.',
+    'A calm thing done. Even the bees slowed down.',
   ],
   nourish: [
-    'You ate something. I had some sun.',
-    'Food done. My roots had water. We both ate.',
+    'Food or meds, done. I had some sun.',
+    'Done. My roots had water. We both had something.',
     'Food, water or meds. All of it counts.',
-    'A meal. That is a real step.',
+    'Eating and meds are real steps. Both count.',
   ],
   connection: [
     'You said hello to someone. I said hello to the snail.',
-    'Sent. Now it is out there, being a message.',
+    'People are like pebbles. Each one is different.',
     'Someone heard from you today. That is nice.',
     'A small hello. Those count a lot.',
   ],
