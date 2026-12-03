@@ -201,4 +201,30 @@ describe('Mallow’s lines about plants (VOICE.md)', () => {
     act(() => void vi.advanceTimersByTime(300));
     expect(say).toHaveBeenCalledWith('“Morning walk” has a bud now. It is closed.');
   });
+
+  it('a line only held by a toast or a card uses none of the patience; a stale one is skipped (b4 round 2)', () => {
+    vi.useFakeTimers();
+    const say = vi.fn();
+    let busy = true;
+    let held = true;
+    render(<PlantTendLines say={say} lineBusy={() => busy} lineHeld={() => held} />);
+    act(() => publishTended({ habitId: 'h', name: 'Morning walk', species: 'birch', stage: 'leafy', stageUp: true, walked: true }));
+    // 40 s of the other line held (toasts, the bag's card), then 10 s of it showing: still waiting, not skipped
+    act(() => void vi.advanceTimersByTime(40_000));
+    held = false;
+    act(() => void vi.advanceTimersByTime(10_000));
+    expect(say).not.toHaveBeenCalled();
+    busy = false;
+    act(() => void vi.advanceTimersByTime(300));
+    expect(say).toHaveBeenCalledWith('“Morning walk” has five leaves now.');
+    // a line still waiting after 2 minutes is stale: skipped
+    say.mockClear();
+    busy = true;
+    held = true;
+    act(() => publishTended({ habitId: 'h', name: 'Morning walk', species: 'birch', stage: 'bud', stageUp: true, walked: true }));
+    act(() => void vi.advanceTimersByTime(125_000));
+    busy = false;
+    act(() => void vi.advanceTimersByTime(1_000));
+    expect(say).not.toHaveBeenCalled();
+  });
 });

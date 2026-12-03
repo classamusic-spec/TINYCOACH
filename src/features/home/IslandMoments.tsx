@@ -19,10 +19,12 @@ const lineBusy = () => {
   const l = usePetLineStore.getState();
   return !!l.text && !l.ambient;
 };
+/** (b4 integrate, round 2) …and that line is only held: a toast or a card has the lane, and its time has stopped. */
+const lineHeld = () => usePetLineStore.getState().waiting;
 
 export function IslandMoments() {
   const m = body.use();
   const say = usePetLine();
   const reduce = useReduceMotion();
-  return m ? <m.IslandMomentsBody say={say} reduce={reduce} today={today} childMode={childMode} lineBusy={lineBusy} /> : null;
+  return m ? <m.IslandMomentsBody say={say} reduce={reduce} today={today} childMode={childMode} lineBusy={lineBusy} lineHeld={lineHeld} /> : null;
 }

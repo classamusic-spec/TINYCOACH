@@ -53,6 +53,8 @@ export interface IslandMomentsProps {
   childMode: () => boolean;
   /** plants: another line is showing (a plant's line waits for it to end). */
   lineBusy?: () => boolean;
+  /** plants: that line is only held (its time stopped while a toast or a card has the lane). */
+  lineHeld?: () => boolean;
 }
 
 /** Calm time on Home (nothing modal, no cinematic, app in view) before a card opens. */
@@ -432,7 +434,7 @@ export function IslandMomentsBody(props: IslandMomentsProps) {
     <>
       <IsletReveal {...props} />
       <RootedCeremony {...props} />
-      <PlantTendLines say={props.say} lineBusy={props.lineBusy ?? neverBusy} />
+      <PlantTendLines say={props.say} lineBusy={props.lineBusy ?? neverBusy} lineHeld={props.lineHeld} />
     </>
   );
 }

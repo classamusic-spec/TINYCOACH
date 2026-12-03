@@ -24,8 +24,16 @@ test('speech chip: at 390×664 the lines show under the HUD, in the lane above M
   const box = (await chip.boundingBox())!;
   const hud = (await page.locator('#tc-hud').boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(hud.y + hud.height);
-  const pet = await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { petBox: () => { top: number } } }).__THREE_GAME_DIAGNOSTICS__.petBox());
-  expect(box.y + box.height).toBeLessThanOrEqual(pet.top * 664 + 2);
+  // (b4 integrate, round 2: the 3D world mounts about 0.5 s after the moments hook, so wait for it and its first framing)
+  await expect
+    .poll(
+      async () => {
+        const pet = await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__?: { petBox: () => { top: number } } }).__THREE_GAME_DIAGNOSTICS__?.petBox() ?? null);
+        return pet ? box.y + box.height <= pet.top * 664 + 2 : null;
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
   // A real step: its "+XP · Undo" toast sits under the HUD first, and the companion's line waits for it (flavor pass,
   // shell: together they covered Mallow's face at 390×664), then shows in the same place for its full time.
   await page.getByRole('button', { name: /^Complete / }).first().click();

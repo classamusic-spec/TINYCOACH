@@ -78,15 +78,19 @@ async function drag(page: Page, points: [number, number][]) {
 }
 
 /** A point on the bare 3D canvas (the sky or the lawn), well away from the companion. */
+// (b4 integrate, round 2: the farthest bare-canvas point on a 16 px grid, at least 2.4 radii away. Fixed offsets assumed
+// one framing: with the phone camera's round-2 framing they left a 390 px screen or met the HUD and the care button)
 async function offCompanion(page: Page, b: { x: number; y: number; r: number }) {
   return page.evaluate(({ x, y, r }) => {
-    for (const [dx, dy] of [[-2.8, 0], [2.8, 0], [-2.8, -1.6], [2.8, -1.6], [-2.2, 1.4], [2.2, 1.4], [0, -2.8]] as const) {
-      const px = x + dx * r;
-      const py = y + dy * r;
-      if (px < 12 || py < 12 || px > innerWidth - 12 || py > innerHeight - 12) continue;
-      if (document.elementFromPoint(px, py)?.tagName === 'CANVAS') return { x: px, y: py };
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let py = 24; py <= innerHeight - 24; py += 16) {
+      for (let px = 24; px <= innerWidth - 24; px += 16) {
+        const d = Math.hypot(px - x, py - y);
+        if (d < 2.4 * r || (best && d <= best.d)) continue;
+        if (document.elementFromPoint(px, py)?.tagName === 'CANVAS') best = { x: px, y: py, d };
+      }
     }
-    return null;
+    return best && { x: best.x, y: best.y };
   }, b);
 }
 
