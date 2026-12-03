@@ -28,6 +28,7 @@ import { GLAD_CLIPS, STEP_STYLE, type StepClip } from '@/game/pet/stepClips';
 import { wrapAngle } from '@/game/pet/wander';
 import { groundHeight } from '@/game/world/island';
 import { gameEvents } from '@/game/core/events';
+import { useStage } from './stageStore';
 import { sound } from '@/sound/soundEngine';
 import type { FocusBand } from './focusCamera';
 import type { WorldDirector } from './WorldDirector';
@@ -166,7 +167,8 @@ export class StepMoment {
 
   /** The check's beat (`pet:react` 'step'): Mallow stops, faces you and has a glad beat. Home only. */
   beat(d: WorldDirector, o: { reduced: boolean; lowStim: boolean; view: string; watching: boolean; cinematic: boolean }): void {
-    if (o.view !== 'home' || o.watching || o.cinematic) return;
+    // (the screen showing now: a check on another screen, with the world paused, never leaves a beat waiting for Home)
+    if (o.view !== 'home' || useStage.getState().view !== 'home' || o.watching || o.cinematic) return;
     const asleep = d.pet.getBase() === 'sleep';
     this.mode = stepMode({ reduced: o.reduced, lowStim: o.lowStim, asleep });
     // (an earlier check's plant still pops when it was due: its time moves with the new beat's clock)

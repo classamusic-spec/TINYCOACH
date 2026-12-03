@@ -16,6 +16,7 @@ import { PlantLayer, popScale, POP_S } from '@/game/world/rooted';
 import { gameEvents } from '@/game/core/events';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 import type { WorldDirector } from '@/game/scene/WorldDirector';
+import { useStage } from '@/game/scene/stageStore';
 
 const restPose = (): Pose => ({
   hop: 0,
@@ -213,6 +214,7 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['performance', 'Date'] });
     vi.setSystemTime(new Date('2026-12-03T10:00:00Z'));
+    useStage.setState({ view: 'home' });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -359,11 +361,13 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     expect(s.played).toEqual(['sleepy']);
   });
 
-  it('no beat off Home, in Watch mode or in a cinematic', () => {
+  it('no beat off Home (also when the world’s last frame was Home), in Watch mode or in a cinematic', () => {
     const r = rig();
     r.m.beat(r.d, { ...beatOpts, view: 'focus' });
     r.m.beat(r.d, { ...beatOpts, watching: true });
     r.m.beat(r.d, { ...beatOpts, cinematic: true });
+    useStage.setState({ view: 'hidden' }); // a check on the Habits screen: the world paused on its last Home frame
+    r.m.beat(r.d, beatOpts);
     expect(r.played).toEqual([]);
   });
 

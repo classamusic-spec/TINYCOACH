@@ -105,9 +105,14 @@ let lastNow = 0;
 
 const rank = (id: CelebrationId) => ORDER.indexOf(id);
 
-/** Forget times from a clock that went back (fake timers in tests, a clock set back by hand). */
+/**
+ * Forget times from a clock that went back a long way (a test pinning an earlier day, a clock set back by hand). Small
+ * steps back are only jitter (a fake clock runs a late timer at its own time) and change nothing.
+ */
+const REWIND_MS = 30_000;
 function sane(now: number): void {
-  if (now < lastNow) forget();
+  if (now < lastNow - REWIND_MS) forget();
+  else if (now < lastNow) return;
   lastNow = now;
 }
 
