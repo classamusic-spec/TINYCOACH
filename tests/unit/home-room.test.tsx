@@ -8,9 +8,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { CARD_BAND_MIN, CARD_GAP, FAN, LANE_GAP, PEEK_MAX_SHARE, PEEK_MIN, cardBand, fanOffsets, laneHeight, peekRestTop, phoneBand } from '@/features/home/homeLayout';
+import { FAN, LANE_GAP, PEEK_MAX_SHARE, PEEK_MIN, fanOffsets, laneHeight, peekRestTop, phoneBand } from '@/features/home/homeLayout';
 import { PHONE_CARD, PHONE_HOME, phoneHomeDir, phoneHomeShot, phoneProject } from '@/game/scene/cameraFit';
-import { HOME_CARD, homeCardTop, restingTop } from '@/features/home/cardRest';
+import { CARD_BAND_MIN, CARD_GAP, HOME_CARD, cardBand, homeCardTop, restingTop } from '@/features/home/cardWatch';
 import { Dialog, useDialogPlace } from '@/design-system';
 import { HOUSE } from '@/game/world/layout';
 import { CareFan } from '@/features/home/CareFan';
@@ -404,7 +404,7 @@ describe('fewer numbers on Home rows', () => {
 describe('b4 r2: Home cards rest low and the camera frames Mallow above them', () => {
   afterEach(() => {
     cleanup();
-    useDialogPlace.getState().setHome(false);
+    useDialogPlace.getState().setPlace(null);
     __resetLayers();
   });
 
@@ -464,14 +464,15 @@ describe('b4 r2: Home cards rest low and the camera frames Mallow above them', (
   });
 
   it('on Home a dialog is one of its cards: it rests low, marked for the camera, its scrim lighter above it', () => {
-    useDialogPlace.getState().setHome(true);
+    useDialogPlace.getState().setPlace('phone');
     render(createElement(Dialog, { open: true, onClose: () => {}, title: 'Week in bloom', children: createElement('p', null, 'Hi') }));
     const card = screen.getByRole('alertdialog', { name: 'Week in bloom' });
     expect(card).toHaveAttribute(HOME_CARD, '');
-    expect(card.parentElement!.className).toContain('items-end');
+    expect(card.parentElement!.className).toContain('home-card-rest');
+    expect(card.previousElementSibling!.className).toContain('home-card-scrim');
     cleanup();
     __resetLayers();
-    useDialogPlace.getState().setHome(false);
+    useDialogPlace.getState().setPlace(null);
     render(createElement(Dialog, { open: true, onClose: () => {}, title: 'Elsewhere', children: createElement('p', null, 'Hi') }));
     const plain = screen.getByRole('alertdialog', { name: 'Elsewhere' });
     expect(plain).not.toHaveAttribute(HOME_CARD);

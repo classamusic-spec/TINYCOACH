@@ -31,8 +31,8 @@ import { FindMoment } from './FindMoment';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
-import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, cardBand, laneHeight, peekRestTop, phoneBand } from './homeLayout';
-import { useHomeCardTop, useLaneTaken } from './cardRest';
+import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
+import { useLaneTaken } from './cardRest';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
 import { lastInputModality, useDialogPlace, useToastSlot } from '@/design-system';
@@ -61,6 +61,9 @@ function Moments() {
  * when the week strip is shown; the card opens by itself a moment after Home settles, by which time it's here.
  */
 const weekCard = lazyModule(() => import('./WeekCard'));
+
+/** b4 r2: where Home's open cards rest (cardWatch.ts), in its own small chunk, fetched as Home opens. */
+const cardWatch = lazyModule(() => import('./cardWatch'));
 function Week() {
   const m = weekCard.use();
   return m ? <m.WeekCard /> : null;
@@ -186,13 +189,23 @@ export function HomeScreen() {
   }, [desktop, expanded, experience, vh, textScale, hide]);
 
   // ---- b4 r2: every card or dialog that opens on Home rests low (phones) or on the right (wide screens), and on phones
-  // the camera frames Mallow in the band above it (cardRest.ts), so no card ever covers its face. Not while the sheet is
-  // up (it covers the island then) or during Watch mode.
+  // the camera frames Mallow in the band above it (cardRest.ts), so no card ever covers its face. The watch is a small
+  // chunk fetched as Home opens; not while the sheet is up (it covers the island then) or during Watch mode.
   useEffect(() => {
-    useDialogPlace.getState().setHome(true);
-    return () => useDialogPlace.getState().setHome(false);
-  }, []);
-  const cardTop = useHomeCardTop(!desktop && !expanded && !watching);
+    useDialogPlace.getState().setPlace(desktop ? 'wide' : 'phone');
+    return () => useDialogPlace.getState().setPlace(null);
+  }, [desktop]);
+  const [cardTop, setCardTop] = useState<number | null>(null);
+  const cards = cardWatch.use();
+  const watchCards = !!cards && !desktop && !expanded && !watching;
+  useEffect(() => {
+    if (!watchCards) return;
+    const stop = cards.watchHomeCards(setCardTop);
+    return () => {
+      stop();
+      setCardTop(null);
+    };
+  }, [watchCards, cards]);
 
   // ---- the free band the camera frames Mallow in: under the lane, above the resting sheet (wide screens: left of it)
   useEffect(() => {
@@ -201,7 +214,7 @@ export function HomeScreen() {
       setHudBottom(hb);
       const vw = window.innerWidth;
       const laneBottom = hb + LANE_GAP + laneHeight(short, textScale);
-      const card = !desktop && cardTop !== null && cardTop < frameTop ? cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : null;
+      const card = cards && cardTop !== null && cardTop < frameTop ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : null;
       setBand(
         desktop
           ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw) }
@@ -218,7 +231,7 @@ export function HomeScreen() {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
     };
-  }, [desktop, vh, frameTop, short, textScale, setBand, cardTop]);
+  }, [desktop, vh, frameTop, short, textScale, setBand, cardTop, cards]);
   useEffect(
     () => () => {
       setBand(null);

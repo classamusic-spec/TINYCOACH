@@ -163,24 +163,20 @@ export function Sheet({
   footer?: ReactNode;
   tall?: boolean;
 }) {
-  const reduce = useReduce();
+  const reduce = useReducedMotion();
   const titleId = useId();
   useEscape(open, onClose);
   const ref = useFocusFirst(open);
-  // b4 r2 (home): on Home a sheet that leaves room above it is one of its cards (useDialogPlace): on phones the camera
+  // b4 r2 (home): on a phone's Home a sheet that leaves room above it is one of its cards (useDialogPlace): the camera
   // frames the companion above it, and its scrim darkens only behind it (a tall one covers the island, as before)
-  const home = useDialogPlace((st) => st.home) && !tall;
+  const home = useDialogPlace((st) => st.place) === 'phone' && !tall;
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
         <ModalFrame key="sheet" className="fixed inset-0 z-[60] flex items-end justify-center">
           <motion.div
-            className={
-              home
-                ? 'absolute inset-0 bg-[linear-gradient(to_top,rgba(20,32,26,0.45),rgba(20,32,26,0.1)_62%,transparent)]'
-                : 'absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]'
-            }
+            className={home ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -203,7 +199,7 @@ export function Sheet({
             initial={reduce ? { opacity: 0 } : { y: '100%' }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: '100%' }}
-            transition={reduce ? { duration: 0.18 } : { type: 'spring', stiffness: 260, damping: 30 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 30 }}
           >
             <div className="mx-auto mt-3 h-1.5 w-11 rounded-full bg-ink-faint/40" aria-hidden />
             <div className="flex items-center justify-between px-5 pt-3 pb-2">
@@ -233,23 +229,21 @@ export function Sheet({
 }
 
 /**
- * b4 r2 (home): where dialogs rest. Home says so while it is on screen (`home`): a dialog then rests low on phones, with
- * the camera framing the companion in the band above it (features/home/cardRest.ts), and on the right on wide screens,
- * over the Today panel; its scrim darkens only behind the card, so the companion stays lit. Elsewhere dialogs sit in
- * the middle, as before.
+ * b4 r2 (home): where dialogs rest. Home says so while it is on screen (`place`): a dialog then rests low on a phone,
+ * with the camera framing the companion in the band above it (features/home/cardRest.ts), and on the right on a wide
+ * screen, over the Today panel; its scrim darkens only behind the card, so the companion stays lit. Elsewhere (null)
+ * dialogs sit in the middle, as before.
  */
-export const useDialogPlace = create<{ home: boolean; setHome: (home: boolean) => void }>((set, get) => ({
-  home: false,
-  setHome: (home) => {
-    if (get().home !== home) set({ home });
+export const useDialogPlace = create<{ place: 'phone' | 'wide' | null; setPlace: (place: 'phone' | 'wide' | null) => void }>((set, get) => ({
+  place: null,
+  setPlace: (place) => {
+    if (get().place !== place) set({ place });
   },
 }));
 
-/** The app's motion setting (SettingsSync writes it on <html>), else the OS. */
-function useReduce(): boolean {
-  const os = useReducedMotion();
-  return !!os || (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced');
-}
+/** b4 r2 (home): how a Home card rests in its full-screen layer, and its scrim (the utilities are in index.css). */
+export const HOME_CARD_REST = 'home-card-rest';
+export const HOME_CARD_SCRIM = 'home-card-scrim';
 
 export function Dialog({
   open,
@@ -268,26 +262,17 @@ export function Dialog({
   useEscape(open, onClose);
   const ref = useFocusFirst(open);
   // b4 r2 (home): on Home a dialog is one of its cards (useDialogPlace)
-  const home = useDialogPlace((s) => s.home);
-  const reduce = useReduce();
+  const home = !!useDialogPlace((s) => s.place);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
         <ModalFrame
           key="dialog"
-          className={
-            home
-              ? 'fixed inset-0 z-[70] grid items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] lg:items-center lg:justify-items-end lg:p-8 lg:pr-[4%]'
-              : 'fixed inset-0 z-[70] grid place-items-center p-5'
-          }
+          className={clsx('fixed inset-0 z-[70]', home ? HOME_CARD_REST : 'grid place-items-center p-5')}
         >
           <motion.div
-            className={
-              home
-                ? 'absolute inset-0 bg-[linear-gradient(to_top,rgba(20,32,26,0.45),rgba(20,32,26,0.1)_62%,transparent)] lg:bg-[linear-gradient(to_left,rgba(20,32,26,0.4),transparent_55%)]'
-                : 'absolute inset-0 bg-[rgba(20,32,26,0.45)]'
-            }
+            className={home ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.45)]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -302,22 +287,19 @@ export function Dialog({
             data-home-card={home ? '' : undefined}
             // never taller than the screen: a tall card (landscape, larger text) scrolls inside instead of pushing its
             // buttons out of reach
-            className={clsx(
-              'card-soft relative z-10 w-full max-w-sm overflow-y-auto overscroll-contain outline-none',
-              // (on Home a little tighter, so the band above it keeps room for Mallow on a short phone)
-              home ? 'max-h-[calc(100dvh-1.5rem)] p-5' : 'max-h-[calc(100dvh-2.5rem)] p-6',
-            )}
-            // (on Home it rises from below, where it rests; reduced motion: a fade)
-            initial={reduce ? { opacity: 0 } : home ? { opacity: 0, y: 48, scale: 0.97 } : { opacity: 0, scale: 0.92, y: 12 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : home ? { opacity: 0, y: 28, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } } : { opacity: 0, scale: 0.95 }}
-            transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 300, damping: 28 }}
+            // (on Home a little tighter, so the band above it keeps room for Mallow on a short phone: index.css)
+            className="card-soft relative z-10 max-h-[calc(100dvh-2.5rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6 outline-none"
+            // (on Home it rises from below, where it rests; reduced motion fades it: index.css)
+            initial={home ? { opacity: 0, y: 48, scale: 0.97 } : { opacity: 0, scale: 0.92, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={home ? { opacity: 0, y: 28, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } } : { opacity: 0, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 26 }}
           >
             <h2 id={titleId} className="text-xl font-semibold text-ink">
               {title}
             </h2>
             <div className="mt-2 text-ink-soft">{children}</div>
-            {actions && <div className={clsx('flex flex-col gap-2', home ? 'mt-4' : 'mt-6')}>{actions}</div>}
+            {actions && <div className="mt-6 flex flex-col gap-2">{actions}</div>}
           </motion.div>
         </ModalFrame>
       )}
@@ -414,8 +396,6 @@ export function ToastViewport() {
   const ref = useRef<HTMLDivElement>(null);
   const top = slot?.edge === 'top';
   const shown = slot?.single ? toasts.slice(-1) : toasts;
-  // b4 r2: reduced motion (the app's setting or the OS's): toasts fade in and out in place
-  const reduce = useReduce();
   // A narrow slot (beside Home's care dock on a phone) gets a slimmer toast: no art, smaller type, a two-line message.
   const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
 
@@ -457,13 +437,14 @@ export function ToastViewport() {
         {shown.map((t) => (
           <motion.div
             key={t.id}
-            layout={!reduce}
+            layout
             data-toast=""
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: top ? -16 : 24, scale: 0.94 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            // (b4/home: a short exit, so the one message lane is free again quickly for Mallow's waiting line)
-            exit={reduce ? { opacity: 0, transition: { duration: 0.16 } } : { opacity: 0, y: top ? -10 : 12, scale: 0.96, transition: { duration: 0.18, ease: 'easeIn' } }}
-            transition={reduce ? { duration: 0.18 } : { type: 'spring', stiffness: 360, damping: 28 }}
+            initial={{ opacity: 0, y: top ? -16 : 24, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            // (b4/home: a short exit, so the one message lane is free again quickly for Mallow's waiting line; b4 r2:
+            // under reduced motion index.css drops the slide and the scale, so it fades in and out in place)
+            exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96, transition: { duration: 0.18, ease: 'easeIn' } }}
+            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className={clsx(
               'pointer-events-auto flex w-full max-w-md items-center rounded-[1.4rem] bg-forest text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]',
               narrow ? (t.actionLabel ? 'gap-2 py-1.5 pr-1.5 pl-4' : 'px-4 py-2') : 'gap-3 px-4 py-3',

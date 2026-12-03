@@ -64,7 +64,7 @@ function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean;
   return (
     <div
       // (b4 r2 home: a little shorter on phones up to 900 px tall, so Mallow has room above the card)
-      className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36 max-lg:[@media(min-height:701px)_and_(max-height:900px)]:h-40', place.lookClass)}
+      className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36 midphone:h-40', place.lookClass)}
       style={place.look}
     >
       <StoryArt sticker="sparkles" size={30} className="absolute top-4 left-6 opacity-90" />

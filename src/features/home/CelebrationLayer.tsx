@@ -172,9 +172,10 @@ function EvolutionOverlay() {
         {!reveal && (
           <motion.div
             key="charging"
-            // (b4 r2: reduced motion fades it in place)
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+            // (b4 r2: reduced motion fades it in place: index.css)
+            data-fade-only=""
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             className="absolute inset-x-0 top-[calc(var(--safe-top)+28px)] flex justify-center"
           >
@@ -203,10 +204,10 @@ function EvolutionOverlay() {
             aria-labelledby="evo-title"
             // b4 r2 (home): a Home card: on phones the camera frames the new form in the band above it (cardRest.ts)
             data-home-card=""
-            // (b4 r2: reduced motion: a fade where it rests)
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: 60, scale: 0.96 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            transition={reduce ? { duration: 0.2, delay: 0.3 } : { type: 'spring', stiffness: 220, damping: 24, delay: 0.3 }}
+            // (reduced motion: a fade where it rests, index.css)
+            initial={{ opacity: 0, y: 60, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 220, damping: 24, delay: 0.3 }}
             className="pointer-events-auto absolute inset-x-3 bottom-[max(16px,var(--safe-bottom))] mx-auto max-w-md overflow-hidden rounded-[2rem] bg-surface/95 p-5 text-center sm:p-6 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-line backdrop-blur-xl lg:inset-x-auto lg:top-[12%] lg:right-[6%] lg:bottom-auto lg:mx-0 lg:w-[420px]"
           >
             <div
@@ -263,7 +264,6 @@ function LevelBanner() {
   const pending = useProgress((s) => s.pendingEvolution);
   const onMood = useLocation().pathname.startsWith('/mood');
   const watching = useWatch((s) => s.watching); // (watch: a level-up waits until Watch mode ends, like a cinematic)
-  const reduce = useReduceMotion(); // (b4 r2: the banner fades in place under reduced motion)
   useEffect(() => gameEvents.on('level:up', ({ level: l }) => setQueue((q) => [...q, l])), []);
   // Show queued level-ups one at a time, never on top of an evolution or right before one starts, and never over
   // the mood screen (they wait until you leave it). Moment batch: on its turn (moments/sequence.ts), so it never
@@ -295,10 +295,11 @@ function LevelBanner() {
       <AnimatePresence>
         {level !== null && (
           <motion.div
-            initial={reduce ? { opacity: 0 } : { opacity: 0, y: -24, scale: 0.8 }}
-            animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: -16 }}
-            transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 22 }}
+            data-fade-only="" // (b4 r2: reduced motion fades it in place: index.css)
+            initial={{ opacity: 0, y: -24, scale: 0.8 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 22 }}
             className="flex items-center gap-2 rounded-full bg-[linear-gradient(180deg,#fff3b0,#ffd86a)] px-5 py-2.5 font-display text-lg font-semibold text-[#5a3b05] shadow-[0_14px_30px_-12px_rgba(200,140,20,0.7)] ring-2 ring-white"
             role="status"
           >

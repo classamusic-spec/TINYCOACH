@@ -158,12 +158,12 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
         aria-expanded={open}
         aria-controls="tc-care-fan"
         title="Care"
-        // b4 r2: while the snack tray is up (Feed) the button steps aside, so the tray never covers it; the tray's ×,
+        // b4 r2: while the snack tray is up (Feed) the button fades aside, so the tray never covers it; the tray's ×,
         // Escape or a tap elsewhere put the tray away, and focus comes back here
         tabIndex={c.trayOpen ? -1 : undefined}
         className={clsx(
-          'group relative grid size-full place-items-center rounded-full transition-[opacity,scale] duration-200 ease-out',
-          c.trayOpen && 'pointer-events-none scale-75 opacity-0',
+          'group relative grid size-full place-items-center rounded-full transition-opacity duration-200',
+          c.trayOpen && 'pointer-events-none opacity-0',
         )}
       >
         <span
