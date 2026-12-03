@@ -179,6 +179,17 @@ const FLOAT_BRAKE = 0.2;
  * moment's clip lifts the body as it starts (game/pet/stepClips.ts), so the feet never slide.
  */
 export const FAST_TURN_S = 0.22;
+/** moment (b4 r2): stepping aside for "Show me where" goes this much faster than a stroll. */
+export const ASIDE_PACE = 2;
+/**
+ * moment (b4 r2): day one — when the first-run tour ends it stays home facing you this long (seconds) before its
+ * first stroll (`welcome`), and from then on, that session, strolls only where it still faces you: an activity that
+ * faces within FACE_FIRST of you (after it turns your way as usual) and a way there that doesn't walk off straight
+ * away from you (within FACE_FIRST_WAY).
+ */
+export const WELCOME_REST = [60, 80] as const;
+export const FACE_FIRST = 1.75;
+export const FACE_FIRST_WAY = 2.0;
 
 type Then = 'walk' | 'arrive' | 'activity' | 'rest' | 'linger';
 
@@ -237,6 +248,8 @@ export class WanderBrain {
   private lastTurnRate = 0;
   private lastWant: WanderWant = 'snap';
   private faceHeading = 0;
+  /** moment (b4 r2): strolls only where it still faces you (day one, after the tour: `welcome`). */
+  private faceFirst = false;
   /** flavor pass (watch): the tempo in use (WANDER, or Watch mode's) and the night it was last told. */
   private tempo: WanderTempo = WANDER;
   private night = 0;
@@ -362,6 +375,35 @@ export class WanderBrain {
     this.strollSpots = 1;
     this.resume = null;
     return this.planTo(spot);
+  }
+
+  /**
+   * moment (b4 r2): day one's tour just ended — a long rest at home facing you (WELCOME_REST) before the first stroll,
+   * and strolls that keep facing you from then on (this session).
+   */
+  welcome(): void {
+    this.faceFirst = true;
+    this.restLeft = Math.max(this.restLeft, this.range(WELCOME_REST));
+    this.homeActAt = -1;
+  }
+
+  /** moment (b4 r2, QA): facing first (day one, after the tour), and the rest at home still to go (seconds). */
+  get welcomeInfo(): { faceFirst: boolean; restLeft: number } {
+    return { faceFirst: this.faceFirst, restLeft: +this.restLeft.toFixed(1) };
+  }
+
+  /** moment (b4 r2): a stroll under way stops where it is (a framing starts: nothing walks into the shot). */
+  halt(): void {
+    const walking = this.state === 'walk' || (this.state === 'turn' && this.turn.then === 'walk');
+    if (walking) this.interrupt();
+  }
+
+  /**
+   * moment (b4 r2): "Show me where" frames something the companion stands in front of — it steps aside to (x, z), out
+   * of the frame, and looks toward the thing from there (`face`); then home or on as usual.
+   */
+  stepAside(x: number, z: number, face: number): boolean {
+    return this.visit({ id: 'aside', x, z, face, activity: 'look', weight: 0 });
   }
 
   // ------------------------------------------------------------------ update
@@ -507,7 +549,7 @@ export class WanderBrain {
 
   /** Off to a spot (not the one just visited). False if none is reachable. */
   private beginStroll(): boolean {
-    const choices = this.map.spots.filter((s) => s.id !== this.lastSpot && Math.hypot(s.x - this.x, s.z - this.z) > 0.35);
+    const choices = this.map.spots.filter((s) => s.id !== this.lastSpot && Math.hypot(s.x - this.x, s.z - this.z) > 0.35 && this.facesYouThere(s));
     for (let attempt = 0; attempt < 4 && choices.length; attempt += 1) {
       const total = choices.reduce((a, s) => a + s.weight, 0);
       let pick = this.rng() * total;
@@ -520,6 +562,19 @@ export class WanderBrain {
       choices.splice(i, 1);
     }
     return false;
+  }
+
+  /**
+   * moment (b4 r2): facing first (`welcome`), a spot is fine when its activity still faces you once it has turned your
+   * way as usual (`activityFacing`), and the way there doesn't walk off straight away from you. Always fine otherwise.
+   */
+  private facesYouThere(s: Spot): boolean {
+    if (!this.faceFirst) return true;
+    const toViewer = wrapAngle(this.faceHeading - s.face);
+    const facing = s.face + Math.max(-WANDER.faceBias, Math.min(WANDER.faceBias, toViewer * 0.35));
+    if (Math.abs(wrapAngle(facing - this.faceHeading)) > FACE_FIRST) return false;
+    const way = Math.atan2(s.x - this.x, s.z - this.z);
+    return Math.abs(wrapAngle(way - this.faceHeading)) <= FACE_FIRST_WAY;
   }
 
   /** After an activity: one more spot now and then, otherwise home. */
@@ -577,7 +632,10 @@ export class WanderBrain {
       return;
     }
     this.segDir = Math.atan2(to.x - this.x, to.z - this.z);
-    if (Math.abs(wrapAngle(this.segDir - this.heading)) > this.gait.turnOnSpot) this.turnTo(this.segDir, 'walk', false);
+    // (moment, b4 r2: stepping aside for "Show me where" turns at once — off the ground, the director plays the
+    // little lift with it — and walks briskly)
+    const aside = this.dest?.id === 'aside' && this.seg === 0;
+    if (Math.abs(wrapAngle(this.segDir - this.heading)) > this.gait.turnOnSpot) this.turnTo(this.segDir, 'walk', aside, aside);
     else this.startWalk();
   }
 
@@ -606,10 +664,12 @@ export class WanderBrain {
     const g = this.gait;
     let k: number;
     const before = Math.floor(this.phi + 1e-6);
+    // (moment, b4 r2: stepping aside for "Show me where" is brisk)
+    const brisk = this.dest?.id === 'aside' ? ASIDE_PACE : 1;
     if (isStepping(g.kind)) {
       // the first step or so is a little slower: it leans into the start
       const ease = this.seg === 0 ? Math.min(1, 0.6 + 0.4 * (this.phi - this.segPhi0)) : 1;
-      this.phi = Math.min(this.segPhi1, this.phi + g.cadence * ease * dt);
+      this.phi = Math.min(this.segPhi1, this.phi + g.cadence * brisk * ease * dt);
       const p0 = stepProgress(g.kind, this.segPhi0);
       k = (stepProgress(g.kind, this.phi) - p0) / Math.max(1e-6, stepProgress(g.kind, this.segPhi1) - p0);
       this.pace = ease;
@@ -620,8 +680,8 @@ export class WanderBrain {
       const last = this.seg === this.path.length - 1;
       const easeIn = this.seg === 0 ? Math.min(1, 0.25 + this.segT / 0.7) : 1;
       const easeOut = last ? Math.min(1, Math.sqrt(Math.max(0, remain) / FLOAT_BRAKE)) : 1;
-      this.segS = Math.min(this.segLen, this.segS + Math.max(0.04, g.speed * Math.min(easeIn, easeOut)) * dt);
-      this.phi += g.cadence * dt;
+      this.segS = Math.min(this.segLen, this.segS + Math.max(0.04, g.speed * brisk * Math.min(easeIn, easeOut)) * dt);
+      this.phi += g.cadence * brisk * dt;
       k = this.segS / this.segLen;
       this.pace = Math.min(easeIn, easeOut);
     }

@@ -162,17 +162,23 @@ describe('the quick turn (wander brain)', () => {
 });
 
 describe('the plant grows (world/rooted.ts)', () => {
-  it('the pop: a dip, a stretch past its size, a settle; half as strong with low stimulation', () => {
+  it('the pop: a dip, a stretch to 1.4× (b4 r2), a settle; half as strong with low stimulation', () => {
     expect(popScale(0)).toBe(1);
     expect(popScale(1)).toBe(1);
-    expect(popScale(0.14)).toBeCloseTo(0.88, 5);
-    expect(popScale(0.42)).toBeCloseTo(1.28, 5);
-    expect(popScale(0.42, 0.5)).toBeCloseTo(1.14, 5);
+    expect(popScale(0.13)).toBeCloseTo(0.92, 5);
+    expect(popScale(0.42)).toBeCloseTo(1.4, 5);
+    expect(popScale(0.42, 0.5)).toBeCloseTo(1.2, 5);
     expect(POP_S).toBeLessThanOrEqual(1);
   });
 
-  function layerWith(vfxCalls: { burst: number; emit: number }) {
-    const vfx = { burst: () => void (vfxCalls.burst += 1), emit: () => void (vfxCalls.emit += 1) } as unknown as VfxSystem;
+  function layerWith(vfxCalls: { burst: number; emit: number; kinds?: string[] }) {
+    const vfx = {
+      burst: (kind: string) => {
+        vfxCalls.burst += 1;
+        vfxCalls.kinds?.push(kind);
+      },
+      emit: () => void (vfxCalls.emit += 1),
+    } as unknown as VfxSystem;
     const layer = new PlantLayer(vfx);
     layer.set([{ habitId: 'h1', name: 'Morning walk', species: 'birch', spot: 0, stage: 'seedling' }], 'env-meadow', [], false);
     return layer;
@@ -183,26 +189,47 @@ describe('the plant grows (world/rooted.ts)', () => {
       return layer.info()[0]!.size ?? 1;
     });
 
-  it('grows with a puff of leaves and sparkles, and comes back to its own size', () => {
-    const calls = { burst: 0, emit: 0 };
+  it('grows: a burst of leaves and sparkles as it springs up out of its dip, then back to its own size', () => {
+    const calls = { burst: 0, emit: 0, kinds: [] as string[] };
     const layer = layerWith(calls);
     expect(layer.grow('h1', { reduced: false })).toBe(true);
-    expect(calls.burst).toBe(2);
+    // (the burst leaves as it springs up, a tenth of a second in: not at the check)
+    expect(calls.burst).toBe(0);
     const s = sizes(layer, 60);
-    expect(Math.max(...s)).toBeGreaterThan(1.22);
-    expect(Math.min(...s)).toBeLessThan(0.92);
+    expect(calls.kinds).toEqual(['leaf', 'sparkle']);
+    expect(Math.max(...s)).toBeGreaterThan(1.36);
+    expect(Math.min(...s)).toBeLessThan(0.93);
     expect(s.at(-1)).toBe(1);
     expect(layer.grow('nobody', { reduced: false })).toBe(false);
   });
 
-  it('low stimulation: a gentler pop and no puff; reduced motion: a soft fade pulse, no motion, no particles', () => {
-    const calls = { burst: 0, emit: 0 };
+  it('the pop springs up the plant, not its mound or name tag (their own uniform, on the parts the breeze moves)', () => {
+    const layer = layerWith({ burst: 0, emit: 0 });
+    const u = (layer as unknown as { uniforms: { uPop: { value: number[] }; uGrow: { value: number[] } } }).uniforms;
+    layer.grow('h1', { reduced: false });
+    let peak = 1;
+    for (let i = 0; i < 40; i += 1) {
+      layer.update(1 / 60, 0, false);
+      peak = Math.max(peak, u.uPop.value[0]!);
+      expect(u.uGrow.value[0]).toBe(1);
+    }
+    expect(peak).toBeGreaterThan(1.36);
+    const material = layer.mesh.material as THREE.MeshStandardMaterial;
+    const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <clipping_planes_fragment>\n#include <color_fragment>\n#include <emissivemap_fragment>', uniforms: {} } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, undefined as unknown as THREE.WebGLRenderer);
+    expect(shader.vertexShader).toMatch(/uPop\[tcP\], step\(0\.001, aSway\)/);
+  });
+
+  it('low stimulation: a gentler pop and a smaller burst of leaves (no sparkles); reduced motion: a soft fade pulse, no motion, no particles', () => {
+    const calls = { burst: 0, emit: 0, kinds: [] as string[] };
     const layer = layerWith(calls);
     layer.grow('h1', { reduced: false, lowStim: true });
     const s = sizes(layer, 80);
-    expect(Math.max(...s)).toBeLessThan(1.16);
-    expect(Math.max(...s)).toBeGreaterThan(1.08);
-    expect(calls.burst + calls.emit).toBe(0);
+    expect(Math.max(...s)).toBeLessThan(1.22);
+    expect(Math.max(...s)).toBeGreaterThan(1.14);
+    expect(calls.kinds).toEqual(['leaf']);
+    calls.burst = 0;
+    calls.emit = 0;
     layer.grow('h1', { reduced: true });
     const shown: number[] = [];
     const uniforms = (layer as unknown as { uniforms: { uShow: { value: number[] }; uGrow: { value: number[] } } }).uniforms;
@@ -378,15 +405,24 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     expect(r.played).toEqual([]);
   });
 
-  it('a plant off to the side gets a glance (any free band), one already on screen doesn’t', () => {
+  it('a plant small on screen or off to the side gets the close glance (phones always); one already plain to see doesn’t', () => {
     const side = rig();
     side.m.beat(side.d, beatOpts);
     side.m.plant(side.d, 'h1', false, { ...home, band: { top: 0.15, bottom: 0.44, left: 0, right: 1 } });
     expect(side.m.info().glances).toBe(1);
+    // a wide screen sees the front lawn, but the seedling is a few pixels tall there: the glance comes closer
     const wide = rig('idle', 1280 / 800);
     wide.m.beat(wide.d, beatOpts);
-    // a wide screen sees the front lawn: no glance needed
     wide.m.plant(wide.d, 'h1', false, { ...home, portrait: false, band: { top: 0, bottom: 1, left: 0, right: 1 } });
-    expect(wide.m.info().glances).toBe(0);
+    expect(wide.m.info().glances).toBe(1);
+    // a camera right by the plant already shows it plainly: no glance
+    const near = rig('idle', 1280 / 800);
+    const cam = (near.m as unknown as { camera: THREE.PerspectiveCamera }).camera;
+    cam.position.set(1.74, 1.2, 3.6);
+    cam.lookAt(1.74, 0.1, 2.27);
+    cam.updateMatrixWorld();
+    near.m.beat(near.d, beatOpts);
+    near.m.plant(near.d, 'h1', false, { ...home, portrait: false, band: { top: 0, bottom: 1, left: 0, right: 1 } });
+    expect(near.m.info().glances).toBe(0);
   });
 });
