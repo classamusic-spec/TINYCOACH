@@ -1059,11 +1059,12 @@ export class WorldDirector {
     PET_GLOBALS.uLightColor.value
       .copy(PET_WHITE)
       .lerp(p.petLight, p.heroTint)
-      .multiplyScalar((1 - 0.2 * n) * (1 - dim * 0.15));
+      .multiplyScalar((1 - 0.28 * n) * (1 - dim * 0.15));
     // basking in the Sunshine care moment: a warmer, brighter key while the beam shines
     const bask = this.sunshine.glow;
     if (bask > 0) PET_GLOBALS.uLightColor.value.lerp(SUN_BASK, 0.22 * bask).multiplyScalar(1 + 0.12 * bask);
-    PET_GLOBALS.uAmbient.value.copy(PET_AMBIENT_NEUTRAL).lerp(p.petAmbient, Math.min(1, p.heroTint * 1.6));
+    // (its shade side takes more of the moonlit blue at night: it sits in the night scene, the lit side keeps its hue)
+    PET_GLOBALS.uAmbient.value.copy(PET_AMBIENT_NEUTRAL).lerp(p.petAmbient, Math.min(1, p.heroTint * 1.6 + 0.25 * n));
     PET_GLOBALS.uHeroRim.value.copy(p.heroRim).multiplyScalar(p.heroRimIntensity * (1 - dim * 0.5));
     PET_GLOBALS.uNight.value = n;
     // the glass form reflects this sky

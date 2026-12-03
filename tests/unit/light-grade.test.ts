@@ -69,7 +69,7 @@ function dE00(a: [number, number, number], b: [number, number, number]): number 
  * sRGB colour — the ToonGloss lit side, without post.
  */
 function heroLit(p: Palette, body: string): THREE.Color {
-  const light = new THREE.Color(1, 1, 1).lerp(p.petLight, p.heroTint).multiplyScalar(1 - 0.2 * p.night);
+  const light = new THREE.Color(1, 1, 1).lerp(p.petLight, p.heroTint).multiplyScalar(1 - 0.28 * p.night);
   const c = new THREE.Color(body).multiply(light);
   return c.convertLinearToSRGB();
 }

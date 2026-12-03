@@ -109,7 +109,11 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
   // Sunshine, by day: a tap on the care dock's sun lights the beam for a moment
   await qa(page, 'hour=12');
   await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Sunshine Mallow' }).click();
+  // (the care dock's sun today; home's batch folds the dock into one button that fans out, so after that merge the
+  // same care action is played through the QA hook if the button isn't on screen)
+  const sun = page.getByRole('button', { name: 'Sunshine Mallow' });
+  if (await sun.isVisible()) await sun.click();
+  else await qa(page, 'action=sunlight');
   await expect.poll(async () => page.evaluate(() => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.sunshine.active), { timeout: 5_000 }).toBe(true);
   await page.waitForTimeout(700);
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-light-sunshine.png` });
