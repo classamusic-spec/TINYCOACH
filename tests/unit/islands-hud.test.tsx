@@ -1,6 +1,7 @@
 /**
- * Home's growth line after Prism: the next islet in days showed up (never days missed), "drifts close tonight" on the
- * day it's reached, and a calm line with no number once every islet is found. Before Prism nothing changes.
+ * Home's growth line: the HUD's bar follows the next form until the last one, then the islets (a calm line with no
+ * number once every islet is found). Since the arc batch (year-long forms, islets by days showed up at any form) the
+ * badge's details sheet shows the next islet from the start, next to the next form.
  *
  * Flavor pass (shell, calm by design): the always-on HUD shows no numbers — the growth bar carries them for screen
  * readers, and the badge's details sheet (HudDetails) says them in words. So these checks read the bar's label and
@@ -42,19 +43,20 @@ describe('HUD growth line', () => {
     vi.useRealTimers();
   });
 
-  it('before Prism, still shows the next form', () => {
-    hud(4, days(30, '2026-12-02'));
-    expect(screen.getByRole('progressbar', { name: 'Growth: 30 of 45 days showed up toward Prism Guardian' })).toBeInTheDocument();
-    expect(detail(4, days(30, '2026-12-02'), 'Next form')).toBe('Prism Guardian, after 15 more days showed up');
-    expect(detail(4, days(30, '2026-12-02'), 'Next islet')).toBeUndefined();
-    expect(screen.queryByText(/islet/i)).toBeNull();
+  it('before Prism, the bar shows the next form; the details also give the next islet', () => {
+    hud(4, days(150, '2026-12-02'));
+    expect(screen.getByRole('progressbar', { name: 'Growth: 150 of 300 days showed up toward Prism Guardian' })).toBeInTheDocument();
+    expect(detail(4, days(150, '2026-12-02'), 'Next form')).toBe('Prism Guardian, after 150 more days showed up');
+    expect(detail(4, days(150, '2026-12-02'), 'Next islet')).toBe('After 5 more days showed up');
+    expect(detail(2, days(10, '2026-12-02'), 'Next islet')).toBe('After 50 more days showed up');
+    expect(screen.queryByText(/islet/i)).toBeNull(); // (the HUD itself names no islet)
   });
 
-  it('after Prism, shows the next islet in days you show up, with a bar from the last milestone', () => {
+  it('a Prism Guardian grown under the older schedule follows the islets, with a bar from the last milestone', () => {
     hud(5, days(51, '2026-12-02'));
     expect(detail(5, days(51, '2026-12-02'), 'Next islet')).toBe('After 9 more days showed up');
     const bar = screen.getByRole('progressbar', { name: 'Growth: 51 of 60 days showed up toward the next islet' });
-    expect(bar).toHaveAttribute('aria-valuenow', String(Math.round(((51 - 45) / 15) * 100)));
+    expect(bar).toHaveAttribute('aria-valuenow', String(Math.round(((51 - 30) / 30) * 100)));
     expect(screen.queryByText(/days together/)).toBeNull();
   });
 
@@ -66,17 +68,17 @@ describe('HUD growth line', () => {
 
   it('the next morning: counts toward the next one', () => {
     hud(5, days(61, '2026-12-02'));
-    expect(detail(5, days(61, '2026-12-02'), 'Next islet')).toBe('After 14 more days showed up');
+    expect(detail(5, days(61, '2026-12-02'), 'Next islet')).toBe('After 29 more days showed up');
   });
 
-  it('once every islet is found: a calm line with no number', () => {
-    hud(5, days(150, '2026-12-02'));
-    expect(detail(5, days(150, '2026-12-02'), 'Next islet')).toBe('Every islet is here');
+  it('once every islet is found (always by Prism Guardian’s 300 days): a calm line with no number', () => {
+    hud(5, days(301, '2026-12-02'));
+    expect(detail(5, days(301, '2026-12-02'), 'Next islet')).toBe('Every islet is here');
     expect(screen.getByRole('progressbar', { name: 'Every islet found' })).toHaveAttribute('aria-valuenow', '100');
   });
 
   it('the HUD itself shows no numbers: no level, no "x/y days", no Dewdrops', () => {
-    hud(4, days(30, '2026-12-02'));
+    hud(4, days(150, '2026-12-02'));
     const card = document.body.textContent ?? '';
     expect(card).not.toMatch(/\d/);
     expect(screen.queryByText(/Lv /)).toBeNull();

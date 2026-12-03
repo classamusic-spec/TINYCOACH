@@ -34,10 +34,10 @@ as you take small, kind steps for yourself. It feels like a premium cozy game. I
 |---|-------|--------|------------------------|-------------|-----------------|
 | 0 | Seedling Pod | onboarding | Original: glossy speckled mint egg-seed with a curled leaf, dreaming face | Sleepy, full of promise | Cracks with golden light when tapped |
 | 1 | Sprout | hatch | Ref 1: lime jelly sphere, two leaves, kawaii face, blush, oval gloss | Curious, giggly | Leaf wiggle, dew sparkle |
-| 2 | Budling | 2 days showed up | Owner ref (added 2026-11-28): lime chibi, deep-green ink, two broad leaves, one cream flower on a stalk | Earnest, bouncy | Flower bob, leafy wave |
-| 3 | Blossom | 7 days | Ref 2: golden chibi, long leaf ears, daisy + pink/lilac/sky flower crown, brown oval eyes | Cheerful, a bit dramatic | Golden glow, drifting petals |
-| 4 | Starbloom | 20 days | Ref 3: night-sky chibi with twinkling stars, crystal crown, green leaves, gold double ink | Dreamy, quietly wise | Body stars, stardust |
-| 5 | Prism Guardian | 45 days | Ref 4: honey-gold chibi, rainbow arch, three gems, pale diamond, teal leaves | Serene, protective | Rainbow sheen, diamond, prism motes |
+| 2 | Budling | 3 days showed up | Owner ref (added 2026-11-28): lime chibi, deep-green ink, two broad leaves, one cream flower on a stalk | Earnest, bouncy | Flower bob, leafy wave |
+| 3 | Blossom | 30 days | Ref 2: golden chibi, long leaf ears, daisy + pink/lilac/sky flower crown, brown oval eyes | Cheerful, a bit dramatic | Golden glow, drifting petals |
+| 4 | Starbloom | 120 days | Ref 3: night-sky chibi with twinkling stars, crystal crown, green leaves, gold double ink | Dreamy, quietly wise | Body stars, stardust |
+| 5 | Prism Guardian | 300 days | Ref 4: honey-gold chibi, rainbow arch, three gems, pale diamond, teal leaves | Serene, protective | Rainbow sheen, diamond, prism motes |
 
 Stages 2–5 share one measured chibi build (wide head, neck notch, nub arms, stub feet; see ART_BIBLE). Budling,
 Starbloom and Prism Guardian are **faceless**, exactly as the owner drew them; they emote through motion, sparkles and
@@ -74,7 +74,8 @@ a cloud sea below, distant islets, butterflies by day and fireflies by night.
 
 - 5–30 s loop: open → see companion → do one step → feel it (orbs, chime, hop, bloom).
 - Daily loop: fill the Sunbeam (the day's planned tiny steps (1–5)) → postcard keepsake from the companion.
-- Weekly+ loop: levels every 50 XP; evolutions after 2/7/20/45 days showed up (D-048) with full cinematics; cosmetics to unlock.
+- Weekly+ loop: levels every 50 XP; evolutions after 3/30/120/300 days showed up (D-048; the year-long arc, 2026-12-02) with full
+  cinematics; islets at 60/90/155/190/225/255 days showed up; seasonal postcard sets and finds; a monthly recap; cosmetics to unlock.
 
 Full numbers: `docs/game-design/ECONOMY.md`. Design brief and pacing: `docs/game-design/CORE_LOOP.md`.
 

@@ -101,7 +101,8 @@ describe('island decor catalog', () => {
   });
 
   it('offers one free framed set per postcard set, hung on the cottage', () => {
-    expect(FRAME_ITEMS.map((f) => f.set)).toEqual(POSTCARD_SETS.map((s) => s.id));
+    // (arc batch: the seasons' sets have no frame; the cottage wall holds the six form and place sets)
+    expect(FRAME_ITEMS.map((f) => f.set)).toEqual(POSTCARD_SETS.filter((s) => !s.season).map((s) => s.id));
     for (const f of FRAME_ITEMS) {
       expect(f.price).toBe(0);
       expect(f.shows).toBe('cottage');

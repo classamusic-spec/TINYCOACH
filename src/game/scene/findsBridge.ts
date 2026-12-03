@@ -8,7 +8,7 @@
  * closes), with each seed at its sprout stage. Hidden during onboarding, like the islands.
  */
 import * as THREE from 'three';
-import { FIND_IDS, findOrder, isFindId, sproutStage, type FindId } from '@/game/rules/finds';
+import { allFindOrder, FIND_IDS, isFindId, sproutStage, type FindId } from '@/game/rules/finds';
 import { FindLayer, setFindLookQa, stageFor, type FindView } from '@/game/world/finds';
 import { findSpotIn } from '@/game/world/findSpots';
 import { NIGHT } from '@/game/world/palette';
@@ -44,7 +44,8 @@ export function findsInput(today: string): readonly FindView[] {
   if (d[0] === f.found && d[1] === f.unseen && d[2] === p.showedUpDays && d[3] === p.deckSeed && d[4] === today && d[5] === qaVersion) return memo.value;
   memo.deps = [f.found, f.unseen, p.showedUpDays, p.deckSeed, today, qaVersion];
   if (qa.n !== undefined) {
-    memo.value = findOrder(p.deckSeed)
+    // (arc: the first 36 in this person's order, then the seasons' finds)
+    memo.value = allFindOrder(p.deckSeed)
       .slice(0, qa.n)
       .map((id) => ({ id, stage: stageFor(id, qa.stage ?? 3) }));
     return memo.value;
@@ -87,7 +88,7 @@ function tripQa(v: string): void {
   const today = todayKey();
   const clock = { now, today, hour: localHour(new Date(now), s.timeZone), sleep: { bedtimeHour: s.bedtimeHour, wakeHour: s.wakeHour } };
   useExpeditions.getState().apply((d) => {
-    let next = d.current ? d : packTrip(d, { dateKey: today, world: usePet.getState().environment, seed: p.deckSeed, islets: firstIsletArrived(p.stage, p.showedUpDays, today) ? 1 : 0, places: usePet.getState().owned }, now);
+    let next = d.current ? d : packTrip(d, { dateKey: today, world: usePet.getState().environment, seed: p.deckSeed, islets: firstIsletArrived(p.showedUpDays, today) ? 1 : 0, places: usePet.getState().owned }, now);
     if (place && isTripPlaceId(place) && next.current?.kind === 'trip') next = { ...next, current: { ...next.current, place } };
     if (what === 'packed') return next;
     next = depart(next, clock);

@@ -5,7 +5,7 @@
  */
 import { Sheet } from '@/design-system';
 import { evolutionProgress, stageDef } from '@/game/rules/evolution';
-import { isletGoal } from '@/game/rules/islets';
+import { nextIsletGoal } from '@/game/rules/islets';
 import { levelProgress } from '@/game/rules/economy';
 import { todayKey } from '@/game/services/progression';
 import { useShown } from '@/features/disclosure/unlocks';
@@ -21,6 +21,8 @@ export interface HudDetailsInput {
   xp: number;
   /** Dewdrops, once the wardrobe is shown (null before). */
   dew: number | null;
+  /** arc: islets found so far (the islands store), so the next islet never goes backwards past them. */
+  islets?: number;
 }
 
 export interface HudDetailRow {
@@ -30,7 +32,11 @@ export interface HudDetailRow {
 
 const days = (n: number) => `${n} more ${n === 1 ? 'day' : 'days'} showed up`;
 
-/** The sheet's rows, in plain words: days showed up, the next form, the next islet (after Prism), the level, Dewdrops. */
+/**
+ * The sheet's rows, in plain words: days showed up, the next form, the next islet, the level, Dewdrops. Islets keep
+ * their own schedule in days showed up at any form (arc batch, rules/islets.ts), so the islet row is there from the
+ * start; `islets` is how many the person has found (the islands store; 0 when the sheet can't know).
+ */
 export function hudDetailRows(i: HudDetailsInput): HudDetailRow[] {
   const n = i.showedUpDays.length;
   const evo = evolutionProgress(i.stage, n);
@@ -41,7 +47,8 @@ export function hudDetailRows(i: HudDetailsInput): HudDetailRow[] {
   } else {
     rows.push({ label: 'Form', value: `${stageDef(i.stage).name}, fully grown` });
   }
-  const islet = isletGoal(i.stage, i.showedUpDays, i.today);
+  // arc: the next islet at any form (was only after Prism Guardian)
+  const islet = i.stage >= 1 ? nextIsletGoal(i.showedUpDays, i.today, i.islets ?? 0) : null;
   if (islet) {
     rows.push({
       label: 'Next islet',
@@ -61,6 +68,8 @@ export function HudDetails({ open, onClose }: { open: boolean; onClose: () => vo
   const wardrobe = useShown('wardrobe');
   const petName = useProfile((s) => s.petName) || 'Mallow';
   const def = stageDef(stage);
+  // (islets found aren't read here: the islands store loads lazily and must not join the first load; the rule's own
+  // count matches it for every garden but one that found islets under the older, faster schedule)
   const rows = hudDetailRows({ stage, showedUpDays, today: todayKey(), xp, dew: wardrobe ? dew : null });
   return (
     <Sheet open={open} onClose={onClose} title={`${petName} · ${def.name}`}>

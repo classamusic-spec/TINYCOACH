@@ -17,6 +17,7 @@ import { EXPEDITION_COPY as COPY, fillName, keepsakeById, KEEPSAKES, normalizeWo
 import { postcardById } from '@/game/rules/postcards';
 import { phaseOf } from '@/game/services/expeditions';
 import { useStory } from '@/game/services/storyText';
+import { useSeasonalPostcards } from '@/game/services/seasonalPostcards';
 import { useExpeditions, type Expedition, type KeepsakeFind } from '@/stores/expeditionStore';
 import { useProfile } from '@/stores/profileStore';
 import { sound } from '@/sound/soundEngine';
@@ -152,6 +153,7 @@ export function KeepsakeShelf({ className }: { className?: string }) {
 
 function StoryRow({ expedition: e, name, open, onToggle }: { expedition: Expedition; name: string; open: boolean; onToggle: () => void }) {
   const story = useStory(e); // words in their own chunk (services/storyText.ts): a brief "…" until they land
+  useSeasonalPostcards(); // arc: a seasonal postcard's words load in their own chunk (services/seasonalPostcards.ts)
   // explore (flavor pass): the island place a trip went to (trips saved before places name their world); null for a dream
   const trip = tripPlace(e);
   const dream = e.kind === 'dream';

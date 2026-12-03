@@ -4,7 +4,9 @@
  * mutates XP directly. Presentation reacts through `gameEvents`.
  */
 import { gameEvents } from '@/game/core/events';
-import { useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
+import { deckSeason, useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
+// arc: the season of a step's day for the postcard deck lives with the deck (stores/progressStore.ts)
+export { deckSeason };
 import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
 import { sunbeamGoalFor } from '@/game/rules/economy';
 import { isExpectedOn, useHabits } from '@/stores/habitStore';
@@ -67,7 +69,7 @@ export function grant(key: string, input: GrantInput): GrantResult {
     if (input.sunbeam !== false) {
       const started = useProgress.getState().sunbeam[input.dateKey]?.goal !== undefined;
       const goal = started ? sunbeamGoalToday(input.dateKey) : sunbeamGoalFor(plannedSteps(input.dateKey) + (input.sunbeamGoalExtra ?? 0));
-      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key, goal);
+      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key, goal, deckSeason(input.dateKey));
       sunbeamCount = sb.count;
       sunbeamFull = sb.becameFull;
       postcardId = sb.postcardId;

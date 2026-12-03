@@ -4,39 +4,41 @@ import { focusXp, levelForXp, levelProgress, FOCUS_XP_DAILY_CAP, FOCUS_XP_SESSIO
 import { applyCare, decayedJoy, JOY_FLOOR, JOY_MAX } from '@/game/rules/care';
 import { addDays, dateKey, diffDays, weekdayOfKey } from '@/utils/time';
 
-describe('evolution rules (grow by showing up)', () => {
-  it('has six stages with ascending day thresholds 0/2/7/20/45', () => {
+describe('evolution rules (grow by showing up; arc batch: the year-long forms)', () => {
+  it('has six stages with ascending day thresholds 0/3/30/120/300', () => {
     expect(STAGES.map((s) => s.id)).toEqual(['seed', 'sprout', 'budling', 'blossom', 'starbloom', 'prism']);
-    expect(STAGES.slice(1).map((s) => s.minDays)).toEqual([0, 2, 7, 20, 45]);
+    expect(STAGES.slice(1).map((s) => s.minDays)).toEqual([0, 3, 30, 120, 300]);
   });
 
   it('maps days showed up to the highest qualifying hatched stage', () => {
     expect(stageForDays(0)).toBe(1);
-    expect(stageForDays(1)).toBe(1);
-    expect(stageForDays(2)).toBe(2);
-    expect(stageForDays(6)).toBe(2);
-    expect(stageForDays(7)).toBe(3);
-    expect(stageForDays(20)).toBe(4);
-    expect(stageForDays(45)).toBe(5);
+    expect(stageForDays(2)).toBe(1);
+    expect(stageForDays(3)).toBe(2);
+    expect(stageForDays(29)).toBe(2);
+    expect(stageForDays(30)).toBe(3);
+    expect(stageForDays(119)).toBe(3);
+    expect(stageForDays(120)).toBe(4);
+    expect(stageForDays(299)).toBe(4);
+    expect(stageForDays(300)).toBe(5);
     expect(stageForDays(400)).toBe(5);
   });
 
   it('queues evolutions one stage at a time and never regresses', () => {
-    expect(dueEvolution(1, 1)).toBeNull();
-    expect(dueEvolution(1, 2)).toBe(2);
-    expect(dueEvolution(1, 90)).toBe(2); // one step at a time
+    expect(dueEvolution(1, 2)).toBeNull();
+    expect(dueEvolution(1, 3)).toBe(2);
+    expect(dueEvolution(1, 900)).toBe(2); // one step at a time
     expect(dueEvolution(3, 1)).toBeNull(); // fewer days never pull a stage down
-    expect(dueEvolution(0, 90)).toBeNull(); // the seed hatches via onboarding, not by days
+    expect(dueEvolution(0, 900)).toBeNull(); // the seed hatches via onboarding, not by days
     expect(dueEvolution(5, 999)).toBeNull();
   });
 
   it('reports progress toward the next form in days', () => {
-    const p = evolutionProgress(3, 12);
+    const p = evolutionProgress(3, 75);
     expect(p.next?.id).toBe('starbloom');
-    expect(p.days).toBe(12);
-    expect(p.daysNeeded).toBe(20);
-    expect(p.ratio).toBeCloseTo(5 / 13);
-    expect(evolutionProgress(5, 60).ratio).toBe(1);
+    expect(p.days).toBe(75);
+    expect(p.daysNeeded).toBe(120);
+    expect(p.ratio).toBeCloseTo(45 / 90);
+    expect(evolutionProgress(5, 600).ratio).toBe(1);
   });
 });
 

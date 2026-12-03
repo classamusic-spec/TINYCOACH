@@ -18,7 +18,9 @@ test('the HUD details sheet: days showed up, the next form, the level', async ({
   await expect(sheet).toBeVisible();
   const rows = sheet.getByTestId('hud-details');
   await expect(rows).toContainText('Days showed up2');
-  await expect(rows).toContainText('Next formBudling, ready now');
+  // (arc batch: Budling comes on the 3rd day showed up; the next islet shows at any form)
+  await expect(rows).toContainText('Next formBudling, after 1 more day showed up');
+  await expect(rows).toContainText('Next isletAfter 58 more days showed up');
   await expect(rows).toContainText('Level1');
   await expect(rows).toContainText('Dewdrops');
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-shell-details.png` });

@@ -1,5 +1,5 @@
 /**
- * Home's island moments — an islet drifting close after Prism, a habit taking root or blooming
+ * Home's island moments — an islet drifting close (by days showed up), a habit taking root or blooming
  * (islandMomentsBody.tsx). The cards, their art and the islands store load lazily, right after Home: only this small
  * shell ships with the first screen. It hands the body what it needs from Home (Mallow's `say()`, reduced motion, the
  * logical day, the Little Sprouts check), so the lazy chunk never imports Home's own modules. A chunk that can't load

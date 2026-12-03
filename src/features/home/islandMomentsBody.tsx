@@ -1,8 +1,8 @@
 /**
  * Home's island moments (loaded lazily by IslandMoments.tsx, Home only, never in Little Sprouts):
  *
- * - **An islet drifts close** (rules/islets.ts): on the first open on a later day than the one that reached 60, 75, …
- *   days showed up as Prism Guardian, one card — the islet's drawn art, its name and "A little islet drifted close in
+ * - **An islet drifts close** (rules/islets.ts): on the first open on a later day than the one that reached 60, 90, …
+ *   days showed up (any form, arc batch), one card — the islet's drawn art, its name and "A little islet drifted close in
  *   the night — and someone built a bridge!" — while the 3D islet rises and lays its bridge (fades in under reduced
  *   motion) and Home's camera looks at it. After "Lovely!" the camera glides back and Mallow strolls to the look-out
  *   spot on that side and says something about it. Several at once (an older garden, a long time away) share one card.
@@ -206,7 +206,6 @@ interface IsletMoment {
 }
 
 function IsletReveal({ say, reduce, today: todayKey, childMode }: IslandMomentsProps) {
-  const stage = useProgress((s) => s.stage);
   const showedUp = useProgress((s) => s.showedUpDays);
   const seed = useProgress((s) => s.deckSeed);
   const found = useIslands((s) => s.islets);
@@ -216,13 +215,13 @@ function IsletReveal({ say, reduce, today: todayKey, childMode }: IslandMomentsP
   // (`now` re-checks after a day rollover with Home still open)
   const pending = useMemo(() => {
     void now;
-    const arrived = isletsArrived(stage, showedUp, todayKey());
+    const arrived = isletsArrived(showedUp, todayKey());
     if (arrived <= found.length) return [];
     const have = new Set(found.map((f) => f.id));
     return isletOrder(seed)
       .filter((id) => !have.has(id))
       .slice(0, arrived - found.length);
-  }, [stage, showedUp, seed, found, now, todayKey]);
+  }, [showedUp, seed, found, now, todayKey]);
   const turn = useCalmTurn('islet', pending.length > 0 && !moment, childMode);
   useReleaseTurn('islet');
 

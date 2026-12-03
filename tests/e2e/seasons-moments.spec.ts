@@ -2,7 +2,7 @@
  * Seasons on the island (seasons engineer, 2026-12-01): each season's arrival is said once (Mallow's line and a gentle
  * toast), the seasonal hats are on the shelf in their season and rest out of it, and the dated moments come on their
  * days — the solstice's lanterns, a seed for the year, a full moon — and through the QA hooks. Dates are pinned with
- * the page clock (New York, the demo's garden hatched six days before).
+ * the page clock (New York, the demo's garden hatched 29 days before: arc batch).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { skipIntro, skipSplash, skipTour } from './helpers';
@@ -89,7 +89,9 @@ test('seasonal hats are on the shelf in their season, and one line says the othe
 
 test('the longest night: lanterns from dusk and Mallow’s line, once', async ({ page }) => {
   await startDemo(page, '2026-12-21T19:00:00-05:00');
-  await expect(line(page)).toHaveText('The longest night of the year. I lit some lanterns.', { timeout: 20_000 });
+  // (arc batch: the demo garden began 29 days ago, in autumn, so winter's arrival is said first, then the solstice)
+  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 20_000 });
+  await expect(line(page)).toHaveText('The longest night of the year. I lit some lanterns.', { timeout: 45_000 });
   expect((await world(page)).moments.solstice).toBe(true);
   await expect.poll(() => drawn(page, 'solstice-lanterns')).toBe(true);
   expect((await seasonsSaved(page)).solstices).toEqual(['2026-12']);
@@ -107,7 +109,9 @@ test('a seed for the year: Mallow plants a sapling by the cottage on the first v
 
 test('a full moon: the moon over the island and one line', async ({ page }) => {
   await startDemo(page, '2026-12-23T20:30:00-05:00');
-  await expect(line(page)).toHaveText('Full moon. The pond has the whole moon in it.', { timeout: 20_000 });
+  // (arc batch: the demo garden began in autumn, so winter's arrival is said first)
+  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 20_000 });
+  await expect(line(page)).toHaveText('Full moon. The pond has the whole moon in it.', { timeout: 45_000 });
   expect((await world(page)).moments.fullMoon).toBe(true);
   expect((await seasonsSaved(page)).fullMoons).toHaveLength(1);
 });

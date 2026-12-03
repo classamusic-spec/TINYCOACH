@@ -15,7 +15,7 @@ interface Seed {
   stage?: number;
   pending?: number | null;
   /** Days showed up: today only, or yesterday and today. */
-  showedUp?: 1 | 2;
+  showedUp?: 1 | 2 | 3;
   /** Today's Sunbeam goal (the hatch ray is already on it). */
   sunbeamGoal?: number;
   completedToday?: boolean;
@@ -36,6 +36,7 @@ async function seedGarden(page: Page, seed: Seed = {}) {
     const now = new Date();
     const today = key(now);
     const yesterday = key(new Date(now.getTime() - 86_400_000));
+    const twoDaysAgo = key(new Date(now.getTime() - 2 * 86_400_000));
     const at = now.toISOString();
     const put = (k: string, state: unknown, version = 1) => localStorage.setItem(k, JSON.stringify({ state, version }));
     const habit = (id: string, title: string, order: number) => ({
@@ -93,7 +94,7 @@ async function seedGarden(page: Page, seed: Seed = {}) {
         postcards: [],
         history: [],
         deckSeed: 'e2eseed01',
-        showedUpDays: o.showedUp === 2 ? [yesterday, today] : [today],
+        showedUpDays: o.showedUp === 3 ? [twoDaysAgo, yesterday, today] : o.showedUp === 2 ? [yesterday, today] : [today],
       },
       3,
     );
@@ -176,7 +177,8 @@ test('Replay welcome with a hatched companion is a look back that ends on Home w
 });
 
 test('Back during an evolution leaves nothing stuck, and the evolution plays again on Home', async ({ page }) => {
-  await seedGarden(page, { stage: 1, pending: 2, showedUp: 2 });
+  // (arc batch: Budling is due on the 3rd day showed up)
+  await seedGarden(page, { stage: 1, pending: 2, showedUp: 3 });
   await page.goto('/habits');
   await page.getByRole('link', { name: 'Home', exact: true }).click();
   await expect(page.getByText(/is growing…/)).toBeVisible({ timeout: 10_000 });
@@ -194,7 +196,8 @@ test('Back during an evolution leaves nothing stuck, and the evolution plays aga
 });
 
 test('the evolution reveal is a real modal: focus on "Wonderful!", the app behind inert, Escape accepts', async ({ page }) => {
-  await seedGarden(page, { stage: 1, pending: 2, showedUp: 2 });
+  // (arc batch: Budling is due on the 3rd day showed up)
+  await seedGarden(page, { stage: 1, pending: 2, showedUp: 3 });
   await page.goto('/');
   await expect(page.getByText(/is growing…/)).toBeVisible({ timeout: 10_000 });
   // Nothing under the cinematic can be reached, from the first frame of the charge.
@@ -272,7 +275,7 @@ test('without the 3D world (its chunk fails, or no WebGL) screens work over a st
       return (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
     } as typeof HTMLCanvasElement.prototype.getContext;
   });
-  await seedGarden(p2, { stage: 1, pending: 2, showedUp: 2 });
+  await seedGarden(p2, { stage: 1, pending: 2, showedUp: 3 }); // (arc batch: Budling on the 3rd day)
   await p2.goto('/');
   await expect(p2.getByRole('main', { name: 'Home' })).toBeVisible();
   await expect(p2.getByTestId('world-sky')).toHaveAttribute('data-world', 'failed', { timeout: 20_000 });

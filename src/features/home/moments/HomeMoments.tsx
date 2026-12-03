@@ -4,12 +4,14 @@
  * - VisitorArrivals: a garden visitor's first arrival gets a line and a toast;
  * - CollectionMoment: a postcard set, the album or the keepsake shelf completed;
  * - AnniversaryMoment: 50, 100, 200 and 365 days together;
- * - TomorrowLine: on the first day, after a tiny step, Mallow's plan for tomorrow (once ever).
+ * - TomorrowLine: on the first day, after a tiny step, Mallow's plan for tomorrow (once ever);
+ * - MonthRecapMoment (arc): on the first calm visit of a new month, last month's recap card (once a month).
  * Each waits its turn (calm.ts). First-load pieces come from Home's `host` (host.ts). Nothing here runs in Little
  * Sprouts.
  *
  * QA (`window.__TC_MOMENTS__`, also on production builds like the world's test hooks): `say(text)`, `wake()`, and
- * previews that change nothing saved: `visitor(id)`, `collection(key, ...more)`, `anniversary(days)`. `away(days)`
+ * previews that change nothing saved: `visitor(id)`, `collection(key, ...more)`, `anniversary(days)`, `recap(month?)`
+ * (arc: a month's recap card, `YYYY-MM`, last month by default, shown even with fewer than 3 things). `away(days)`
  * does change the save: it reloads as if your last visit was `days` ago, with the week's card, the weekly gift and the
  * monthly fresh start all unmarked (3 → the gift and its pressed flower, 9 → Week in bloom too, 20 → "A fresh start?").
  */
@@ -23,6 +25,9 @@ import { setHost, type MomentsHost } from './host';
 import { MorningWake, wakeUp } from './MorningWake';
 import { greetVisitor, VisitorArrivals } from './VisitorArrivals';
 import { TomorrowLine } from './TomorrowLine';
+// arc: the monthly recap (its card loads in its own chunk when due)
+import { loadRecap, MonthRecapMoment, type RecapCardComponent } from './MonthRecapMoment';
+import { monthBeforeDay, type MonthRecap } from '@/features/memories/monthRecap';
 // flavor pass (shell): the quiet note when parts of the app appear, the "what moved" note (features/disclosure), and
 // the first-run tour with its "Show me" spotlights (not part of every first load any more)
 import { IntroNotes } from '@/features/disclosure/IntroNotes';
@@ -42,12 +47,14 @@ function away(days: number, today: string) {
 interface Preview {
   collection: CollectionShow | null;
   anniversary: number | null;
+  /** arc: a recap card preview (QA). */
+  recap: { recap: MonthRecap; Card: RecapCardComponent } | null;
 }
 
 export function HomeMoments({ host }: { host: MomentsHost }) {
   setHost(host);
   const navigate = host.useNavigate();
-  const [preview, setPreview] = useState<Preview>({ collection: null, anniversary: null });
+  const [preview, setPreview] = useState<Preview>({ collection: null, anniversary: null, recap: null });
 
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
@@ -58,6 +65,10 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
       collection: (key: CollectionKey, ...more: CollectionKey[]) =>
         COLLECTION_KEYS.includes(key) && setPreview((p) => ({ ...p, collection: { lead: key, keys: [key, ...more] } })),
       anniversary: (days: number) => ANNIVERSARIES.includes(days) && setPreview((p) => ({ ...p, anniversary: days })),
+      recap: (month?: string) =>
+        void loadRecap(typeof month === 'string' && /^\d{4}-\d{2}$/.test(month) ? month : monthBeforeDay(host.todayKey())).then(
+          (r) => r && setPreview((p) => ({ ...p, recap: { recap: r.recap, Card: r.Card } })),
+        ),
       away: (days: number) => away(Number(days), host.todayKey()),
     };
     return () => {
@@ -73,10 +84,12 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
       <CollectionMoment />
       <AnniversaryMoment />
       <TomorrowLine />
+      <MonthRecapMoment />
       <IntroNotes />
       <CoachMarks />
       <CollectionCard show={preview.collection} onClose={() => setPreview((p) => ({ ...p, collection: null }))} />
       <AnniversaryCard days={preview.anniversary} onClose={() => setPreview((p) => ({ ...p, anniversary: null }))} />
+      {preview.recap && <preview.recap.Card recap={preview.recap.recap} onClose={() => setPreview((p) => ({ ...p, recap: null }))} />}
     </>
   );
 }

@@ -196,6 +196,8 @@ describe('real saves from before this change still load, unchanged (build 400cd9
           'tc.profile.v1': { freshStartOn: null, pressedFlowers: [], sproutsRetiredNoteSeen: false },
           'tc.visitors.v1': { greeted: [] },
           'tc.bond.v1': { counts: { ...((env.state as { counts?: object }).counts ?? {}), feed: 0 } },
+          // arc batch: the memories record remembers the last monthly recap and one waiting (none yet)
+          'tc.memories.v1': { recapMonth: null, recapDue: null },
         };
         if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual({ ...env.state, ...grown[key] });
       }
@@ -291,5 +293,62 @@ describe('flavor pass (shell): what is shown yet', () => {
       expect(d).toMatchObject({ all: false, unlocked: {}, introduced: {} });
     }
     expect(knownStoreKeys()).toContain('tc.disclosure.v1');
+  });
+});
+
+// arc batch (year-long forms): saves from 8594f08 / 2d7a547 — progress v3 at each old threshold (Budling 2, Blossom 7,
+// Starbloom 20, Prism 45), islets found under the old schedule, memories without a recap record — load with every
+// form, islet and find kept; an evolution queued under the old numbers waits for the new one (progress v4).
+describe('arc: saves from before the year-long forms (progress v3) load at every old threshold', () => {
+  const day = (i: number) => new Date(Date.UTC(2026, 9, 1 + i)).toISOString().slice(0, 10);
+  const days = (n: number) => Array.from({ length: n }, (_, i) => day(i));
+  const progressV3 = (stage: number, n: number, pending: number | null) =>
+    JSON.stringify({
+      version: 3,
+      state: {
+        ...JSON.parse((onboarded as Save)['tc.progress.v1']!).state,
+        hatched: true,
+        stage,
+        pendingEvolution: pending,
+        evolutionHistory: Array.from({ length: stage }, (_, i) => ({ stage: i + 1, at: `${day(i)}T10:00:00.000Z`, xp: 0 })),
+        showedUpDays: days(n),
+      },
+    });
+
+  for (const [n, stage, pending] of [
+    [2, 2, null],
+    [7, 2, 3],
+    [7, 3, null],
+    [20, 4, null],
+    [45, 4, 5],
+    [45, 5, null],
+    [62, 5, null],
+  ] as const) {
+    it(`stage ${stage} with ${n} days showed up${pending ? ` (form ${pending} queued)` : ''}`, async () => {
+      seed({ ...(onboarded as Save), 'tc.progress.v1': progressV3(stage, n, pending) });
+      const s = await loadStores();
+      expectWellFormed(s);
+      expect(s.progress.stage).toBe(stage); // never regresses
+      expect(s.progress.showedUpDays).toHaveLength(n);
+      expect(s.progress.pendingEvolution).toBeNull(); // the next form waits for 3 / 30 / 120 / 300
+      expect(s.progress.evolutionHistory.map((e) => e.stage)).toEqual(Array.from({ length: stage }, (_, i) => i + 1));
+    });
+  }
+
+  it('keeps islets found under the old schedule, and the memories record gains an empty recap mark', async () => {
+    const islands = { islets: [{ id: 'tea-islet', day: day(61) }, { id: 'star-well', day: day(76) }], plants: [], young: [] };
+    seed({
+      ...(onboarded as Save),
+      'tc.progress.v1': progressV3(5, 80, null),
+      'tc.islands.v1': JSON.stringify({ state: islands, version: 2 }),
+      'tc.memories.v1': JSON.stringify({ state: { notes: [], noteOfferedOn: null, happyOfferedOn: null, weekCardWeek: null, themes: [] }, version: 1 }),
+    });
+    const s = await loadStores();
+    const isl = (await import('@/stores/islandStore')).useIslands.getState();
+    expect(isl.islets).toEqual(islands.islets); // two islets (old 60 and 75), though the new schedule gives one by 80 days
+    expect(s.memories.recapMonth).toBeNull();
+    expect(s.memories.recapDue).toBeNull();
+    const { nextIsletGoal } = await import('@/game/rules/islets');
+    expect(nextIsletGoal(s.progress.showedUpDays, day(81), isl.islets.length)).toMatchObject({ kind: 'next', index: 2, need: 155 });
   });
 });

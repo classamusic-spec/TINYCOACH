@@ -1,5 +1,5 @@
 /**
- * Islands — what grows around and on the home island (`tc.islands.v1`): the islets that drifted close after Prism, the
+ * Islands — what grows around and on the home island (`tc.islands.v1`): the islets that drifted close (by days showed up), the
  * plants rooted habits became, and (plants, v2) every other habit's young plant with the spot it was given. Each
  * islet and rooted record is also its "celebrated" mark: an islet is written when its reveal card opens, a rooted plant
  * when its "took root" card opens and `bloomedOn` when its "in bloom" card opens, so every ceremony happens once

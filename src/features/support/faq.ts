@@ -91,8 +91,22 @@ export const FAQ: FaqItem[] = [
     id: 'pet-evolve',
     category: 'Your companion',
     q: 'How does my companion evolve?',
-    a: 'It hatches from a seed, then grows with every day you show up — any day with at least one tiny step counts, and the count never resets or needs to be in a row: Budling after 2 days, Blossom after 7, Starbloom after 20, and Prism Guardian after 45. XP still raises your level and earns Dewdrops. Evolutions never go backwards.',
+    a: 'It hatches from a seed, then grows with the days you show up. Any day with at least one tiny step counts, and the count never resets or needs to be in a row: Budling after 3 days, Blossom after 30, Starbloom after 120, and Prism Guardian after 300. The last form takes about a year, so there is always something on the way. XP still raises your level and earns Dewdrops. Evolutions never go backwards.',
     tags: ['evolve', 'evolution', 'stage', 'grow', 'budling', 'blossom', 'starbloom', 'prism'],
+  },
+  {
+    id: 'pet-islets',
+    category: 'Your companion',
+    q: 'What are islets?',
+    a: 'Islets are little islands that drift close to yours and stay for good, each with a bridge. They come with the days you show up, at any form: the first after 60 days, then after 90, 155, 190, 225 and 255. Your journal’s Forms page says how many more days the next one needs.',
+    tags: ['islet', 'islets', 'island', 'expansion', 'bridge', 'grow'],
+  },
+  {
+    id: 'pet-seasons',
+    category: 'Your companion',
+    q: 'Do new things keep coming after the first months?',
+    a: 'Yes. Each season brings its own set of postcards and a few small finds from your companion’s trips. Nothing seasonal expires: a set you didn’t finish stays in your deck and keeps arriving later. At the start of each month, a small card looks back at the month before on the island.',
+    tags: ['season', 'seasonal', 'postcards', 'finds', 'recap', 'month', 'new'],
   },
   {
     id: 'pet-sad',

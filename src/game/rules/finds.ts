@@ -1,3 +1,5 @@
+import type { Season } from '@/game/world/seasons';
+
 /**
  * Daily finds: every trip that comes home brings one small thing to keep. Explore (flavor pass): each find has its own
  * fixed spot ON the island (`FIND_AREA` here; coordinates in world/findSpots.ts), so the island slowly fills up with
@@ -10,8 +12,13 @@
  *   looked at, and a trip told in an earlier session is caught up on the next start.
  * - Trips told before the cabinet existed (an older save) predate it and bring nothing; a trip packed or told after
  *   it opened always counts.
- * - Nothing expires and nothing is tied to a missed day. Once every find has arrived the set is complete (a small
- *   moment, once) and later trips bring no finds.
+ * - Nothing expires and nothing is tied to a missed day. Once the first 36 have arrived (a small moment, once), finds
+ *   keep coming (arc batch, 2026-12-02): each season has four finds of its own (`SEASONAL_FINDS`), and after the first
+ *   36 a told trip brings the season's next one when the last seasonal find came at least three weeks before
+ *   (`SEASONAL_FIND_GAP_DAYS`, the person's own days), in a fixed per-person order — so a season's four spread over
+ *   the season and most months bring one. A season's finds left over (someone wasn't around) come in a later season,
+ *   after that season's own; a season with none left brings nothing new until the next. Never more than one at a
+ *   time, however long someone was away (no reward grows with time away).
  * - Seeds (`SEED_FINDS`) sprout where they lie, a step after each day you showed up, counted from past days only, so
  *   nothing ever un-sprouts or wilts.
  * - Little Sprouts: none of this (services/finds.ts never writes there).
@@ -56,13 +63,32 @@ export type FindId =
   | 'paperclip-heart'
   | 'message-bottle'
   | 'whistle'
-  | 'star-anise';
+  | 'star-anise'
+  // arc batch: the seasons' finds (four each)
+  | 'daisy-chain'
+  | 'tulip-bulb'
+  | 'seed-packet'
+  | 'willow-twig'
+  | 'paper-boat'
+  | 'cherries'
+  | 'sand-bucket'
+  | 'pinwheel'
+  | 'red-leaf'
+  | 'walnut'
+  | 'tiny-pumpkin'
+  | 'apple'
+  | 'mitten'
+  | 'holly-sprig'
+  | 'snow-globe'
+  | 'jingle-bell';
 
 export interface Find {
   id: FindId;
   name: string;
   /** One line in the companion's voice. */
   note: string;
+  /** arc: a season's own find (it comes after the first 36, in its season). */
+  season?: Season;
 }
 
 /** Every find, in catalogue order (each user's arrival order is `findOrder`). */
@@ -103,9 +129,35 @@ export const FINDS: readonly Find[] = [
   { id: 'message-bottle', name: 'Bottle with a note', note: 'The note inside says: hello, friend.' },
   { id: 'whistle', name: 'Wooden whistle', note: 'It sounds just like a sleepy bird.' },
   { id: 'star-anise', name: 'Star anise', note: 'A spice star. It smells like warm cookies.' },
+  // arc batch: the seasons' finds, in Mallow's voice (docs/design/VOICE.md, words on a card)
+  { id: 'daisy-chain', name: 'Daisy chain', note: 'Seven daisies in a ring. It fits on my head.', season: 'spring' },
+  { id: 'tulip-bulb', name: 'Tulip bulb', note: 'Like a small onion, but it is a whole tulip.', season: 'spring' },
+  { id: 'seed-packet', name: 'Seed packet', note: 'It rattles. It says SWEET PEAS on the front.', season: 'spring' },
+  { id: 'willow-twig', name: 'Willow twig', note: 'It has soft gray buds, like very small cats.', season: 'spring' },
+  { id: 'paper-boat', name: 'Paper boat', note: 'One square of paper, folded. It floats very well.', season: 'summer' },
+  { id: 'cherries', name: 'Two cherries', note: 'Two cherries on one stem. They stay together.', season: 'summer' },
+  { id: 'sand-bucket', name: 'Tiny bucket', note: 'A blue bucket with a little sand in the bottom.', season: 'summer' },
+  { id: 'pinwheel', name: 'Pinwheel', note: 'It spins in the wind. I counted twelve turns.', season: 'summer' },
+  { id: 'red-leaf', name: 'Red leaf', note: 'The reddest leaf on the island. I checked them all.', season: 'autumn' },
+  { id: 'walnut', name: 'Walnut', note: 'Wrinkly on the outside. It knocks like a tiny door.', season: 'autumn' },
+  { id: 'tiny-pumpkin', name: 'Tiny pumpkin', note: 'A pumpkin as big as a plum. It sits very still.', season: 'autumn' },
+  { id: 'apple', name: 'Little apple', note: 'A red apple with one leaf. I did not eat it.', season: 'autumn' },
+  { id: 'mitten', name: 'Red mitten', note: 'One red mitten. The other one is somewhere warm.', season: 'winter' },
+  { id: 'holly-sprig', name: 'Holly sprig', note: 'Spiky leaves and three red berries. Very shiny.', season: 'winter' },
+  { id: 'snow-globe', name: 'Snow globe', note: 'Shake it and it snows inside. Only inside.', season: 'winter' },
+  { id: 'jingle-bell', name: 'Little bell', note: 'It rings when I carry it. So I carry it slowly.', season: 'winter' },
 ];
 
 export const FIND_IDS: readonly FindId[] = FINDS.map((f) => f.id);
+/** The first 36: every trip brings the next one, in this person's own order (`findOrder`). */
+export const BASE_FIND_IDS: readonly FindId[] = FINDS.filter((f) => !f.season).map((f) => f.id);
+/** arc: the seasons' own finds, four each, in calendar order from spring. */
+export const SEASONAL_FINDS: Readonly<Record<Season, readonly FindId[]>> = {
+  spring: FINDS.filter((f) => f.season === 'spring').map((f) => f.id),
+  summer: FINDS.filter((f) => f.season === 'summer').map((f) => f.id),
+  autumn: FINDS.filter((f) => f.season === 'autumn').map((f) => f.id),
+  winter: FINDS.filter((f) => f.season === 'winter').map((f) => f.id),
+};
 const FIND_BY_ID = new Map<string, Find>(FINDS.map((f) => [f.id, f]));
 
 export const isFindId = (v: unknown): v is FindId => typeof v === 'string' && FIND_BY_ID.has(v);
@@ -134,16 +186,35 @@ function mulberry32(a: number): () => number {
   };
 }
 
-/** This user's arrival order: every find once, shuffled with the deck seed (its own salt, so it isn't the postcards'). */
-export function findOrder(seed: string): FindId[] {
-  const out = [...FIND_IDS];
-  const rand = mulberry32(hashSeed(`${String(seed ?? '')}:finds`));
+function shuffle<T>(items: readonly T[], salt: string): T[] {
+  const out = [...items];
+  const rand = mulberry32(hashSeed(salt));
   for (let i = out.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rand() * (i + 1));
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
   return out;
 }
+
+/**
+ * This user's arrival order for the first 36: every one once, shuffled with the deck seed (its own salt, so it isn't
+ * the postcards'). Unchanged by the seasons' finds (arc), so nobody's order moved.
+ */
+export function findOrder(seed: string): FindId[] {
+  return shuffle(BASE_FIND_IDS, `${String(seed ?? '')}:finds`);
+}
+
+/** arc: a season's four finds in this user's own fixed order. */
+export function seasonalFindOrder(seed: string, season: Season): FindId[] {
+  return shuffle(SEASONAL_FINDS[season], `${String(seed ?? '')}:finds:${season}`);
+}
+
+/** Every find in the order a person would meet them: the first 36, then the seasons' from spring (QA, the layer). */
+export function allFindOrder(seed: string): FindId[] {
+  return [...findOrder(seed), ...SEASONS_FROM_SPRING.flatMap((x) => seasonalFindOrder(seed, x))];
+}
+
+const SEASONS_FROM_SPRING: readonly Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
 /* -------------------------------------------------------------- the cabinet */
 
@@ -200,18 +271,55 @@ export function bringsFind(d: Pick<FindsData, 'since' | 'baseTrips'>, t: TripRec
   return t.toldAt >= d.since || (t.tripNumber ?? 0) > d.baseTrips;
 }
 
-/** Every find has arrived. */
+/**
+ * The first 36 have all arrived (the cabinet's "complete" moment, once; arc: the seasons' finds keep coming after).
+ */
 export function cabinetComplete(d: Pick<FindsData, 'found'>): boolean {
+  const have = new Set(d.found.map((f) => f.id));
+  return BASE_FIND_IDS.every((id) => have.has(id));
+}
+
+/** arc: every find there is has arrived, the seasons' included. */
+export function everyFindHere(d: Pick<FindsData, 'found'>): boolean {
   const have = new Set(d.found.map((f) => f.id));
   return FIND_IDS.every((id) => have.has(id));
 }
 
+/** arc: days between seasonal finds (three weeks: a season's four spread over its thirteen weeks). */
+export const SEASONAL_FIND_GAP_DAYS = 21;
+
+/** Whole days from `a` to `b` (`YYYY-MM-DD`, the person's logical days). */
+function daysBetween(a: string, b: string): number {
+  const ms = Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`);
+  return Number.isFinite(ms) ? Math.round(ms / 86_400_000) : 0;
+}
+
 /**
- * One find for each told trip that hasn't brought one yet (oldest told first), the next ones in this user's order.
- * Idempotent by expedition id; once the cabinet is complete, later trips bring nothing. Returns `d` unchanged when
- * nothing new arrived. `dayOf` turns a time into the user's logical day.
+ * arc: the seasonal find a trip told on `day` brings, or null: this season's next one, then one left over from a
+ * season that has already started, in each season's fixed order; never sooner than three weeks after the last one.
  */
-export function awardFinds(d: FindsData, trips: readonly TripRecord[], seed: string, dayOf: (ms: number) => string): FindsData {
+export function nextSeasonalFind(found: readonly Pick<FoundItem, 'id' | 'dateKey'>[], seed: string, day: string, season: Season): FindId | null {
+  const seasonal = found.filter((f) => !!findById(f.id)?.season);
+  const last = seasonal.reduce((a, f) => (f.dateKey > a ? f.dateKey : a), '');
+  if (last && daysBetween(last, day) < SEASONAL_FIND_GAP_DAYS) return null;
+  const have = new Set(found.map((f) => f.id));
+  const own = seasonalFindOrder(seed, season).find((id) => !have.has(id));
+  if (own) return own;
+  for (const other of SEASONS_FROM_SPRING) {
+    if (other === season || !SEASONAL_FINDS[other].some((id) => have.has(id))) continue;
+    const left = seasonalFindOrder(seed, other).find((id) => !have.has(id));
+    if (left) return left;
+  }
+  return null;
+}
+
+/**
+ * One find for each told trip that hasn't brought one yet (oldest told first): the next of the first 36 in this
+ * user's order; once those are all here, the season's next one at most every three weeks (arc; `seasonOf` turns a
+ * day into its season on this person's island — without it, no seasonal finds). Idempotent by expedition id. Returns
+ * `d` unchanged when nothing new arrived. `dayOf` turns a time into the user's logical day.
+ */
+export function awardFinds(d: FindsData, trips: readonly TripRecord[], seed: string, dayOf: (ms: number) => string, seasonOf?: (day: string) => Season): FindsData {
   if (d.since === null) return d;
   const brought = new Set(d.found.map((f) => f.expeditionId));
   const due = trips
@@ -222,11 +330,19 @@ export function awardFinds(d: FindsData, trips: readonly TripRecord[], seed: str
   const next = findOrder(seed).filter((id) => !have.has(id));
   const found = [...d.found];
   const unseen = [...d.unseen];
+  // (seasonal finds go to trips told after the 36th find arrived, so an older trip never brings one late)
+  let baseDoneAt = next.length === 0 ? Math.max(0, ...found.filter((f) => !findById(f.id)?.season).map((f) => f.at)) : Infinity;
   for (const t of due) {
-    const id = next.shift();
-    if (!id) break; // the cabinet is complete
-    found.push({ id, expeditionId: t.id, at: t.toldAt!, dateKey: dayOf(t.toldAt!) });
+    const day = dayOf(t.toldAt!);
+    let id: FindId | null | undefined = next.shift();
+    if (!id) {
+      if (!seasonOf || t.toldAt! <= baseDoneAt) continue;
+      id = nextSeasonalFind(found, seed, day, seasonOf(day));
+      if (!id) continue;
+    }
+    found.push({ id, expeditionId: t.id, at: t.toldAt!, dateKey: day });
     unseen.push(id);
+    if (next.length === 0 && baseDoneAt === Infinity) baseDoneAt = t.toldAt!;
   }
   return found.length === d.found.length ? d : { ...d, found, unseen };
 }
@@ -326,6 +442,23 @@ export const FIND_AREA: Readonly<Record<FindId, FindArea>> = {
   'message-bottle': 'reeds',
   whistle: 'far-side',
   'star-anise': 'toadstools',
+  // arc batch: the seasons' finds (spots measured against everything on the island: world/findSpots.ts)
+  'daisy-chain': 'stones',
+  'tulip-bulb': 'fence',
+  'seed-packet': 'far-side',
+  'willow-twig': 'reeds',
+  'paper-boat': 'pond-water',
+  cherries: 'stones',
+  'sand-bucket': 'far-side',
+  pinwheel: 'fence',
+  'red-leaf': 'far-side',
+  walnut: 'lantern',
+  'tiny-pumpkin': 'fence',
+  apple: 'stones',
+  mitten: 'far-side',
+  'holly-sprig': 'lantern',
+  'snow-globe': 'reeds',
+  'jingle-bell': 'stones',
 };
 
 /** Where a find sits, in words, in a world with or without the meadow's trees (the realms have none). */
@@ -376,7 +509,8 @@ export const FIND_COPY = {
   showMe: 'Show me where',
   close: 'Close',
   completeTitle: 'Every shelf is full',
-  completeBody: (name: string) => `Every find has a spot on the island now. ${name} says thank you for every trip.`,
+  /** arc: the first 36 are here; the seasons' finds come next, one every three weeks (said plainly, no countdown). */
+  completeBody: (name: string) => `The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one every three weeks. ${name} says thank you for every trip.`,
   cabinetTitle: 'Finds',
   cabinetCount: (owned: number) => (owned === 1 ? '1 find' : `${owned} finds`),
   cabinetCountLabel: (owned: number) => (owned === 1 ? '1 find on the island' : `${owned} finds on the island`),

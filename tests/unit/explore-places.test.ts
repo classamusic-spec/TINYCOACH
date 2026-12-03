@@ -85,11 +85,10 @@ describe('places: where trips go', () => {
 describe('places: islets', () => {
   it('“an islet has arrived” agrees with the islet rules (kept out of the first load)', () => {
     const days = Array.from({ length: 80 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
-    for (const stage of [4, 5]) {
-      for (const n of [0, 59, 60, 61, 80]) {
-        for (const today of [days[59] ?? '2026-03-01', '2026-06-01']) {
-          expect(firstIsletArrived(stage, days.slice(0, n), today), `${stage} ${n} ${today}`).toBe(isletsArrived(stage, days.slice(0, n), today) > 0);
-        }
+    // (arc: islets keep their own schedule in days showed up, at any form)
+    for (const n of [0, 59, 60, 61, 80]) {
+      for (const today of [days[59] ?? '2026-03-01', '2026-06-01']) {
+        expect(firstIsletArrived(days.slice(0, n), today), `${n} ${today}`).toBe(isletsArrived(days.slice(0, n), today) > 0);
       }
     }
   });

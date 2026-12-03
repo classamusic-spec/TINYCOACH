@@ -472,7 +472,7 @@ export function installExpeditions(options: ExpeditionOptions = {}): () => void 
   // explore: the island places this person's trips go to (their deck seed, and islets once one has arrived)
   const explore = (c: Clock) => {
     const p = useProgress.getState();
-    return { seed: p.deckSeed, islets: firstIsletArrived(p.stage, p.showedUpDays, c.today) ? 1 : 0 };
+    return { seed: p.deckSeed, islets: firstIsletArrived(p.showedUpDays, c.today) ? 1 : 0 };
   };
   // A bag un-packed by an undo remembers the postcard it carried, so the same day's next step packs it again with
   // the postcard still riding along (this session only; otherwise the postcard simply waits in the album).

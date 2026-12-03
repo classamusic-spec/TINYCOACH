@@ -15,6 +15,10 @@ import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { nextPostcardId } from '@/game/rules/postcards';
 import type { DateKey } from '@/utils/time';
+import { seasonFor, useSeasonOverride, type Season } from '@/game/world/seasons';
+import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
+// arc: the seasons' postcard words load in their own chunk, warmed at idle (services/seasonalPostcards.ts)
+import '@/game/services/seasonalPostcards';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { bool, dayKey, dayList, dict, id, int, isRecord, list, num, oneOf, rec, str, strList, time, type PersistSpec } from '@/stores/shape';
@@ -80,7 +84,11 @@ export interface ProgressState extends ProgressData {
   /** The last step of this day was undone: it no longer counts. */
   unmarkShowedUp: (dateKey: DateKey) => void;
   spendDew: (amount: number, key: string) => boolean;
-  addSunbeamStep: (dateKey: DateKey, key: string, goal?: number) => { count: number; goal: number; becameFull: boolean; postcardId: string | null };
+  /**
+   * A tiny step toward the day's Sunbeam. `season` is the calendar season of `dateKey` (arc: a season's postcard set
+   * opens in its season; rules/postcards.ts `nextPostcardId`); null leaves the seasons' sets to what is already open.
+   */
+  addSunbeamStep: (dateKey: DateKey, key: string, goal?: number, season?: Season | null) => { count: number; goal: number; becameFull: boolean; postcardId: string | null };
   removeSunbeamStep: (dateKey: DateKey, key: string) => void;
   xpEarnedToday: (dateKey: DateKey, reason?: XpReason) => number;
   dewEarnedToday: (dateKey: DateKey, reason?: XpReason) => number;
@@ -170,7 +178,14 @@ export function normalizeProgress(raw: unknown): ProgressData {
   };
 }
 
-/** Older saved ledgers → today's (v3). Accepts anything: it's shape-checked first. */
+/**
+ * Older saved ledgers → today's (v4). Accepts anything: it's shape-checked first.
+ *
+ * v4 (arc batch, 2026-12-02): the year-long schedule (evolution.ts: Budling 3 · Blossom 30 · Starbloom 120 · Prism
+ * 300). Nothing in the saved shape changes: a form already reached is kept (it never regresses), and an evolution that
+ * was queued under the old numbers but not yet watched is worked out again below, so the next form waits for the new
+ * number.
+ */
 export function migrateProgress(persisted: unknown, version: number): ProgressData {
   let st = normalizeProgress(persisted);
   if (version < 2) {
@@ -200,9 +215,20 @@ export function migrateProgress(persisted: unknown, version: number): ProgressDa
   return { ...st, pendingEvolution: st.hatched ? dueEvolution(st.stage, st.showedUpDays.length) : null };
 }
 
+/**
+ * arc: the calendar season of a step's day for the postcard deck (a season's set opens in its season), or a season
+ * forced by the QA hooks (`season=…`). The deck follows the calendar even when the island's seasonal dressing is off.
+ */
+export function deckSeason(day: DateKey): Season {
+  const forced = useSeasonOverride.getState().season;
+  if (forced && forced !== 'off') return forced;
+  return seasonFor(day, effectiveTimeZone(useSettings.getState()));
+}
+
 export const PROGRESS_PERSIST: PersistSpec<ProgressData> = {
   name: 'tc.progress.v1',
-  version: 3,
+  // v4: the year-long schedule (re-queues the next form by the new numbers; the shape is unchanged)
+  version: 4,
   migrate: migrateProgress,
   normalize: normalizeProgress,
 };
@@ -332,7 +358,7 @@ export const useProgress = create<ProgressState>()(
         return true;
       },
 
-      addSunbeamStep: (dateKey, key, goal = SUNBEAM_GOAL) => {
+      addSunbeamStep: (dateKey, key, goal = SUNBEAM_GOAL, season = null) => {
         const s = get();
         const day: SunbeamDay = s.sunbeam[dateKey] ?? { keys: [], claimed: false };
         const dayGoal = day.goal ?? goal;
@@ -351,6 +377,8 @@ export const useProgress = create<ProgressState>()(
             s.postcards.map((p) => p.id),
             s.deckSeed,
             s.stage,
+            // arc: the season's set (from the 10th day showed up, this step's day included)
+            { season, days: s.showedUpDays.length + (s.showedUpDays.includes(dateKey) ? 0 : 1) },
           );
           postcardId = cardId;
           postcards = [...s.postcards, { id: cardId, at: new Date().toISOString(), dateKey }];

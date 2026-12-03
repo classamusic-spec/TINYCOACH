@@ -110,7 +110,7 @@ describe('islands store', () => {
     expect(islands.getState().young).toEqual([expect.objectContaining({ habitId: habits.getState().habits[0]!.id, spot: 0 })]);
     const p = (await import('@/stores/progressStore')).useProgress.getState();
     // one islet waits for its card (the one at 60), the next counts from there
-    expect(isletsArrived(p.stage, p.showedUpDays, '2026-12-03')).toBe(1);
+    expect(isletsArrived(p.showedUpDays, '2026-12-03')).toBe(1); // (arc: any form)
     expect(isletOrder(p.deckSeed)[0]).toBeTruthy();
     // a habit with 30 days done waits for its "took root" card, once
     const h = habits.getState().habits[0]!;

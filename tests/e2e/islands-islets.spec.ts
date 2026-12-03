@@ -1,7 +1,9 @@
 /**
- * Islets after Prism (islands batch): the islet at 60 days showed up arrives on the next open — a card while it rises
- * by the island and Home's camera looks at it — then the HUD shows the next one, in days you show up. The day the
- * threshold is reached it is "on its way tonight". Before Prism nothing changes. Seeded saves, pinned clock (UTC).
+ * Islets (islands batch; arc batch: they keep their own schedule in days showed up at any form — 60, 90, 155, 190, 225,
+ * 255): the islet at 60 days showed up arrives on the next open — a card while it rises by the island and Home's
+ * camera looks at it — then the next one counts in days you show up. The day the threshold is reached it is "on its
+ * way tonight". Before the last form the HUD's bar keeps the next form; the details and the journal show the islets.
+ * Seeded saves, pinned clock (UTC).
  */
 import { expect, test } from '@playwright/test';
 import { addDays, islands, openSeeded, seedEntries, TODAY } from './islands-seed';
@@ -30,9 +32,10 @@ test('the 60-day islet arrives on the next open, rises by the island, and the HU
   await expect(card).toHaveCount(0);
   // the next islet, counted in days you show up (never days missed)
   // (flavor pass, shell: the HUD shows no numbers; its details sheet says them)
-  await expect(page.getByRole('progressbar', { name: 'Growth: 60 of 75 days showed up toward the next islet' })).toBeVisible();
+  // (a Prism Guardian from the older schedule: its HUD bar follows the islets; arc batch: the next is at 90)
+  await expect(page.getByRole('progressbar', { name: 'Growth: 60 of 90 days showed up toward the next islet' })).toBeVisible();
   await page.getByRole('button', { name: 'Show growth details' }).click();
-  await expect(page.getByTestId('hud-details')).toContainText('Next isletAfter 15 more days showed up');
+  await expect(page.getByTestId('hud-details')).toContainText('Next isletAfter 30 more days showed up');
   await page.keyboard.press('Escape');
   // saved as shown: the next open doesn't bring the card again, and the islet stays
   await page.reload();
@@ -46,7 +49,7 @@ test('the 60-day islet arrives on the next open, rises by the island, and the HU
   await expect(shelf.getByRole('listitem')).toHaveCount(1);
   await expect(shelf).not.toContainText('of 6');
   await expect(shelf).toContainText('Arrived Dec 3');
-  await expect(shelf).toContainText('Next islet: in 15 days you show up.');
+  await expect(shelf).toContainText('Next islet: after 30 more days you show up.');
 });
 
 test('the day the threshold is reached, the islet is on its way tonight (no card yet)', async ({ page }) => {
@@ -57,15 +60,18 @@ test('the day the threshold is reached, the islet is on its way tonight (no card
   expect((await islands(page)).islets).toHaveLength(0);
 });
 
-test('before Prism nothing changes: the next form is still the goal', async ({ page }) => {
+test('before the last form the HUD keeps the next form; the islets have their own line in the details and the journal', async ({ page }) => {
   await openSeeded(page, seedEntries({ days: 40, lastDay: addDays(TODAY, -1), stage: 4 }));
-  await expect(page.getByRole('progressbar', { name: 'Growth: 40 of 45 days showed up toward Prism Guardian' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('progressbar', { name: 'Growth: 40 of 300 days showed up toward Prism Guardian' })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(4000);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByText(/islet/i)).toHaveCount(0);
+  await expect(page.getByText(/islet/i)).toHaveCount(0); // (Home itself names no islet)
   expect((await islands(page)).islets).toHaveLength(0);
-  // (journal track: the next form is one plain line on the Forms page, never a locked card)
+  await page.getByRole('button', { name: 'Show growth details' }).click();
+  await expect(page.getByTestId('hud-details')).toContainText('Next isletAfter 20 more days showed up');
+  await page.keyboard.press('Escape');
+  // (journal track: the next form is one plain line on the Forms page, never a locked card; the next islet too)
   await openIsland(page, 'forms');
-  await expect(page.getByText('Mallow grows into a new form after 45 days you show up.')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Islets' })).toHaveCount(0);
+  await expect(page.getByText('Mallow grows into a new form after 260 more days you show up.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Islets' })).toContainText('A little islet drifts close to the island after 20 more days you show up.');
 });

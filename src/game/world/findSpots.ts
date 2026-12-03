@@ -86,6 +86,25 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   // the far side, on the back rim between the islets' bridges
   'maple-key': { x: -2.229, z: -2.212, yaw: 0.4, r: 0.15 },
   whistle: { x: -1.166, z: -3.012, yaw: -0.7, r: 0.05 },
+  // arc batch: the seasons' finds, found by the same search over the same constraints (arc NOTES), clear of the first
+  // 36 in every place: the front lawn past the front cap (kept off the rim's edge, where "Show me where" would sit in
+  // the rim grass), outside the old fence, the back rim, the pond's far end, the lantern post and a boat on the pond
+  'daisy-chain': { x: -0.525, z: 2.525, yaw: 0.3, r: 0.06 },
+  cherries: { x: -0.75, z: 2.625, yaw: -0.6, r: 0.05 },
+  apple: { x: 0.4, z: 2.25, yaw: 0.9, r: 0.05 },
+  'jingle-bell': { x: -0.575, z: 2.925, yaw: 0.2, r: 0.04 },
+  'tulip-bulb': { x: 2.05, z: 2.3, yaw: 0.5, r: 0.05 },
+  pinwheel: { x: 3.275, z: 0.725, yaw: -1.2, r: 0.06 },
+  'tiny-pumpkin': { x: 2.75, z: 1.95, yaw: 0.8, r: 0.06 },
+  'seed-packet': { x: -0.175, z: -2.025, yaw: 0.4, r: 0.05 },
+  'sand-bucket': { x: 0.125, z: -2.25, yaw: -0.3, r: 0.06 },
+  'red-leaf': { x: 0.475, z: -2.025, yaw: 1.1, r: 0.06 },
+  mitten: { x: -0.925, z: -3.25, yaw: -0.5, r: 0.06 },
+  'willow-twig': { x: -1.225, z: 1.6, yaw: 0.7, r: 0.07 },
+  'snow-globe': { x: -1.425, z: 1.7, yaw: 0, r: 0.05 },
+  walnut: { x: 0.7, z: 2.1, yaw: 0.6, r: 0.04 },
+  'holly-sprig': { x: 0.7, z: 2.6, yaw: -0.4, r: 0.06 },
+  'paper-boat': { x: -2.15, z: 0.825, yaw: 1.3, r: 0.06, float: true },
 };
 
 /** Places whose own pieces stand on a find's spot: the find's measured spot there (x, z). */

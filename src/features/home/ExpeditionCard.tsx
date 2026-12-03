@@ -53,6 +53,7 @@ import { useStage } from '@/game/scene/stageStore';
 import { finishStory, isNight, isRepeat, opensByItself, readStoryLater, openMailbox, useStoryRequest } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { useStory, useStoryTextReady, waitingStory } from '@/game/services/storyText';
+import { useSeasonalPostcards } from '@/game/services/seasonalPostcards';
 import { useExpeditions, type Expedition } from '@/stores/expeditionStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
@@ -264,6 +265,7 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
   const name = usePetName();
   const reduce = useReduceMotion();
   const story = useStory(expedition) ?? waitingStory(expedition); // words in their own chunk (services/storyText.ts)
+  useSeasonalPostcards(); // arc: a seasonal postcard's words load in their own chunk (services/seasonalPostcards.ts)
   const isDream = expedition.kind === 'dream';
   // explore: the island place it explored (or, for a trip saved before places, its world)
   const place = tripPlace(expedition);

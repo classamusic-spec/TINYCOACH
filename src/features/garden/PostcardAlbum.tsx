@@ -7,13 +7,16 @@
 import { useMemo, useState } from 'react';
 import { PostageStamp } from '@/design-system/stickers/stampFrame';
 import { PostcardFront, StampArt } from '@/design-system/stickers/stamps';
-import { POSTCARD_SETS, postcardById, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { POSTCARD_SETS, postcardById, postcardKnown, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { useSeasonalPostcards } from '@/game/services/seasonalPostcards';
 import { CompleteMark } from './CompleteMark';
 import { useAlbumCards } from './journal/useJournalCounts';
 import { isoDayLabel, ItemCard, ItemGrid, ItemGroup, JournalDetail } from './journal/kit';
 
 export function PostcardAlbum({ className }: { className?: string }) {
   const album = useAlbumCards();
+  // arc: the seasons' cards' words load in their own chunk; the album re-renders when they land
+  useSeasonalPostcards();
   const [viewing, setViewing] = useState<Postcard | null>(null);
   const firstAt = useMemo(() => {
     const m = new Map<string, string>();
@@ -39,7 +42,7 @@ export function PostcardAlbum({ className }: { className?: string }) {
         >
           <ItemGrid>
             {s.cardIds
-              .filter((id) => firstAt.has(id))
+              .filter((id) => firstAt.has(id) && postcardKnown(id))
               .map((id, k) => {
                 const c = postcardById(id)!;
                 return (
