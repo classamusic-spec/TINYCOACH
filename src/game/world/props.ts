@@ -126,9 +126,31 @@ export function buildPond() {
   };
   const farGeo = rimLod(1);
   const nearGeo = rimLod(2);
+  // (the finer level fits the light one's box: a stone keeps its size as the camera comes near, and the stones' bounds
+  // — what moment's lines of sight measure, world/sightBounds.ts — stay the light level's, inside the old stone's)
+  farGeo.computeBoundingBox();
+  nearGeo.computeBoundingBox();
+  const fb = farGeo.boundingBox!;
+  const nb = nearGeo.boundingBox!;
+  const fc = fb.getCenter(new THREE.Vector3());
+  const nc = nb.getCenter(new THREE.Vector3());
+  const fs = fb.getSize(new THREE.Vector3());
+  const ns = nb.getSize(new THREE.Vector3());
+  nearGeo.applyMatrix4(
+    new THREE.Matrix4()
+      .makeTranslation(fc.x, fc.y, fc.z)
+      .multiply(new THREE.Matrix4().makeScale(fs.x / ns.x, fs.y / ns.y, fs.z / ns.z))
+      .multiply(new THREE.Matrix4().makeTranslation(-nc.x, -nc.y, -nc.z)),
+  );
   const farCount = farGeo.getAttribute('position').count;
   const stoneGeo = mergeKit([farGeo, nearGeo]);
   const allCount = stoneGeo.getAttribute('position').count;
+  // (its bounds are the stone's before the crevice was pressed in — they hold both levels — so moment's lines of sight
+  // measure the same rim stones as before round 3)
+  const plainRim = rockGeometry(31, { detail: 1, cuts: 5, depth: [0.62, 0.8], wobble: 0.08 });
+  plainRim.computeBoundingBox();
+  stoneGeo.boundingBox = plainRim.boundingBox!.clone();
+  plainRim.dispose();
   farGeo.dispose();
   nearGeo.dispose();
   const stones = new THREE.InstancedMesh(stoneGeo, stoneMaterial(), 16);

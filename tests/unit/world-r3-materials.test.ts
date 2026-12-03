@@ -173,6 +173,26 @@ describe('world (b4 r3): rocks up close', () => {
     expect(shadow(POND.x + 0.6, 0.8, POND.z + 1.2)).toEqual({ start: 0, count: far.count });
   });
 
+  it('the rim and stepping stones stay 22 named instanced rocks with the same bounds (moment measures lines of sight on them)', () => {
+    const rim = buildPond().getObjectByName('pond-stones') as THREE.InstancedMesh;
+    const steps = buildPathStones().getObjectByName('path-stones') as THREE.InstancedMesh;
+    expect(rim.isInstancedMesh && steps.isInstancedMesh).toBe(true);
+    expect(rim.count + steps.count).toBe(22);
+    // the rim stone's bounds are the old stone's (no crevice) and hold everything either level draws
+    const plain = rockGeometry(31, { detail: 1, cuts: 5, depth: [0.62, 0.8], wobble: 0.08 });
+    plain.computeBoundingBox();
+    expect(rim.geometry.boundingBox!.equals(plain.boundingBox!)).toBe(true);
+    const drawn = new THREE.Box3().setFromBufferAttribute(rim.geometry.getAttribute('position') as THREE.BufferAttribute);
+    expect(rim.geometry.boundingBox!.containsBox(drawn)).toBe(true);
+    // the stepping stones' geometry is the same slab (smooth shading moves no vertex)
+    const slab = rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 });
+    slab.scale(1, 0.45, 1);
+    slab.computeBoundingBox();
+    steps.geometry.computeBoundingBox();
+    expect(steps.geometry.boundingBox!.min.distanceTo(slab.boundingBox!.min)).toBeLessThan(1e-6);
+    expect(steps.geometry.boundingBox!.max.distanceTo(slab.boundingBox!.max)).toBeLessThan(1e-6);
+  });
+
   it('the stepping stones and rim stones wear the stone material (their draws were their own already)', () => {
     const pond = buildPond();
     const path = buildPathStones();
