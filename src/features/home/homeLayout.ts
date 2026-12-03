@@ -64,12 +64,20 @@ export const FAN_PATH: readonly { x: number; y: number }[] = [
 ];
 
 /**
- * Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl). Where there isn't room
- * above the button for the frond (a phone held sideways, a very small phone: its top would reach the HUD), it unfurls to
- * the left instead, curling up at its end: the same path turned a quarter.
+ * Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl), given the room above the
+ * care button's centre and to its left. The frond goes up when it fits, a little tighter if it nearly fits (its buttons
+ * stay apart), and otherwise (a phone held sideways) to the left, curling up at its end: the same path turned a
+ * quarter, tightened too if need be. It never reaches past the room it's given.
  */
-export function fanOffsets(n: number, room = Infinity): { x: number; y: number }[] {
+export function fanOffsets(n: number, roomUp = Infinity, roomLeft = Infinity): { x: number; y: number }[] {
   const up = Array.from({ length: n }, (_, i) => FAN_PATH[i] ?? { x: -60 - 30 * (i - 4), y: -255 - 40 * (i - 4) });
-  const reach = Math.max(...up.map((o) => -o.y)) + FAN.item / 2;
-  return reach <= room ? up : up.map((o) => ({ x: o.y, y: o.x }));
+  const reach = Math.max(...up.map((o) => -o.y));
+  // never tighter than 3 px between two buttons
+  let gap = Infinity;
+  for (let i = 1; i < up.length; i += 1) gap = Math.min(gap, Math.hypot(up[i]!.x - up[i - 1]!.x, up[i]!.y - up[i - 1]!.y));
+  const tightest = Math.min(1, (FAN.item + 3) / gap);
+  const k = (room: number) => Math.min(1, Math.max(tightest, (room - FAN.item / 2) / reach));
+  const scale = (f: number, turned: boolean) => up.map((o) => (turned ? { x: o.y * f, y: o.x * f } : { x: o.x * f, y: o.y * f }));
+  // up whenever it fits (a few pixels of the margin under the HUD may go), otherwise to the left
+  return reach * k(roomUp) + FAN.item / 2 - roomUp <= 6 ? scale(k(roomUp), false) : scale(k(roomLeft), true);
 }
