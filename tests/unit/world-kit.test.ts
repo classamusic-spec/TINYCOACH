@@ -213,10 +213,12 @@ describe('world kit: trees', () => {
       expect(tree.children.map((c) => c.name)).toEqual(['trunk', 'crown']);
       const crown = tree.children[1] as THREE.Mesh;
       expect(crown.material).not.toBe(kitMaterial());
-      // the crown's ink rides in the shared non-casting ink draw
+      // the crown's ink shares the crown's own material, so it follows the season's colours (b4 r2: it rode in the
+      // shared ink draw and stayed summer green on an autumn crown); it casts no shadow
       const shell = crown.children[0] as THREE.Mesh;
       expect(shell.userData.kitInk).toBe(true);
-      expect(shell.material).toBe(kitInkMaterial());
+      expect(shell.material).toBe(crown.material);
+      expect(shell.material).not.toBe(kitInkMaterial());
       expect(shell.castShadow).toBe(false);
     }
   });

@@ -33,6 +33,7 @@ import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
 // world (batch 4): the world material kit's canopy ink hiders
 import { registerInkHiders } from '@/game/world/kit';
+import { FaceFade } from '@/game/world/faceFade'; // world (b4 r2)
 import { buildRealms, type Realm } from '@/game/world/realms';
 import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
 import { buildVisitors, visitorPlaces, type VisitorLayer } from '@/game/world/visitors';
@@ -251,6 +252,9 @@ export class WorldDirector {
   private firstLightForced: number | null = null;
   private readonly sunDir = new THREE.Vector3();
   private readonly faceV = new THREE.Vector3();
+  /** world (b4 r2): kit props between the camera and the companion's face dither away (world/faceFade.ts). */
+  readonly faceFade = new FaceFade();
+  private faceR = 0;
   private flowers: FlowerField;
   private atmosphere: Atmosphere;
   private lanterns: Lantern[] = [];
@@ -499,6 +503,8 @@ export class WorldDirector {
     for (const g of Object.values(this.envGroups)) batchStatic(g, dynamicMats);
     batchStatic(this.cottage, dynamicMats);
     batchStatic(this.meadowTrees, dynamicMats);
+    // world (b4 r2): every kit mesh can fade from in front of the companion's face (later layers join on a rescan)
+    this.faceFade.register(this.root);
 
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
@@ -813,6 +819,8 @@ export class WorldDirector {
     const fy = this.pet.faceY;
     const face = this.pet.root.localToWorld(this.faceV.set(0, fy, 0));
     this.atmosphere.setFace(face.x, face.y, face.z, Math.max(this.pet.body.radiusAt(fy), this.pet.headTop.y - fy) * this.stageScale() * 1.1);
+    // world (b4 r2): the head's radius for the face fade (after the camera moves, below)
+    this.faceR = Math.max(this.pet.body.radiusAt(fy), this.pet.headTop.y - fy) * this.stageScale();
 
     // ---- world motion
     const born = this.flowers.setBloom(input.bloom);
@@ -843,6 +851,9 @@ export class WorldDirector {
 
     // ---- camera
     this.updateCamera(dt, input);
+    // world (b4 r2): props between the camera and the companion's face dither away (world/faceFade.ts)
+    this.camera.updateMatrixWorld();
+    this.faceFade.update(this.camera, this.faceV, input.view === 'onboarding' && this.pet.stage === 0 ? 0 : this.faceR);
   }
 
   /** Rebuild the walk map when the place, season, year trees, visitors, form or bed change; run the brain; place the rig. */

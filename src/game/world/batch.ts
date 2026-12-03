@@ -10,9 +10,15 @@
  * (`userData.keepAttributes`, e.g. the ink shells' `aKitInk`: kept, and filled with zeros on meshes that lack them)
  * and its shadow-pass material (`userData.depthMaterial`, given to the merged mesh). Materials without these merge
  * exactly as before.
+ *
+ * world (b4 r2): a merged mesh lists its source meshes (`userData.pieces`: bounding sphere x, y, z, r and vertex range
+ * start, count each, in its own space) for the face fade (faceFade.ts), and its geometry is ordered [meshes that cast | meshes that don't], the
+ * shadow pass drawing only the first part (kit.ts `shadowPass`): a mesh authored without a shadow no longer casts one
+ * because it shares a material with one that does (phones count every shadow-map triangle against the 300k).
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { shadowPass } from './kit';
 
 function isDynamic(o: THREE.Object3D, stop: THREE.Object3D): boolean {
   let n: THREE.Object3D | null = o;
@@ -26,7 +32,7 @@ function isDynamic(o: THREE.Object3D, stop: THREE.Object3D): boolean {
 export function batchStatic(container: THREE.Object3D, dynamicMaterials: Set<THREE.Material> = new Set()): { before: number; after: number } {
   container.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(container.matrixWorld).invert();
-  const groups = new Map<string, { mat: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[]; cast: boolean; receive: boolean }>();
+  const groups = new Map<string, { mat: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[]; meshes: THREE.Mesh[]; casts: boolean[]; cast: boolean; receive: boolean }>();
   let before = 0;
   container.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -63,21 +69,37 @@ export function batchStatic(container: THREE.Object3D, dynamicMaterials: Set<THR
     // (world kit: every merged geometry carries the material's extra attributes, zero where a mesh had none)
     for (const name of keep) if (!g.getAttribute(name)) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
     if (g.index) g = g.toNonIndexed();
-    const entry = groups.get(key) ?? { mat, geos: [], meshes: [], cast: false, receive: false };
+    const entry = groups.get(key) ?? { mat, geos: [], meshes: [], casts: [], cast: false, receive: false };
     entry.geos.push(g);
     entry.meshes.push(m);
+    entry.casts.push(m.castShadow);
     entry.cast ||= m.castShadow;
     entry.receive ||= m.receiveShadow;
     groups.set(key, entry);
   });
   let removed = 0;
   let added = 0;
-  for (const { mat, geos, meshes, cast, receive } of groups.values()) {
+  for (const { mat, geos, meshes, casts, cast, receive } of groups.values()) {
     if (geos.length < 2) {
       for (const g of geos) g.dispose();
       continue;
     }
-    const merged = mergeGeometries(geos, false);
+    // (b4 r2) casting meshes first: the shadow pass draws [0, castCount) only
+    const order = geos.map((_, i) => i).sort((a, b) => Number(casts[b]) - Number(casts[a]));
+    const ordered = order.map((i) => geos[i]!);
+    let castCount = 0;
+    let at = 0;
+    // (b4 r2) each source mesh: bounding sphere x, y, z, r and its vertex range start, count (faceFade.ts)
+    const pieces = new Float32Array(ordered.length * 6);
+    ordered.forEach((g, k) => {
+      const n = g.getAttribute('position').count;
+      if (casts[order[k]!]) castCount += n;
+      g.computeBoundingSphere();
+      const bs = g.boundingSphere!;
+      pieces.set([bs.center.x, bs.center.y, bs.center.z, bs.radius, at, n], k * 6);
+      at += n;
+    });
+    const merged = mergeGeometries(ordered, false);
     for (const g of geos) g.dispose();
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, mat);
@@ -85,6 +107,9 @@ export function batchStatic(container: THREE.Object3D, dynamicMaterials: Set<THR
     mesh.castShadow = cast;
     mesh.receiveShadow = receive;
     mesh.matrixAutoUpdate = false;
+    mesh.userData.pieces = pieces;
+    const total = merged.getAttribute('position').count;
+    if (cast && castCount < total) shadowPass(mesh, { count: castCount });
     const depth = mat.userData.depthMaterial as THREE.Material | undefined;
     if (depth) mesh.customDepthMaterial = depth;
     container.add(mesh);

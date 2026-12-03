@@ -17,7 +17,7 @@ import { HOUSE, POND, pathX } from './layout';
 import { canopy, smoothByPosition, WORLD_TIME } from './foliage';
 import { NIGHT, SEASON_UNIFORMS } from './palette';
 import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
-import { INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, surface } from './kit';
+import { cameraWithin, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, shadowPass, surface } from './kit';
 import { paintStone, rockGeometry } from './rocks';
 
 const std = (color: string, roughness = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) =>
@@ -52,15 +52,23 @@ export function buildPond() {
       void main(){
         vec2 q = vP / vec2(${POND.rx.toFixed(3)}, ${POND.rz.toFixed(3)});
         float r = length(q);
-        vec3 col = mix(uDeep, uShallow, smoothstep(0.15, 1.0, r));
+        // (b4 r2) depth: a deeper, darker heart, the shallows lighter toward the rim, a soft shade under the rim stones
+        vec3 col = mix(uDeep * vec3(0.78, 0.86, 0.92), uShallow, smoothstep(0.08, 1.0, r));
+        col *= 1.0 - smoothstep(0.84, 0.98, r) * 0.16;
         float ripple = sin(r * 26.0 - uTime * 2.2) * 0.5 + 0.5;
-        ripple *= smoothstep(1.0, 0.2, r) * 0.18;
+        ripple *= smoothstep(1.0, 0.2, r) * 0.14;
+        // a soft ripple ring that brightens and fades where it is (it never travels: calm for reduced motion)
+        float ring = smoothstep(0.06, 0.0, abs(r - 0.52)) * (0.55 + 0.45 * sin(uTime * 0.5));
         float sparkle = pow(max(0.0, sin(vW.x * 23.0 + uTime * 1.7) * sin(vW.z * 19.0 - uTime * 1.3)), 24.0);
-        col += ripple * vec3(0.8, 0.95, 1.0) + sparkle * 0.9;
-        // winter: the pond freezes over — pale ice, deeper in the middle, a frosted rim, two hairline cracks
-        // and the odd slow glint instead of ripples
-        vec3 ice = mix(uIceColor * vec3(0.82, 0.9, 0.97), uIceColor, smoothstep(0.0, 0.85, r));
-        ice = mix(ice, vec3(0.97, 0.99, 1.0), smoothstep(0.6, 0.97, r) * 0.7);
+        col += ripple * vec3(0.8, 0.95, 1.0) + ring * 0.16 * vec3(0.88, 0.98, 1.0) + sparkle * 0.9;
+        // winter: the pond freezes over — clear ice over deep water (teal in the middle, milky toward a frosted rim),
+        // a soft frozen ripple ring, two hairline cracks and the odd slow glint instead of ripples (b4 r2: it read as a
+        // flat pale disc)
+        vec3 under = mix(uDeep * vec3(0.7, 0.85, 0.92) + vec3(0.05, 0.09, 0.11), uShallow, smoothstep(0.05, 0.95, r));
+        vec3 ice = mix(under, uIceColor, 0.42 + 0.45 * smoothstep(0.3, 0.95, r));
+        float rings = smoothstep(0.04, 0.0, abs(r - 0.38)) * 0.6 + smoothstep(0.035, 0.0, abs(r - 0.62)) * 0.4;
+        ice = mix(ice, vec3(0.94, 0.98, 1.0), rings * 0.32);
+        ice = mix(ice, vec3(0.97, 0.99, 1.0), smoothstep(0.66, 0.97, r) * 0.65);
         float c1 = abs(q.y - 0.22 * sin(q.x * 3.1 + 0.6) - 0.06);
         float c2 = abs(q.x - 0.28 * q.y - 0.12 * sin(q.y * 5.0) - 0.18);
         float crack = max(smoothstep(0.03, 0.0, c1), smoothstep(0.025, 0.0, c2) * step(q.y, 0.1)) * smoothstep(0.9, 0.55, r);
@@ -116,6 +124,9 @@ export function buildPond() {
   stones.instanceMatrix.needsUpdate = true;
   stones.castShadow = true;
   kitShadow(stones);
+  // (b4 r2) little stones: their shadows only show close up ("Show me where" at the pond) — from Home's distance they
+  // were 2.6k of a phone's shadow-map triangles for a few pixels each
+  shadowPass(stones, { near: cameraWithin(POND.x, 0, POND.z, 3.2) });
   g.add(stones);
   // lily pads: a deep rim and a fresh middle (kit vertex colour); the reeds' place in the trip list
   const padLight = new THREE.Color('#86cc5e');
@@ -228,7 +239,7 @@ function paintGeo(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vec
 export function buildPathStones() {
   const g = new THREE.Group();
   const SAND = ['#efe2c8', '#e6d6b8', '#f3e8d2'].map((c) => new THREE.Color(c));
-  const geo = paintStone(rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 }), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8 });
+  const geo = paintStone(rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 }), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8, bleach: 0 });
   geo.scale(1, 0.45, 1);
   geo.computeVertexNormals();
   const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, '#a08661', { width: INK.small * 0.85 })]), kitMaterial(), 6);
@@ -890,10 +901,13 @@ export function buildMailbox(x: number, z: number, { flag = true }: { flag?: boo
   // sticker ink (world kit): the post and its foot, the bracket, the coral body and its door
   const boxInk = inkShell(mergeKit(parts.slice(0, 5).map((x) => x.clone())), inkOf('#b84a3e', 0.9), { width: INK.small });
   if (flag) parts.push(buildMailboxFlag().translate(P.x, P.y, P.z));
+  const inkCount = boxInk.getAttribute('position').count;
   const mesh = new THREE.Mesh(mergeKit([...parts, boxInk]), kitMaterial());
   boxInk.dispose();
   mesh.castShadow = true;
   kitShadow(mesh);
+  // (b4 r2) its ink shell comes last: the shadow pass draws the mailbox itself only
+  shadowPass(mesh, { count: mesh.geometry.getAttribute('position').count - inkCount });
   mesh.position.set(x, groundHeight(x, z), z);
   mesh.rotation.y = -0.4;
   mesh.name = 'mailbox';

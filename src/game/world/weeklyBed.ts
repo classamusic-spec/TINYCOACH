@@ -178,7 +178,7 @@ function flowerGeometry(): THREE.BufferGeometry {
   stem.translate(0, 0.1, 0);
   parts.push(tint(paint(stem, '#5aa043', 0.04, 1), 0));
   for (const side of [-1, 1]) {
-    const leaf = new THREE.SphereGeometry(0.03, 8, 5);
+    const leaf = new THREE.SphereGeometry(0.03, 6, 4); // (b4 r2: a leaf is a few pixels)
     leaf.scale(0.55, 0.18, 1.35);
     leaf.translate(0, 0, 0.032);
     leaf.rotateX(-0.5);
@@ -190,7 +190,7 @@ function flowerGeometry(): THREE.BufferGeometry {
   head.rotateX(-0.42);
   head.translate(0, 0.205, 0.012);
   parts.push(tint(paint(head, '#ffffff', 0, 3), 1));
-  const eye = new THREE.SphereGeometry(0.024, 10, 6);
+  const eye = new THREE.SphereGeometry(0.024, 8, 5); // (b4 r2)
   eye.scale(1, 1, 0.55);
   eye.rotateX(-0.42);
   eye.translate(0, 0.209, 0.024);
@@ -235,6 +235,7 @@ export function buildWeeklyBed(): WeeklyBed {
     kitShade(shader, { ink: false });
   };
   mat.customProgramCacheKey = () => 'week-bed-flower|kit';
+  mat.userData.kitFade = true; // world (b4 r2): the bed's flowers fade between the camera and the companion's face
   const flowers = new THREE.InstancedMesh(flowerGeometry(), mat, 7);
   flowers.name = 'week-bed-flowers';
   flowers.castShadow = false;

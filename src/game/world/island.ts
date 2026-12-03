@@ -85,7 +85,7 @@ function groundShader(mat: THREE.MeshStandardMaterial) {
       );
     shader.fragmentShader = GROUND_PARS + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${GROUND_FRAG}`);
     // world kit: the lawn takes the toon ramp too, gently (it is most of the screen), and no ink
-    kitShade(shader, { toon: KIT.uKitToonGround, ink: false, paint: false });
+    kitShade(shader, { toon: KIT.uKitToonGround, ink: false, paint: false, fade: false });
   };
   mat.customProgramCacheKey = () => 'island-ground-path|kit';
 }
@@ -283,7 +283,8 @@ function roots(): THREE.Group {
       const aa = a + Math.sin(t * 4 + i) * 0.05;
       pts.push(new THREE.Vector3(Math.cos(aa) * r, y0 - t * len, Math.sin(aa) * r));
     }
-    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, vine ? 0.022 : 0.035 - rand() * 0.012, 5);
+    // (b4 r2: 10 segments × 4 sides — they hang under the rim, a sliver of a phone's Home view)
+    const tube = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, vine ? 0.022 : 0.035 - rand() * 0.012, 4);
     tube.deleteAttribute('uv');
     const flat = tube.toNonIndexed();
     tube.dispose();
@@ -381,7 +382,8 @@ export function floatingRockGeometry(): THREE.BufferGeometry {
   parts.push(surface(body));
   // the grassy cap: a soft dome over the flat top, rolled down at its rim
   const capTop = 0.55 * 1.25;
-  const cap = new THREE.SphereGeometry(0.86, 12, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+  // (b4 r2: 10 × 3 and a 3 × 12 lip — seven of them float around the island, a few dozen pixels each on a phone)
+  const cap = new THREE.SphereGeometry(0.86, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2);
   cap.deleteAttribute('uv');
   cap.scale(1, 0.32, 1).translate(0, capTop - 0.02, 0);
   const grassA = new THREE.Color('#8acb5e');
@@ -403,7 +405,7 @@ export function floatingRockGeometry(): THREE.BufferGeometry {
   capFlat.computeVertexNormals();
   paintBy(capFlat, (p) => c.copy(grassB).lerp(grassA, THREE.MathUtils.smoothstep(p.y, capTop - 0.02, capTop + 0.25)));
   parts.push(surface(capFlat));
-  const lip = new THREE.TorusGeometry(0.84, 0.07, 4, 14);
+  const lip = new THREE.TorusGeometry(0.84, 0.07, 3, 12);
   lip.deleteAttribute('uv');
   lip.rotateX(Math.PI / 2).scale(1, 0.8, 1).translate(0, capTop - 0.03, 0);
   const lipFlat = lip.toNonIndexed();

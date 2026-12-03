@@ -669,6 +669,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     kitShade(shader, { ink: false });
   };
   material.customProgramCacheKey = () => 'rooted-plants-v2|kit';
+  material.userData.kitFade = true; // world (b4 r2): plants fade between the camera and the companion's face
   return { material, uniforms };
 }
 
