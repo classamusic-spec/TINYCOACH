@@ -159,7 +159,8 @@ test('reduced motion: the face alone, no turn and no camera glide, and the plant
   expect(new Set(s.map((x) => x.clip).filter(Boolean))).toEqual(new Set(['squint']));
   expect(Math.max(...s.map((x) => x.glance))).toBe(0);
   expect(s.some((x) => x.cutShown)).toBe(true);
-  expect(Math.max(...s.filter((x) => !x.cutShown).map((x) => x.yaw))).toBeLessThanOrEqual(2);
+  // (Mallow's yaw is read from the camera: only outside the cut, whose still view stands elsewhere)
+  expect(Math.max(...s.filter((x) => !x.cut).map((x) => x.yaw))).toBeLessThanOrEqual(2);
   expect(Math.max(...s.map((x) => x.size['h-walk'] ?? 1))).toBe(1);
   expect(Math.max(...s.map((x) => x.popped))).toBeGreaterThanOrEqual(1);
 });

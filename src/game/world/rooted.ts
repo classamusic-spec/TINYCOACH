@@ -942,8 +942,9 @@ export const LIFT_S = 1.2;
 const WIGGLE_S = 1.5;
 /**
  * moment batch: the tiny-step moment's growth pop (seconds): a dip, a stretch up past its size, a settle. Low
- * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion glows it instead (b4 r3: a soft glow and a few still sparkles; no
- * motion). b4 r2 (Rewards 3): a stronger stretch (1.4×) and a small burst of leaves as it springs up.
+ * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion glows it instead (b4 r3: a soft
+ * glow and a few still sparkles; no motion). b4 r2 (Rewards 3): a stronger stretch (1.4×) and a small burst of leaves
+ * as it springs up.
  */
 export const POP_S = 0.8;
 const POP_CALM_S = 1.1;
