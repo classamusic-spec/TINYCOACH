@@ -109,11 +109,20 @@ export async function openToday(page: Page) {
   await page.waitForTimeout(500); // (the sheet's spring)
 }
 
-/** Let the phones' Today sheet rest again (its one-row peek). */
+/**
+ * Let the phones' Today sheet rest again (its one-row peek). (b4 r3: right after a check in the open sheet it may be
+ * resting only for the tiny step's moment, and would come back by itself: `data-open` says the person still has it
+ * open; a tap on the handle opens it at once, then a second one closes it, as a person would.)
+ */
 export async function restToday(page: Page) {
+  const sheet = page.getByRole('region', { name: "Today's tiny steps" });
+  if ((await sheet.getAttribute('data-open')) !== null && (await page.getByRole('button', { name: 'Expand today' }).isVisible())) {
+    await page.getByRole('button', { name: 'Expand today' }).click();
+  }
   const handle = page.getByRole('button', { name: 'Collapse today' });
   if ((await handle.count()) === 0 || !(await handle.isVisible())) return;
   await handle.click();
   await expect(page.getByRole('button', { name: 'Expand today' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(sheet).not.toHaveAttribute('data-open');
   await page.waitForTimeout(500);
 }

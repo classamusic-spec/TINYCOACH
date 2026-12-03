@@ -396,6 +396,8 @@ export function HomeScreen() {
       <motion.section
         ref={sheetRef}
         aria-label="Today's tiny steps"
+        // (b4 r3: the person's own choice, while it may rest for a moment: e2e helpers and QA read it)
+        data-open={open || undefined}
         className={clsx(
           'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col rounded-t-[2rem] bg-surface/95 shadow-[0_-18px_50px_-24px_rgba(20,40,30,0.45)] ring-1 ring-line backdrop-blur-xl',
           'lg:inset-auto lg:top-4 lg:right-4 lg:bottom-4 lg:w-[440px] lg:rounded-[2rem]',
