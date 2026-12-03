@@ -387,6 +387,11 @@ export class WanderBrain {
     this.homeActAt = -1;
   }
 
+  /** moment (b4 r2, QA): facing first (day one, after the tour), and the rest at home still to go (seconds). */
+  get welcomeInfo(): { faceFirst: boolean; restLeft: number } {
+    return { faceFirst: this.faceFirst, restLeft: +this.restLeft.toFixed(1) };
+  }
+
   /** moment (b4 r2): a stroll under way stops where it is (a framing starts: nothing walks into the shot). */
   halt(): void {
     const walking = this.state === 'walk' || (this.state === 'turn' && this.turn.then === 'walk');

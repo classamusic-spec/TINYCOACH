@@ -127,7 +127,7 @@ test('a check: Mallow faces you within 0.3 s for a glad beat, and the habit’s 
   await page.screenshot({ path: `artifacts/e2e/${info.project.name}-moment-step.png` });
 });
 
-test('Calm mode: the same glad beat, smaller; no camera move, no wave, a gentler growth', async ({ page }) => {
+test('Calm mode: the same glad beat, smaller; no camera move, no wave, a gentler growth (1.2×, b4 r2)', async ({ page }) => {
   await openHome(page, { lowStim: true });
   await sample(page);
   await page.getByRole('button', { name: 'Complete Morning walk' }).first().click();
@@ -137,8 +137,8 @@ test('Calm mode: the same glad beat, smaller; no camera move, no wave, a gentler
   expect(Math.max(...s.map((x) => x.glance))).toBe(0);
   expect(s.map((x) => x.clip)).not.toContain('send');
   const peak = Math.max(...s.map((x) => x.size['h-walk'] ?? 1));
-  expect(peak).toBeGreaterThan(1.05);
-  expect(peak).toBeLessThan(1.16);
+  expect(peak).toBeGreaterThan(1.12);
+  expect(peak).toBeLessThan(1.22);
 });
 
 test('reduced motion: the face alone, no turn and no camera move, and the plant fades instead of moving', async ({ page }) => {

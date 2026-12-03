@@ -40,7 +40,7 @@ import { buildVisitors, visitorPlaces, type VisitorLayer } from '@/game/world/vi
 import { IslandsLayer, type IslandsInput } from '@/game/world/islandsLayer';
 import { buildWalkMap, cottageShown, type Piece } from '@/game/world/walkMap';
 import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
-import { WanderBrain, wanderWant, type WanderInput, type WanderWant, type WantContext } from '@/game/pet/wander';
+import { ASIDE_PACE, WanderBrain, wanderWant, type WanderInput, type WanderWant, type WantContext } from '@/game/pet/wander';
 import { gaitFor } from '@/game/pet/gait';
 import type { Season } from '@/game/world/seasons';
 // (seasons engineer) the island's seasons and dated moments live in their own modules
@@ -353,7 +353,7 @@ export class WorldDirector {
   private readonly followNow = new THREE.Vector3();
   private readonly stepCam: StepCameraInput;
   // (moment, b4 r2: "Show me where" — the companion as the framing sees it, and the camera now; reused objects)
-  private readonly focusPet = { x: 0, y: 0, z: 0, h: 1, r: 0.4, crown: 0.6 };
+  private readonly focusPet = { x: 0, y: 0, z: 0, h: 1, r: 0.4, crown: 0.6, speed: 0.6 };
   private readonly focusFrom: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } };
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
@@ -1004,6 +1004,8 @@ export class WorldDirector {
       clip: this.pet.clip,
       spots: this.wander.walkMap.spots.map((s) => s.id),
       follow: { x: +this.follow.x.toFixed(3), z: +this.follow.z.toFixed(3) },
+      // (moment, b4 r2: day one's welcome after the tour — facing first, and the rest at home still to go)
+      ...this.wander.welcomeInfo,
     };
   }
 
@@ -1515,6 +1517,7 @@ export class WorldDirector {
     const fg = gaitFor(this.pet.stage);
     fp.r = fg.body;
     fp.crown = Math.max(fg.crown[0] ?? 0, fg.crown[1] ?? 0, fg.crown[2] ?? 0, fg.crown[3] ?? 0);
+    fp.speed = fg.speed * ASIDE_PACE;
     const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;

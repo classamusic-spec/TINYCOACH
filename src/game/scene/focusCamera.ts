@@ -54,6 +54,8 @@ export interface FramePet {
   /** Its body's reach, and its crown's (leaves, ears, crystals: the widest span above the body). */
   r: number;
   crown?: number;
+  /** How fast it steps aside (world units per second). */
+  speed?: number;
 }
 
 export interface FocusFrameInput {
@@ -352,31 +354,50 @@ export class IslandFocusCamera {
       const end = this.proj.cam;
       const d = segmentDistance(from.pos, end, pet.x, pet.y + pet.h * 0.5, pet.z);
       if (d < PASS_CLEAR) cost += (PASS_CLEAR - d) * 1.5;
-      if (!o.portrait && o.view === 'home' && o.band) {
-        // (wide screens: its face never passes under the care dock on the way — the glide as the director runs it,
-        // the look leading; a tenth of a second at a time)
-        const ex = end.x;
-        const ey = end.y;
-        const ez = end.z;
-        const dockL = o.band.right - DOCK_W;
-        let under = 0;
-        for (let t = 0.1; t <= LEAD_S + 1e-6; t += 0.1) {
-          const kp = 1 - Math.exp(-GLIDE_RATE * t);
-          const kl = 1 - Math.exp(-LOOK_RATE * t);
-          this.mid.set(from.pos.x + (ex - from.pos.x) * kp, from.pos.y + (ey - from.pos.y) * kp, from.pos.z + (ez - from.pos.z) * kp);
-          this.midAim.copy(from.aim).lerp(this.aim, kl);
-          const fx = from.focus.x + (this.shot.x - from.focus.x) * kl;
-          const fy = from.focus.y + (this.shot.y - from.focus.y) * kl;
-          const p = this.proj.look(this.mid, this.midAim, fx, fy, o.fov, aspect).project(pet.x, pet.y + pet.h * 0.72, pet.z);
-          if (p.depth < 0.15) continue;
-          const half = pet.r / (p.depth * Math.tan(THREE.MathUtils.degToRad(o.fov / 2)) * aspect) / 2;
-          if (p.x + half > dockL && p.x - half < o.band.right && p.y > o.band.top && p.y < o.band.bottom) under += 0.1;
-        }
-        if (under > 0) cost += 0.3 + under;
-        this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
-      }
+      const under = this.underDock(o, pet, aspect);
+      if (under > 0) cost += 0.3 + under;
     }
     return cost;
+  }
+
+  /**
+   * moment (b4 r2): wide screens — how long (seconds) the companion's face would sit under the care dock (the column
+   * along the band's right edge) on the glide from the camera now to this framing, as the director runs it (the look
+   * leading), sampled a tenth of a second at a time from its start. 0 on phones (no dock column there).
+   */
+  private underDock(o: FocusFrameInput, pet: FramePet, aspect: number, walkFrom?: { x: number; z: number }): number {
+    const from = o.from;
+    if (!from || o.portrait || o.view !== 'home' || !o.band) return 0;
+    this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+    const ex = this.proj.cam.x;
+    const ey = this.proj.cam.y;
+    const ez = this.proj.cam.z;
+    // (a little margin either side of the dock's column: a quick sweep past it still reads)
+    const dockL = o.band.right - DOCK_W - 0.02;
+    const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
+    // (stepping aside: it turns, then walks there from `walkFrom` while the camera waits, then the camera glides)
+    const wait = walkFrom ? ASIDE_WAIT : 0;
+    const walkLen = walkFrom ? Math.max(1e-3, Math.hypot(pet.x - walkFrom.x, pet.z - walkFrom.z)) : 1;
+    const speed = pet.speed ?? 0.6;
+    let under = 0;
+    for (let t = 0; t <= wait + LEAD_S + 1e-6; t += 0.05) {
+      const tg = Math.max(0, t - wait);
+      const kp = 1 - Math.exp(-GLIDE_RATE * tg);
+      const kl = 1 - Math.exp(-LOOK_RATE * tg);
+      this.mid.set(from.pos.x + (ex - from.pos.x) * kp, from.pos.y + (ey - from.pos.y) * kp, from.pos.z + (ez - from.pos.z) * kp);
+      this.midAim.copy(from.aim).lerp(this.aim, kl);
+      const fx = from.focus.x + (this.shot.x - from.focus.x) * kl;
+      const fy = from.focus.y + (this.shot.y - from.focus.y) * kl;
+      const w = walkFrom ? Math.min(1, (Math.max(0, t - 0.3) * speed) / walkLen) : 1;
+      const px = walkFrom ? walkFrom.x + (pet.x - walkFrom.x) * w : pet.x;
+      const pz = walkFrom ? walkFrom.z + (pet.z - walkFrom.z) * w : pet.z;
+      const p = this.proj.look(this.mid, this.midAim, fx, fy, o.fov, aspect).project(px, pet.y + pet.h * 0.72, pz);
+      if (p.depth < 0.15) continue;
+      const half = pet.r / (p.depth * tanV * aspect) / 2;
+      if (p.x + half > dockL && p.x - half < o.band.right && p.y > o.band.top && p.y < o.band.bottom) under += 0.05;
+    }
+    this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+    return under;
   }
 
   /** moment (b4 r2): the turn (radians) whose framing keeps the companion clear; asks it to step aside if none does. */
@@ -402,9 +423,11 @@ export class IslandFocusCamera {
   }
 
   /**
-   * moment (b4 r2): once per framing, when no view cleared the companion: the nearest walkable spot (on the walk map)
-   * where it would stand wholly outside the frame and away from the thing, for the director to walk it there. Null
-   * otherwise. Works out a few dozen spots once, never per frame.
+   * moment (b4 r2): once per framing, when no view cleared the companion: where it steps aside to — a walkable spot
+   * (on the walk map, not under the lens nor by the thing), the nearest wholly outside the frame whose face never
+   * sweeps under the care dock as the camera glides over (wide screens); failing that, the nearest outside the frame;
+   * failing that, the one that leaves the least of it on screen. Null otherwise. A few dozen spots, once, never per
+   * frame.
    */
   takeAside(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' | 'crownMax'>, pet: FramePet): { x: number; z: number; face: number } | null {
     if (!this.active || !this.needsAside || this.asideGiven || !this.target || !this.lastIn) return null;
@@ -413,34 +436,41 @@ export class IslandFocusCamera {
     const aspect = o.aspect ?? (o.portrait ? 0.46 : 1.6);
     focusShot(this.turned(this.target, this.turn), o, this.aim, this.offset, this.shot);
     this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
-    const cam = this.proj.cam;
+    const camX = this.proj.cam.x;
+    const camZ = this.proj.cam.z;
     const at: FramePet = { ...pet };
     const reach = Math.max(pet.r, pet.crown ?? 0);
+    // the best so far: [rank (0 out of the frame and clear of the dock, 1 out of the frame, 2 the least on screen), its
+    // measure (distance; dock time then distance; share on screen), x, z]
+    let best: [number, number, number, number] | null = null;
     for (const d of [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.6]) {
-      let best: { x: number; z: number } | null = null;
-      let bestAway = -Infinity;
       for (let k = 0; k < 16; k += 1) {
         const a = (k / 16) * Math.PI * 2;
         const x = pet.x + Math.sin(a) * d;
         const z = pet.z + Math.cos(a) * d;
         if (!walkable(map, x, z)) continue;
         // (never under the lens, never by the thing itself)
-        if (Math.hypot(cam.x - x, cam.z - z) < reach + 0.6 || Math.hypot(this.target.x - x, this.target.z - z) < reach + 0.35) continue;
+        if (Math.hypot(camX - x, camZ - z) < reach + 0.6 || Math.hypot(this.target.x - x, this.target.z - z) < reach + 0.35) continue;
         at.x = x;
         at.z = z;
         at.y = groundHeight(x, z);
         const b = this.box;
-        if (this.proj.petBox(at, b) && b.right > -0.03 && b.left < 1.03 && b.bottom > -0.03 && b.top < 1.03) continue;
-        // (of the spots this far, the one furthest from the thing)
-        const away = Math.hypot(this.target.x - x, this.target.z - z);
-        if (away > bestAway) {
-          bestAway = away;
-          best = { x, z };
+        const seen = this.proj.petBox(at, b);
+        const share = seen ? Math.max(0, Math.min(b.right, 1) - Math.max(b.left, 0)) * Math.max(0, Math.min(b.bottom, 1) - Math.max(b.top, 0)) : 0;
+        const out = !seen || b.right < -0.03 || b.left > 1.03 || b.bottom < -0.03 || b.top > 1.03;
+        let rank = 2;
+        let measure = share * 10 + d * 0.1;
+        if (out) {
+          // (wide screens: standing there, its face never sweeps under the care dock as the camera glides over)
+          const dock = o.portrait ? 0 : this.underDock(o, at, aspect, pet);
+          rank = dock > 0 ? 1 : 0;
+          measure = dock * 10 + d;
         }
+        if (!best || rank < best[0] || (rank === best[0] && measure < best[1] - 1e-9)) best = [rank, measure, x, z];
       }
-      if (best) return { x: best.x, z: best.z, face: Math.atan2(this.target.x - best.x, this.target.z - best.z) };
     }
-    return null;
+    if (!best) return null;
+    return { x: best[2], z: best[3], face: Math.atan2(this.target.x - best[2], this.target.z - best[3]) };
   }
 
   /** Let go: the camera glides back, and the request is cleared so asking again is new. */

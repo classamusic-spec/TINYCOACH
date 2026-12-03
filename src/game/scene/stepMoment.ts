@@ -175,7 +175,8 @@ function shotProject(px: number, py: number, pz: number, cam: THREE.Vector3, fx:
 /** Does anything stand between the camera and the plant's middle: a prop, a crown, the ground, Mallow? */
 function sightBlocked(cam: THREE.Vector3, aim: THREE.Vector3, o: PlantShotInput): boolean {
   const n = 32;
-  for (let i = 1; i < n; i += 1) {
+  // (from the lens itself: a camera inside a crown or a prop sees nothing)
+  for (let i = 0; i < n; i += 1) {
     const s = i / n;
     const px = cam.x + (aim.x - cam.x) * s;
     const py = cam.y + (aim.y - cam.y) * s;
