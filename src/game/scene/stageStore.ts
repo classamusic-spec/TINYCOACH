@@ -71,6 +71,12 @@ export interface StageState {
    * changes): the open Today sheet rests at its peek until it is over.
    */
   stepping: boolean;
+  /**
+   * home (b4 r4): when the open Today sheet began making way for the tiny step's moment (Date.now(); 0: no hold). The
+   * moment waits for it (scene/stepMoment.ts) and so do celebrations (moments/sequence.ts), STEP_HOLD_MS at most; Home
+   * clears it once the sheet has rested (features/home/sheetRest.ts). Read it through `stepHeld()`.
+   */
+  stepHold: number;
   setView: (v: StageView) => void;
   setOverride: (o: PetOverride | null) => void;
   startCinematic: (kind: 'evolve' | 'hatch', from: number, to: number) => void;
@@ -104,6 +110,7 @@ export const useStage = create<StageState>((set, get) => ({
     if (get().splashUp !== splashUp) set({ splashUp });
   },
   stepping: false, // (home, b4 r3)
+  stepHold: 0, // (b4 r4, home)
   hatchBreath: 0,
   setHatchBreath: (v) => {
     const hatchBreath = Math.max(0, Math.min(1, v));
@@ -138,6 +145,15 @@ export const useStage = create<StageState>((set, get) => ({
     return q;
   },
 }));
+
+/** (b4 r4, home) The tiny step's moment waits for the open Today sheet this long at most (ms). */
+export const STEP_HOLD_MS = 1500;
+
+/** (b4 r4, home) Is the tiny step's moment held for the open Today sheet right now (`stepHold`, never past STEP_HOLD_MS)? */
+export function stepHeld(now = Date.now()): boolean {
+  const at = useStage.getState().stepHold;
+  return at > 0 && now - at < STEP_HOLD_MS;
+}
 
 /**
  * Declare the 3D view for the current screen. Framing (where the companion

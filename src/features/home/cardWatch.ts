@@ -6,10 +6,11 @@
  * card still sliding in already counts where it will stop, and the camera reframes from its first frame.
  */
 import { LANE_GAP } from './homeLayout';
+import { restingTop } from './sheetRest';
 
 // b4 r3 (home): the open Today sheet makes way for the tiny step's moment and for Home's cards (sheetRest.ts), in this
-// same chunk
-export { watchSheetRest } from './sheetRest';
+// same chunk ((b4 r4) `restingTop` lives there now, shared)
+export { watchSheetRest, restingTop } from './sheetRest';
 
 /** The attribute a Home card's panel carries (`data-home-card=""`). */
 export const HOME_CARD = 'data-home-card';
@@ -29,25 +30,6 @@ export function cardBand({ vh, hudBottom, laneBottom, cardTop }: { vh: number; h
   const lane = Math.min(0.45, Math.max(0, laneBottom / vh));
   const top = bottom - lane >= CARD_BAND_MIN ? lane : Math.min(lane, Math.max(0, (hudBottom + LANE_GAP) / vh));
   return { top, bottom: Math.max(top + 0.08, bottom), left: 0, right: 1, card: true as const };
-}
-
-/**
- * Where an element rests (px from the top of the screen), from its layout box: transforms (a card's slide-in) are left
- * out, the scrolling of the layers it sits in is counted.
- */
-export function restingTop(el: HTMLElement): number {
-  let y = 0;
-  for (let n: HTMLElement | null = el; n; ) {
-    y += n.offsetTop;
-    const parent = n.offsetParent as HTMLElement | null;
-    if (!parent) break;
-    for (let a: HTMLElement | null = n.parentElement; a; a = a.parentElement) {
-      y -= a.scrollTop;
-      if (a === parent) break;
-    }
-    n = parent;
-  }
-  return y;
 }
 
 /** The highest resting top among the Home cards open now (px), or null when none is. Not counted: one leaving. */

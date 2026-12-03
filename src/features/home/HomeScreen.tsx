@@ -12,7 +12,9 @@
  *
  * b4 r3: the open sheet makes way for what plays on the island — a tap's check in it rests it at its peek while the
  * tiny step's moment plays, a Home card over it rests it under the card — and it comes back open where the list was
- * (sheetRest.ts). The keyboard never moves it. Its header stays in view while the list scrolls (index.css today-head).
+ * (sheetRest.ts). Its header stays in view while the list scrolls (index.css today-head).
+ * b4 r4: every input makes way — the keyboard and screen readers lower it to "make way" (about half the screen) with
+ * the focused row in view — and the moment waits until it has rested; its list never moves while it does.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCompanionAsleep } from './useCompanionAsleep';
@@ -37,10 +39,10 @@ import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
 import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
 import { useLaneTaken } from './cardRest';
-import type { SheetRest } from './sheetRest';
+import type { RestKind, SheetGeo, SheetRest } from './sheetRest';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
-import { lastInputModality, modalLayerOpen, useDialogPlace, useToastSlot } from '@/design-system';
+import { lastInputModality, modalLayerOpen, useDialogPlace, useToastSlot, useToasts } from '@/design-system';
 import { gameEvents } from '@/game/core/events';
 import { STEP_BEAT_MS, celebrationNextIn } from './moments/sequence';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
@@ -82,8 +84,8 @@ const WORLD_PANEL_W = 470;
 const NAV_H = 76;
 /** How far a pull on the sheet must travel before it opens or closes. */
 const PULL = 24;
-/** b4 r3: the sheet as the person left it (no rest under way). */
-const REST0 = { on: false, fade: false, auto: false };
+/** b4 r3: the sheet as the person left it (no rest under way); (b4 r4) `kind`: where Home rests it. */
+const REST0: { on: boolean; kind: RestKind; fade: boolean; auto: boolean } = { on: false, kind: 'peek', fade: false, auto: false };
 
 /** The docked nav's top edge (px), or null while it is away (a cinematic or Watch mode slides it off the screen). */
 function navTopNow(vh: number): number | null {
@@ -109,25 +111,30 @@ export function HomeScreen() {
   // Home moved it (an ease, gentler in Calm mode; a fade under reduced motion), `rest.fade`: fading out before a move
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(REST0);
-  const expanded = open && !rest.on;
-  const expandedRef = useRef(expanded);
-  expandedRef.current = expanded;
+  // b4 r4: where "make way" rests the sheet (px), while one is planned or under way (the camera frames Mallow above it)
+  const [way, setWay] = useState<number | null>(null);
+  // `full`: open all the way. (b4 r4: while Home rests it, the list keeps its open layout, so nothing in it moves)
+  const full = open && !rest.on;
+  const fullRef = useRef(full);
+  fullRef.current = full;
+  const openRef = useRef(open);
+  openRef.current = open;
+  const restRef = useRef(rest);
+  restRef.current = rest;
   const restCtl = useRef<SheetRest | null>(null);
-  // Collapsing the sheet returns its list to the top, so what peeks out is the next step (and any note); (b4 r3) after
-  // a rest it comes back to where the list was
-  const keptScroll = useRef<number | null>(null);
+  // Closing the sheet returns its list to the top, so what peeks out is the next step (and any note). (b4 r4: Home's
+  // own rests never jump the list: it keeps its place, or follows the sheet frame by frame, sheetRest.ts)
   useLayoutEffect(() => {
-    const el = document.getElementById('tc-today-scroll');
-    if (!expanded) el?.scrollTo({ top: 0 });
-    else if (el && keptScroll.current !== null) el.scrollTop = keptScroll.current;
-    if (expanded) keptScroll.current = null;
-  }, [expanded]);
+    if (!open) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
+  }, [open]);
+  /** b4 r4: the layout "make way" is worked out from (sheetRest.ts), as laid out now. */
+  const geo = useRef<SheetGeo>({ vh: 0, navTop: 0, laneBottom: 0, openTop: 0, restTop: 0 });
   /** The person opens or closes the sheet: whatever Home had planned for it ends. */
   const show = (v: boolean) => {
-    restCtl.current?.cancel();
-    if (!v) keptScroll.current = null;
+    restCtl.current?.cancel(v);
     setOpen(v);
     setRest(REST0);
+    setWay(null);
   };
   // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside;
   // b4/home: the tour and "Show me" ask it to open, to light something inside it
@@ -177,8 +184,8 @@ export function HomeScreen() {
     const measure = () => {
       const nav = navTopNow(window.innerHeight);
       if (nav !== null) setNavTop((p) => (Math.abs(p - nav) < 1 ? p : nav));
-      // (the open sheet shows its header too: the resting peek is measured while it rests)
-      if (expandedRef.current) return;
+      // (the open sheet shows its header too: the resting peek is measured while the person has it closed)
+      if (openRef.current) return;
       const sheet = sheetRef.current;
       const end = sheet?.querySelector('[data-peek-region]');
       const scroll = document.getElementById('tc-today-scroll');
@@ -216,7 +223,7 @@ export function HomeScreen() {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
     };
-  }, [desktop, expanded, experience, vh, textScale, hide]);
+  }, [desktop, open, experience, vh, textScale, hide]);
 
   // ---- b4 r2: every card or dialog that opens on Home rests low (phones) or on the right (wide screens), and on phones
   // the camera frames Mallow in the band above it (cardRest.ts), so no card ever covers its face. The watch is a small
@@ -238,7 +245,7 @@ export function HomeScreen() {
     };
   }, [watchCards, cards]);
   // ---- b4 r3 (home): the open sheet makes way for the tiny step's moment and for a card over it, then comes back
-  // (sheetRest.ts): phones only
+  // (sheetRest.ts): phones only. (b4 r4: for every input, and the moment waits until it has rested)
   const live = useRef({ open, hide, reduce, card: false });
   live.current = { open, hide, reduce, card: cardTop !== null };
   useEffect(() => {
@@ -250,13 +257,9 @@ export function HomeScreen() {
         open: () => live.current.open && !live.current.hide,
         card: () => live.current.card,
         reduce: () => live.current.reduce,
-        set: (on, fade) => {
-          // (the list's place, kept from the moment it starts to go)
-          const el = document.getElementById('tc-today-scroll');
-          if ((on || fade) && expandedRef.current && keptScroll.current === null && el) keptScroll.current = el.scrollTop;
-          setRest({ on, fade, auto: true });
-        },
-        close: () => show(false),
+        set: (kind, fade) => setRest({ on: !!kind, kind: kind ?? restRef.current.kind, fade, auto: true }),
+        way: setWay,
+        geo: () => geo.current,
       },
       // (first-load helpers, handed over so the lazy chunk imports none: sheetRest.ts says why)
       {
@@ -267,6 +270,8 @@ export function HomeScreen() {
         stepMs: STEP_BEAT_MS,
         events: gameEvents,
         stepping: () => useStage.getState().stepping,
+        hold: (on) => useStage.setState({ stepHold: on ? Date.now() : 0 }),
+        toast: () => useToasts.getState().toasts.length > 0,
       },
     );
     restCtl.current = ctl;
@@ -274,20 +279,22 @@ export function HomeScreen() {
       ctl.stop();
       restCtl.current = null;
       setRest(REST0);
+      setWay(null);
     };
-    // (show only reads refs and setters)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cards, desktop]);
   useEffect(() => restCtl.current?.card(cardTop !== null), [cardTop]);
 
   // ---- the free band the camera frames Mallow in: under the lane, above the resting sheet (wide screens: left of it)
+  // (b4 r4: from the moment "make way" is planned, above where it will rest: Mallow alone, like a card resting there,
+  // and the camera reframes quickly behind the still open sheet, so the moment's glance reads this band as it starts)
+  const making = !desktop && open && way !== null && (!rest.on || rest.kind === 'way') ? way : null;
   useEffect(() => {
     const measure = () => {
       const hb = Math.round(hudRef.current?.getBoundingClientRect().bottom ?? 72);
       setHudBottom(hb);
       const vw = window.innerWidth;
       const laneBottom = hb + LANE_GAP + laneHeight(short, textScale);
-      const card = cards && cardTop !== null && cardTop < frameTop ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : null;
+      const card = !cards ? null : cardTop !== null && cardTop < frameTop ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : making !== null ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop: making }) : null;
       setBand(
         desktop
           ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw) }
@@ -304,7 +311,7 @@ export function HomeScreen() {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
     };
-  }, [desktop, vh, frameTop, short, textScale, setBand, cardTop, cards]);
+  }, [desktop, vh, frameTop, short, textScale, setBand, cardTop, cards, making]);
   useEffect(
     () => () => {
       setBand(null);
@@ -343,9 +350,11 @@ export function HomeScreen() {
   useEffect(() => () => setToastSlot(null), [setToastSlot]);
 
   // Pulling the sheet (its handle, or anywhere on the resting peek that isn't a button) opens or closes it.
+  // (b4 r4: "make way" keeps its list for scrolling: there only the handle pulls)
+  const scrolls = desktop || full || (open && rest.on && rest.kind === 'way');
   const pull = {
     onPointerDown: (e: React.PointerEvent) => {
-      if (desktop || (expanded && !(e.target as HTMLElement).closest('[data-sheet-handle]'))) return;
+      if (desktop || (scrolls && !(e.target as HTMLElement).closest('[data-sheet-handle]'))) return;
       if (!(e.target as HTMLElement).closest('[data-sheet-handle]') && (e.target as HTMLElement).closest('button, a, input, textarea, select, [role="radio"]')) return;
       drag.current = { y: e.clientY, moved: false };
     },
@@ -363,6 +372,9 @@ export function HomeScreen() {
   };
 
   const fanTop = restTop - FAN.gap - FAN.trigger;
+  // (b4 r4: what "make way" is worked out from, as laid out now)
+  const openTop = Math.min(restTop, hudBottom + 10);
+  geo.current = { vh, navTop, laneBottom: hudBottom + LANE_GAP + laneHeight(short, textScale), openTop, restTop };
 
   return (
     <main className="pointer-events-none fixed inset-0 z-10" aria-label="Home">
@@ -404,18 +416,28 @@ export function HomeScreen() {
       <motion.section
         ref={sheetRef}
         aria-label="Today's tiny steps"
-        // (b4 r3: the person's own choice, while it may rest for a moment: e2e helpers and QA read it)
+        // (b4 r3: the person's own choice, while it may rest for a moment: e2e helpers and QA read it; b4 r4: where Home
+        // rests it meanwhile, `peek` or `way`)
         data-open={open || undefined}
+        data-rest={open && rest.on ? rest.kind : undefined}
         className={clsx(
           'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col rounded-t-[2rem] bg-surface/95 shadow-[0_-18px_50px_-24px_rgba(20,40,30,0.45)] ring-1 ring-line backdrop-blur-xl',
           'lg:inset-auto lg:top-4 lg:right-4 lg:bottom-4 lg:w-[440px] lg:rounded-[2rem]',
         )}
         initial={false}
         animate={{
-          top: hide ? vh + 40 : desktop ? 16 : expanded ? Math.min(restTop, hudBottom + 10) : restTop,
+          top: hide ? vh + 40 : desktop ? 16 : full ? openTop : open && rest.on && rest.kind === 'way' && way !== null ? way : restTop,
           opacity: hide || rest.fade ? 0 : 1,
         }}
         style={{ top: desktop ? 16 : restTop }}
+        // (b4 r4: the list follows each frame of a move Home makes; once it has rested, the tiny step's moment may start)
+        onUpdate={(v) => typeof v.top === 'number' && restCtl.current?.frame(v.top)}
+        onAnimationComplete={() => restCtl.current?.rested()}
+        // b4 r4: resting at its peek for Home, a tap on it (not on one of its buttons) opens it at once
+        onClick={(e) => {
+          if (!open || !rest.on || rest.kind !== 'peek' || drag.current?.moved) return;
+          if (!(e.target as HTMLElement).closest('button, a, input, textarea, select, [role="radio"]')) show(true);
+        }}
         // (b4 r3: a move Home makes eases in and out — a slow start, so a tap landing just as it begins still finds what
         // it aimed at — gentler and longer in Calm mode; under reduced motion it fades out and in, sheetRest.ts FADE_MS;
         // the person's own moves keep the spring)
@@ -427,9 +449,12 @@ export function HomeScreen() {
               : { type: 'spring', stiffness: 240, damping: 30 }
         }
         {...pull}
-        // b4/home: reaching something past the peek with the keyboard opens the sheet, so it is never hidden
+        // b4/home: reaching something past the peek with the keyboard opens the sheet, so it is never hidden. (b4 r4:
+        // while Home rests the open sheet, keyboard focus inside it makes way instead — from its peek to "make way",
+        // and in "make way" the focused row is kept in view; focus itself is never moved)
         onFocus={(e) => {
-          if (desktop || expandedRef.current || lastInputModality() !== 'keyboard') return;
+          if (desktop || lastInputModality() !== 'keyboard') return;
+          if (openRef.current) return restCtl.current?.focus();
           const t = e.target as HTMLElement;
           if (!t.closest('[data-peek-region], [data-sheet-handle]')) show(true);
         }}
@@ -438,11 +463,11 @@ export function HomeScreen() {
           type="button"
           data-sheet-handle=""
           className="mx-auto -my-2 flex h-11 w-28 shrink-0 cursor-grab touch-none items-center justify-center lg:hidden"
-          aria-label={expanded ? 'Collapse today' : 'Expand today'}
-          aria-expanded={expanded}
+          aria-label={full ? 'Collapse today' : 'Expand today'}
+          aria-expanded={full}
           aria-controls="tc-today-scroll"
           onClick={() => {
-            if (!drag.current?.moved) show(!expandedRef.current);
+            if (!drag.current?.moved) show(!fullRef.current);
           }}
           onPointerDown={(e) => (e.target as HTMLElement).setPointerCapture?.(e.pointerId)}
         >
@@ -452,24 +477,23 @@ export function HomeScreen() {
           id="tc-today-scroll"
           layoutScroll
           // b4/home: the resting peek doesn't scroll by hand; if something scrolls it to show what's further down (the
-          // keyboard, a screen reader, a script), the sheet opens instead of showing it through the peek's window
+          // keyboard, a screen reader, a script), the sheet opens instead of showing it through the peek's window.
+          // (b4 r4: only the person's closed peek: while it's open, Home resting it or not, the list keeps its place)
           onScroll={(e) => {
             const el = e.currentTarget;
             const last = lastScroll.current;
             lastScroll.current = el.scrollTop;
-            if (desktop || expandedRef.current || el.scrollTop <= last || el.scrollTop <= 4) return;
-            // (b4 r3: while the open sheet rests for a while, a scroll that isn't the keyboard's — focus coming back
-            // from a card — waits for it to come back; the keyboard's opens it at once)
-            if (live.current.open && lastInputModality() !== 'keyboard') el.scrollTo({ top: 0 });
-            else show(true);
+            if (desktop || openRef.current || el.scrollTop <= last || el.scrollTop <= 4) return;
+            show(true);
           }}
           className={clsx(
             'no-scrollbar min-h-0 flex-1 overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]',
-            // the resting peek doesn't scroll (a pull opens the sheet instead); the open sheet and the panel do
-            !desktop && !expanded ? 'touch-none overflow-hidden' : 'overflow-y-auto',
+            // the resting peek doesn't scroll (a pull opens the sheet instead); the open sheet, "make way" and the panel do
+            scrolls ? 'overflow-y-auto' : 'touch-none overflow-hidden',
           )}
         >
-          {experience === 'simplified' ? <SimplifiedToday peek={!desktop && !expanded} /> : <TodayPanel peek={!desktop && !expanded} />}
+          {/* (b4 r4: the open layout stays while Home rests the sheet, so nothing in the list moves) */}
+          {experience === 'simplified' ? <SimplifiedToday peek={!desktop && !open} /> : <TodayPanel peek={!desktop && !open} />}
         </motion.div>
         {/* Short soft edge where the list tucks under the docked nav (the nav itself is opaque). */}
         <div
