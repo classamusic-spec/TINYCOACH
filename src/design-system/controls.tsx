@@ -113,17 +113,23 @@ export function Toggle({
           haptic('light');
           onChange(!checked);
         }}
-        className={clsx(
-          'relative h-8 w-[3.25rem] shrink-0 rounded-full transition-colors duration-200',
-          checked ? 'bg-primary' : 'bg-surface-3 ring-1 ring-line',
-        )}
+        // b4 r3 (arc): the touch target is 52 × 44 (the switch is still drawn 52 × 32 inside it, with its focus ring)
+        className="group grid h-11 w-[3.25rem] shrink-0 place-items-center rounded-full focus-visible:outline-0"
       >
         <span
+          aria-hidden
           className={clsx(
-            'absolute top-1 left-1 size-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.25)] transition-transform duration-200 [transition-timing-function:var(--ease-spring)]',
-            checked && 'translate-x-[1.25rem]',
+            'relative h-8 w-[3.25rem] rounded-full transition-colors duration-200 group-focus-visible:outline-3 group-focus-visible:outline-offset-3 group-focus-visible:outline-focus',
+            checked ? 'bg-primary' : 'bg-surface-3 ring-1 ring-line',
           )}
-        />
+        >
+          <span
+            className={clsx(
+              'absolute top-1 left-1 size-6 rounded-full bg-white shadow-[0_2px_6px_rgba(0,0,0,0.25)] transition-transform duration-200 [transition-timing-function:var(--ease-spring)]',
+              checked && 'translate-x-[1.25rem]',
+            )}
+          />
+        </span>
       </button>
     </div>
   );
@@ -176,11 +182,14 @@ export function Segmented<T extends string>({
   options,
   onChange,
   label,
+  grid,
 }: {
   value: T;
   options: { value: T; label: string; icon?: ReactNode }[];
   onChange: (v: T) => void;
   label: string;
+  /** b4 r3 (arc): two options a row, for a narrow panel (every option shows and none scrolls sideways at any text size). */
+  grid?: boolean;
 }) {
   // A radio group: one Tab stop (the chosen option), arrow keys move the choice and focus with it, Home/End jump
   // to the ends, and the arrows wrap around (WAI-ARIA radio group pattern).
@@ -193,7 +202,11 @@ export function Segmented<T extends string>({
     refs.current[n]?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} className="no-scrollbar flex gap-1 overflow-x-auto rounded-full bg-surface-2 p-1 ring-1 ring-line">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className={clsx('gap-1 bg-surface-2 p-1 ring-1 ring-line', grid ? 'grid grid-cols-2 rounded-[1.625rem]' : 'no-scrollbar flex overflow-x-auto rounded-full')}
+    >
       {options.map((o, i) => (
         <button
           key={o.value}
@@ -225,7 +238,8 @@ export function Segmented<T extends string>({
           }}
           className={clsx(
             // grow to share the track, never shrink below the label (larger text scrolls instead of clipping)
-            'flex min-h-11 min-w-11 flex-[1_0_auto] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-bold whitespace-nowrap transition',
+            'flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-bold whitespace-nowrap transition',
+            grid ? 'min-w-0 px-2' : 'min-w-11 flex-[1_0_auto] px-3',
             // the selected chip must stand out from the track in every theme (dark: lighter tile + green ring)
             value === o.value
               ? 'bg-surface text-ink shadow-sm dark:bg-surface-3 dark:ring-1 dark:ring-primary/70 hc:ring-2 hc:ring-ink'

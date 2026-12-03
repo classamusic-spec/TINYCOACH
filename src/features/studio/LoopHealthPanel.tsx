@@ -185,7 +185,9 @@ export function LoopHealthPanel() {
 
   return (
     <div
-      className="no-scrollbar max-h-[min(50dvh,460px)] overflow-y-auto overscroll-contain rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-focus"
+      // (b4 r3, arc: the studio's section area scrolls it, inside the panel, so the panel never grows over Mallow; its
+      // stats are four to a row only where the panel is that wide, not in the narrow column docked on wide screens)
+      className="@container rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-focus"
       role="region"
       aria-label="Loop health"
       tabIndex={0}
@@ -195,7 +197,7 @@ export function LoopHealthPanel() {
         On this device only · facts, never content
       </p>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
         <Stat
           className="col-span-2"
           label="Retention · active on day 1, 7, 30"

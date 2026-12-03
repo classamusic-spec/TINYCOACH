@@ -850,7 +850,8 @@ export default function WorldCanvas() {
         )}
         <SceneRoot quality={quality} onReady={() => setReady(true)} />
         {quality.post && <GradeSync sat={satRef} bloom={bloomRef} lowStim={lowStim} />}
-        {view === 'studio' && <OrbitControls makeDefault target={[0, 0.66, 0]} enablePan={false} minDistance={2.2} maxDistance={14} maxPolarAngle={Math.PI * 0.62} />}
+        {/* (b4 r3, arc: the studio may step back to 26, so a tall form fits above the evolution's card on a phone) */}
+        {view === 'studio' && <OrbitControls makeDefault target={[0, 0.66, 0]} enablePan={false} minDistance={2.2} maxDistance={26} maxPolarAngle={Math.PI * 0.62} />}
         {quality.post && (
           <EffectComposer multisampling={quality.msaa} enableNormalPass={false}>
             <Bloom ref={bloomRef} mipmapBlur intensity={lowStim ? 0.35 : 0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />

@@ -64,7 +64,8 @@ function useViewport(): { w: number; h: number } {
 
 /** Where the companion stands (its centre, 0..1 of the viewport) and how much of the height its form may take. */
 export function skyFraming(view: View, band: Band, portrait: boolean): { x: number; y: number; room: number } {
-  if (band && (view === 'home' || view === 'focus' || view === 'onboarding')) {
+  // (b4 r3, arc: the Design studio publishes its free band too, so the 2D form stands clear of its panel)
+  if (band && (view === 'home' || view === 'focus' || view === 'onboarding' || view === 'studio')) {
     // The 3D camera puts the form's middle ~56% down the free band (WorldDirector.updateCamera).
     return { x: (band.left + band.right) / 2, y: band.top + (band.bottom - band.top) * 0.56, room: band.bottom - band.top };
   }
