@@ -228,6 +228,118 @@
   }
 }
 
+/* b4 r3 (home): the open Today sheet's header (the date, "Today", the brain dump and "+") stays in view on phones
+   while the list scrolls under it (it slid out of the top of the sheet): the sheet's paper behind it, a soft edge below
+   it, and keyboard focus scrolls in below it (scroll-padding), at every phone size and text size */
+@media (width < 64rem) {
+  .today-head {
+    position: sticky;
+    /* (the scroll box's own 0.25rem top padding: it sticks at the box's edge, so nothing peeks out above it) */
+    top: -0.25rem;
+    z-index: 3;
+    margin: -0.25rem -1rem 0;
+    padding: 0.35rem 1rem 0.45rem;
+    background: var(--tc-surface);
+  }
+  .today-head::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 0.7rem;
+    background: linear-gradient(var(--tc-surface), transparent);
+    pointer-events: none;
+  }
+  #tc-today-scroll:has(> div > .today-head) {
+    scroll-padding-top: 7rem;
+  }
+}
+
+/* b4 r3 (home): toasts are stickers, like Home's cards and the Today peek: cream paper inside the kit's ink line
+   (#244b3a, the outline Mallow and every sticker wear) and a cream die-cut rim, a soft offset shadow; a small sticker
+   seated in a round tile; the action a candy pill drawn in ink. Dark: night paper, its rim the cream line (ink can't
+   show there). The level-up wears its own star (LevelBadge). Text ≥ 4.5:1 on its paper in every theme. */
+.tc-toast {
+  --tt-paper: #fffaf0;
+  --tt-line: #244b3a;
+  --tt-rim: #fff8ec;
+  --tt-text: #1f362a;
+  --tt-soft: #485b4e;
+  --tt-seat: #e2f2d1;
+  --tt-act: #e0f2cc;
+  --tt-act-on: #d0eab6;
+  --tt-act-line: #244b3a;
+  background: var(--tt-paper);
+  color: var(--tt-text);
+  border: 2px solid var(--tt-line);
+  border-radius: 1.35rem;
+  box-shadow:
+    0 0 0 3px var(--tt-rim),
+    0 5px 0 2px rgb(36 75 58 / 0.2),
+    0 18px 38px -16px rgb(20 40 30 / 0.5);
+}
+:root[data-theme='dark'] .tc-toast {
+  --tt-paper: #1c3024;
+  --tt-line: #08110c;
+  --tt-rim: #e6f0dc;
+  --tt-text: #f1f7ec;
+  --tt-soft: #bccfc0;
+  --tt-seat: #2b4532;
+  --tt-act: #2b4834;
+  --tt-act-on: #34583f;
+  --tt-act-line: #a9dc8f;
+}
+:root[data-contrast='high'] .tc-toast {
+  --tt-soft: var(--tt-text);
+}
+.tc-toast-soft {
+  color: var(--tt-soft);
+}
+.tc-toast-art {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  background: var(--tt-seat);
+  rotate: -6deg;
+}
+.tc-toast-act {
+  border: 2px solid var(--tt-act-line);
+  background: var(--tt-act);
+  color: var(--tt-text);
+  box-shadow: 0 2px 0 var(--tt-line);
+}
+.tc-toast-act:hover {
+  background: var(--tt-act-on);
+}
+.tc-toast-act:active {
+  translate: 0 1px;
+  box-shadow: 0 1px 0 var(--tt-line);
+}
+.tc-level {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+.tc-level > svg {
+  position: absolute;
+  inset: 0;
+}
+/* (the star's middle: 34.5 of its 64 units, stickers/uiArt.tsx level-star) */
+.tc-level > b {
+  position: absolute;
+  top: 53.9%;
+  left: 50%;
+  translate: -50% -50%;
+  font-family: var(--font-display);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  color: #244b3a;
+}
+
 @utility card-soft {
   background: var(--tc-surface);
   border-radius: var(--radius-card);

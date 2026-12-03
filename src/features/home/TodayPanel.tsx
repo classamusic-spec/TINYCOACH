@@ -109,10 +109,11 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
           the sheet and it comes back to the top) */}
       {/* (b4 r2 home: on phones the greeting and the date take the header's whole width above "Today" and the buttons,
           and the date is never split: "Wed, Dec 9" broke after "Dec" at 360 px) */}
+      {/* (b4 r3 home: in the open sheet on phones it stays in view while the list scrolls under it: index.css today-head) */}
       <header
         className={clsx(
           'flex items-center justify-between gap-3 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-y-1',
-          peek && 'order-last',
+          peek ? 'order-last' : 'today-head',
         )}
       >
         <div className="min-w-0 max-lg:contents">

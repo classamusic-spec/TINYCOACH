@@ -32,13 +32,12 @@ import { useSettings } from '@/stores/settingsStore';
 import { postcardRides, returnBand } from '@/game/services/expeditions';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { localHour } from '@/utils/time';
-import { Button, DewdropIcon, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
+import { Button, DewdropIcon, LevelBadge, focusQuietly, haptic, modalLayerOpen, toast, useLayer, useToasts } from '@/design-system';
 import { isUnlocked } from '@/features/disclosure/unlocks';
 import { useWatch } from '@/features/watch/watchStore';
 import { useCinematicFallback } from '@/app/worldStatus';
 import { preloadStickers } from '@/design-system/stickers/lazy';
 import { LazyStoryArt as StoryArt, preloadStoryStickers, storyIcon } from '@/design-system/stickers/storyLazy';
-import { habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { sound } from '@/sound/soundEngine';
 import { StagePortrait } from './StagePortrait';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
@@ -279,8 +278,8 @@ function LevelBanner() {
       sound.play('level_up_soft');
       haptic('success');
       if (window.innerWidth < 1024) {
-        // Phones: a toast near the nav, never on top of the companion.
-        toast({ icon: habitToastIcon('⭐'), title: `Level ${l}!`, body: isUnlocked('wardrobe') ? '+10 Dewdrops for growing together' : undefined });
+        // Phones: a toast near the nav, never on top of the companion. (home, b4 r3: it wears the level's star badge)
+        toast({ level: l, title: `Level ${l}!`, body: isUnlocked('wardrobe') ? '+10 Dewdrops for growing together' : undefined });
         claimCelebration('level', PLACE_TOAST_MS);
         return;
       }
@@ -294,22 +293,22 @@ function LevelBanner() {
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+118px)] z-[72] flex justify-center lg:top-[calc(var(--safe-top)+12px)]">
       <AnimatePresence>
         {level !== null && (
+          // (home, b4 r3: the level-up is a sticker like the toasts — paper, the ink line, its star badge — with a
+          // calm entrance: a small rise and settle, no flash)
           <motion.div
             data-fade-only="" // (b4 r2: reduced motion fades it in place: index.css)
-            initial={{ opacity: 0, y: -24, scale: 0.8 }}
+            initial={{ opacity: 0, y: -12, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -16 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 22 }}
-            className="flex items-center gap-2 rounded-full bg-[linear-gradient(180deg,#fff3b0,#ffd86a)] px-5 py-2.5 font-display text-lg font-semibold text-[#5a3b05] shadow-[0_14px_30px_-12px_rgba(200,140,20,0.7)] ring-2 ring-white"
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ type: 'spring', stiffness: 300, damping: 24 }}
+            className="tc-toast flex items-center gap-3 py-2 pr-5 pl-2.5"
             role="status"
           >
-            <Sparkles size={20} /> Level {level}!
-            {isUnlocked('wardrobe') && (
-              <>
-                <span className="text-base opacity-80">+10</span>
-                <DewdropIcon size={18} />
-              </>
-            )}
+            <LevelBadge level={level} />
+            <div>
+              <p className="font-display text-lg leading-tight font-semibold">Level {level}!</p>
+              {isUnlocked('wardrobe') && <p className="tc-toast-soft text-sm">+10 Dewdrops for growing together</p>}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

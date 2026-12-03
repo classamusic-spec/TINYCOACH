@@ -3,7 +3,7 @@
  * dock is a row, or when there's no room beside it) with today's three snacks and "Mallow's choice". Picking one
  * gives it (features/care/feed.ts) and closes the tray. (b4/home: on phones Feed is in the care fan, whose button sits
  * just above the Today sheet, so there the tray rises just above the nav, across the screen, over the Today peek: Mallow
- * stays in view above it.)
+ * stays in view above it. b4 r3: on wide screens it opens above the dock column, clear of Mallow's crown: `placeTray`.)
  *
  * - The same three snacks all day for this person (rules/snacks.ts `todaysSnacks`), the season's special among them
  *   once a week. A favorite already found wears a small heart; nothing is ever marked as missed or disliked.
@@ -62,12 +62,27 @@ const NAME = 'line-clamp-2 min-w-0 text-[0.75rem] leading-tight font-extrabold b
 /** Gap between the dock and the tray, and the screen's side margin. */
 const GAP = 8;
 const EDGE = 16;
+/** The wide tray's height (rem: its title row, a row of four tall tiles, its padding), for choosing where it fits. */
+export const TRAY_REM = 10.25;
 
 /**
  * Beside the dock (to its left, top-aligned) when there's room for the tray there; otherwise, and always for a dock
  * row, just below the dock, right-aligned with it. Sizes are in rem, so larger text gets a larger tray.
+ *
+ * b4 r3 (home): wide screens' dock column (`column`) is beside Mallow's crown, so the tray beside it covered the crown
+ * (12 of 49 face points). There it opens above the dock instead, right-aligned with it, in the sky right of the crown
+ * (Home frames Mallow's top at about 0.41 of the height); where that would run into the HUD's cards (`hud`: their right
+ * and bottom edges; a narrow wide screen) or the room above is too short for it (larger text), it opens on the dock's
+ * other side, over the Today panel's edge. Never over the island's middle.
  */
-export function placeTray(dock: { top: number; bottom: number; left: number; right: number }, layout: DockLayout, vw: number, vh: number, rem = 16): Place {
+export function placeTray(
+  dock: { top: number; bottom: number; left: number; right: number },
+  layout: DockLayout,
+  vw: number,
+  vh: number,
+  rem = 16,
+  hud: { right: number; bottom: number } | null = null,
+): Place {
   const want = 19.5 * rem;
   const least = 15 * rem;
   // (a dock that isn't laid out yet: under the top bar, across the screen)
@@ -75,6 +90,15 @@ export function placeTray(dock: { top: number; bottom: number; left: number; rig
   if (layout === 'fan') {
     // b4/home: just above the nav, across the screen (over the Today peek), so Mallow stays in view above it
     return { bottom: 'calc(var(--nav-h) + var(--safe-bottom) + 10px)', right: EDGE, width: Math.min(want, vw - 2 * EDGE), maxHeight: Math.max(160, Math.round(vh * 0.42)), origin: 'bottom right' };
+  }
+  if (layout === 'column') {
+    const width = Math.min(want, dock.right - EDGE);
+    const bottom = dock.top - GAP;
+    const top = bottom - TRAY_REM * rem;
+    const clearOfHud = !hud || dock.right - width >= hud.right + GAP || top >= hud.bottom + GAP;
+    if (top >= EDGE && clearOfHud) return { bottom: vh - bottom, right: vw - dock.right, width, maxHeight: bottom - EDGE, origin: 'bottom right' };
+    const w = Math.min(want, vw - dock.right - GAP - EDGE);
+    return { top: dock.top, right: vw - dock.right - GAP - w, width: w, maxHeight: vh - dock.top - EDGE, origin: 'top left' };
   }
   const besideRoom = dock.left - GAP - EDGE;
   if (layout !== 'row' && besideRoom >= Math.min(want, least)) {
@@ -89,7 +113,17 @@ export function placeTray(dock: { top: number; bottom: number; left: number; rig
 function measure(dockEl: HTMLElement | null, layout: DockLayout): Place {
   const dock = (document.getElementById('tc-care-dock') ?? dockEl)?.getBoundingClientRect() ?? { top: 0, bottom: 0, left: 0, right: 0 };
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-  return placeTray(dock, layout, window.innerWidth, window.innerHeight, rem);
+  // (b4 r3: the HUD's cards and buttons, where they end: the tray above the dock stays clear of them)
+  let right = 0;
+  let bottom = 0;
+  for (const el of document.querySelectorAll('#tc-hud .glass, #tc-hud button')) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0) {
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+  }
+  return placeTray(dock, layout, window.innerWidth, window.innerHeight, rem, right > 0 ? { right, bottom } : null);
 }
 
 export function SnackTray({

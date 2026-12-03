@@ -7,6 +7,10 @@
  */
 import { LANE_GAP } from './homeLayout';
 
+// b4 r3 (home): the open Today sheet makes way for the tiny step's moment and for Home's cards (sheetRest.ts), in this
+// same chunk
+export { watchSheetRest } from './sheetRest';
+
 /** The attribute a Home card's panel carries (`data-home-card=""`). */
 export const HOME_CARD = 'data-home-card';
 

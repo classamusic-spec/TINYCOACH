@@ -186,6 +186,35 @@ test('feed: the tray, a snack, the eat clip, care:done and the Snack book', asyn
   await expect(book).toContainText('Pollen puff, First tried Dec 3');
 });
 
+// b4 r3 (home): on wide screens the tray beside the dock column covered Mallow's crown (12 of 49 face points); it opens
+// above the dock now, in the sky right of the crown, clear of the HUD's cards (phones: home-room.spec.ts)
+test('wide screens: the snack tray opens above the dock, clear of Mallow and the HUD', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'wide screens (phones: the tray rises above the nav, home-room.spec.ts)');
+  await openHome(page);
+  const tray = await openTray(page);
+  await page.waitForTimeout(500); // (its spring)
+  const t = (await tray.boundingBox())!;
+  const dock = (await page.locator('#tc-care-dock').boundingBox())!;
+  const vp = page.viewportSize()!;
+  const b = await page.evaluate(() => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.petBox());
+  const pet = { left: b.left * vp.width, right: b.right * vp.width, top: b.top * vp.height, bottom: b.bottom * vp.height };
+  const apart = (r: { x: number; y: number; width: number; height: number }, p: { left: number; right: number; top: number; bottom: number }) =>
+    r.x >= p.right || r.x + r.width <= p.left || r.y >= p.bottom || r.y + r.height <= p.top;
+  expect(apart(t, pet), JSON.stringify({ tray: t, pet })).toBe(true);
+  // beside the dock, toward the open sky: above it, right-aligned with it
+  expect(t.y + t.height).toBeLessThanOrEqual(dock.y);
+  expect(Math.abs(t.x + t.width - (dock.x + dock.width))).toBeLessThanOrEqual(2);
+  for (const el of await page.locator('#tc-hud .glass, #tc-hud button').all()) {
+    const h = await el.boundingBox();
+    if (h) expect(apart(t, { left: h.x, right: h.x + h.width, top: h.y, bottom: h.y + h.height }), 'clear of the HUD').toBe(true);
+  }
+  // still a 44 px target for every snack; Escape puts it away and focus comes back to Feed
+  for (const s of await tray.locator('[data-snack]').all()) expect((await s.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press('Escape');
+  await expect(tray).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Feed Mallow' })).toBeFocused();
+});
+
 test('feed: a favorite is found once, with a line and a toast; then just a happy line', async ({ page }) => {
   await openHome(page);
   let tray = await openTray(page);

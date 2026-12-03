@@ -184,7 +184,9 @@ test('three quick checks never queue three long moments: each beat starts at its
   const done = await page.evaluate(() => Object.keys((JSON.parse(localStorage.getItem('tc.habits.v1') ?? '{}').state?.completions ?? {}) as Record<string, unknown>).filter((k) => k.endsWith('2026-12-03')).length);
   expect(done).toBe(3);
   const s = await samples(page);
-  const last = s.at(-1)!;
+  // (home, b4 r3: read live — on phones the open sheet now rests for the moment between checks, so the three clicks can
+  // take longer than the sampler's 6 s window; the counts are the same)
+  const last = await diag(page);
   expect(last.beats).toBe(3);
   expect(last.popped).toBe(3); // each plant grew, about 1.5 s after its own check: nothing waited for the others
   // three different glad beats in a row, never the same one twice
