@@ -1,7 +1,9 @@
 /**
  * Memory Jar — one tiny line a day (offered when the companion is tucked in), kept on this device only,
  * plus the gentle once-a-day/once-a-week bookkeeping for the Memory Jar and the Monday "Week in bloom" card, and
- * (arc batch) the once-a-month bookkeeping for the monthly recap card (`recapMonth`).
+ * (arc batch) the once-a-month bookkeeping for the monthly recap card: `recapDue` is set on the first open of a new
+ * month (the last day you were here, `profile.lastActiveDay`, moves into a later month), `recapMonth` once its card
+ * was shown or set aside.
  *
  * Private by default: notes are never emitted on the event bus, logged or sent anywhere. They leave the device
  * only inside the full local export (Settings) or when a person shares a month and chooses to include them.
@@ -12,6 +14,7 @@ import { persist } from 'zustand/middleware';
 import { uid } from '@/utils/id';
 import type { DateKey } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
+import { useProfile } from '@/stores/profileStore';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { dayKey, id, isRecord, list, rec, simpleSpec, time } from '@/stores/shape';
 
@@ -48,8 +51,15 @@ export interface MemoryState {
    * most one recap a month, and never one twice. Saves from before have none (null).
    */
   recapMonth: string | null;
-  /** That month's recap was shown or set aside (only ever moves forward). */
+  /**
+   * arc: the month a recap is waiting to look back on (`YYYY-MM`): set on the first open of a new month, kept until
+   * the card has shown or been set aside, so a visit cut short doesn't lose it. Null: none waiting.
+   */
+  recapDue: string | null;
+  /** That month's recap was shown or set aside (only ever moves forward; clears a due recap up to it). */
   markRecap: (month: string) => void;
+  /** A new month began on this visit: last month's recap is waiting (only ever moves forward). */
+  markRecapDue: (month: string) => void;
   /** Keep a line for `day` (a second line the same day replaces the first). Empty text keeps nothing. */
   addNote: (day: DateKey, text: string, now?: Date) => MemoryNote | null;
   removeNote: (id: string) => void;
@@ -72,6 +82,7 @@ const defaults = () => ({
   weekCardWeek: null as DateKey | null,
   themes: [] as WeekTheme[],
   recapMonth: null as string | null,
+  recapDue: null as string | null,
 });
 
 /** The month before the one `day` (`YYYY-MM-DD`) falls in, as `YYYY-MM` (the month a recap looks back on). */
@@ -116,6 +127,7 @@ export function normalizeMemories(raw: unknown): MemoryData {
     weekCardWeek: dayKey(s.weekCardWeek),
     themes,
     recapMonth: monthKey(s.recapMonth),
+    recapDue: monthKey(s.recapDue),
   };
 }
 
@@ -142,8 +154,18 @@ export const useMemories = create<MemoryState>()(
       },
       markRecap: (month) => {
         const m = monthKey(month);
+        if (!m) return;
         const prev = get().recapMonth;
-        if (m && (!prev || m > prev)) set({ recapMonth: m });
+        const due = get().recapDue;
+        const next = !prev || m > prev ? m : prev;
+        const clear = !!due && due <= next;
+        if (next !== prev || clear) set({ recapMonth: next, ...(clear ? { recapDue: null } : {}) });
+      },
+      markRecapDue: (month) => {
+        const m = monthKey(month);
+        const handled = get().recapMonth;
+        const due = get().recapDue;
+        if (m && (!handled || m > handled) && (!due || m > due)) set({ recapDue: m });
       },
       setTheme: (week, label) => {
         const clean = cleanNote(label).slice(0, 40);
@@ -186,3 +208,16 @@ export function pickHappyMemory(notes: readonly MemoryNote[], today: DateKey, ra
 
 // Another tab's writes reach this one (stores/crossTab.ts).
 syncAcrossTabs(useMemories);
+
+/**
+ * arc: the first open of a new month brings last month's recap. "The last day you were here" (`lastActiveDay`) moves
+ * into a later month on that visit (presence.ts, WelcomeBack), wherever it is moved from; the recap for the month
+ * before waits until it can show (features/home/moments/MonthRecapMoment.tsx). A month with no day showed up is set
+ * aside there, never mentioned.
+ */
+useProfile.subscribe((s, prev) => {
+  const was = prev.lastActiveDay;
+  const now = s.lastActiveDay;
+  if (!was || !now || now.slice(0, 7) <= was.slice(0, 7)) return;
+  useMemories.getState().markRecapDue(monthBefore(now));
+});

@@ -51,25 +51,44 @@ const base = (over: Partial<RecapInput> = {}): RecapInput => ({
 const novDays = (n: number) => Array.from({ length: n }, (_, i) => `2026-11-${String(2 + i).padStart(2, '0')}`);
 
 describe('when a recap comes', () => {
-  it('looks back on last month, once', () => {
+  it('on the first open of a new month, for the month before, once', () => {
     expect(monthBeforeDay('2026-12-02')).toBe('2026-11');
     expect(monthBeforeDay('2027-01-15')).toBe('2026-12');
     expect(monthBefore('2027-01-15')).toBe('2026-12');
-    const when = { today: '2026-12-02', recapMonth: null, hatchDay: '2026-10-20', daysInMonth: 12 };
+    const when = { today: '2026-12-02', recapMonth: null, recapDue: '2026-11', hatchDay: '2026-10-20', daysInMonth: 12 };
     expect(recapDecision(when)).toBe('show');
-    expect(recapDecision({ ...when, today: '2026-12-28' })).toBe('show'); // coming back later in the month still brings it
+    expect(recapDecision({ ...when, today: '2026-12-28' })).toBe('show'); // a recap waiting since the 2nd still comes
     expect(recapDecision({ ...when, recapMonth: '2026-11' })).toBe('none');
     expect(recapDecision({ ...when, recapMonth: '2026-12' })).toBe('none');
+    expect(recapDecision({ ...when, recapDue: null })).toBe('none'); // nothing waiting: no new month began on a visit
+    expect(recapDecision({ ...when, recapDue: '2026-12' })).toBe('none'); // never the month still going on
   });
 
   it('never about a month with no day showed up, nor before there was a month to look back on', () => {
-    const when = { today: '2026-12-02', recapMonth: null, hatchDay: '2026-10-20', daysInMonth: 0 };
+    const when = { today: '2026-12-02', recapMonth: null, recapDue: '2026-11', hatchDay: '2026-10-20', daysInMonth: 0 };
     expect(recapDecision(when)).toBe('skip');
     expect(recapDecision({ ...when, hatchDay: '2026-12-01', daysInMonth: 0 })).toBe('skip'); // hatched this month
     expect(recapDecision({ ...when, hatchDay: null })).toBe('none');
     // hatched on the last day of last month: not within two days of the hatch
-    expect(recapDecision({ today: '2026-12-01', recapMonth: null, hatchDay: '2026-11-30', daysInMonth: 1 })).toBe('wait');
-    expect(recapDecision({ today: '2026-12-02', recapMonth: null, hatchDay: '2026-11-30', daysInMonth: 1 })).toBe('show');
+    expect(recapDecision({ today: '2026-12-01', recapMonth: null, recapDue: '2026-11', hatchDay: '2026-11-30', daysInMonth: 1 })).toBe('wait');
+    expect(recapDecision({ today: '2026-12-02', recapMonth: null, recapDue: '2026-11', hatchDay: '2026-11-30', daysInMonth: 1 })).toBe('show');
+  });
+
+  it('the last day you were here moving into a new month is what marks a recap as waiting', () => {
+    useMemories.getState().reset();
+    useProfile.setState({ lastActiveDay: '2026-11-29' });
+    useProfile.setState({ lastActiveDay: '2026-11-30' });
+    expect(useMemories.getState().recapDue).toBeNull(); // same month
+    useProfile.setState({ lastActiveDay: '2026-12-01' });
+    expect(useMemories.getState().recapDue).toBe('2026-11');
+    // a long time away: the month before this one (it has no days, so it will be set aside quietly)
+    useProfile.setState({ lastActiveDay: '2027-03-10' });
+    expect(useMemories.getState().recapDue).toBe('2027-02');
+    // shown: the waiting mark clears, and nothing older can come back
+    useMemories.getState().markRecap('2027-02');
+    expect(useMemories.getState()).toMatchObject({ recapMonth: '2027-02', recapDue: null });
+    useMemories.getState().markRecapDue('2026-12');
+    expect(useMemories.getState().recapDue).toBeNull();
   });
 });
 
@@ -179,11 +198,11 @@ describe('what a recap says', () => {
   });
 });
 
-describe('the recap record (tc.memories.v1 recapMonth)', () => {
+describe('the recap record (tc.memories.v1 recapMonth, recapDue)', () => {
   it('a save from before has none; a damaged one is none; it only moves forward', () => {
-    expect(MEMORIES_PERSIST.normalize({ notes: [] }).recapMonth).toBeNull();
-    for (const bad of [5, 'November', '2026-13', '2026-1', null]) expect(MEMORIES_PERSIST.normalize({ recapMonth: bad }).recapMonth).toBeNull();
-    expect(MEMORIES_PERSIST.normalize({ recapMonth: '2026-11' }).recapMonth).toBe('2026-11');
+    expect(MEMORIES_PERSIST.normalize({ notes: [] })).toMatchObject({ recapMonth: null, recapDue: null });
+    for (const bad of [5, 'November', '2026-13', '2026-1', null]) expect(MEMORIES_PERSIST.normalize({ recapMonth: bad, recapDue: bad })).toMatchObject({ recapMonth: null, recapDue: null });
+    expect(MEMORIES_PERSIST.normalize({ recapMonth: '2026-11', recapDue: '2026-12' })).toMatchObject({ recapMonth: '2026-11', recapDue: '2026-12' });
     useMemories.getState().reset();
     useMemories.getState().markRecap('2026-11');
     useMemories.getState().markRecap('2026-10');
@@ -253,8 +272,11 @@ describe('the recap card on Home (through the host Home lends the moments)', () 
     });
   }
 
-  it('shows last month’s recap once, on the first calm visit of the new month', async () => {
+  it('shows last month’s recap once, on the first calm visit after the month began', async () => {
     grownInNovember();
+    useProfile.setState({ lastActiveDay: '2026-11-30' });
+    useProfile.setState({ lastActiveDay: '2026-12-02' }); // (this visit: the last day here moves into December)
+    expect(useMemories.getState().recapDue).toBe('2026-11');
     moments();
     await flush(6000);
     const card = screen.getByRole('alertdialog', { name: 'Your November on the island' });
@@ -262,7 +284,7 @@ describe('the recap card on Home (through the host Home lends the moments)', () 
     expect(card).toHaveTextContent('Mallow grew into a Budling on 4 November.');
     expect(card).toHaveTextContent('A postcard came home: “Acorn hat”.');
     expect(card).toHaveTextContent(recapLine('2026-11', 'November'));
-    expect(useMemories.getState().recapMonth).toBe('2026-11');
+    expect(useMemories.getState()).toMatchObject({ recapMonth: '2026-11', recapDue: null });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     cleanup();
     moments();
@@ -270,8 +292,9 @@ describe('the recap card on Home (through the host Home lends the moments)', () 
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
-  it('sets a quiet month aside without a card, and never shows over the first-run tour', async () => {
+  it('sets a quiet month aside without a card, never shows over the first-run tour, and needs a new month to begin', async () => {
     useProgress.setState({ hatched: true, stage: 1, showedUpDays: ['2026-11-28'], evolutionHistory: [{ stage: 1, at: '2026-11-20T12:00:00Z', xp: 0 }] });
+    useMemories.getState().markRecapDue('2026-11');
     moments();
     await flush(6000);
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -279,11 +302,18 @@ describe('the recap card on Home (through the host Home lends the moments)', () 
     cleanup();
     useMemories.getState().reset();
     grownInNovember();
-    useProfile.setState({ tutorialDone: false });
+    // a save whose last visit was this month already (a seeded save from yesterday): no recap waits
     moments();
     await flush(8000);
     expect(screen.queryByRole('alertdialog', { name: /on the island/ })).toBeNull();
     expect(useMemories.getState().recapMonth).toBeNull();
+    cleanup();
+    useMemories.getState().markRecapDue('2026-11');
+    useProfile.setState({ tutorialDone: false });
+    moments();
+    await flush(8000);
+    expect(screen.queryByRole('alertdialog', { name: /on the island/ })).toBeNull();
+    expect(useMemories.getState()).toMatchObject({ recapMonth: null, recapDue: '2026-11' });
   });
 
   it('the QA preview shows a month’s card and saves nothing', async () => {

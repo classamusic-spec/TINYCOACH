@@ -1,7 +1,7 @@
 /**
  * Core loop through real input: intro → onboarding → three slow breaths to hatch
  * (hold to breathe, "Tap instead") → first-run tour → complete a habit (XP exactly
- * once, undo reverts) → demo on its 7th day showed up → evolution cinematic → Blossom.
+ * once, undo reverts) → demo on its 30th day showed up → evolution cinematic → Blossom (arc batch: Blossom at 30).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { breathe, finishTour, onboardingStatus, skipIntro, skipSplash, skipTour } from './helpers';
@@ -132,16 +132,16 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('demo → day 7 showed up → evolution cinematic → Blossom', async ({ page }) => {
+test('demo → day 30 showed up → evolution cinematic → Blossom', async ({ page }) => {
   await skipIntro(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: /Explore the demo/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await skipTour(page);
   await page.waitForTimeout(600);
-  // The demo Budling showed up on six earlier days; today's first tiny step is day seven (the HUD's bar says it to
-  // screen readers; its details sheet in words — flavor pass).
-  await expect(page.getByRole('progressbar', { name: 'Growth: 6 of 7 days showed up toward Blossom' })).toBeVisible();
+  // The demo Budling showed up on 29 earlier days; today's first tiny step is day 30 (arc batch: Blossom comes at 30;
+  // the HUD's bar says it to screen readers; its details sheet in words — flavor pass).
+  await expect(page.getByRole('progressbar', { name: 'Growth: 29 of 30 days showed up toward Blossom' })).toBeVisible();
   const xpBefore = await readXp(page);
   await page.getByRole('button', { name: 'Complete Make the bed' }).last().click();
   await page.waitForTimeout(700);

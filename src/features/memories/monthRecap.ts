@@ -8,10 +8,11 @@
  *   season arriving, postcards, finds, first-time visitors, notes in the jar, the step done most often. A zero is
  *   left out; there is never a score, a comparison with another month, a total to reach, a missed day or anything
  *   about time away.
- * - At most one recap a month and never one twice (`tc.memories.v1` `recapMonth`). Coming back later in the month
- *   still brings it once. A month with no day showed up has no recap (nothing is said about it), nor does a month
- *   with fewer than 3 things to say, nor the month the companion hatched in when the recap would come within two days
- *   of the hatch (calm first days).
+ * - It comes on the first open of a new month (the last day you were here moves into a later month: `tc.memories.v1`
+ *   `recapDue`, set by the memories store) and waits until it can show; at most one a month and never one twice
+ *   (`recapMonth`). A month with no day showed up has no recap (nothing is said about it), nor does a month with fewer
+ *   than 3 things to say, nor the month the companion hatched in when the recap would come within two days of the
+ *   hatch (calm first days).
  * - Interface copy (third person, literal). The companion's own line follows docs/design/VOICE.md.
  */
 import type { DateKey } from '@/utils/time';
@@ -51,9 +52,11 @@ export interface RecapWhen {
   today: DateKey;
   /** The latest month whose recap was shown or set aside (`tc.memories.v1`), or null. */
   recapMonth: MonthKey | null;
+  /** The month a recap is waiting to look back on (set on the first open of a new month), or null. */
+  recapDue: MonthKey | null;
   /** The local day the companion hatched, or null before hatching. */
   hatchDay: DateKey | null;
-  /** Days showed up in the month the recap looks back on. */
+  /** Days showed up in the month the recap looks back on (`recapDue`). */
   daysInMonth: number;
 }
 
@@ -67,7 +70,8 @@ export interface RecapWhen {
 export type RecapDecision = 'show' | 'skip' | 'wait' | 'none';
 
 export function recapDecision(i: RecapWhen): RecapDecision {
-  const month = monthBeforeDay(i.today);
+  const month = i.recapDue;
+  if (!month || month >= monthOfDay(i.today)) return 'none';
   if (i.recapMonth && i.recapMonth >= month) return 'none';
   if (!i.hatchDay) return 'none';
   if (monthOfDay(i.hatchDay) > month) return 'skip';

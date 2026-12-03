@@ -1,8 +1,9 @@
 /**
- * The monthly recap's turn (arc batch): on the first calm Home visit of a new month, last month's recap card, once
- * (rules: features/memories/monthRecap.ts; `tc.memories.v1` `recapMonth`). This small part rides in Home's moments
- * chunk and decides only from what is already loaded (the progress ledger and the memories record); the card and
- * what it reads (finds, islands, visitors) load in their own chunk when a recap is due (MonthRecapCard.tsx).
+ * The monthly recap's turn (arc batch): after the first open of a new month, last month's recap card, once, at the
+ * first calm moment on Home (rules: features/memories/monthRecap.ts; `tc.memories.v1` `recapDue`, `recapMonth`).
+ * This small part rides in Home's moments chunk and decides only from what is already loaded (the progress ledger
+ * and the memories record); the card and what it reads (finds, islands, visitors) load in their own chunk when a
+ * recap is due (MonthRecapCard.tsx).
  *
  * It waits its turn like every moment (calm.ts `useWhenCalm`): never over a dialog, a story, a cinematic, an evolution
  * about to play, the tour or Watch mode; with fewer surprises (Calm mode) it waits behind the Today note. A month with
@@ -33,13 +34,15 @@ export async function loadRecap(month: string): Promise<{ recap: MonthRecap; Car
 
 export function MonthRecapMoment() {
   const recapMonth = useMemories((s) => s.recapMonth);
+  // (set by the memories store on the first open of a new month)
+  const recapDue = useMemories((s) => s.recapDue);
   const showedUp = useProgress((s) => s.showedUpDays);
   // (re-read when the progress changes: a hatch)
   useProgress((s) => s.evolutionHistory);
   const today = host().todayKey();
-  const month = monthBeforeDay(today);
+  const month = recapDue ?? monthBeforeDay(today);
   const daysInMonth = showedUp.filter((d) => d.startsWith(month)).length;
-  const decision = recapDecision({ today, recapMonth, hatchDay: hatchDayKey(), daysInMonth });
+  const decision = recapDecision({ today, recapMonth, recapDue, hatchDay: hatchDayKey(), daysInMonth });
   const [ready, setReady] = useState<{ recap: MonthRecap; Card: RecapCardComponent; noteShown: () => void } | null>(null);
   const [shown, setShown] = useState<MonthRecap | null>(null);
 
