@@ -101,9 +101,12 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
           setIslandFocus(null);
           const cam = new IslandFocusCamera();
           setIslandFocus({ kind: 'find', id });
-          // (run it past any wait while Mallow steps aside: the framing it then holds)
-          const { target, offset } = run(cam, ASIDE_WAIT_MAX + 0.3, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles, rocks: ROCKS });
-          expect(cam.info().active, `${env} ${v.name} ${id}`).toBe(true);
+          // (the framing it holds — after any wait while Mallow steps aside)
+          const target = new THREE.Vector3(0, 0.6, 0);
+          const offset = new THREE.Vector3(0, 5, 12);
+          cam.frame(1 / 30, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles, rocks: ROCKS }, target, offset, 0.42, 0.53);
+          expect(cam.framing(target, offset), `${env} ${v.name} ${id}`).toBe(true);
+          expect(cam.info().sight, `${env} ${v.name} ${id}`).toBe(true);
           const c = target.clone().add(offset);
           total += 1;
           const hit = sightBlockedTo(c, { x: sp.x, y: y + FIND_SIGHT_Y, z: sp.z }, ROCKS, m.obstacles);

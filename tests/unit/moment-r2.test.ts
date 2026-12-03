@@ -216,7 +216,10 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
           setIslandFocus({ kind: 'find', id });
           // (b4 r3: the framing it holds after any wait while Mallow steps aside; crowns as measured per height band and
           // side — world/sightBounds.ts `insideProp` — since finds are framed lower and may stand under a crown's edge)
-          const { target, offset } = run(cam, ASIDE_WAIT_MAX + 0.3, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles });
+          const target = new THREE.Vector3(0, 0.6, 0);
+          const offset = new THREE.Vector3(0, 5, 12);
+          cam.frame(1 / 30, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles }, target, offset, 0.42, 0.53);
+          expect(cam.framing(target, offset)).toBe(true);
           const c = target.clone().add(offset);
           for (const ob of m.obstacles) {
             expect(insideProp(ob, groundHeight(ob.x, ob.z), c.x, c.y, c.z), `${env} ${v.name} ${id}: the camera in ${ob.tag}`).toBe(false);

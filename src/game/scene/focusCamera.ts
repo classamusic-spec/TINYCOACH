@@ -522,6 +522,7 @@ export class IslandFocusCamera {
   private clearView(t: FocusTarget, o: FocusFrameInput): number {
     this.needsAside = false;
     this.up = 0;
+    this.sightOk = true;
     const pet = o.pet;
     if (!pet && !o.obstacles?.length) return 0;
     let best = 0;
@@ -533,8 +534,13 @@ export class IslandFocusCamera {
     const turns: readonly number[] = small ? SMALL_TURNS : AVOID_TURNS;
     search: for (const up of ups) {
       for (const d of turns) {
+        // (b4 r3: the cheap parts first; a view that can't beat the best so far skips the costly ones)
+        let cost = Math.abs(d) * 0.25 + (up > 0 ? (small ? up : 0.4) : 0);
+        if (cost >= bestCost - 1e-6) continue;
         focusShot(this.turned(t, d, up), o, this.aim, this.offset, this.shot);
-        const cost = (pet ? this.petCost(o, pet) : 0) + this.sceneryCost(o, t) + this.sightCost(o, t) + Math.abs(d) * 0.25 + (up > 0 ? (small ? up : 0.4) : 0);
+        cost += pet ? this.petCost(o, pet) : 0;
+        if (cost < bestCost - 1e-6) cost += this.sceneryCost(o, t);
+        if (cost < bestCost - 1e-6) cost += this.sightCost(o, t);
         if (cost < bestCost - 1e-6) {
           bestCost = cost;
           best = d;
@@ -547,6 +553,8 @@ export class IslandFocusCamera {
     this.up = bestUp;
     focusShot(this.turned(t, best, bestUp), o, this.aim, this.offset, this.shot);
     this.needsAside = !!pet && this.petCost(o, pet) >= ASIDE_COST;
+    // (b4 r3, QA) the chosen view's line of sight to a find is clear of rocks and props
+    this.sightOk = this.sightCost(o, t) === 0;
     return best;
   }
 
@@ -655,8 +663,21 @@ export class IslandFocusCamera {
     return this.active ? this.target : null;
   }
 
+  /**
+   * (b4 r3, QA and tests) The framing this request holds (or will hold, once Mallow has stepped aside): writes its
+   * target and offset; false when nothing is framed. No clock is advanced.
+   */
+  framing(target: THREE.Vector3, offset: THREE.Vector3): boolean {
+    if (!this.active || !this.target || !this.lastIn) return false;
+    focusShot(this.turned(this.target, this.turn, this.up), this.lastIn, target, offset, this.shot);
+    return true;
+  }
+
+  /** (b4 r3, QA) The framing's line of sight to a find is clear (true for a plant or nothing). */
+  private sightOk = true;
+
   /** QA / diagnostics. */
-  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number; turn: number; aside: boolean } {
-    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2), turn: +this.turn.toFixed(2), aside: this.needsAside };
+  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number; turn: number; up: number; aside: boolean; sight: boolean } {
+    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2), turn: +this.turn.toFixed(2), up: +this.up.toFixed(2), aside: this.needsAside, sight: this.sightOk };
   }
 }
