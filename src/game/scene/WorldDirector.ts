@@ -1524,7 +1524,7 @@ export class WorldDirector {
     fp.r = fg.body;
     fp.crown = Math.max(fg.crown[0] ?? 0, fg.crown[1] ?? 0, fg.crown[2] ?? 0, fg.crown[3] ?? 0);
     fp.speed = fg.speed * ASIDE_PACE;
-    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom }, target, offset, fx, fy);
+    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom, obstacles: this.wander.walkMap.obstacles }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
     // (moment, b4 r2: a stroll under way stops where it is — no walking into the shot; and if no view clears the

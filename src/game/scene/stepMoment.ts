@@ -173,8 +173,25 @@ function shotProject(px: number, py: number, pz: number, cam: THREE.Vector3, fx:
 }
 
 /** Does anything stand between the camera and the plant's middle: a prop, a crown, the ground, Mallow? */
+/** The obstacles' ground heights, worked out once per walk map (it is rebuilt rarely): the line-of-sight test runs
+ * thousands of times as a glance picks its view. */
+let groundOf: readonly unknown[] | null = null;
+let groundAt = new Float32Array(0);
+/** The island's ground never rises above this (world units): higher up, no need to ask how high it is. */
+const GROUND_TOP = 0.45;
+
+function obstacleGround(obstacles: PlantShotInput['obstacles']): Float32Array {
+  if (groundOf !== obstacles) {
+    groundOf = obstacles;
+    groundAt = new Float32Array(obstacles.length);
+    for (let i = 0; i < obstacles.length; i += 1) groundAt[i] = groundHeight(obstacles[i]!.x, obstacles[i]!.z);
+  }
+  return groundAt;
+}
+
 function sightBlocked(cam: THREE.Vector3, aim: THREE.Vector3, o: PlantShotInput): boolean {
   const n = 32;
+  const ground = obstacleGround(o.obstacles);
   // (from the lens itself: a camera inside a crown or a prop sees nothing)
   for (let i = 0; i < n; i += 1) {
     const s = i / n;
@@ -183,15 +200,16 @@ function sightBlocked(cam: THREE.Vector3, aim: THREE.Vector3, o: PlantShotInput)
     const pz = cam.z + (aim.z - cam.z) * s;
     // (the plant itself, its tag and the ground at its feet are what we came to see)
     if (Math.hypot(px - o.plant.x, pz - o.plant.z) < 0.24) break;
-    if (py < groundHeight(px, pz) + 0.02) return true;
+    if (py < GROUND_TOP && py < groundHeight(px, pz) + 0.02) return true;
     const P = o.pet;
     if (py < P.y + P.h && Math.hypot(px - P.x, pz - P.z) < P.r) return true;
-    for (const ob of o.obstacles) {
+    for (let j = 0; j < o.obstacles.length; j += 1) {
+      const ob = o.obstacles[j]!;
       const reach = Math.max(ob.r, ob.rTop);
       if (Math.abs(px - ob.x) > reach || Math.abs(pz - ob.z) > reach) continue;
       // (the plant's own walk-map footprint)
       if (Math.hypot(ob.x - o.plant.x, ob.z - o.plant.z) < 0.05) continue;
-      const above = py - groundHeight(ob.x, ob.z);
+      const above = py - ground[j]!;
       if (above >= ob.top) continue;
       const r = above < 0.75 || ob.rTop <= 0 ? ob.r : ob.rTop;
       if (Math.hypot(px - ob.x, pz - ob.z) < r) return true;
@@ -229,6 +247,12 @@ export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
     for (let k = 0; k < SHOT_TURNS.length; k += 1) {
       const turn = SHOT_TURNS[k]!;
       const az = base + turn;
+      // (its name tag beside it, not standing in front of it nor seen from behind)
+      const tag = Math.abs(wrapAngle(az - tagAz));
+      const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]);
+      const cheap = e * 1.5 + Math.abs(turn) * 1.2 + tagCost;
+      // (no better than the view already found, whatever its line of sight: skip the costly part)
+      if (cheap >= best) continue;
       camV.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev)).multiplyScalar(dist).add(out.aim);
       if (sightBlocked(camV, out.aim, o)) continue;
       // is Mallow right behind the plant on screen? (its box against the plant's, the pop's stretch included)
@@ -247,10 +271,7 @@ export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
         const petHalfW = P.r / (pp.depth * tanV * o.aspect) / 2;
         behind = Math.abs(pp.x - out.fx) < petHalfW + half / o.aspect && pp.y + petHalfH > plantTop && pp.y - petHalfH < plantBottom;
       }
-      // (its name tag beside it, not standing in front of it nor seen from behind)
-      const tag = Math.abs(wrapAngle(az - tagAz));
-      const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]);
-      const score = e * 1.5 + Math.abs(turn) * 1.2 + tagCost + (behind ? 1 : 0);
+      const score = cheap + (behind ? 1 : 0);
       if (score < best) {
         best = score;
         out.offset.copy(camV).sub(out.aim);

@@ -24,7 +24,7 @@
  */
 import * as THREE from 'three';
 import { groundHeight } from '@/game/world/island';
-import { walkable, type WalkMap } from '@/game/world/walkMap';
+import { walkable, type Obstacle, type WalkMap } from '@/game/world/walkMap';
 import { isWatching } from '@/features/watch/watchStore';
 import { resolveFocus, setIslandFocus, useIslandFocus, type FocusTarget, type IslandFocus } from './islandFocus';
 
@@ -68,10 +68,15 @@ export interface FocusFrameInput {
   aspect?: number;
   pet?: FramePet | null;
   from?: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } } | null;
+  /** moment (b4 r2): what stands on the island (the walk map's obstacles), so the camera never stands in a crown. */
+  obstacles?: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top'>[] | null;
 }
 
-/** Extra turns tried (radians) when the companion stands in the thing's own view: smallest first. */
+/** Extra turns tried (radians) when the companion (or a crown) stands in the thing's own view: smallest first. */
 export const AVOID_TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4] as const;
+/** Then the same turns from higher up (radians more look-down), never past STEEPEST. */
+const STEEPER = 0.32;
+const STEEPEST = 1.35;
 /** The glide there may not bring the companion closer than this to the lens (it would fill the view as it passes). */
 const PASS_CLEAR = 2.6;
 /** On wide screens, the care dock stands along the free band's right edge (this share of the screen's width). */
@@ -166,6 +171,35 @@ export class ShotProjector {
   }
 }
 
+/** The obstacles' ground heights, worked out once per walk map (it is rebuilt rarely). */
+let groundOf: readonly unknown[] | null = null;
+let groundAt = new Float32Array(0);
+function obstacleGround(obstacles: NonNullable<FocusFrameInput['obstacles']>): Float32Array {
+  if (groundOf !== obstacles) {
+    groundOf = obstacles;
+    groundAt = new Float32Array(obstacles.length);
+    for (let i = 0; i < obstacles.length; i += 1) groundAt[i] = groundHeight(obstacles[i]!.x, obstacles[i]!.z);
+  }
+  return groundAt;
+}
+
+/**
+ * moment (b4 r2): is the point (x, y, z) inside something standing on the island — its body (up to 0.75 high) or its
+ * crown (above, up to its top)? Index `skipNear` keeps the thing's own spot out of it (a find under a bench).
+ */
+function insideScenery(obstacles: NonNullable<FocusFrameInput['obstacles']>, ground: Float32Array, x: number, y: number, z: number, margin = 0): boolean {
+  for (let j = 0; j < obstacles.length; j += 1) {
+    const ob = obstacles[j]!;
+    const reach = Math.max(ob.r, ob.rTop) + margin;
+    if (Math.abs(x - ob.x) > reach || Math.abs(z - ob.z) > reach) continue;
+    const above = y - ground[j]!;
+    if (above >= ob.top + margin) continue;
+    const r = (above < 0.75 || ob.rTop <= 0 ? ob.r : ob.rTop) + margin;
+    if (Math.hypot(x - ob.x, z - ob.z) < r) return true;
+  }
+  return false;
+}
+
 /** Distance from point `p` to the segment a→b. */
 function segmentDistance(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, px: number, py: number, pz: number): number {
   const abx = b.x - a.x;
@@ -236,8 +270,10 @@ export class IslandFocusCamera {
   private readonly offset = new THREE.Vector3();
   private readonly shot = { x: 0.5, y: 0.5 };
   private readonly out = { x: 0.5, y: 0.5 };
-  /** moment (b4 r2): the extra turn that keeps the companion out of this framing, and whether it must step aside. */
+  /** moment (b4 r2): the extra turn (and look-down) that keeps the companion and the crowns out of this framing, and
+   * whether it must step aside. */
   private turn = 0;
+  private up = 0;
   private needsAside = false;
   private asideGiven = false;
   private readonly tryT: FocusTarget = { x: 0, z: 0, r: 0.3 };
@@ -305,7 +341,7 @@ export class IslandFocusCamera {
     this.out.x = fx;
     this.out.y = fy;
     if (!this.active || !this.target || this.wait > 0) return this.out;
-    focusShot(this.turned(this.target, this.turn), o, this.aim, this.offset, this.shot);
+    focusShot(this.turned(this.target, this.turn, this.up), o, this.aim, this.offset, this.shot);
     target.copy(this.aim);
     offset.copy(this.offset);
     this.out.x = this.shot.x;
@@ -314,17 +350,61 @@ export class IslandFocusCamera {
   }
 
   /** The target with an extra turn on top of its own view (a reused object). */
-  private turned(t: FocusTarget, d: number): FocusTarget {
+  private turned(t: FocusTarget, d: number, up = 0): FocusTarget {
     const s = this.tryT;
     s.x = t.x;
     s.z = t.z;
     s.r = t.r;
     if (t.y === undefined) delete s.y;
     else s.y = t.y;
-    if (t.elev === undefined) delete s.elev;
+    if (up > 0) s.elev = Math.min(STEEPEST, (t.elev ?? (t.r < 0.3 ? SMALL_ELEVATION : ELEVATION)) + up);
+    else if (t.elev === undefined) delete s.elev;
     else s.elev = t.elev;
     s.turn = (t.turn ?? 0) + d;
     return s;
+  }
+
+  /**
+   * moment (b4 r2): the scenery's cost in a framing: the camera standing inside a crown or a prop (6: a wall of leaves
+   * fills the view — never chosen while anything else will do), the line of sight through one on the way to the thing
+   * (1.5; its own spot excepted — a find under the bench is seen past the bench), and crowns filling a good part of the
+   * frame (a dark mass of leaves or trunk in a corner: their share of the screen past a twelfth, × 3, at most 1.2).
+   */
+  private sceneryCost(o: FocusFrameInput, t: FocusTarget): number {
+    const obs = o.obstacles;
+    if (!obs || !obs.length) return 0;
+    const ground = obstacleGround(obs);
+    const cx = this.aim.x + this.offset.x;
+    const cy = this.aim.y + this.offset.y;
+    const cz = this.aim.z + this.offset.z;
+    if (insideScenery(obs, ground, cx, cy, cz, 0.15)) return 6;
+    let cost = 0;
+    for (let i = 1; i < 24; i += 1) {
+      const k = i / 24;
+      const x = cx + (this.aim.x - cx) * k;
+      const z = cz + (this.aim.z - cz) * k;
+      if (Math.hypot(x - t.x, z - t.z) < 0.35) break;
+      if (insideScenery(obs, ground, x, cy + (this.aim.y - cy) * k, z)) {
+        cost += 1.5;
+        break;
+      }
+    }
+    const aspect = o.aspect ?? (o.portrait ? 0.46 : 1.6);
+    const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
+    this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+    let cover = 0;
+    for (let j = 0; j < obs.length; j += 1) {
+      const ob = obs[j]!;
+      if (ob.rTop <= 0 || ob.top < 1.2) continue;
+      const p = this.proj.project(ob.x, ground[j]! + (0.75 + ob.top) / 2, ob.z);
+      if (p.depth < 0.2) continue;
+      const ry = Math.max(ob.rTop, (ob.top - 0.75) / 2) / (p.depth * tanV) / 2;
+      const rx = ry / aspect;
+      const w = Math.max(0, Math.min(p.x + rx, 1) - Math.max(p.x - rx, 0));
+      const h = Math.max(0, Math.min(p.y + ry, 1) - Math.max(p.y - ry, 0));
+      cover += w * h * 0.785;
+    }
+    return cost + Math.min(1.2, Math.max(0, cover - 0.08) * 3);
   }
 
   /**
@@ -407,22 +487,28 @@ export class IslandFocusCamera {
   /** moment (b4 r2): the turn (radians) whose framing keeps the companion clear; asks it to step aside if none does. */
   private clearView(t: FocusTarget, o: FocusFrameInput): number {
     this.needsAside = false;
+    this.up = 0;
     const pet = o.pet;
-    if (!pet) return 0;
+    if (!pet && !o.obstacles?.length) return 0;
     let best = 0;
+    let bestUp = 0;
     let bestCost = Infinity;
-    for (const d of AVOID_TURNS) {
-      focusShot(this.turned(t, d), o, this.aim, this.offset, this.shot);
-      const cost = this.petCost(o, pet) + Math.abs(d) * 0.25;
-      if (cost < bestCost - 1e-6) {
-        bestCost = cost;
-        best = d;
+    search: for (const up of [0, STEEPER]) {
+      for (const d of AVOID_TURNS) {
+        focusShot(this.turned(t, d, up), o, this.aim, this.offset, this.shot);
+        const cost = (pet ? this.petCost(o, pet) : 0) + this.sceneryCost(o, t) + Math.abs(d) * 0.25 + (up > 0 ? 0.4 : 0);
+        if (cost < bestCost - 1e-6) {
+          bestCost = cost;
+          best = d;
+          bestUp = up;
+        }
+        // (its own view, already clear)
+        if (d === 0 && up === 0 && cost < 0.05) break search;
       }
-      // (its own view, already clear)
-      if (d === 0 && cost < 0.05) break;
     }
-    focusShot(this.turned(t, best), o, this.aim, this.offset, this.shot);
-    this.needsAside = this.petCost(o, pet) >= ASIDE_COST;
+    this.up = bestUp;
+    focusShot(this.turned(t, best, bestUp), o, this.aim, this.offset, this.shot);
+    this.needsAside = !!pet && this.petCost(o, pet) >= ASIDE_COST;
     return best;
   }
 
@@ -438,7 +524,7 @@ export class IslandFocusCamera {
     this.asideGiven = true;
     const o = this.lastIn;
     const aspect = o.aspect ?? (o.portrait ? 0.46 : 1.6);
-    focusShot(this.turned(this.target, this.turn), o, this.aim, this.offset, this.shot);
+    focusShot(this.turned(this.target, this.turn, this.up), o, this.aim, this.offset, this.shot);
     this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
     const camX = this.proj.cam.x;
     const camZ = this.proj.cam.z;

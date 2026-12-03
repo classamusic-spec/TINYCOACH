@@ -16,10 +16,13 @@ import { ASIDE_WAIT_MAX, IslandFocusCamera, LEAD_S, ShotProjector, type FocusBan
 import { registerFocusResolver, setIslandFocus } from '@/game/scene/islandFocus';
 import { placeSpot, plantTagAz, PLANT_SPOTS } from '@/game/world/rooted';
 import { groundHeight } from '@/game/world/island';
-import { buildMeadowTrees } from '@/game/world/places';
+import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
+import { buildRealms } from '@/game/world/realms';
+import { FIND_IDS } from '@/game/rules/finds';
+import { findSpotIn, FIND_FOCUS_R } from '@/game/world/findSpots';
 import { buildCottage } from '@/game/world/props';
-import { measurePiece } from '@/game/world/walkMeasure';
-import { buildWalkMap, HOME, inView, walkable, type Sight, type WalkMap } from '@/game/world/walkMap';
+import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
+import { buildWalkMap, cottageShown, HOME, inView, isRealm, walkable, type Piece, type Sight, type WalkMap } from '@/game/world/walkMap';
 import { ASIDE_PACE, FACE_FIRST, WanderBrain, WELCOME_REST, wrapAngle } from '@/game/pet/wander';
 import { gaitFor } from '@/game/pet/gait';
 
@@ -188,6 +191,41 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
     expect(cam.leading).toBe(true);
     run(cam, LEAD_S, o);
     expect(cam.leading).toBe(false);
+  });
+
+  it('every find in every place: the camera never stands inside a crown or a prop (phones and wide screens)', () => {
+    const PIECES: Record<string, Piece[]> = {};
+    for (const [id, gr] of Object.entries(buildPlaces().groups)) PIECES[id] = measurePieces(gr, id);
+    for (const r of buildRealms()) PIECES[r.id] = measurePieces(r.group, r.id);
+    const views = [
+      { name: '390×664', portrait: true, aspect: 390 / 664, band: { top: 0.202, bottom: 0.718, left: 0, right: 1 } },
+      { name: '390×844', portrait: true, aspect: 390 / 844, band: PHONE },
+      { name: 'desktop', portrait: false, aspect: 1.6, band: WIDE },
+    ];
+    for (const env of ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) {
+      const pieces = [...(isRealm(env) ? [] : TREES), ...(cottageShown(env) ? [COTTAGE] : []), ...(PIECES[env] ?? [])];
+      const m = buildWalkMap({ env, pieces, body: g.body, crown: g.crown });
+      for (const v of views) {
+        for (const id of FIND_IDS) {
+          const sp = findSpotIn(id, env);
+          const t = { x: sp.x, z: sp.z, r: FIND_FOCUS_R, y: sp.float ? -0.033 : groundHeight(sp.x, sp.z), ...(sp.look ? { turn: sp.look.turn, elev: sp.look.elev } : {}) };
+          registerFocusResolver('find', (x) => (x === id ? t : null));
+          setIslandFocus(null);
+          const cam = new IslandFocusCamera();
+          setIslandFocus({ kind: 'find', id });
+          const target = new THREE.Vector3(0, 0.6, 0);
+          const offset = new THREE.Vector3(0, 5, 12);
+          cam.frame(1 / 30, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles }, target, offset, 0.42, 0.53);
+          const c = target.clone().add(offset);
+          for (const ob of m.obstacles) {
+            const above = c.y - groundHeight(ob.x, ob.z);
+            if (above >= ob.top) continue;
+            const r = above < 0.75 || ob.rTop <= 0 ? ob.r : ob.rTop;
+            expect(Math.hypot(c.x - ob.x, c.z - ob.z), `${env} ${v.name} ${id}: the camera in ${ob.tag}`).toBeGreaterThanOrEqual(r);
+          }
+        }
+      }
+    }
   });
 
   it('wide screens keep the thing clear of the care dock along the band’s right edge', () => {
