@@ -122,8 +122,8 @@ test('the Today reminder card in Simplified mode, on at most three days', async 
   }, save);
   await page.clock.setSystemTime(later);
   await page.reload();
-  // (b4/home: Simplified mode's Done! is on the open sheet's card; at rest the sheet peeks one row)
-  await expect(page.getByRole('button', { name: /^Complete / }).first()).toBeVisible({ timeout: 20_000 });
+  // (b4/home: on phones Simplified mode's Done! is on the open sheet's card; at rest the sheet peeks one row)
+  await expect(page.getByRole('button', { name: 'Done!' }).or(page.getByRole('button', { name: /^Complete / })).first()).toBeVisible({ timeout: 20_000 });
   await openToday(page);
   await expect(page.getByRole('button', { name: 'Done!' })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);

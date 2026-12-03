@@ -29,7 +29,6 @@ import { careLine } from './petLines';
 import { useProfile } from '@/stores/profileStore';
 import { todayKey } from '@/game/services/progression';
 import { tuckNoteDue, useMemories } from '@/stores/memoryStore';
-import { TuckNoteOffer } from '@/features/memories/TuckNoteOffer';
 import { FeedBowlIcon, PlayBallIcon } from '@/features/care/careIcons';
 
 /** The yawn plays first; the note offer arrives once the companion has settled. */
@@ -41,6 +40,18 @@ const TRAY_PRELOAD_MS = 2600;
 const snackTray = lazyModule(() => import('@/features/care'));
 
 type TrayProps = Parameters<typeof import('@/features/care/SnackTray').SnackTray>[0];
+
+/**
+ * b4/home: the after-tuck-in note ("One tiny line about today?") and its composer ride in their own chunk, fetched with
+ * the snack tray once Home has settled (the offer comes 1.9 s after a tuck-in, by which time it's here), so the room
+ * the phone layout needed in the first load is paid for here.
+ */
+const tuckNote = lazyModule(() => import('@/features/memories/TuckNoteOffer'));
+type NoteProps = Parameters<typeof import('@/features/memories/TuckNoteOffer').TuckNoteOffer>[0];
+function LazyTuckNote(props: NoteProps) {
+  const mod = tuckNote.use();
+  return mod ? <mod.TuckNoteOffer {...props} /> : null;
+}
 
 /** Mounting this fetches the tray's chunk (lazyModule); nothing shows until it lands. */
 function LazySnackTray(props: TrayProps) {
@@ -168,7 +179,7 @@ export function CareExtras({
     <>
       {/* portalled to <body>: small cards beside the buttons or above them, not part of their layout */}
       {care.wantTray && <LazySnackTray open={care.trayOpen} onClose={() => care.setTrayOpen(false)} feedButton={feedButton} dock={dock} layout={layout} />}
-      <TuckNoteOffer open={care.noteOpen} onClose={() => care.setNoteOpen(false)} />
+      {(care.wantTray || care.noteOpen) && <LazyTuckNote open={care.noteOpen} onClose={() => care.setNoteOpen(false)} />}
     </>
   );
 }

@@ -114,9 +114,10 @@ test('the dock: five named buttons, clear of each other, the top bar, the Today 
     }
   }
   const vp = page.viewportSize()!;
-  // (phones: the open fan's buttons and its care button together)
-  const all = [...boxes, (await page.getByRole('button', { name: 'Care for Mallow' }).boundingBox()) ?? boxes[0]!];
-  const dock = vp.width < 700
+  // (phones: the open fan's buttons and its care button together; wide screens: the dock)
+  const phone = vp.width < 700;
+  const all = phone ? [...boxes, (await page.getByRole('button', { name: 'Care for Mallow' }).boundingBox())!] : boxes;
+  const dock = phone
     ? { x: Math.min(...all.map((b) => b.x)), y: Math.min(...all.map((b) => b.y)), width: Math.max(...all.map((b) => b.x + b.width)) - Math.min(...all.map((b) => b.x)), height: Math.max(...all.map((b) => b.y + b.height)) - Math.min(...all.map((b) => b.y)) }
     : (await page.locator('#tc-care-dock').boundingBox())!;
   const hud = (await page.locator('#tc-hud').boundingBox())!;

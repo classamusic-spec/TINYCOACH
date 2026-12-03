@@ -22,8 +22,15 @@ import { sound } from '@/sound/soundEngine';
 import { greetingForHour } from '@/utils/time';
 import { StageBadge } from './StageBadge';
 import { WatchButton } from '@/features/watch/WatchButton';
-// (with the app: a separate chunk would split the shared stores it reads into extra first-load files)
-import { HudDetails } from './HudDetails';
+// b4/home: the details sheet rides in its own small chunk, fetched as the badge is reached for (or tapped); the stores it
+// reads stay in the first load with the HUD, so no extra first-load file appears (measured)
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+
+const hudDetails = lazyModule(() => import('./HudDetails'));
+function LazyHudDetails(props: { open: boolean; onClose: () => void }) {
+  const mod = hudDetails.use();
+  return mod ? <mod.HudDetails {...props} /> : null;
+}
 
 function usePulse(id: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -100,6 +107,9 @@ export function HomeHud({ hour, showGreeting = true, slim = false }: { hour: num
             type="button"
             aria-label="Show growth details"
             aria-haspopup="dialog"
+            onPointerEnter={() => void hudDetails.load()}
+            onPointerDown={() => void hudDetails.load()}
+            onFocus={() => void hudDetails.load()}
             onClick={() => {
               sound.play('ui_tap_soft');
               setAsked(true);
@@ -138,7 +148,7 @@ export function HomeHud({ hour, showGreeting = true, slim = false }: { hour: num
         {/* flavor pass (watch): Watch mode's button, at the row's right end */}
         <WatchButton />
       </div>
-      {asked && <HudDetails open={open} onClose={() => setOpen(false)} />}
+      {asked && <LazyHudDetails open={open} onClose={() => setOpen(false)} />}
     </div>
   );
 }

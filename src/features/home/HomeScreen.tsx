@@ -28,7 +28,6 @@ import { SimplifiedToday } from './SimplifiedToday';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
 import { FindMoment } from './FindMoment';
-import { WeekCard } from './WeekCard';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
@@ -54,6 +53,16 @@ const homeMoments = lazyModule(() => import('./moments/HomeMoments'));
 function Moments() {
   const m = homeMoments.use();
   return m ? <m.HomeMoments host={MOMENTS_HOST} /> : null;
+}
+
+/**
+ * b4/home: Week in bloom's Monday card (from the third day showed up, once a week) rides in its own chunk, fetched
+ * when the week strip is shown; the card opens by itself a moment after Home settles, by which time it's here.
+ */
+const weekCard = lazyModule(() => import('./WeekCard'));
+function Week() {
+  const m = weekCard.use();
+  return m ? <m.WeekCard /> : null;
 }
 
 /** Width of the Today panel on wide screens (the world area is everything left of it). */
@@ -146,14 +155,33 @@ export function HomeScreen() {
       const n = row ? Math.max(0, Math.round(row.getBoundingClientRect().top - end.getBoundingClientRect().top)) : 0;
       setNotes((p) => (Math.abs(p - n) < 1 ? p : n));
     };
-    measure();
-    const region = sheetRef.current?.querySelector('[data-peek-region]');
-    const ro = typeof ResizeObserver === 'undefined' || !region ? null : new ResizeObserver(measure);
-    if (region) ro?.observe(region);
-    const t = window.setTimeout(measure, 350);
+    // (the peek grows or shrinks when a note arrives or leaves or the next step changes: sizes are watched on the peek,
+    // and what's in the sheet is watched for pieces coming and going)
+    let observed: Element | null = null;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const watch = () => {
+      const region = sheetRef.current?.querySelector('[data-peek-region]') ?? null;
+      if (region !== observed) {
+        if (observed) ro?.unobserve(observed);
+        if (region) ro?.observe(region);
+        observed = region;
+      }
+      measure();
+    };
+    let frame = 0;
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(watch);
+    });
+    const content = document.getElementById('tc-today-scroll');
+    if (content) mo?.observe(content, { childList: true, subtree: true });
+    watch();
+    const t = window.setTimeout(watch, 350);
     window.addEventListener('resize', measure);
     return () => {
       ro?.disconnect();
+      mo?.disconnect();
+      cancelAnimationFrame(frame);
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
     };
@@ -334,7 +362,7 @@ export function HomeScreen() {
       <ExpeditionCard />
       <FindMoment />
       {/* flavor pass (shell): the week card from the third day showed up */}
-      {week && <WeekCard />}
+      {week && <Week />}
       <QuietBoundary name="moments">
         <Moments />
       </QuietBoundary>

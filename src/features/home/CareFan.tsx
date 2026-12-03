@@ -155,11 +155,12 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
         className="group relative grid size-full place-items-center rounded-full"
       >
         <span
-          className="grid size-full place-items-center rounded-full ring-2 ring-white/85 transition group-active:scale-90 hc:ring-ink"
-          style={{
-            background: open ? 'linear-gradient(160deg,#ffffff,#eef3ea)' : 'linear-gradient(160deg,#fff6f8,#ffd3e0)',
-            boxShadow: '0 1px 0 rgba(255,255,255,0.85) inset, 0 -3px 0 rgba(0,0,0,0.08) inset, 0 12px 24px -12px rgba(198,61,100,0.75)',
-          }}
+          className={clsx(
+            'grid size-full place-items-center rounded-full ring-2 ring-white/85 shadow-[0_1px_0_rgba(255,255,255,0.85)_inset,0_-3px_0_rgba(0,0,0,0.08)_inset,0_12px_24px_-12px_rgba(198,61,100,0.75)] transition group-active:scale-90 hc:bg-surface hc:ring-ink dark:ring-white/25',
+            open
+              ? 'bg-[linear-gradient(160deg,#ffffff,#eef3ea)] dark:bg-[linear-gradient(160deg,#2c3a31,#22302a)]'
+              : 'bg-[linear-gradient(160deg,#fff6f8,#ffd3e0)] dark:bg-[linear-gradient(160deg,#ffe8ef,#f7bfd2)]',
+          )}
         >
           <motion.span
             className="grid place-items-center"
@@ -167,7 +168,7 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
             animate={reduce ? { opacity: 1 } : { rotate: open ? 90 : 0, scale: open ? 0.9 : 1 }}
             transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 24 }}
           >
-            {open ? <X size={24} strokeWidth={2.6} className="text-[#7a4a58]" aria-hidden /> : <CareHeartIcon />}
+            {open ? <X size={24} strokeWidth={2.6} className="text-[#7a4a58] dark:text-cream hc:text-ink" aria-hidden /> : <CareHeartIcon />}
           </motion.span>
         </span>
       </button>
