@@ -59,12 +59,18 @@ describe('world art', () => {
   });
 
   it('drives the season uniforms from the palette (realms frost lightly)', () => {
+    // (b4 light) frost is winter's weight × the hour's frost: light by day, so the lawn stays green under frosted
+    // tips (a full frost by day washed winter to near white: median saturation 0.21), fuller at night
     paletteAt(12, 'env-meadow', createPalette(), 1);
     expect(SEASON_UNIFORMS.uWinter.value).toBe(1);
-    expect(SEASON_UNIFORMS.uFrost.value).toBe(1);
+    const dayFrost = SEASON_UNIFORMS.uFrost.value;
+    expect(dayFrost).toBeGreaterThan(0.08);
+    expect(dayFrost).toBeLessThan(0.3);
+    paletteAt(23, 'env-meadow', createPalette(), 1);
+    expect(SEASON_UNIFORMS.uFrost.value).toBeGreaterThan(0.4);
     paletteAt(12, 'env-blossom', createPalette(), 1);
     expect(SEASON_UNIFORMS.uWinter.value).toBe(1);
-    expect(SEASON_UNIFORMS.uFrost.value).toBeCloseTo(0.45);
+    expect(SEASON_UNIFORMS.uFrost.value).toBeCloseTo(dayFrost * 0.45);
     paletteAt(12, 'env-meadow', createPalette());
     expect(SEASON_UNIFORMS.uWinter.value).toBe(0);
     expect(SEASON_UNIFORMS.uFrost.value).toBe(0);

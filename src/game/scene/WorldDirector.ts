@@ -19,11 +19,13 @@ import { buildCottage, buildFence, buildPathStones, buildPond, buildWateringCan,
 // trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
 import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
 // care: the striped toy ball (play) and the snacks (feed) live in their own module (world/careProps.ts)
-import { CareProps } from '@/game/world/careProps';
+import { CareProps, Sunshine } from '@/game/world/careProps';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
-import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
+import { createPalette, paletteAt, SEASON_UNIFORMS, type Palette } from '@/game/world/palette';
+// (b4 light) the seasonal lighting model: the post grade, the first morning and its ease into the real hour
+import { firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
 import { BUSHES, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
@@ -121,7 +123,8 @@ const alongHome = (input: DirectorInput) => !!input.focusAlong && input.view ===
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
 const NO_VISITORS: readonly VisitorId[] = [];
-const FROST = new THREE.Color('#3a4859');
+/** Winter's frost lift on the lawn (× the hour's frost): a cool blue, so frosted grass reads icy, not grey (b4 light). */
+const FROST = new THREE.Color('#2c3f73');
 const WINDOW_WARM = new THREE.Color('#ff9a3c');
 
 export type DirectorEvent =
@@ -149,6 +152,8 @@ const NIGHT_AURA = 0.6;
 const PET_STUDIO_LIGHT = new THREE.Vector3(-0.5, 0.72, 0.48).normalize();
 const PET_WHITE = new THREE.Color(1, 1, 1);
 const PET_AMBIENT_NEUTRAL = new THREE.Color('#eef0f6');
+/** (b4 light) The warm light the companion basks in during Sunshine. */
+const SUN_BASK = new THREE.Color('#ffd88a');
 
 const MAGIC = {
   top: new THREE.Color('#1d1a46'),
@@ -227,6 +232,13 @@ export class WorldDirector {
   private hemi = new THREE.HemisphereLight('#ffffff', '#88aa77', 0.9);
   private sun = new THREE.DirectionalLight('#ffffff', 1.3);
   private fill = new THREE.DirectionalLight('#cfe3ff', 0.35);
+  /** (b4 light) A rim light from behind the island (grade.ts): tops of crowns and props catch it against the sky. */
+  private rim = new THREE.DirectionalLight('#ffffff', 0);
+  /** (b4 light) The first morning's weight (1 on onboarding, easing to 0 on day one's first Home); QA can force it. */
+  private firstLight = 0;
+  private firstLightForced: number | null = null;
+  private readonly sunDir = new THREE.Vector3();
+  private readonly faceV = new THREE.Vector3();
   private flowers: FlowerField;
   private atmosphere: Atmosphere;
   private lanterns: Lantern[] = [];
@@ -263,8 +275,8 @@ export class WorldDirector {
   private windowWarm = new THREE.Color();
   private can = buildWateringCan();
   private canAnim = -1;
-  private sunbeam: THREE.Mesh;
-  private sunbeamAnim = -1;
+  /** (b4 light) Sunshine: a leaning cone of light behind the companion and a warm pool at its feet (careProps.ts). */
+  readonly sunshine = new Sunshine();
   private ring: THREE.Mesh;
   private rays: THREE.Mesh;
   private studioStage = -1;
@@ -352,7 +364,7 @@ export class WorldDirector {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.025;
     this.sun.shadow.radius = 4;
-    this.root.add(this.hemi, this.sun, this.sun.target, this.fill);
+    this.root.add(this.hemi, this.sun, this.sun.target, this.fill, this.rim);
 
     // Island + world kit
     const island = buildIsland();
@@ -496,30 +508,7 @@ export class WorldDirector {
     // Care props / VFX
     this.can.group.scale.setScalar(1.15);
     this.root.add(this.can.group);
-    const beamMat = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      uniforms: { uOpacity: { value: 0 }, uTime: WORLD_TIME },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-        void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */ `
-        uniform float uOpacity; uniform float uTime;
-        varying vec2 vUv; varying vec3 vN; varying vec3 vV;
-        void main(){
-          float edge = pow(abs(dot(normalize(vN), normalize(vV))), 3.0);
-          float v = smoothstep(0.0, 0.3, vUv.y) * smoothstep(1.0, 0.45, vUv.y);
-          float rays = 0.7 + 0.3 * sin(vUv.x * 46.0 + uTime * 1.6) * sin(vUv.x * 13.0 - uTime * 0.7);
-          gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * 1.1, uOpacity * edge * v * rays);
-          #include <colorspace_fragment>
-        }`,
-    });
-    this.sunbeam = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.72, 6, 40, 1, true), beamMat);
-    this.sunbeam.position.set(0, 3.2, -0.38);
-    this.sunbeam.visible = false;
-    this.root.add(this.sunbeam);
+    this.root.add(this.sunshine.mesh);
     // Sunburst light rays behind the companion during hatch/evolution charges (one merged draw): nine soft wedges of
     // varied width and length, feathered across and along by an alpha falloff so no hard wedge edge shows.
     this.rays = new THREE.Mesh(
@@ -588,7 +577,7 @@ export class WorldDirector {
         this.vfx.burst('drop', head, { count: 16, color: ['#9fe0ff', '#c9f0ff'], speed: 2.6, up: 0.2, size: 0.09, life: 0.9, spread: 1.6 });
         break;
       case 'sun':
-        this.sunbeamAnim = 0;
+        this.sunshine.play();
         break;
       case 'chime':
         this.vfx.burst('sparkle', head, { count: 10, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.8, size: 0.1, life: 0.9 });
@@ -697,14 +686,17 @@ export class WorldDirector {
     }
 
     // ---- time of day
-    if (this.hourSmoothed < 0) this.hourSmoothed = input.hour;
-    let dh = input.hour - this.hourSmoothed;
+    // (b4 light) the first morning: onboarding and the hatch show a clear morning whatever the clock says, and day
+    // one's first Home eases from it into the real hour, the day running forward through its own grades (grade.ts)
+    this.firstLight = this.firstLightForced ?? stepFirstLight(this.firstLight, dt, input.view === 'onboarding');
+    const shownHour = firstLightHour(input.hour, this.firstLight);
+    if (this.hourSmoothed < 0) this.hourSmoothed = shownHour;
+    let dh = shownHour - this.hourSmoothed;
     if (dh > 12) dh -= 24;
     if (dh < -12) dh += 24;
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
-    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK, sw, this.dated.moon);
-    const dim = this.cine.active ? Math.min(1, this.cine.t / 0.8) * (this.cine.greeted || this.cine.revealed ? 0.4 : 1) : 0;
-    this.applyPalette(pal, dim);
+    const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK, sw, this.dated.moon, this.firstLight);
+    this.applyPalette(pal, this.cinematicDim());
     this.activeRealm?.update(t, pal.night);
     this.night = pal.night;
 
@@ -784,6 +776,10 @@ export class WorldDirector {
     const P = this.pet.root.position;
     this.hitTarget.scale.setScalar(this.stageScale() * (0.75 + this.pet.height * 0.3));
     this.hitTarget.position.set(P.x, P.y + this.pet.height * this.stageScale() * 0.42, P.z);
+    // (b4 light) falling snow, petals, leaves, rain and motes never cross the companion's face (atmosphere.ts)
+    const fy = this.pet.faceY;
+    const face = this.pet.root.localToWorld(this.faceV.set(0, fy, 0));
+    this.atmosphere.setFace(face.x, face.y, face.z, Math.max(this.pet.body.radiusAt(fy), this.pet.headTop.y - fy) * this.stageScale() * 1.1);
 
     // ---- world motion
     const born = this.flowers.setBloom(input.bloom);
@@ -809,6 +805,8 @@ export class WorldDirector {
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
     this.care.update(dt, this.pet, this.stageScale(), input.reduced);
+    // (b4 light) Sunshine follows the companion; calm (reduced motion or low stimulation) holds its rays still
+    this.sunshine.update(dt, P, this.stageScale() * (0.75 + this.pet.height * 0.3), this.night, input.reduced || !!input.lowStim, t, this.vfx);
 
     // ---- camera
     this.updateCamera(dt, input);
@@ -953,6 +951,46 @@ export class WorldDirector {
     };
   }
 
+  /**
+   * The cinematic's "magic hour": an evolution shifts the sky toward a deep violet twilight while it charges (0.4 of it
+   * stays through the reveal). (b4 light) The hatch is the first impression, so it stays bright: half that while the
+   * seed charges (the sparkles still read), clearing in 0.8 s after the swap.
+   */
+  private cinematicDim(): number {
+    const c = this.cine;
+    if (!c.active) return 0;
+    if (c.kind === 'hatch') return c.swapped ? 0.5 * Math.max(0, 1 - (c.t - 1.5) / 0.8) : 0.5 * Math.min(1, c.t / 0.8);
+    return Math.min(1, c.t / 0.8) * (c.greeted || c.revealed ? 0.4 : 1);
+  }
+
+  /** (b4 light) QA: force the first morning on ('on'), off ('off'), or follow the view ('auto'). */
+  forceFirstLight(v: string | undefined) {
+    this.firstLightForced = v === 'on' || v === '1' ? 1 : v === 'off' || v === '0' ? 0 : null;
+  }
+
+  /** (b4 light) Diagnostics: the grade this frame (first morning, hour shown, bands, post, lamps, frost, lights). */
+  gradeInfo() {
+    const p = this.palette;
+    const r3 = (v: number) => +v.toFixed(3);
+    return {
+      firstLight: r3(this.firstLight),
+      hour: r3(this.hourSmoothed),
+      band: mainBand(p.bands),
+      bands: { dawn: r3(p.bands.dawn), day: r3(p.bands.day), golden: r3(p.bands.golden), dusk: r3(p.bands.dusk), night: r3(p.bands.night) },
+      saturation: r3(GRADE_POST.saturation),
+      bloom: r3(GRADE_POST.bloom),
+      lamps: r3(p.lamps),
+      frost: r3(SEASON_UNIFORMS.uFrost.value),
+      night: r3(p.night),
+      key: { color: '#' + this.sun.color.getHexString(), intensity: r3(this.sun.intensity) },
+      fill: { color: '#' + this.fill.color.getHexString(), intensity: r3(this.fill.intensity) },
+      rim: { color: '#' + this.rim.color.getHexString(), intensity: r3(this.rim.intensity) },
+      hemi: { sky: '#' + this.hemi.color.getHexString(), ground: '#' + this.hemi.groundColor.getHexString(), intensity: r3(this.hemi.intensity) },
+      fog: { color: '#' + p.fog.getHexString(), near: r3(p.fogNear), far: r3(p.fogFar) },
+      hero: { light: '#' + PET_GLOBALS.uLightColor.value.getHexString(), ambient: '#' + PET_GLOBALS.uAmbient.value.getHexString(), rim: '#' + PET_GLOBALS.uHeroRim.value.getHexString() },
+    };
+  }
+
   private applyPalette(p: Palette, dim: number) {
     const u = this.sky.uniforms;
     u.uTop.value.copy(p.skyTop);
@@ -975,7 +1013,8 @@ export class WorldDirector {
     u.uDim.value = dim * 0.25;
     const el = THREE.MathUtils.degToRad(p.sunElevation);
     const az = THREE.MathUtils.degToRad(p.sunAzimuth);
-    const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el) * 0.6 + 0.4).normalize();
+    // (one reused vector: no allocation per frame)
+    const dir = this.sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el) * 0.6 + 0.4).normalize();
     // Sky disc sits behind the island so it reads in frame.
     u.uSunDir.value.set(dir.x * 0.6, Math.max(0.12, dir.y * 0.55), -1).normalize();
     this.sun.position.copy(dir).multiplyScalar(14);
@@ -985,34 +1024,54 @@ export class WorldDirector {
     this.hemi.color.copy(p.hemiSky);
     this.hemi.groundColor.copy(p.hemiGround);
     this.hemi.intensity = p.hemiIntensity * 2.15 * (1 - dim * 0.55);
+    // (b4 light) the grade's fill (cool against a warm key: shaded sides fall blue-violet, not grey) and a rim from
+    // behind the island, a little to the sun's side (it follows the camera round, so it always backs the scene)
     this.fill.position.set(-dir.x * 8, 4, 8);
-    this.fill.color.copy(p.hemiSky);
-    this.fill.intensity = 0.45 * (1 - dim * 0.5);
+    this.fill.color.copy(p.fill);
+    this.fill.intensity = p.fillIntensity * (1 - dim * 0.5);
+    const fwd = this.camera.getWorldDirection(this.tmp3).setY(0);
+    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1);
+    fwd.normalize();
+    this.rim.position.set(fwd.x * 10 + dir.x * 3, 6.5, fwd.z * 10);
+    this.rim.color.copy(p.rim);
+    this.rim.intensity = p.rimIntensity * (1 - dim * 0.5);
     const scene = this.root.parent as THREE.Scene | null;
     if (scene) {
       if (!scene.fog) scene.fog = new THREE.Fog(p.fog.getHex(), 14, 46);
-      (scene.fog as THREE.Fog).color.copy(p.fog);
+      const fog = scene.fog as THREE.Fog;
+      fog.color.copy(p.fog);
+      fog.near = p.fogNear;
+      fog.far = p.fogFar;
     }
+    // (b4 light) the post grade for this frame (WorldCanvas copies it into the post chain)
+    GRADE_POST.saturation = p.saturation;
+    GRADE_POST.bloom = p.bloom;
     CLOUD_UNIFORMS.uCloud.value.copy(p.cloud).multiplyScalar(1 - dim * 0.5);
     CLOUD_UNIFORMS.uCloudShade.value.copy(p.cloudShade).multiplyScalar(1 - dim * 0.5);
     this.atmosphere.setNight(p.night);
     // Pet toon lighting follows the same key light, in view space.
     PET_GLOBALS.uLightDirV.value.copy(dir).transformDirection(this.camera.matrixWorldInverse).lerp(PET_STUDIO_LIGHT, 0.75).normalize();
-    // Character light: the companion keeps its sticker colours (owner refs) and only takes a tint of the hour. At
-    // night it takes more of the moonlit hour and dims a little (it was lit like day and its ink vanished).
+    // (b4 light) Mallow's hero light: its key and fill take only the grade's `heroTint` of the hour's colour (the rest
+    // is neutral white), so its sticker colours stay true at every hour — the Sprout was olive at dusk when it took
+    // 55–80% of the orange dusk light — and a soft rim of the hour's light keeps it part of the scene. It still dims a
+    // little at night, where the shader's moonlight rim keeps its ink readable.
     const n = p.night;
     PET_GLOBALS.uLightColor.value
-      .copy(p.petLight)
-      .lerp(PET_WHITE, 0.45 * (1 - 0.6 * n))
-      .multiplyScalar((1 - 0.24 * n) * (1 - dim * 0.15));
-    // (night keeps more of the neutral ambient than it used to: 0.45·(1 − 0.7n) turned pale forms grey — art audit)
-    PET_GLOBALS.uAmbient.value.copy(p.petAmbient).lerp(PET_AMBIENT_NEUTRAL, 0.45 * (1 - 0.35 * n));
+      .copy(PET_WHITE)
+      .lerp(p.petLight, p.heroTint)
+      .multiplyScalar((1 - 0.28 * n) * (1 - dim * 0.15));
+    // basking in the Sunshine care moment: a warmer, brighter key while the beam shines
+    const bask = this.sunshine.glow;
+    if (bask > 0) PET_GLOBALS.uLightColor.value.lerp(SUN_BASK, 0.22 * bask).multiplyScalar(1 + 0.12 * bask);
+    // (its shade side takes more of the moonlit blue at night: it sits in the night scene, the lit side keeps its hue)
+    PET_GLOBALS.uAmbient.value.copy(PET_AMBIENT_NEUTRAL).lerp(p.petAmbient, Math.min(1, p.heroTint * 1.6 + 0.25 * n));
+    PET_GLOBALS.uHeroRim.value.copy(p.heroRim).multiplyScalar(p.heroRimIntensity * (1 - dim * 0.5));
     PET_GLOBALS.uNight.value = n;
     // the glass form reflects this sky
     PET_GLOBALS.uSkyTop.value.copy(u.uTop.value);
     PET_GLOBALS.uSkyHorizon.value.copy(u.uHorizon.value);
-    // Practical lights
-    const lit = THREE.MathUtils.smoothstep(p.night, 0.15, 0.7);
+    // Practical lights (b4 light: the grade lights them from dusk — winter's dusk is warm windows and a lit lantern)
+    const lit = Math.max(THREE.MathUtils.smoothstep(p.night, 0.15, 0.7), p.lamps);
     for (const l of this.lanterns) {
       l.pane.emissiveIntensity = 0.25 + lit * 2.4;
       (l.glow.material as THREE.SpriteMaterial).opacity = lit * 0.7;
@@ -1020,7 +1079,8 @@ export class WorldDirector {
     // Winter: the cottage window glows warm all day, and a light frost lifts the lawn (less at night).
     this.cottageWindow.emissive.copy(this.windowColor).lerp(this.windowWarm, this.winterK);
     this.cottageWindow.emissiveIntensity = 0.15 + Math.max(lit, this.winterK * 0.42) * 2.2;
-    const frost = this.winterK * (1 - p.night * 0.6);
+    // (b4 light: by the hour's frost, about half by day, so the lawn stays green under frosted tips)
+    const frost = SEASON_UNIFORMS.uFrost.value * (1 - p.night * 0.6);
     this.grassMat.emissive.copy(FROST).multiplyScalar(frost);
     this.groundMat?.emissive.copy(FROST).multiplyScalar(frost * 0.6);
     for (const m of this.glowShrooms) m.emissiveIntensity = 0.5 + lit * 1.6 + 0.2 * Math.sin(this.time * 2);
@@ -1070,22 +1130,6 @@ export class WorldDirector {
       this.ring.scale.setScalar(0.3 + k * 2.6);
       (this.ring.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.75;
       if (k >= 1) this.ringAnim = -1;
-    }
-    if (this.sunbeamAnim >= 0) {
-      this.sunbeamAnim += dt;
-      const k = this.sunbeamAnim / 2.6;
-      this.sunbeam.visible = k < 1;
-      (this.sunbeam.material as THREE.ShaderMaterial).uniforms.uOpacity!.value = Math.sin(Math.min(1, k) * Math.PI) * 0.42;
-      this.sunbeam.position.set(P.x, P.y + 3.2, P.z - 0.38);
-      this.sunbeam.rotation.y += dt * 0.3;
-      if (Math.random() < dt * 10) {
-        const p = this.tmp2.set(P.x + (Math.random() - 0.5) * 0.9, P.y + 0.3 + Math.random() * 1.4, P.z + (Math.random() - 0.5) * 0.9);
-        this.vfx.burst('sparkle', p, { count: 1, color: ['#fff1b8', '#ffe27a'], speed: 0.3, up: 1, gravity: 0.2, size: 0.09, life: 1.2 });
-      }
-      if (k >= 1) {
-        this.sunbeamAnim = -1;
-        this.sunbeam.visible = false;
-      }
     }
   }
 

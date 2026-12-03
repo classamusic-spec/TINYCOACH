@@ -42,7 +42,8 @@ export function WorldSky() {
   }, [worldUp]);
 
   if (view === 'hidden' || handedOff) return null;
-  const look = SKIES[skyForHour(hour)];
+  // (b4 light) onboarding's world is a clear first morning whatever the clock says (game/world/grade.ts)
+  const look = SKIES[view === 'onboarding' ? 'day' : skyForHour(hour)];
   return (
     <>
       <div aria-hidden data-testid="world-sky" data-world={failed ? 'failed' : 'loading'} className="pointer-events-none fixed inset-0 z-0 overflow-hidden" style={{ background: look.sky }}>
