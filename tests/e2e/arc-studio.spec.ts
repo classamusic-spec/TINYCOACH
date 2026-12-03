@@ -136,6 +136,13 @@ async function evolvePreview(page: Page, size: string) {
   await page.waitForTimeout(1500);
   await expectClear(page, `${size} evolve: charging`);
   await expect(page.getByRole('dialog', { name: /evolved into/ })).toBeAttached({ timeout: 15_000 });
+  // (b4 r3, lead: D-161) a preview gives nothing, so its card promises nothing (both lines showed here before the fix)
+  const card = page.getByRole('dialog', { name: /evolved into/ });
+  await expect(card.getByText('Evolution gift', { exact: false })).toHaveCount(0);
+  await expect(card.getByText('A new place opens', { exact: false })).toHaveCount(0);
+  // (D-161) phones up to 900 px tall hide the card's Personality / New magic grid, so the new form keeps its room
+  const vp = page.viewportSize()!;
+  if (vp.width < 640 && vp.height <= 900) await expect(card.getByText('Personality', { exact: true })).toBeHidden();
   // while the card is there (the studio closes it on its own about 2 s later), the camera frames Mallow above it
   // (phones) or beside it (wide screens): Mallow's box apart from where the card rests, the face clear
   let withCard: Shot | null = null;
