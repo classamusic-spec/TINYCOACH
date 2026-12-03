@@ -70,14 +70,14 @@ export function honeySeasons(out: Palette, seasons: Partial<SeasonWeights> | und
   const day = (1 - THREE.MathUtils.smoothstep(out.night, 0.15, 0.7)) * THREE.MathUtils.lerp(1, 0.5, low);
   if (day <= 0) return;
   out.skyHorizon.lerp(HONEY_HORIZON, 0.75 * day);
-  const k = (v: number | undefined) => THREE.MathUtils.clamp(v ?? 0, 0, 1) * day;
-  const su = k(seasons?.summer);
+  const clamp = THREE.MathUtils.clamp;
+  const su = clamp(seasons?.summer ?? 0, 0, 1) * day;
   if (su > 0) lean(out, HONEY_SUMMER, 0.8 * su);
-  const sp = k(seasons?.spring);
+  const sp = clamp(seasons?.spring ?? 0, 0, 1) * day;
   if (sp > 0) lean(out, HONEY_SEASONS.spring, 0.85 * sp);
-  const au = k(seasons?.autumn);
+  const au = clamp(seasons?.autumn ?? 0, 0, 1) * day;
   if (au > 0) lean(out, HONEY_SEASONS.autumn, 0.85 * au);
-  const wi = k(winter);
+  const wi = clamp(winter, 0, 1) * day;
   if (wi > 0) lean(out, HONEY_SEASONS.winter, 0.85 * wi);
 }
 
@@ -143,17 +143,26 @@ export const GROVE_SEASON_K = 0.55;
 export const GROVE_FROST_K = 0.85;
 
 /** (b4 r3, light) The grove's hour weights (morning rose, day, golden-to-dusk violet; night is the rest). */
-export function groveHourWeights(hour: number): { rose: number; day: number; violet: number; night: number } {
+export interface GroveHourWeights {
+  rose: number;
+  day: number;
+  violet: number;
+  night: number;
+}
+/** (the frame loop passes one reused object: no per-frame allocations) */
+const GROVE_W: GroveHourWeights = { rose: 0, day: 0, violet: 0, night: 1 };
+export function groveHourWeights(hour: number, out: GroveHourWeights = { rose: 0, day: 0, violet: 0, night: 1 }): GroveHourWeights {
   const sm = THREE.MathUtils.smoothstep;
   const h = ((hour % 24) + 24) % 24;
-  const rose = sm(h, 4.6, 6.2) * (1 - sm(h, 8.8, 10.4));
-  const day = sm(h, 9.0, 10.8) * (1 - sm(h, 14.8, 16.2));
-  const violet = sm(h, 15.0, 16.6) * (1 - sm(h, 19.6, 21.0));
-  return { rose, day, violet, night: Math.max(0, 1 - rose - day - violet) };
+  out.rose = sm(h, 4.6, 6.2) * (1 - sm(h, 8.8, 10.4));
+  out.day = sm(h, 9.0, 10.8) * (1 - sm(h, 14.8, 16.2));
+  out.violet = sm(h, 15.0, 16.6) * (1 - sm(h, 19.6, 21.0));
+  out.night = Math.max(0, 1 - out.rose - out.day - out.violet);
+  return out;
 }
 
 export function groveHours(out: Palette, hour: number): void {
-  const w = groveHourWeights(hour);
+  const w = groveHourWeights(hour, GROVE_W);
   for (const key of ['night', 'rose', 'day', 'violet'] as const) {
     const k = w[key];
     if (k <= 0) continue;
