@@ -72,8 +72,9 @@ export default function AutoBackupRows() {
         onClose={() => setOpen(false)}
         title="Automatic backups"
         footer={
+          // (the sheet's own X is "Close": one name per button)
           <Button variant="ghost" block onClick={() => setOpen(false)}>
-            Close
+            Done
           </Button>
         }
       >
