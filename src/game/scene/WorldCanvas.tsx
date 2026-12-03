@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { EffectComposer, Bloom, Vignette, ToneMapping, HueSaturation } from '@react-three/postprocessing';
-import { ToneMappingMode } from 'postprocessing';
+import { ToneMappingMode, type BloomEffect, type HueSaturationEffect } from 'postprocessing';
 import { OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
 import clsx from 'clsx';
@@ -40,7 +40,7 @@ import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIsland
 // explore: finds on the island (one merged mesh) — its frame, QA keys and diagnostics live in findsBridge.ts
 import { clearFindsQa, findsDiagnostics, findsFrame, findsQa } from './findsBridge';
 // calm: low stimulation (features/calm) — the share of sky particles drawn, for diagnostics
-import { particleDensity } from '@/game/world/atmosphere';
+import { FACE_CLEAR, particleDensity } from '@/game/world/atmosphere';
 // care: the feed's sounds and QA (a snack tossed to the companion, the toy ball)
 import { CARE_RIG_SOUNDS } from '@/game/world/careProps';
 import { cueSnack } from '@/game/world/careCue';
@@ -51,6 +51,8 @@ import { createTouchBridge } from './touchBridge';
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 // world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
 import { KIT, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/world/kit';
+// b4 light: the grade's post (saturation, bloom) follows the hour and the season (game/world/grade.ts)
+import { GRADE_POST, LOW_STIM_BLOOM, LOW_STIM_SATURATION } from '@/game/world/grade';
 
 interface Quality {
   dpr: [number, number];
@@ -188,6 +190,23 @@ const testState: {
   /** Focus batch: working alongside a timer forced on or off (`along=1|0|auto`). */
   focusAlong?: boolean;
 } = {};
+
+/**
+ * b4 light: the grade's post (grade.ts GRADE_POST, which the director writes each frame) into the post chain. Calm's
+ * low stimulation stays softer than any grade (saturation −0.2 from the grade, the glow ×0.62: D-102's −0.14 / 0.35
+ * at a neutral grade). Mounted after SceneRoot, so it reads this frame's grade before the composer renders.
+ */
+function GradeSync({ sat, bloom, lowStim }: { sat: React.RefObject<HueSaturationEffect | null>; bloom: React.RefObject<BloomEffect | null>; lowStim: boolean }) {
+  useFrame(() => {
+    postApplied.saturation = GRADE_POST.saturation + (lowStim ? LOW_STIM_SATURATION : 0);
+    postApplied.bloom = GRADE_POST.bloom * (lowStim ? LOW_STIM_BLOOM : 1);
+    if (sat.current) sat.current.saturation = postApplied.saturation;
+    if (bloom.current) bloom.current.intensity = postApplied.bloom;
+  });
+  return null;
+}
+/** b4 light: the post values GradeSync applied last frame (null without post: Low graphics), for diagnostics. */
+const postApplied: { saturation: number | null; bloom: number | null } = { saturation: null, bloom: null };
 
 function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void }) {
   const { camera, scene, gl, size } = useThree();
@@ -350,6 +369,21 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get care() {
         return director.care.info();
       },
+      /**
+       * b4 light: the grade this frame — the first morning (1 on onboarding, easing to 0 on day one's first Home), the
+       * hour shown, its bands, the post (saturation, bloom), lamps, frost, and the key, fill, rim, sky light and fog.
+       */
+      get grade() {
+        return { ...director.gradeInfo(), post: quality.post ? { saturation: +(postApplied.saturation ?? 0).toFixed(3), bloom: +(postApplied.bloom ?? 0).toFixed(3) } : null };
+      },
+      /** b4 light: the Sunshine care moment (active, time, glow) and the face kept clear of falling particles. */
+      get sunshine() {
+        return director.sunshine.info();
+      },
+      get faceClear() {
+        const f = FACE_CLEAR.value;
+        return { x: +f.x.toFixed(3), y: +f.y.toFixed(3), z: +f.z.toFixed(3), r: +f.w.toFixed(3) };
+      },
       /** QA: every visible draw source (name, kind, shadow caster) — for draw-call budgeting. */
       drawList: () => {
         const out: { name: string; kind: string; cast: boolean }[] = [];
@@ -455,6 +489,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
           if (k === 'along') testState.focusAlong = v === '1' ? true : v === '0' ? false : undefined;
+          // b4 light: "firstLight=on|off|auto" — the first morning forced on or off (auto: onboarding shows it)
+          if (k === 'firstLight') director.forceFirstLight(v);
           // flavor pass (watch): Watch mode itself, the drift held at a moment, a nap, the pottering's seed
           if (k === 'watch') setWatching(v === 'on' || v === '1');
           if (k === 'watchT') director.watchCam.hold(!v || v === 'play' ? null : Number(v));
@@ -649,6 +685,9 @@ export default function WorldCanvas() {
   const graphics = useSettings((s) => s.graphics);
   // calm: low stimulation — a modest desaturation and a softer glow in the post chain
   const lowStim = useSettings((s) => s.calm?.lowStim ?? false);
+  // b4 light: the grade drives the post chain each frame (GradeSync)
+  const satRef = useRef<HueSaturationEffect>(null);
+  const bloomRef = useRef<BloomEffect>(null);
   const [ready, setReady] = useState(false);
   const [dprScale, setDprScale] = useState(1);
   const quality = useMemo(() => resolveQuality(graphics), [graphics]);
@@ -696,11 +735,12 @@ export default function WorldCanvas() {
           />
         )}
         <SceneRoot quality={quality} onReady={() => setReady(true)} />
+        {quality.post && <GradeSync sat={satRef} bloom={bloomRef} lowStim={lowStim} />}
         {view === 'studio' && <OrbitControls makeDefault target={[0, 0.66, 0]} enablePan={false} minDistance={2.2} maxDistance={14} maxPolarAngle={Math.PI * 0.62} />}
         {quality.post && (
           <EffectComposer multisampling={quality.msaa} enableNormalPass={false}>
-            <Bloom mipmapBlur intensity={lowStim ? 0.35 : 0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />
-            <HueSaturation saturation={lowStim ? -0.14 : 0.06} />
+            <Bloom ref={bloomRef} mipmapBlur intensity={lowStim ? 0.35 : 0.55} luminanceThreshold={0.9} luminanceSmoothing={0.15} radius={0.7} />
+            <HueSaturation ref={satRef} saturation={lowStim ? -0.14 : 0.06} />
             <Vignette offset={0.3} darkness={0.36} />
             <ToneMapping mode={ToneMappingMode.NEUTRAL} />
           </EffectComposer>

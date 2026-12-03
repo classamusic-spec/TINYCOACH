@@ -210,7 +210,8 @@ export function SplashScreen() {
   const [sky] = useState<SplashSky>(() => {
     const painted = typeof document !== 'undefined' ? document.documentElement.dataset.daypart : undefined;
     if (painted === 'dawn' || painted === 'day' || painted === 'dusk' || painted === 'night') return painted;
-    return skyForHour(localHour(new Date(), timeZone));
+    // (b4 light) a first run opens on the day sky, like index.html: onboarding's world is a clear first morning
+    return returning ? skyForHour(localHour(new Date(), timeZone)) : 'day';
   });
   const [hero] = useState(() => heroFor(returning, reduce, timeZone));
   const [booted, setBooted] = useState(false);

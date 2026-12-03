@@ -18,6 +18,41 @@ export const CLOUD_UNIFORMS = {
   uCloudShade: { value: new THREE.Color('#c8d6ee') },
 };
 
+/**
+ * (b4 light) The companion's face, so falling snow, petals, leaves, rain and motes never cross it: its centre (world
+ * xyz) and radius (w; 0 = nothing to keep clear). The director writes it every frame (`setFace`).
+ */
+export const FACE_CLEAR = { value: new THREE.Vector4(0, 0.7, 0, 0) };
+/** In front of the camera, closer than this share of the face's distance, only this share of the particles show. */
+const NEAR_FROM = 0.4;
+const NEAR_TO = 0.8;
+const NEAR_SHARE = 0.35;
+
+/**
+ * GLSL (vertex): `tcFaceClear(clip)` → x: 0 where a particle would sit over the companion's face as the camera sees it
+ * (a disc around the camera→face line, only for particles in front of the face: those behind are hidden by it
+ * anyway), 1 elsewhere; y: 0 at the lens … 1 from NEAR_TO of the face's distance on (callers keep only NEAR_SHARE of
+ * the particles in front of the camera). Works with the director's off-axis lens shift (it cancels out).
+ */
+export const FACE_CLEAR_GLSL = /* glsl */ `
+uniform vec4 uFace;
+vec2 tcFaceClear(vec4 clip) {
+  if (uFace.w <= 0.0) return vec2(1.0);
+  vec4 fc = projectionMatrix * viewMatrix * vec4(uFace.xyz, 1.0);
+  if (fc.w <= 0.0 || clip.w <= 0.0) return vec2(1.0);
+  vec2 d = (clip.xy / clip.w - fc.xy / fc.w) / vec2(projectionMatrix[0][0], projectionMatrix[1][1]);
+  float r = uFace.w / fc.w;
+  float inside = 1.0 - smoothstep(r * 0.9, r * 1.4, length(d));
+  float front = 1.0 - smoothstep(fc.w - uFace.w * 0.5, fc.w + uFace.w, clip.w);
+  return vec2(1.0 - inside * front, smoothstep(fc.w * ${NEAR_FROM.toFixed(2)}, fc.w * ${NEAR_TO.toFixed(2)}, clip.w));
+}
+// keep a particle (1) or not (0): clear of the face, and only some of them close to the camera
+float tcKeep(vec4 clip, float seed) {
+  vec2 f = tcFaceClear(clip);
+  return f.x * mix(step(seed, ${NEAR_SHARE.toFixed(2)}), 1.0, f.y);
+}
+`;
+
 function cloudGeometry(seed: number): THREE.BufferGeometry {
   const rand = seededRandom(seed);
   const parts: THREE.BufferGeometry[] = [];
@@ -89,6 +124,8 @@ export interface Atmosphere {
   setDensity: (share: number) => void;
   /** The share set by `setDensity` (diagnostics). */
   readonly density: number;
+  /** (b4 light) Where the companion's face is (world centre, radius), kept clear of every falling or drifting particle. */
+  setFace: (x: number, y: number, z: number, r: number) => void;
 }
 
 /** One share for every drifting particle in the sky (Calm mode's low stimulation), read by the shaders below. */
@@ -160,11 +197,12 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer, uDensity: DENSITY },
+    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer, uDensity: DENSITY, uFace: FACE_CLEAR },
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uPointMax; uniform float uBoost;
       uniform float uSummer; uniform float uDensity;
       varying float vA; varying float vNightish;
+      ${FACE_CLEAR_GLSL}
       void main(){
         // summer: the fireflies come out at dusk (and there are more of them)
         float uNightF = max(uNight, uSummer * smoothstep(0.06, 0.22, uNight));
@@ -184,6 +222,8 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         // never larger than POINT_MAX (a tenth of the screen) however close one drifts
         gl_PointSize = min(mix(0.05, 0.09, uNightF) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
+        // (b4 light) never across the companion's face, and fewer close to the camera
+        vA *= tcKeep(gl_Position, fract(aSeed * 13.7));
       }`,
     fragmentShader: /* glsl */ `
       varying float vA; varying float vNightish;
@@ -245,18 +285,51 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     }
   }
 
-  // Rain (greenhouse)
+  // Rain (greenhouse). (b4 light) It falls on the GPU now (it was 500 CPU writes a frame) and, like the snow, never
+  // across the companion's face, with fewer drops close to the camera.
   const rainCount = 500;
   const rainGeo = new THREE.BufferGeometry();
   const rp = new Float32Array(rainCount * 6);
+  const rEnd = new Float32Array(rainCount * 2);
+  const rSeed = new Float32Array(rainCount * 2);
   for (let i = 0; i < rainCount; i += 1) {
     const x = (rand() - 0.5) * 12;
     const z = (rand() - 0.5) * 10 + 1;
     const y = rand() * 8;
-    rp.set([x, y, z, x - 0.02, y - 0.22, z], i * 6);
+    rp.set([x, y, z, x, y, z], i * 6);
+    rEnd.set([0, 1], i * 2);
+    const sd = rand();
+    rSeed.set([sd, sd], i * 2);
   }
   rainGeo.setAttribute('position', new THREE.BufferAttribute(rp, 3));
-  const rainMat = new THREE.LineBasicMaterial({ color: '#dbe8f5', transparent: true, opacity: 0.45 });
+  rainGeo.setAttribute('aEnd', new THREE.BufferAttribute(rEnd, 1));
+  rainGeo.setAttribute('aSeed', new THREE.BufferAttribute(rSeed, 1));
+  const rainUniforms = { uRain: { value: 0 }, uFace: FACE_CLEAR, uColor: { value: new THREE.Color('#dbe8f5') }, uOpacity: { value: 0.45 } };
+  const rainMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: rainUniforms,
+    vertexShader: /* glsl */ `
+      attribute float aEnd; attribute float aSeed; uniform float uRain;
+      varying float vA;
+      ${FACE_CLEAR_GLSL}
+      void main(){
+        vec3 p = position;
+        // 7 units a second, from y 8 down to −1, then round again (a drop is 0.22 long, leaning 0.02)
+        p.y = -1.0 + mod(p.y + 1.0 - uRain, 9.0) - 0.22 * aEnd;
+        p.x -= 0.02 * aEnd;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        vA = tcKeep(gl_Position, aSeed);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor; uniform float uOpacity; varying float vA;
+      void main(){
+        float a = uOpacity * vA;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(uColor, a);
+        #include <colorspace_fragment>
+      }`,
+  });
   const rain = new THREE.LineSegments(rainGeo, rainMat);
   rain.visible = false;
   rain.frustumCulled = false;
@@ -287,6 +360,9 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     },
     get density() {
       return DENSITY.value;
+    },
+    setFace: (x, y, z, r) => {
+      FACE_CLEAR.value.set(x, y, z, r);
     },
     setSmoke: (on) => {
       for (const p of smoke) p.s.visible = on;
@@ -325,16 +401,7 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
           (p.s.material as THREE.SpriteMaterial).opacity = 0.45 * Math.sin(p.t * Math.PI);
         }
       }
-      if (rain.visible) {
-        const arr = rainGeo.getAttribute('position') as THREE.BufferAttribute;
-        for (let i = 0; i < rainCount; i += 1) {
-          let y = arr.getY(i * 2) - dt * 7;
-          if (y < -1) y += 9;
-          arr.setY(i * 2, y);
-          arr.setY(i * 2 + 1, y - 0.22);
-        }
-        arr.needsUpdate = true;
-      }
+      if (rain.visible) rainUniforms.uRain.value = (rainUniforms.uRain.value + dt * 7) % 9;
     },
   };
 }
@@ -390,6 +457,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uSpin: { value: 0 },
     uColors: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
     uDensity: DENSITY,
+    uFace: FACE_CLEAR,
   };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -399,6 +467,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
       attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
       uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity;
       varying float vA; varying float vSeed; varying float vRot;
+      ${FACE_CLEAR_GLSL}
       void main(){
         vec3 p = position;
         float speed = 0.55 + aSeed * 0.5;
@@ -415,6 +484,8 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
         vRot = aSeed * 6.2831 + uTime * (0.5 + aSeed) * uSpin;
         gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
+        // (b4 light) never across the companion's face, and fewer close to the camera
+        vA *= tcKeep(gl_Position, fract(aSeed * 7.13 + 0.37));
       }`,
     fragmentShader: /* glsl */ `
       uniform float uNight; uniform float uKind; uniform vec3 uColors[3];

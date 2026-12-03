@@ -241,6 +241,8 @@ describe('boot sky (index.html)', () => {
 
   it('paints the splash’s sky for every hour: same part of the day, same gradient, the sun where the splash puts it', () => {
     localStorage.clear();
+    // (b4 light: someone with a garden; a first run always opens on the day sky, below)
+    localStorage.setItem('tc.profile.v1', JSON.stringify({ state: { onboarded: true }, version: 2 }));
     for (let h = 0; h < 24; h += 1) {
       const sky = skyForHour(h + 0.5);
       const { part, bg, vig } = runBoot(h);
@@ -249,6 +251,20 @@ describe('boot sky (index.html)', () => {
       expect(bg.startsWith(`radial-gradient(circle at ${ORB[sky][0]}% ${ORB[sky][1]}%`), `hour ${h}`).toBe(true);
       expect(vig).toContain('radial-gradient(ellipse');
     }
+  });
+
+  it('opens a first run (no garden yet) on the day sky at every hour: onboarding is a clear first morning (b4 light)', () => {
+    localStorage.clear();
+    for (const h of [0, 6, 12, 18, 23]) {
+      const { part, bg } = runBoot(h);
+      expect(part, `hour ${h}`).toBe('day');
+      expect(bg.endsWith(SKIES.day.sky), `hour ${h}`).toBe(true);
+    }
+    localStorage.setItem('tc.profile.v1', JSON.stringify({ state: { onboarded: false }, version: 2 }));
+    expect(runBoot(20).part).toBe('day');
+    localStorage.setItem('tc.profile.v1', JSON.stringify({ state: { onboarded: true }, version: 2 }));
+    expect(runBoot(20).part).toBe('dusk');
+    localStorage.clear();
   });
 
   it('applies the saved motion setting before first paint, and still paints a sky when storage is blocked', () => {

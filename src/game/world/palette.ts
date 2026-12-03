@@ -2,8 +2,14 @@
  * Time-of-day + environment palettes. The world, the companion's toon
  * lighting, fog, sky, and ambient audio all read from one palette so the
  * whole scene shifts together (dawn peach → day blue → golden hour → night).
+ *
+ * b4 light: the seasonal lighting model. The hour's keys give the plain island, the place leans it, and then the
+ * grades (grade.ts): every band (dawn, day, golden, dusk, night) has a base grade for every place (fill, rim, fog
+ * distance, post, Mallow's hero light, lamps) and every season a designed grade per band (`SEASON_GRADES`), so winter
+ * keeps its colour at every hour instead of washing toward pale blue-white.
  */
 import * as THREE from 'three';
+import { BAND_BASE, BANDS, bandWeights, createBandWeights, type Band, type BandWeights } from './grade';
 
 export interface Palette {
   skyTop: THREE.Color;
@@ -24,6 +30,29 @@ export interface Palette {
   cloud: THREE.Color;
   cloudShade: THREE.Color;
   grassTint: THREE.Color;
+  // ---- b4 light: the grade (grade.ts)
+  /** The directional fill from the camera's side, opposite the key (cool against a warm key). */
+  fill: THREE.Color;
+  fillIntensity: number;
+  /** The rim light behind the island. */
+  rim: THREE.Color;
+  rimIntensity: number;
+  /** Fog distance (world units). */
+  fogNear: number;
+  fogFar: number;
+  /** Post grade: HueSaturation saturation and bloom intensity. */
+  saturation: number;
+  bloom: number;
+  /** Mallow's hero light: how much of the hour's tint its key and fill take (the rest stays neutral), and its rim. */
+  heroTint: number;
+  heroRim: THREE.Color;
+  heroRimIntensity: number;
+  /** The lantern and the cottage window are at least this lit (0..1). */
+  lamps: number;
+  /** Winter's frost on the lawn and grass at this hour (0..1, before the season's weight). */
+  frost: number;
+  /** The hour's bands (grade.ts), for diagnostics. */
+  bands: BandWeights;
 }
 
 type Key = [
@@ -94,6 +123,20 @@ export function createPalette(): Palette {
     cloud: new THREE.Color(),
     cloudShade: new THREE.Color(),
     grassTint: new THREE.Color(),
+    fill: new THREE.Color(),
+    fillIntensity: 0.45,
+    rim: new THREE.Color(),
+    rimIntensity: 0,
+    fogNear: 14,
+    fogFar: 46,
+    saturation: 0.06,
+    bloom: 0.55,
+    heroTint: 0.15,
+    heroRim: new THREE.Color(),
+    heroRimIntensity: 0,
+    lamps: 0,
+    frost: 0,
+    bands: createBandWeights(),
   };
 }
 
@@ -110,8 +153,8 @@ export type EnvironmentId =
 /** Realm looks (src/game/world/realms.ts): colours sampled from each form's reference sheet. */
 const C = (hex: string) => new THREE.Color(hex);
 
-/** Palette colours a place may tint. */
-type Tintable = 'skyTop' | 'skyHorizon' | 'skyBelow' | 'fog' | 'sun' | 'hemiSky' | 'hemiGround' | 'cloud' | 'cloudShade' | 'petLight' | 'petAmbient' | 'grassTint';
+/** Palette colours a place (or a season's grade) may tint. */
+type Tintable = 'skyTop' | 'skyHorizon' | 'skyBelow' | 'fog' | 'sun' | 'hemiSky' | 'hemiGround' | 'cloud' | 'cloudShade' | 'petLight' | 'petAmbient' | 'grassTint' | 'fill' | 'rim' | 'heroRim';
 type Tint = Partial<Record<Tintable, THREE.Color>>;
 
 /** Lean each colour of `out` toward `to` by k (× that colour's weight, default 1). */
@@ -171,13 +214,15 @@ const BLOSSOM = {
     skyTop: C('#7cbcf0'), skyHorizon: C('#fbd06c'), skyBelow: C('#c8782a'), fog: C('#eeb058'), sun: C('#ffe3a0'),
     hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff8ea'), cloudShade: C('#f4c48a'),
     petLight: C('#fff0d0'),
+    // (b4 light) plum shade from the fill, a honey rim behind
+    fill: C('#9a78b4'), rim: C('#ffd48a'), heroRim: C('#ffe2a8'),
   } satisfies Tint,
-  dayWeight: { skyTop: 0.85, hemiGround: 0.9, grassTint: 0.7, petLight: 0.5 },
+  dayWeight: { skyTop: 0.85, hemiGround: 0.9, grassTint: 0.7, petLight: 0.5, fill: 0.55, rim: 0.6, heroRim: 0.5 },
   /** Dawn and dusk: a rosy apricot haze (amber over the dawn's lavender would mix to grey). */
   lowSun: { skyBelow: C('#d68a74'), fog: C('#e8a486') } satisfies Tint,
   night: {
     skyTop: C('#1f1b4d'), skyHorizon: C('#6a4a72'), skyBelow: C('#4a3866'), fog: C('#3a2d5a'),
-    cloud: C('#7d6c9c'), cloudShade: C('#3e3263'), hemiGround: C('#2c2440'),
+    cloud: C('#7d6c9c'), cloudShade: C('#3e3263'), hemiGround: C('#2c2440'), fill: C('#6e5aa8'),
   } satisfies Tint,
 };
 
@@ -188,8 +233,10 @@ const PRISM = {
     skyTop: C('#a9b9ff'), skyHorizon: C('#ffdcea'), skyBelow: C('#fff0e2'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
     hemiSky: C('#fff0fa'), hemiGround: C('#b8a0c8'), grassTint: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'),
     petLight: C('#fff6fa'),
+    // (b4 light) a lilac fill and a blush rim
+    fill: C('#b8acf2'), rim: C('#ffd2ea'),
   } satisfies Tint,
-  dayWeight: { hemiGround: 0.6, grassTint: 0.6, petLight: 0.4 },
+  dayWeight: { hemiGround: 0.6, grassTint: 0.6, petLight: 0.4, fill: 0.5, rim: 0.5 },
   night: {
     skyTop: C('#232c6c'), skyHorizon: C('#7363a6'), skyBelow: C('#474384'), fog: C('#433f7e'),
     cloud: C('#9693cc'), cloudShade: C('#4e4b8c'),
@@ -217,29 +264,16 @@ const REALM = {
     top: C('#0a1238'), horizon: C('#3b3f9c'), below: C('#1a2058'), fog: C('#262c6e'), sun: C('#b8c8ff'),
     hemiSky: C('#6f7ae0'), hemiGround: C('#1a2a5a'), grass: C('#9fb8ff'), cloud: C('#3a4092'), cloudShade: C('#1a1f58'),
     petLight: C('#dfe4ff'), petAmb: C('#a8b0ff'),
+    // (b4 light) a violet fill and a cool starlight rim
+    fill: C('#6c6ee2'), rim: C('#a6c8ff'), heroRim: C('#b4c8ff'),
   },
 };
 
-/** Winter (src/game/world/seasons.ts): crisp pale-blue sky, snowy haze, cool fill and snow bounce-light. */
-const WINTER = {
-  top: C('#86aee0'),
-  horizon: C('#eaf1fb'),
-  below: C('#e3ebf6'),
-  fog: C('#e5edf7'),
-  sun: C('#fff2e6'),
-  hemiSky: C('#e6efff'),
-  hemiGround: C('#cdd7e5'),
-  nightGround: C('#4d5c84'),
-  cloud: C('#fbfdff'),
-  cloudShade: C('#c8d3e4'),
-  petAmb: C('#dfe6f2'),
-};
 /** A moonlit snowy night: a little lighter and bluer than a summer night, never grey. */
 const WINTER_NIGHT: Tint = {
   skyTop: C('#18275a'), skyHorizon: C('#5d6aa6'), skyBelow: C('#36427a'), fog: C('#3f4c86'),
   cloud: C('#8d96cc'), cloudShade: C('#4b5590'),
 };
-const tmpWinter = new THREE.Color();
 
 const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
 
@@ -247,7 +281,8 @@ const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom
  * Season uniforms read by the world's shaders. `paletteAt` writes them, so they follow the same fade as the
  * sky and the light (the director resolves the palette once a frame):
  *  - `uWinter` 0..1 — the season itself: the pond freezes over, most meadow flowers rest (foliage.ts, props.ts).
- *  - `uFrost`  0..1 — frost on the lawn and the grass tips; realms keep most of their own colours (lighter touch).
+ *  - `uFrost`  0..1 — frost on the lawn and the grass tips: winter's weight × the hour's frost (b4 light: about half
+ *    by day, so the lawn stays green under frosted tips); realms keep most of their own colours (lighter touch).
  *  - `uSpring`, `uSummer`, `uAutumn` 0..1 — the other seasons on the lawn, the grass and the meadow's tree crowns
  *    (island.ts, foliage.ts, seasonDressing.ts). Zero in the realms, which keep their own look.
  *  - `uMoon` 0..1 — a full-moon night (sky.ts draws the big moon, the pond catches its light).
@@ -270,62 +305,196 @@ export interface SeasonWeights {
 }
 
 /**
- * Spring, summer and autumn by day (winter is `applyWinter`). Each leans the hour's palette toward its own light:
- * spring fresh and soft (a clear blue, a pale butter-mint horizon, a fresh green bounce), summer warm and saturated
- * (a deep blue over a warm haze, golden sun, a deep green bounce), autumn amber (a muted blue over an amber haze,
- * a lower honey sun and a golden-brown bounce). Night keeps the place's own night (day colours never mix into
- * navy); only the ground bounce follows the season a little.
+ * One season's grade in one band (b4 light). `tint` leans the palette's colours (each by its `weight`, × `k`, × the
+ * band's and the season's weights); `sun`/`hemi` scale the key and the sky light, `elevation` holds the sun lower
+ * (longer shadows; never higher than the hour's own sun); `fillI`/`rimI` scale the fill and the rim; `sat` and
+ * `bloom` add to the post grade; `frost` is winter's frost on the lawn at this hour; `lamps` lights the lantern and
+ * the window at least this much.
  */
-const SEASON_DAY: Record<'spring' | 'summer' | 'autumn', { tint: Tint; weight: Partial<Record<Tintable, number>>; sun: number; elevation?: number; night: Tint }> = {
-  spring: {
+interface SeasonBand {
+  tint?: Tint;
+  weight?: Partial<Record<Tintable, number>>;
+  k?: number;
+  sun?: number;
+  hemi?: number;
+  elevation?: number;
+  fillI?: number;
+  rimI?: number;
+  sat?: number;
+  bloom?: number;
+  frost?: number;
+  lamps?: number;
+}
+type SeasonGrade = Record<Band, SeasonBand>;
+
+/**
+ * Spring, summer and autumn: by day each leans the hour's palette toward its own light — spring fresh and soft (a
+ * clear blue, a pale butter-mint horizon, a fresh green bounce), summer warm and saturated (a deep blue over a warm
+ * haze, golden sun, a deep green bounce), autumn amber (a muted blue over an amber haze, a lower honey sun and a
+ * golden-brown bounce). Dawn takes 0.85 of the day look, golden hour all of it, dusk 0.8 (as the old night fade did),
+ * and night keeps the place's own night (day colours never mix into navy): only a light touch of the season's own.
+ */
+function gardenSeason(day: { tint: Tint; weight: Partial<Record<Tintable, number>>; sun: number; elevation?: number }, night: Tint, accents: Partial<Record<Band, SeasonBand>> = {}): SeasonGrade {
+  const band = (k: number, extra?: SeasonBand): SeasonBand => ({ tint: day.tint, weight: day.weight, k, sun: day.sun, elevation: day.elevation, ...extra });
+  return {
+    dawn: band(0.85, accents.dawn),
+    day: band(1, accents.day),
+    golden: band(1, accents.golden),
+    dusk: band(0.8, accents.dusk),
+    night: { tint: night, k: 0.35, ...accents.night },
+  };
+}
+
+const SPRING = gardenSeason(
+  {
     tint: {
       skyTop: C('#64b2f4'), skyHorizon: C('#f4f8d6'), skyBelow: C('#e2f2d6'), fog: C('#e6f3df'), sun: C('#fff6e2'),
       hemiSky: C('#e6f6ff'), hemiGround: C('#9fd27a'), cloud: C('#ffffff'), cloudShade: C('#d6d6f0'), petLight: C('#fffaf0'),
+      fill: C('#c4b8f4'), rim: C('#fff0e6'),
     },
-    weight: { skyTop: 0.35, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.4, hemiSky: 0.4, hemiGround: 0.5, cloud: 0.4, cloudShade: 0.45, petLight: 0.3 },
+    weight: { skyTop: 0.35, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.4, hemiSky: 0.4, hemiGround: 0.5, cloud: 0.4, cloudShade: 0.45, petLight: 0.3, fill: 0.3, rim: 0.3 },
     sun: 1.02,
-    night: { hemiGround: C('#2a3a48') },
   },
-  summer: {
+  { hemiGround: C('#2a3a48') },
+  { day: { sat: 0.03 } },
+);
+
+const SUMMER = gardenSeason(
+  {
     tint: {
       skyTop: C('#2f8ae6'), skyHorizon: C('#ffe6b2'), skyBelow: C('#fde0bc'), fog: C('#f4e2c6'), sun: C('#ffe2a2'),
       hemiSky: C('#fff0cf'), hemiGround: C('#76b452'), cloud: C('#fffaf0'), cloudShade: C('#e2cdb2'), petLight: C('#fff2d8'),
+      rim: C('#ffd896'),
     },
-    weight: { skyTop: 0.4, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.5, hemiSky: 0.45, hemiGround: 0.5, cloud: 0.35, cloudShade: 0.4, petLight: 0.35 },
+    weight: { skyTop: 0.4, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.5, hemiSky: 0.45, hemiGround: 0.5, cloud: 0.35, cloudShade: 0.4, petLight: 0.35, rim: 0.4 },
     sun: 1.08,
-    night: { hemiGround: C('#26384a'), skyHorizon: C('#3d4f8e') },
   },
-  autumn: {
+  { hemiGround: C('#26384a'), skyHorizon: C('#3d4f8e') },
+);
+
+const AUTUMN = gardenSeason(
+  {
     tint: {
       skyTop: C('#679fd6'), skyHorizon: C('#ffd49c'), skyBelow: C('#f2c08e'), fog: C('#f0cc9e'), sun: C('#ffc97c'),
       hemiSky: C('#ffe3ba'), hemiGround: C('#b48a52'), cloud: C('#fff2e0'), cloudShade: C('#e6b892'), petLight: C('#ffe8cc'),
+      fill: C('#9ea6e8'), rim: C('#ffbe78'),
     },
-    weight: { skyTop: 0.4, skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45, sun: 0.55, hemiSky: 0.45, hemiGround: 0.55, cloud: 0.4, cloudShade: 0.45, petLight: 0.35 },
+    weight: { skyTop: 0.4, skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45, sun: 0.55, hemiSky: 0.45, hemiGround: 0.55, cloud: 0.4, cloudShade: 0.45, petLight: 0.35, fill: 0.35, rim: 0.45 },
     sun: 1.0,
     elevation: 38,
-    night: { hemiGround: C('#33293f'), skyHorizon: C('#4a4580') },
+  },
+  { hemiGround: C('#33293f'), skyHorizon: C('#4a4580') },
+);
+
+/**
+ * Winter, designed per band (b4 light): wintry and calm, but coloured at every hour. The old tint leaned every hour
+ * toward pale blue-white (#eaf1fb horizon, #cdd7e5 ground bounce) and frosted the lawn to near white, so winter read
+ * grey (median saturation 0.17–0.26 by day and at dusk). Now: a clear cerulean day over an icy horizon with blue
+ * shade, a periwinkle-and-peach dawn with lilac shade, a honey golden hour with periwinkle shade, an indigo-and-rose
+ * dusk with blue-violet shade and the lantern and window already warm, and the moonlit snowy night as before. Frost
+ * lies on the grass tips and lightly on the lawn (about half), so the island stays green under it.
+ */
+const WINTER_GRADE: SeasonGrade = {
+  dawn: {
+    tint: {
+      skyTop: C('#5a70d6'), skyHorizon: C('#ffbc9c'), skyBelow: C('#eeb2cc'), fog: C('#dcbce6'), sun: C('#ffc68c'),
+      hemiSky: C('#ffe4d2'), hemiGround: C('#5a7cc4'), cloud: C('#ffe4dc'), cloudShade: C('#a2a0e0'), petAmbient: C('#e4e6f6'),
+      fill: C('#8eaaf0'), rim: C('#ffc6a0'),
+    },
+    weight: { skyTop: 0.55, skyHorizon: 0.55, skyBelow: 0.6, fog: 0.55, sun: 0.55, hemiSky: 0.5, hemiGround: 0.65, cloud: 0.5, cloudShade: 0.5, petAmbient: 0.2, fill: 0.6, rim: 0.5 },
+    sun: 1.04, hemi: 0.94, sat: 0.1, frost: 0.16, lamps: 0.4,
+  },
+  day: {
+    tint: {
+      skyTop: C('#347ce2'), skyHorizon: C('#92c6f8'), skyBelow: C('#8abef2'), fog: C('#acd2f4'), sun: C('#ffeed4'),
+      hemiSky: C('#fff2e0'), hemiGround: C('#6c96d4'), cloud: C('#ffffff'), cloudShade: C('#aec2ee'), petAmbient: C('#e6eef8'),
+      fill: C('#90aef2'),
+    },
+    weight: { skyTop: 0.6, skyHorizon: 0.6, skyBelow: 0.6, fog: 0.55, sun: 0.55, hemiSky: 0.4, hemiGround: 0.55, cloud: 0.6, cloudShade: 0.5, petAmbient: 0.2, fill: 0.5 },
+    sun: 1.04, hemi: 0.9, elevation: 34, sat: 0.1, frost: 0.14, lamps: 0.15,
+  },
+  golden: {
+    tint: {
+      skyTop: C('#4676d6'), skyHorizon: C('#ffd09c'), skyBelow: C('#f0c0a8'), fog: C('#ecccbc'), sun: C('#ffc684'),
+      hemiSky: C('#f4e4d4'), hemiGround: C('#5270cc'), cloud: C('#ffeedc'), cloudShade: C('#a6a2dc'), petAmbient: C('#ece6f2'),
+      fill: C('#86a0ec'), rim: C('#ffbe74'),
+    },
+    weight: { skyTop: 0.5, skyHorizon: 0.5, skyBelow: 0.5, fog: 0.5, sun: 0.55, hemiSky: 0.5, hemiGround: 0.75, cloud: 0.5, cloudShade: 0.5, petAmbient: 0.2, fill: 0.55, rim: 0.5 },
+    sun: 1.0, hemi: 0.95, sat: 0.08, frost: 0.16, lamps: 0.35,
+  },
+  dusk: {
+    tint: {
+      skyTop: C('#2a3288'), skyHorizon: C('#ff8a82'), skyBelow: C('#d67ea8'), fog: C('#b57ab6'), sun: C('#ff9a6a'),
+      hemiSky: C('#a8b6ee'), hemiGround: C('#3e56a8'), cloud: C('#ffb0a4'), cloudShade: C('#7666ba'), petAmbient: C('#dcdcf2'),
+      fill: C('#6a78e0'), rim: C('#ff9c80'),
+    },
+    weight: { skyTop: 0.6, skyHorizon: 0.55, skyBelow: 0.6, fog: 0.55, sun: 0.55, hemiSky: 0.6, hemiGround: 0.65, cloud: 0.55, cloudShade: 0.55, petAmbient: 0.2, fill: 0.65, rim: 0.6 },
+    sun: 1.05, hemi: 1.0, sat: 0.08, frost: 0.2, lamps: 0.9,
+  },
+  night: {
+    tint: { ...WINTER_NIGHT, hemiGround: C('#4d5c84') },
+    weight: { skyTop: 0.5, skyHorizon: 0.5, skyBelow: 0.5, fog: 0.5, cloud: 0.5, cloudShade: 0.5, hemiGround: 0.55 },
+    sun: 0.92, hemi: 1.06, frost: 0.5, lamps: 1,
   },
 };
+
+export const SEASON_GRADES: Readonly<Record<keyof SeasonWeights, SeasonGrade>> = { spring: SPRING, summer: SUMMER, autumn: AUTUMN, winter: WINTER_GRADE };
+
+/** Realms keep their own look: winter reaches them at this share, and their sky and haze at a fifth of that. */
+const REALM_WINTER = 0.45;
+const REALM_SKY = 0.2;
+const SKY_KEYS: ReadonlySet<Tintable> = new Set<Tintable>(['skyTop', 'skyHorizon', 'skyBelow', 'fog']);
+const realmWeights: Partial<Record<Tintable, number>> = {};
+
+/** One season's grade, band by band (`s` = the season's weight, already scaled for realms). */
+function applySeasonGrade(out: Palette, grade: SeasonGrade, s: number, realm: boolean): number {
+  let frost = 0;
+  for (const b of BANDS) {
+    const w = out.bands[b] * s;
+    if (w <= 0) continue;
+    const g = grade[b];
+    const k = w * (g.k ?? 1);
+    if (g.tint) {
+      let weight = g.weight;
+      if (realm) {
+        // (no per-frame allocation: one reused weight table)
+        for (const key in g.tint) {
+          const t = key as Tintable;
+          realmWeights[t] = (g.weight?.[t] ?? 1) * (SKY_KEYS.has(t) ? REALM_SKY : 1);
+        }
+        weight = realmWeights;
+      }
+      tint(out, g.tint, k, weight);
+    }
+    if (g.sun !== undefined) out.sunIntensity *= 1 + (g.sun - 1) * w;
+    if (g.hemi !== undefined) out.hemiIntensity *= 1 + (g.hemi - 1) * w;
+    if (g.elevation !== undefined && out.sunElevation > g.elevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, g.elevation, k);
+    if (g.fillI !== undefined) out.fillIntensity *= 1 + (g.fillI - 1) * w;
+    if (g.rimI !== undefined) out.rimIntensity *= 1 + (g.rimI - 1) * w;
+    if (g.sat !== undefined) out.saturation += g.sat * w;
+    if (g.bloom !== undefined) out.bloom += g.bloom * w;
+    if (g.lamps !== undefined) out.lamps = Math.max(out.lamps, g.lamps * w);
+    if (g.frost !== undefined) frost += g.frost * out.bands[b];
+  }
+  return frost;
+}
 
 const GARDEN_SEASONS = ['spring', 'summer', 'autumn'] as const;
 
 /**
- * Spring, summer and autumn over any garden place and hour (realms keep their own look: they never get here).
- * By day the season's light leans in by its weight; by night only a light touch of its own night (0.35 × night).
+ * The seasons over any place and hour, each by its weight and the hour's bands (spring, summer and autumn stay out of
+ * the realms; winter reaches them lightly). Writes `frost` (the hour's frost while winter shows).
  */
-export function applySeasons(out: Palette, w: SeasonWeights, env: string): Palette {
-  if (isRealm(env)) return out;
-  const n = out.night;
-  for (const key of GARDEN_SEASONS) {
-    const k = Math.min(1, w[key]);
-    if (k <= 0) continue;
-    const look = SEASON_DAY[key];
-    const day = k * (1 - n);
-    tint(out, look.tint, day, look.weight);
-    out.sunIntensity *= 1 + (look.sun - 1) * day;
-    if (look.elevation !== undefined && out.sunElevation > look.elevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, look.elevation, day);
-    tint(out, look.night, 0.35 * k * n);
+export function applySeasonGrades(out: Palette, w: SeasonWeights, env: string): Palette {
+  const realm = isRealm(env);
+  if (!realm) {
+    for (const key of GARDEN_SEASONS) {
+      const k = Math.min(1, w[key]);
+      if (k > 0) applySeasonGrade(out, SEASON_GRADES[key], k, false);
+    }
   }
+  const wk = Math.min(1, w.winter);
+  out.frost = wk > 0 ? applySeasonGrade(out, WINTER_GRADE, wk * (realm ? REALM_WINTER : 1), realm) : 0;
   return out;
 }
 
@@ -340,6 +509,7 @@ export function applyFullMoon(out: Palette, k: number): Palette {
   out.hemiIntensity *= 1 + 0.12 * m;
   out.hemiGround.lerp(MOON_GROUND, 0.35 * m);
   out.petLight.lerp(MOON_SILVER, 0.3 * m);
+  out.rim.lerp(MOON_SILVER, 0.4 * m);
   return out;
 }
 
@@ -355,43 +525,77 @@ export const SKY_SHAPE = { uBelowReach: { value: 2.2 }, uBelowCurve: { value: 0.
 const SKY_REACH_DEFAULT = 2.2;
 const SKY_CURVE_DEFAULT = 0.7;
 
-/**
- * Frosty winter tint over any place and hour; `k` (0..1) fades it in. Realms keep most of their own colours
- * (they get a lighter touch, and keep their own sky and haze by day: Honey bloom's amber still frames the
- * Blossom), and night stays night — the daylight tint fades out completely and a moonlit snowy night leans in
- * (the pale winter sky mixed into navy read grey); only the snow's bounce-light lifts the ground a little.
- */
-export function applyWinter(out: Palette, k: number, env: string): Palette {
-  if (k <= 0) return out;
-  const realm = isRealm(env);
-  const s = Math.min(1, k) * (realm ? 0.45 : 1);
-  const day = s * (1 - out.night);
-  const sky = day * (realm ? 0.2 : 1);
-  out.skyTop.lerp(WINTER.top, sky * 0.45);
-  out.skyHorizon.lerp(WINTER.horizon, sky * 0.6);
-  out.skyBelow.lerp(WINTER.below, sky * 0.5);
-  out.fog.lerp(WINTER.fog, sky * 0.55);
-  tint(out, WINTER_NIGHT, s * out.night * 0.5);
-  out.sun.lerp(WINTER.sun, day * 0.5);
-  out.hemiSky.lerp(WINTER.hemiSky, day * 0.5);
-  out.hemiGround.lerp(tmpWinter.copy(WINTER.hemiGround).lerp(WINTER.nightGround, out.night), s * 0.55);
-  out.cloud.lerp(WINTER.cloud, day * 0.6);
-  out.cloudShade.lerp(WINTER.cloudShade, day * 0.5);
-  out.petAmbient.lerp(WINTER.petAmb, day * 0.25);
-  out.sunIntensity *= 1 - 0.08 * s;
-  out.hemiIntensity *= 1 + 0.06 * s;
-  return out;
-}
-
 /** Environments override the hour (moonlight) or tint the result (rainy, woodland). */
 export function effectiveHour(hour: number, env: string): number {
   if (env === 'env-moonlight') return 22.5;
   return hour;
 }
 
+const tmpBase = new THREE.Color();
+const BASE_COLORS = Object.fromEntries(BANDS.map((b) => [b, { fill: C(BAND_BASE[b].fill), rim: C(BAND_BASE[b].rim), heroRim: C(BAND_BASE[b].heroRim) }])) as Record<Band, { fill: THREE.Color; rim: THREE.Color; heroRim: THREE.Color }>;
+
 /**
- * `winter` (0..1) layers the seasonal frost on top of the place's own look (see applyWinter); `seasons` adds spring,
- * summer and autumn (applySeasons) and `moon` a full-moon night (applyFullMoon). Writes SEASON_UNIFORMS.
+ * Every place's base grade for the hour's bands (grade.ts BAND_BASE): the fill leans from the hour's sky light toward
+ * the band's cool fill, the rim, fog distance, post, Mallow's hero light and the lamps blend band by band.
+ */
+function applyBandBase(out: Palette): void {
+  const w = out.bands;
+  out.fill.setRGB(0, 0, 0);
+  out.rim.setRGB(0, 0, 0);
+  out.heroRim.setRGB(0, 0, 0);
+  out.fillIntensity = 0;
+  out.rimIntensity = 0;
+  out.fogNear = 0;
+  out.fogFar = 0;
+  out.saturation = 0;
+  out.bloom = 0;
+  out.heroTint = 0;
+  out.heroRimIntensity = 0;
+  out.lamps = 0;
+  for (const b of BANDS) {
+    const k = w[b];
+    if (k <= 0) continue;
+    const g = BAND_BASE[b];
+    const c = BASE_COLORS[b];
+    tmpBase.copy(out.hemiSky).lerp(c.fill, g.fillK);
+    out.fill.r += tmpBase.r * k;
+    out.fill.g += tmpBase.g * k;
+    out.fill.b += tmpBase.b * k;
+    out.rim.r += c.rim.r * k;
+    out.rim.g += c.rim.g * k;
+    out.rim.b += c.rim.b * k;
+    out.heroRim.r += c.heroRim.r * k;
+    out.heroRim.g += c.heroRim.g * k;
+    out.heroRim.b += c.heroRim.b * k;
+    out.fillIntensity += g.fillI * k;
+    out.rimIntensity += g.rimI * k;
+    out.fogNear += g.fog[0] * k;
+    out.fogFar += g.fog[1] * k;
+    out.saturation += g.sat * k;
+    out.bloom += g.bloom * k;
+    out.heroTint += g.heroTint * k;
+    out.heroRimIntensity += g.heroRimI * k;
+    out.lamps += g.lamps * k;
+  }
+}
+
+/**
+ * The first morning (onboarding and the hatch; grade.ts): the director shows FIRST_MORNING_HOUR whatever the clock
+ * says and eases day one's first Home into the real hour; on top, while it's on, a touch more clarity (a brighter key
+ * and sky light, a little more saturation) so the first look is the bright one.
+ */
+function applyFirstMorning(out: Palette, first: number): void {
+  const f = THREE.MathUtils.clamp(first, 0, 1);
+  if (f <= 0) return;
+  out.sunIntensity *= 1 + 0.06 * f;
+  out.hemiIntensity *= 1 + 0.04 * f;
+  out.saturation += 0.03 * f;
+}
+
+/**
+ * `winter` (0..1) layers the season's frost and light on top of the place's own look; `seasons` adds spring, summer
+ * and autumn; `moon` a full-moon night (applyFullMoon); `first` (0..1) the first morning's clarity. Writes
+ * SEASON_UNIFORMS.
  */
 export function paletteAt(
   hourIn: number,
@@ -400,6 +604,7 @@ export function paletteAt(
   winter = 0,
   seasons?: Partial<SeasonWeights>,
   moon = 0,
+  first = 0,
 ): Palette {
   const hour = ((effectiveHour(hourIn, env) % 24) + 24) % 24;
   let i = 0;
@@ -426,6 +631,9 @@ export function paletteAt(
   mix(a.cloud, b.cloud, s, out.cloud);
   mix(a.cloudShade, b.cloudShade, s, out.cloudShade);
   mix(a.grass, b.grass, s, out.grassTint);
+  // ---- the hour's bands and their base grade (b4 light)
+  bandWeights(hour, out.bands);
+  applyBandBase(out);
 
   SKY_SHAPE.uBelowReach.value = env === 'env-blossom' ? BLOSSOM.belowReach : SKY_REACH_DEFAULT;
   SKY_SHAPE.uBelowCurve.value = env === 'env-blossom' ? BLOSSOM.belowCurve : SKY_CURVE_DEFAULT;
@@ -455,6 +663,9 @@ export function paletteAt(
     out.cloudShade.lerp(r.cloudShade, k);
     out.petLight.lerp(r.petLight, k * 0.7);
     out.petAmbient.lerp(r.petAmb, k * 0.5);
+    out.fill.lerp(r.fill, k * 0.7);
+    out.rim.lerp(r.rim, k * 0.7);
+    out.heroRim.lerp(r.heroRim, k * 0.6);
     out.stars = Math.max(out.stars, 0.95);
     out.night = Math.max(out.night, 0.62);
   } else if (env === 'env-prism') {
@@ -465,7 +676,6 @@ export function paletteAt(
   }
   const w = THREE.MathUtils.clamp(winter, 0, 1);
   SEASON_UNIFORMS.uWinter.value = w;
-  SEASON_UNIFORMS.uFrost.value = w * (isRealm(env) ? 0.45 : 1);
   // spring, summer and autumn stay out of the realms (they keep their own look)
   const garden = isRealm(env) ? 0 : 1;
   const sw = seasonsTmp;
@@ -477,9 +687,11 @@ export function paletteAt(
   SEASON_UNIFORMS.uSummer.value = sw.summer;
   SEASON_UNIFORMS.uAutumn.value = sw.autumn;
   SEASON_UNIFORMS.uMoon.value = THREE.MathUtils.clamp(moon, 0, 1);
-  applySeasons(out, sw, env);
-  applyWinter(out, winter, env);
-  return applyFullMoon(out, moon);
+  applySeasonGrades(out, sw, env);
+  SEASON_UNIFORMS.uFrost.value = w * out.frost * (isRealm(env) ? REALM_WINTER : 1);
+  applyFullMoon(out, moon);
+  applyFirstMorning(out, first);
+  return out;
 }
 
 const seasonsTmp: SeasonWeights = { spring: 0, summer: 0, autumn: 0, winter: 0 };
