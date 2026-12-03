@@ -21,7 +21,7 @@ import { FIND_FOCUS_R, findSpotIn } from './findSpots';
 import { groundHeight } from './island';
 import { ball, bloomHead, emptyGeometry, Parts, pebble, post, puff, tube } from './islandsKit';
 import { seededRandom } from './noise';
-import { kitShade } from './kit';
+import { kitShade, shadowPass } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 
 /** What the layer shows: a find, and for a seed how far it has grown (0 = the seed itself). */
@@ -493,7 +493,7 @@ function findMaterial(): { material: THREE.MeshStandardMaterial; uniforms: FindU
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
     // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells: finds are a few centimetres)
-    kitShade(shader, { ink: false });
+    kitShade(shader, { ink: false, fade: false });
   };
   material.customProgramCacheKey = () => 'island-finds-v1|kit';
   return { material, uniforms };
@@ -511,6 +511,12 @@ export interface FindInfo {
 }
 
 const GROW_S = 0.9;
+/**
+ * world (b4 r2): the finds cast their small shadows only while the camera is this close to one of them ("Show me
+ * where", a stroll's close-up). From Home's distance a find's shadow is a few pixels, and the whole cabinet's shadow
+ * map was ~7–10k of a phone's 300k triangles.
+ */
+const FIND_SHADOW_NEAR = 2.8;
 const FADE_S = 0.8;
 
 /** The place the layer shows now: the resolver answers for it (a place's own pieces can move a find a little). */
@@ -553,6 +559,7 @@ export class FindLayer {
     this.mesh.name = 'island-finds';
     this.mesh.castShadow = true;
     this.mesh.receiveShadow = true;
+    shadowPass(this.mesh, { near: (camera) => this.near(camera, FIND_SHADOW_NEAR) });
     this.mesh.userData.dynamic = true;
     this.mesh.visible = false;
   }
@@ -627,6 +634,20 @@ export class FindLayer {
     const c1 = 1.6;
     u.uNewK.value = Math.max(0.0001, 1 + (c1 + 1) * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2));
     if (x >= 1) this.finish();
+  }
+
+  /** world (b4 r2): is the camera within `dist` of any find (no allocation)? */
+  near(camera: THREE.Camera, dist: number): boolean {
+    const e = camera.matrixWorld.elements;
+    const d2 = dist * dist;
+    for (let i = 0; i < this.placed.length; i += 1) {
+      const p = this.placed[i]!;
+      const dx = e[12]! - p.x;
+      const dy = e[13]! - p.y;
+      const dz = e[14]! - p.z;
+      if (dx * dx + dy * dy + dz * dz < d2) return true;
+    }
+    return false;
   }
 
   /** Where each find stands (diagnostics). */

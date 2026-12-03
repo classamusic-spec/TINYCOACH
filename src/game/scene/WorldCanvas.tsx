@@ -50,7 +50,7 @@ import { createTouchBridge } from './touchBridge';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 // world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
-import { KIT, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/world/kit';
+import { KIT, KIT_LEAF_DEFAULTS, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/world/kit';
 // b4 light: the grade's post (saturation, bloom) follows the hour and the season (game/world/grade.ts)
 import { GRADE_POST, LOW_STIM_BLOOM, LOW_STIM_SATURATION } from '@/game/world/grade';
 
@@ -440,7 +440,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** world (batch 4): the material kit — the toon ramp's lean (props, lawn), the ink width, whether the ramp applied. */
       get kit() {
-        return { toon: KIT.uKitToon.value, toonGround: KIT.uKitToonGround.value, ink: KIT.uKitInkW.value, ramp: KIT_RAMP_OK };
+        // (b4 r2: the face fade — meshes that can fade, how many wear their twin now, twins compiled ahead)
+        return { toon: KIT.uKitToon.value, toonGround: KIT.uKitToonGround.value, ink: KIT.uKitInkW.value, ramp: KIT_RAMP_OK, fade: { on: KIT.uKitFaceK.value, ...director.faceFade.info() } };
       },
       /** touch: the last gesture recognized on the companion, and whether a finger holds it now (touchBridge.ts). */
       get touch() {
@@ -549,6 +550,12 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           // world (batch 4): "ink=0|1" hides or shows every world outline; "toon=<0..1>" sets the props' ramp lean
           if (k === 'ink') KIT.uKitInkW.value = v === '0' ? 0 : 1;
           if (k === 'toon') KIT.uKitToon.value = v === 'auto' || v === undefined ? KIT_TOON_DEFAULT : Math.max(0, Math.min(1, Number(v) || 0));
+          // world (b4 r2): "fade=0|1" turns the face fade off or on (props in front of the companion's face dither away)
+          if (k === 'fade') director.faceFade.setEnabled(v !== '0');
+          // world (b4 r2): the leaf clusters' ramp lean ("leafToon=<0..1>"; "auto" restores)
+          if (k === 'leafToon') KIT.uKitToonLeaf.value = v === 'auto' || v === undefined ? KIT_LEAF_DEFAULTS.toon : Math.max(0, Math.min(1, Number(v) || 0));
+          // world (b4 r2): "faceAt=x:y:z:r" tests the fade against a face placed anywhere ("faceAt=" the companion's)
+          if (k === 'faceAt') director.faceFade.setOverride(v ? v.split(/[:/\s]+/).map(Number) : null);
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -567,6 +574,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         // world (batch 4)
         KIT.uKitInkW.value = 1;
         KIT.uKitToon.value = KIT_TOON_DEFAULT;
+        director.faceFade.setEnabled(true); // world (b4 r2)
+        KIT.uKitToonLeaf.value = KIT_LEAF_DEFAULTS.toon;
+        director.faceFade.setOverride(null);
       },
     };
     return () => {
@@ -676,6 +686,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    director.faceFade.warm(gl, scene, camera); // world (b4 r2): the face fade's twins compile ahead of their first use
     findsFrame(director, dt, input); // explore: finds on the island
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
     setWatchDoing(input.watching ? director.watchDoing() : null);

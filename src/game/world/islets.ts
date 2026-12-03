@@ -30,7 +30,7 @@ import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { ISLAND_R } from './layout';
 import { noise3, seededRandom } from './noise';
-import { kitShade } from './kit';
+import { INK, inkOf, inkShell, kitShade } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bloomHead, bakePart, emptyGeometry, Parts, pebble, post, puff, tag, tube, vgrad } from './islandsKit';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
@@ -95,10 +95,11 @@ const STONE = '#dcd1c0';
 /* ------------------------------------------------------------------ the islet itself */
 
 /** The grassy top (a soft dome with a rolled rim), the turf lip and the faceted rock body hanging below. */
-function isletBase(p: Parts, R: number, seed: number): void {
+function isletBase(p: Parts, R: number, seed: number): { lip: THREE.BufferGeometry; rock: THREE.BufferGeometry } {
   // grassy top: a polar grid, domed, rolled down at the rim
-  const rings = 4;
-  const segs = 20;
+  // (world b4 r2: 3 rings × 16 — the islets float past the rim, a few dozen pixels on a phone; phone triangle budget)
+  const rings = 3;
+  const segs = 16;
   const pos: number[] = [];
   const idx: number[] = [];
   const h = (x: number, z: number) => {
@@ -136,11 +137,12 @@ function isletBase(p: Parts, R: number, seed: number): void {
     return tmp.lerp(GRASS_DARK, THREE.MathUtils.smoothstep(r, 0.7, 1) * 0.55);
   });
   // turf lip (like the island's): a soft rolled edge, lighter on top
-  const lip = new THREE.TorusGeometry(R - 0.03, 0.075, 4, segs);
+  const lip = new THREE.TorusGeometry(R - 0.03, 0.075, 3, segs);
   lip.rotateX(Math.PI / 2);
   lip.scale(1, 0.75, 1);
   lip.translate(0, -0.055, 0);
   p.add(lip, (v) => tmp.copy(TURF_UNDER).lerp(TURF_TOP, THREE.MathUtils.smoothstep(v.y, -0.1, -0.02)));
+  const lipBaked = p.list[p.list.length - 1]!;
   // rock body: the island's cliff in miniature (faceted strata, moss at the top, darker toward the tip)
   const prof = [
     [1.03, -0.07],
@@ -153,6 +155,9 @@ function isletBase(p: Parts, R: number, seed: number): void {
     [0.08, -1.44],
     [0, -1.5],
   ].map(([r, y]) => new THREE.Vector2(r! * R, y! * (0.7 + R * 0.4)));
+  // (b4 r2: a lathe faces outward when its profile climbs — bottom to top; listed top-down, the body was wound inside
+  // out, so the far inner wall was what showed and an ink shell would have covered it)
+  prof.reverse();
   let rock: THREE.BufferGeometry = new THREE.LatheGeometry(prof, 9);
   rock = rock.toNonIndexed();
   const rp = rock.getAttribute('position');
@@ -176,6 +181,7 @@ function isletBase(p: Parts, R: number, seed: number): void {
     },
     { flat: true, jitter: 0.06, seed },
   );
+  const rockBaked = p.list[p.list.length - 1]!;
   // a root and a vine hanging from under the lip
   const rand = seededRandom(seed);
   for (let i = 0; i < 2; i += 1) {
@@ -185,6 +191,7 @@ function isletBase(p: Parts, R: number, seed: number): void {
     const pts = [0, 0.33, 0.66, 1].map((t) => new THREE.Vector3(Math.cos(a + t * 0.2) * (r0 + 0.05 * Math.sin(t * Math.PI)), -0.16 - t * len, Math.sin(a + t * 0.2) * (r0 + 0.05 * Math.sin(t * Math.PI))));
     p.add(tube(pts, i === 0 ? 0.018 : 0.012, 6, 3), i === 0 ? '#6b4a30' : '#4f8f3c', { sway: i === 0 ? 0 : 0.3 });
   }
+  return { lip: lipBaked, rock: rockBaked };
 }
 
 /** Small round tufts and a few tiny blooms on the islet's top, away from the landmark and the bridge's landing. */
@@ -201,7 +208,8 @@ function isletDressing(p: Parts, R: number, seed: number, avoid: readonly [numbe
     const z = Math.sin(a) * r;
     if (!free(x, z)) continue;
     if (tufts < 3) {
-      p.add(ball(0.07 + rand() * 0.03, [x, 0.03, z], [1.2, 0.7, 1], 1), vgrad('#b9e486', '#6fb552', 0.0, 0.09));
+      // (b4 r2: a faceted tuft — 20 triangles, not 80; the vertex gradient carries its roundness at this size)
+      p.add(ball(0.07 + rand() * 0.03, [x, 0.03, z], [1.2, 0.7, 1], 0), vgrad('#b9e486', '#6fb552', 0.0, 0.09));
       tufts += 1;
     } else {
       const stem = post(0.006, 0.005, 0.1, [x, 0.0, z], 3);
@@ -540,7 +548,7 @@ function bridge(p: Parts, ends: BridgeEnds, seed: number): void {
   // handrail ropes (sag a little more than the deck), with a hanger at every other plank
   for (const s of [-1, 1]) {
     const pts = Array.from({ length: 9 }, (_, k) => at(k / 8, 0.17, s * 0.165, 0.025));
-    const rope = bakePart(tube(pts, 0.011, 12, 4), ROPE, { sway: 0.05 });
+    const rope = bakePart(tube(pts, 0.011, 8, 3), ROPE, { sway: 0.05 });
     // (each rope vertex knows how far along it is: it is laid with the planks)
     const pos = rope.getAttribute('position');
     const tt = new Float32Array(pos.count);
@@ -588,16 +596,26 @@ export function buildIslet(id: IsletId, slot: IsletSlot, slotIndex: number, piec
   // the landmark faces the island's front lawn (and so the Home camera); the bridge lands on the edge facing the rim
   const yaw = Math.atan2(-slot.x, 3 - slot.z);
   const landing = new THREE.Vector3(ends.b.x - slot.x, 0, ends.b.z - slot.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
-  isletBase(parts, slot.r, s);
+  const base = isletBase(parts, slot.r, s);
+  // world (b4 r2): sticker ink on the islet's silhouette — the turf lip and the rock body — like the island's own cliff
+  // and the distant islets (about 220 triangles an islet; the landmarks stay clean at this size)
+  const keep = ['aGlow', 'aSway'] as const;
+  const shells = [
+    inkShell(base.lip, inkOf('#4b8a3e', 0.9), { width: INK.prop, keep }),
+    inkShell(base.rock, inkOf('#7a4f34', 0.9), { width: INK.prop, keep }),
+  ];
   const avoid = LANDMARKS[id](parts, s);
   isletDressing(parts, slot.r, s, [...avoid, [landing.x, landing.z, 0.3]]);
-  const local = parts.merge();
+  const surf = tag(parts.merge(), 'aKitInk', 0);
+  const local = mergeGeometries([surf, ...shells], false) ?? surf;
+  if (local !== surf) surf.dispose();
+  for (const sh of shells) sh.dispose();
   local.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(slot.x, slot.top, slot.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1)));
   tag(local, 'aBridge', -1);
   const span = new Parts();
   bridge(span, ends, s);
-  const deck = span.merge();
-  const out = mergeGeometries([local, deck], false) ?? emptyGeometry(['aBridge']);
+  const deck = tag(span.merge(), 'aKitInk', 0);
+  const out = mergeGeometries([local, deck], false) ?? emptyGeometry(['aBridge', 'aKitInk']);
   local.dispose();
   deck.dispose();
   tag(out, 'aIslet', slotIndex);
@@ -666,10 +684,11 @@ export function isletMaterial(): { material: THREE.MeshStandardMaterial; uniform
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.55, 0.92, vTcUp) * (1.0 - vTcGlow) * 0.8);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
-    // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells: each islet stays one light draw)
-    kitShade(shader, { ink: false });
+    // world kit (batch 4): the kit's toon ramp and painterly noise; (b4 r2) ink shells on the lip and the rock body
+    kitShade(shader);
   };
-  material.customProgramCacheKey = () => 'islets-v1|kit';
+  material.customProgramCacheKey = () => 'islets-v1|kit|ink';
+  material.userData.kitFade = true; // world (b4 r2): an islet fades between the camera and the companion's face
   return { material, uniforms };
 }
 
@@ -722,7 +741,7 @@ export class IsletLayer {
   constructor(private vfx?: VfxSystem) {
     const { material, uniforms } = isletMaterial();
     this.uniforms = uniforms;
-    this.mesh = new THREE.Mesh(emptyGeometry(['aBridge', 'aIslet']), material);
+    this.mesh = new THREE.Mesh(emptyGeometry(['aBridge', 'aIslet', 'aKitInk']), material);
     this.mesh.name = 'islets';
     this.mesh.castShadow = false;
     this.mesh.receiveShadow = true;
@@ -797,7 +816,7 @@ export class IsletLayer {
   private rebuild(): void {
     const slots = this.slots();
     const geos = this.ids.map((id, i) => buildIslet(id, slots[i]!, i, this.pieces));
-    const merged = geos.length ? (mergeGeometries(geos, false) ?? emptyGeometry(['aBridge', 'aIslet'])) : emptyGeometry(['aBridge', 'aIslet']);
+    const merged = geos.length ? (mergeGeometries(geos, false) ?? emptyGeometry(['aBridge', 'aIslet', 'aKitInk'])) : emptyGeometry(['aBridge', 'aIslet', 'aKitInk']);
     for (const g of geos) g.dispose();
     merged.computeBoundingSphere();
     // (vertices drop up to 2.6 below their place while an islet rises)

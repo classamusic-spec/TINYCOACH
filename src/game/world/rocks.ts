@@ -82,10 +82,15 @@ export interface StonePaint {
   shadeBelow?: number;
   /** Per-facet lightness jitter. */
   jitter?: number;
+  /** (b4 r2) How much a face that looks up bleaches in the sun (0 none … 1 the default). */
+  bleach?: number;
   seed?: number;
 }
 
 const face = new THREE.Vector3();
+/** (b4 r2) The pale warm stone a sunlit top bleaches toward. */
+const TOP_BLEACH = new THREE.Color('#efe4cf');
+const mossTint = new THREE.Color();
 const nrm = new THREE.Vector3();
 const e1 = new THREE.Vector3();
 const e2 = new THREE.Vector3();
@@ -107,7 +112,15 @@ export function paintStone(geo: THREE.BufferGeometry, o: StonePaint = {}): THREE
     nrm.crossVectors(e1, e2).normalize();
     const b = Math.floor((face.y + noise3(face.x * 1.7, face.y, face.z * 1.7, seed) * band * 0.9) / band);
     c.copy(strata[((b % strata.length) + strata.length) % strata.length]!);
-    if (o.moss) c.lerp(moss, THREE.MathUtils.smoothstep(nrm.y, 0.45, 0.85) * o.moss * (0.6 + 0.4 * noise3(face.x * 5, face.y * 5, face.z * 5, seed + 2)));
+    // (b4 r2, close-ups) a face that looks up is sun-bleached: lighter and a touch warm — the stone reads from above
+    const up = THREE.MathUtils.smoothstep(nrm.y, 0.3, 0.85) * (o.bleach ?? 1);
+    c.lerp(TOP_BLEACH, up * 0.2).multiplyScalar(1 + up * 0.1);
+    // moss grows in patches on the tops (a noise field, with a fresher green where it is thickest), not a tint all over
+    if (o.moss) {
+      const patch = THREE.MathUtils.smoothstep(noise3(face.x * 4.2, face.y * 4.2, face.z * 4.2, seed + 2), 0.38, 0.62);
+      const k = THREE.MathUtils.smoothstep(nrm.y, 0.35, 0.8) * Math.min(1, o.moss * 1.5) * patch;
+      c.lerp(mossTint.copy(moss).offsetHSL(0, 0.04, 0.07 * patch), k);
+    }
     if (o.shadeBelow !== undefined) c.multiplyScalar(THREE.MathUtils.lerp(0.62, 1, THREE.MathUtils.smoothstep(face.y, o.shadeBelow - 0.25, o.shadeBelow + 0.25)) * (0.86 + 0.14 * THREE.MathUtils.smoothstep(nrm.y, -0.8, 0.2)));
     c.multiplyScalar(1 + (noise3(face.x * 9.1, face.y * 9.1, face.z * 9.1, seed + 5) - 0.5) * 2 * (o.jitter ?? 0.06));
     for (let k = 0; k < 3; k += 1) col.set([c.r, c.g, c.b], (i + k) * 3);

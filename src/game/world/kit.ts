@@ -27,6 +27,8 @@ import { noise3 } from './noise';
 
 /** The props' ramp lean by default (QA `toon=` overrides it; `toon=auto` and `clear` restore it). */
 export const KIT_TOON_DEFAULT = 0.62;
+/** (b4 r2) The leaf clusters' ramp lean by default (QA `leafToon=`). */
+export const KIT_LEAF_DEFAULTS = { toon: 0.9 } as const;
 
 /** Shared kit uniforms (the same objects in every kit shader). */
 export const KIT = {
@@ -40,7 +42,16 @@ export const KIT = {
   uKitInkW: { value: 1 },
   /** Canopies a camera can stand inside (world centre xyz, radius w; w = 0 unused): `registerInkHiders`. */
   uKitHide: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) as THREE.Vector4[] },
+  /** world (b4 r2): Mallow's face (world centre xyz, head radius w) — props between it and the camera dither away. */
+  uKitFace: { value: new THREE.Vector4(0, -100, 0, 0) },
+  /** How strongly they do (QA `fade=0` turns it off). */
+  uKitFaceK: { value: 1 },
+  /** (b4 r2) Leaf clusters' ramp lean: crowns and bushes read in two tones (a lit plateau, a shaded underside). */
+  uKitToonLeaf: { value: KIT_LEAF_DEFAULTS.toon as number },
 };
+
+/** The define a kit material's face-fade twin compiles with (world/faceFade.ts swaps it in only while it is needed). */
+export const KIT_FADE_DEFINE = 'TC_KIT_FADE';
 
 /** How many canopies can hide their ink from a camera inside them. */
 export const INK_HIDERS = 16;
@@ -112,6 +123,43 @@ varying float vKitInk;
 uniform vec3 uAmbient;
 `;
 
+/**
+ * world (b4 r2): the face fade. Only a material's face-fade twin compiles it (`TC_KIT_FADE`), so the everyday
+ * programs keep no discard (and their early depth test / hidden-surface removal). Inside the cone from the camera to
+ * Mallow's head, and in front of its face, a prop dithers away (a 4×4 screen door, at most 86 %: a faint ghost of the
+ * prop stays). The edge of the cone is soft, so a prop sliding in fades in pixel by pixel; nothing animates.
+ */
+const FADE_FRAG_HEAD = /* glsl */ `
+uniform vec4 uKitFace;
+uniform float uKitFaceK;
+uniform float uGroundY;
+float tcKitBayer(vec2 p) {
+  ivec2 q = ivec2(mod(floor(p), 4.0));
+  float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[q.x + q.y * 4] + 0.5) / 16.0;
+}
+`;
+const FADE_FRAG_MAIN = /* glsl */ `
+#ifdef TC_KIT_FADE
+  {
+    vec3 tcFv = uKitFace.xyz - cameraPosition;
+    float tcFl = max(length(tcFv), 1e-3);
+    vec3 tcFd = tcFv / tcFl;
+    vec3 tcPv = vKitW - cameraPosition;
+    float tcFt = dot(tcPv, tcFd);
+    // the face's cone at this depth, and how far off the camera-to-face line this fragment is
+    float tcFr = uKitFace.w * max(tcFt, 0.0) / tcFl;
+    float tcFp = length(tcPv - tcFd * tcFt);
+    // (what lies on the lawn — path stones, lily pads, the bed's soil — never fades: it can't cover a face)
+    float tcFk = (1.0 - smoothstep(tcFr * 0.75, tcFr * 1.15 + 0.002, tcFp))
+      * (1.0 - smoothstep(tcFl - uKitFace.w * 1.4, tcFl - uKitFace.w * 0.9, tcFt))
+      * step(uGroundY + 0.08, vKitW.y)
+      * uKitFaceK;
+    if (tcFk > 0.004 && tcFk * 0.86 > tcKitBayer(gl_FragCoord.xy)) discard;
+  }
+#endif
+`;
+
 const INK_VERT_GLSL = /* glsl */ `
 attribute float aKitInk;
 uniform float uKitInkW;
@@ -127,6 +175,8 @@ export interface KitShadeOptions {
   paint?: boolean;
   /** Ink shells may be present (default on). */
   ink?: boolean;
+  /** The face fade (compiled only into a material's `TC_KIT_FADE` twin; default on — the lawn turns it off). */
+  fade?: boolean;
 }
 
 /**
@@ -136,7 +186,14 @@ export interface KitShadeOptions {
 export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: KitShadeOptions = {}): void {
   const paint = o.paint ?? true;
   const ink = o.ink ?? true;
+  const fade = o.fade ?? true;
   shader.uniforms.uKitToon = o.toon ?? KIT.uKitToon;
+  if (fade) {
+    shader.uniforms.uKitFace = KIT.uKitFace;
+    shader.uniforms.uKitFaceK = KIT.uKitFaceK;
+    // (the lawn under the companion: PetRig keeps it for the outline's ground lift)
+    shader.uniforms.uGroundY = PET_GLOBALS.uGroundY;
+  }
   shader.uniforms.uKitPaint = KIT.uKitPaint;
   shader.uniforms.uKitInkW = KIT.uKitInkW;
   shader.uniforms.uKitHide = KIT.uKitHide;
@@ -175,6 +232,8 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
     if (tcKitHide > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);`,
   );
   let fs = shader.fragmentShader;
+  // (the fade runs first: a fragment that dithers away is never shaded)
+  if (fade) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE_FRAG_MAIN}`);
   if (KIT_RAMP_OK) fs = fs.replace('#include <lights_physical_pars_fragment>', RAMP_GLSL + KIT_LIGHT_CHUNK);
   if (paint) {
     fs = fs.replace(
@@ -194,10 +253,17 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
       '#include <opaque_fragment>',
       `#include <opaque_fragment>
       // ink shells: flat sticker ink, dimmed with the scene like Mallow's own ink
-      if (vKitInk > 0.5) gl_FragColor.rgb = vColor.rgb * mix(vec3(1.0), uAmbient, 0.35);`,
+      if (vKitInk > 0.5) {
+        vec3 tcInk = vColor.rgb;
+        #ifdef TC_KIT_INK_TINT
+          // (b4 r2: a material that recolours itself — a crown through the seasons — tints its own ink to match)
+          tcInk *= tcKitInkTint();
+        #endif
+        gl_FragColor.rgb = tcInk * mix(vec3(1.0), uAmbient, 0.35);
+      }`,
     );
   }
-  shader.fragmentShader = 'varying vec3 vKitW;\n' + (paint ? PAINT_GLSL.replace('varying vec3 vKitW;\n', '') : '') + (ink ? INK_FRAG_GLSL : '') + (KIT_RAMP_OK ? '' : 'uniform float uKitToon;\n') + fs;
+  shader.fragmentShader = 'varying vec3 vKitW;\n' + (paint ? PAINT_GLSL.replace('varying vec3 vKitW;\n', '') : '') + (ink ? INK_FRAG_GLSL : '') + (fade ? FADE_FRAG_HEAD : '') + (KIT_RAMP_OK ? '' : 'uniform float uKitToon;\n') + fs;
 }
 
 /* ------------------------------------------------------------------ materials */
@@ -240,6 +306,8 @@ export function createKitMaterial(o: KitMaterialOptions = {}): THREE.MeshStandar
   mat.userData.keepAttributes = [...KIT_ATTRIBUTES];
   mat.userData.batchKey = o.batchKey ?? key;
   mat.userData.depthMaterial = kitDepthMaterial();
+  // (b4 r2) the face fade may swap in this material's twin (world/faceFade.ts)
+  mat.userData.kitFade = true;
   return mat;
 }
 
@@ -248,6 +316,13 @@ let SHARED: THREE.MeshStandardMaterial | null = null;
 export function kitMaterial(): THREE.MeshStandardMaterial {
   SHARED ??= createKitMaterial({ batchKey: 'world-kit-shared' });
   return SHARED;
+}
+
+let LEAF: THREE.MeshStandardMaterial | null = null;
+/** (b4 r2) The shared kit material for leaf clusters that keep their colour all year (bushes): two tones. */
+export function leafMaterial(): THREE.MeshStandardMaterial {
+  LEAF ??= createKitMaterial({ toon: KIT.uKitToonLeaf, key: 'leaf', batchKey: 'world-kit-leaf' });
+  return LEAF;
 }
 
 let INK_MAT: THREE.MeshStandardMaterial | null = null;
@@ -283,6 +358,54 @@ export function kitDepthMaterial(): THREE.MeshDepthMaterial {
 export function kitShadow<T extends THREE.Mesh>(mesh: T): T {
   mesh.customDepthMaterial = kitDepthMaterial();
   return mesh;
+}
+
+export interface ShadowPassOptions {
+  /**
+   * Only the first `count` vertices (indices, for an indexed geometry) go into the shadow map: a merged geometry ordered
+   * [parts that cast | the rest] (ink shells, or parts that should cast nothing).
+   */
+  count?: number | (() => number);
+  /** Small things: they cast only while this says the camera is close enough for their shadow to show. */
+  near?: (camera: THREE.Camera) => boolean;
+}
+
+/**
+ * world (b4 r2): what a mesh draws into the shadow map, without a second mesh or draw call. The geometry's draw range
+ * is narrowed for the shadow pass only (three's `onBeforeShadow` / `onAfterShadow`) and restored right after, so the
+ * main pass is untouched. Nothing allocates per frame. (Phones count every shadow-map triangle against the 300k.)
+ */
+export function shadowPass(mesh: THREE.Object3D, o: ShadowPassOptions): void {
+  let start = 0;
+  let count = Infinity;
+  mesh.onBeforeShadow = (_r, _s, camera, _sc, geometry) => {
+    start = geometry.drawRange.start;
+    count = geometry.drawRange.count;
+    if (o.near && !o.near(camera)) {
+      geometry.drawRange.count = 0;
+      return;
+    }
+    if (o.count !== undefined) {
+      const n = typeof o.count === 'function' ? o.count() : o.count;
+      geometry.drawRange.count = Math.max(0, Math.min(start + count, n) - start);
+    }
+  };
+  mesh.onAfterShadow = (_r, _s, _c, _sc, geometry) => {
+    geometry.drawRange.start = start;
+    geometry.drawRange.count = count;
+  };
+}
+
+/** A `near` test for `shadowPass`: the camera within `dist` of a world point (no allocation). */
+export function cameraWithin(x: number, y: number, z: number, dist: number): (camera: THREE.Camera) => boolean {
+  const d2 = dist * dist;
+  return (camera) => {
+    const p = camera.matrixWorld.elements;
+    const dx = p[12]! - x;
+    const dy = p[13]! - y;
+    const dz = p[14]! - z;
+    return dx * dx + dy * dy + dz * dz < d2;
+  };
 }
 
 /* ------------------------------------------------------------------ colour helpers */

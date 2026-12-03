@@ -63,6 +63,11 @@ export function seasonalCrown(mat: THREE.MeshStandardMaterial, kind: 'puff' | 'b
     shader.vertexShader = 'varying vec3 vTcSW;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTcSW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader =
       'uniform float uSpring;\nuniform float uSummer;\nuniform float uAutumn;\nvarying vec3 vTcSW;\n' +
+      // world (b4 r2): the crown's ink shares its material: a deep tone of the season's own colour, not summer's green
+      `vec3 tcKitInkTint() {\n  vec3 tcB = max(${c(look.base[1])}, vec3(0.02));\n  vec3 tcT = vec3(1.0);\n` +
+      `  tcT = mix(tcT, ${c(look.spring.to[1])} / tcB, uSpring * ${look.spring.k.toFixed(2)});\n` +
+      `  tcT = mix(tcT, ${c(look.summer.to[1])} / tcB, uSummer * ${look.summer.k.toFixed(2)});\n` +
+      `  tcT = mix(tcT, ${c(autumn[0])} / tcB, uAutumn * 0.9);\n  return tcT;\n}\n` +
       'float tcHash3(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\n' +
       'float tcNoise3(vec3 p) { vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
       '  return mix(mix(mix(tcHash3(i), tcHash3(i + vec3(1,0,0)), f.x), mix(tcHash3(i + vec3(0,1,0)), tcHash3(i + vec3(1,1,0)), f.x), f.y),\n' +
@@ -95,6 +100,7 @@ export function seasonalCrown(mat: THREE.MeshStandardMaterial, kind: 'puff' | 'b
         );
   };
   mat.customProgramCacheKey = () => `${prevKey()}|season-crown-${kind}`;
+  mat.defines = { ...(mat.defines ?? {}), TC_KIT_INK_TINT: '' }; // world (b4 r2): its ink follows the season
   mat.needsUpdate = true;
 }
 
@@ -574,6 +580,7 @@ function dressingMaterial(): THREE.MeshStandardMaterial {
     kitShade(shader, { ink: false });
   };
   mat.customProgramCacheKey = () => 'season-dressing-sway|kit';
+  mat.userData.kitFade = true; // world (b4 r2): season props fade between the camera and the companion's face
   return mat;
 }
 

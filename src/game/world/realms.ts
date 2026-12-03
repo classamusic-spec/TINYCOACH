@@ -379,7 +379,9 @@ function buildBlossomRealm(): Realm {
     let g = centreGeo.get(r);
     if (!g) {
       const c = new THREE.Color();
-      g = vpaint(new THREE.SphereGeometry(r * 0.34, 12, 8), (p) => c.set('#e9b21f').lerp(new THREE.Color('#ffe066'), THREE.MathUtils.smoothstep(p.z, -r * 0.1, r * 0.3)));
+      // (b4 r2: a lawn bloom's heart is a few pixels across: 8×5, the giant ones keep 12×8)
+      const small = r < 0.2;
+      g = vpaint(new THREE.SphereGeometry(r * 0.34, small ? 8 : 12, small ? 5 : 8), (p) => c.set('#e9b21f').lerp(new THREE.Color('#ffe066'), THREE.MathUtils.smoothstep(p.z, -r * 0.1, r * 0.3)));
       centreGeo.set(r, g);
     }
     return g;
@@ -389,7 +391,9 @@ function buildBlossomRealm(): Realm {
     const g = on(new THREE.Group(), x, z);
     const top = new THREE.Vector3(lean, h, 0.06);
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(lean * 0.15, h * 0.55, 0), top);
-    const stalk = mesh(vpaint(new THREE.TubeGeometry(curve, 12, Math.max(0.022, r * 0.085), 7), lifted(stalkC, 0, h, 0.14, 0.25)), kit);
+    // (b4 r2: a lawn bloom's stalk is a short sprig — 5 segments × 4 sides; the giant ones keep 12 × 7)
+    const sprig = r < 0.2;
+    const stalk = mesh(vpaint(new THREE.TubeGeometry(curve, sprig ? 5 : 12, Math.max(0.022, r * 0.085), sprig ? 4 : 7), lifted(stalkC, 0, h, 0.14, 0.25)), kit);
     if (ink) inked(stalk, inkOf(stalkC), { width: INK.small });
     g.add(stalk);
     const head = new THREE.Group();

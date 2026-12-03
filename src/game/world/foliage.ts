@@ -9,7 +9,7 @@ import { seededRandom, fbm2, noise3 } from './noise';
 import { blocked, ISLAND_R, TREE_A, TREE_B } from './layout';
 import { groundHeight } from './island';
 import { glslColor, NIGHT, SEASON_UNIFORMS } from './palette';
-import { createKitMaterial, INK, inked, inkOf, kitMaterial, kitShadow, surface, weldGeometry } from './kit';
+import { createKitMaterial, INK, inked, inkOf, KIT, kitMaterial, kitShadow, leafMaterial, surface, weldGeometry } from './kit';
 
 export const WORLD_TIME = { value: 0 };
 export const WIND = { value: 1 };
@@ -102,7 +102,9 @@ function bladeGeometry(): THREE.BufferGeometry {
   const root = new THREE.Color('#79bd58');
   const tip = new THREE.Color('#cdee94');
   const c = new THREE.Color();
-  for (let i = 0; i <= rows; i += 1) {
+  // (b4 r2: the tip is one point — its two corners were 0.005 apart — so the top row is one triangle: 5 a blade, not 6;
+  // 2,400 blades on every place, the phone's 300k counts them all)
+  for (let i = 0; i < rows; i += 1) {
     const t = i / rows;
     const ww = w * (1 - t * 0.92);
     const bend = t * t * 0.06;
@@ -110,10 +112,14 @@ function bladeGeometry(): THREE.BufferGeometry {
     c.copy(root).lerp(tip, Math.pow(t, 1.3));
     col.push(c.r, c.g, c.b, c.r, c.g, c.b);
   }
-  for (let i = 0; i < rows; i += 1) {
+  pos.push(0, h, 0.06);
+  col.push(tip.r, tip.g, tip.b);
+  for (let i = 0; i < rows - 1; i += 1) {
     const a = i * 2;
     idx.push(a, a + 1, a + 3, a, a + 3, a + 2);
   }
+  const top = (rows - 1) * 2;
+  idx.push(top, top + 1, top + 2);
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(idx);
@@ -354,7 +360,8 @@ export function buildFlowers(max = 220): FlowerField {
  * Icosphere detail by lump size (world units, before the tree's scale): big lumps 6 (round silhouettes in close shots:
  * edges under 0.16), middling lumps 5, bush lumps 4.
  */
-const canopyDetail = (r: number) => (r >= 0.62 ? 7 : r >= 0.5 ? 6 : r >= 0.3 ? 5 : 4);
+// (b4 r2: the biggest lumps one detail coarser — the fewer, bigger leaf clusters carry the silhouette now)
+const canopyDetail = (r: number) => (r >= 0.5 ? 6 : r >= 0.3 ? 5 : 4);
 /** The canopy's organic wobble: a ±4.5% radial lump at a low frequency (2.2 per unit). */
 const CANOPY_WOBBLE = 0.09;
 const CANOPY_WOBBLE_FREQ = 2.2;
@@ -428,7 +435,9 @@ function canopyLumps(seed: number, radius: number, lumps: number, detail?: numbe
   // the clumps (their own seeded stream, after the layout's)
   const crand = seededRandom(seed * 31 + 7);
   for (const s of spheres) {
-    const n = Math.round(THREE.MathUtils.clamp((detail !== undefined && detail < 4 ? 5 : 9) + (s.r / radius) * (detail !== undefined && detail < 4 ? 6 : 16), 5, 20));
+    // (b4 r2: fewer, bigger clumps — 5 to 11 a lump — so a crown reads as lobed leaf clusters in silhouette, not a
+    // finely bumped blob; the crease depth stays, so the walk map's crowns and the winter caps still fit)
+    const n = Math.round(THREE.MathUtils.clamp((detail !== undefined && detail < 4 ? 4 : 5) + (s.r / radius) * (detail !== undefined && detail < 4 ? 4 : 7), 4, 11));
     s.dirs = clumpDirections(n, crand);
     s.cos = Math.cos(Math.sqrt((4 * Math.PI) / n) * 0.64);
     s.tone = s.dirs.map(() => crand());
@@ -557,16 +566,17 @@ export function canopy(seed: number, radius: number, light: string, dark: string
     tmp.copy(cd).lerp(cl, h);
     const b = clump[i]!;
     const jt = (tone[i]! - 0.5) * 2;
-    tmp.offsetHSL(jt * 0.014, jt * 0.05, jt * 0.04 + (b * b - 0.5) * 0.1);
+    tmp.offsetHSL(jt * 0.016, jt * 0.06, jt * 0.045 + (b * b - 0.5) * 0.14);
     rn.set(x - centre.x, y - centre.y, z - centre.z).normalize();
     const inward = THREE.MathUtils.clamp(-rn.y, 0, 1) * 0.18;
-    const ao = Math.max(0.5, 1 - (1 - b) * 0.36 - Math.min(0.32, occ[i]!) - inward);
+    const ao = Math.max(0.46, 1 - (1 - b) * 0.42 - Math.min(0.32, occ[i]!) - inward);
     tmp.multiplyScalar(ao);
     // (occlusion leans deep and a little cool, never grey)
     tmp.b = Math.min(1, tmp.b * (1 + (1 - ao) * 0.18));
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
-    // normals: the clump's own, leaned toward the canopy's centre (one soft volume under the ramp)
-    n.fromBufferAttribute(nor, i).lerp(rn, 0.26).normalize();
+    // normals: the clump's own, leaned a little toward the canopy's centre (b4 r2: 0.12, was 0.26 — each clump takes
+    // its own lit top and shaded underside under the leaf ramp: two tones per cluster, not one soft volume)
+    n.fromBufferAttribute(nor, i).lerp(rn, 0.12).normalize();
     nor.setXYZ(i, n.x, n.y, n.z);
   }
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
@@ -673,6 +683,8 @@ function blossomCrownMaterial(): THREE.MeshStandardMaterial {
     emissive: '#f39cb6',
     emissiveIntensity: 0.25,
     key: 'crown-blossom',
+    // (b4 r2: leaf clusters in two tones)
+    toon: KIT.uKitToonLeaf,
     extra: (shader) => {
       shader.uniforms.uNight = NIGHT;
       shader.fragmentShader =
@@ -754,14 +766,15 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
     const [light, dark] = kind === 'blossom' ? ['#ffd0dc', '#f39cb6'] : ['#9ad66c', '#4f9a45'];
     const crownGeo = canopy(seed, kind === 'blossom' ? 0.78 : 0.95, light, dark, kind === 'blossom' ? 8 : 7);
     surface(crownGeo);
-    const crown = new THREE.Mesh(crownGeo, kind === 'blossom' ? blossomCrownMaterial() : createKitMaterial({ key: 'crown-puff' }));
+    const crown = new THREE.Mesh(crownGeo, kind === 'blossom' ? blossomCrownMaterial() : createKitMaterial({ key: 'crown-puff', toon: KIT.uKitToonLeaf }));
     crown.name = 'crown';
     crown.position.set(kind === 'blossom' ? -0.12 : 0.12, 1.45, 0);
     crown.castShadow = true;
     crown.receiveShadow = true;
     kitShadow(crown);
-    // the crown's ink rides in the kit draw (its own material is the season's)
-    inked(crown, inkOf(dark, kind === 'blossom' ? 0.8 : 1), inkW);
+    // the crown's ink shares the crown's own material (b4 r2): it follows the season's colours (seasonDressing.ts
+    // tints it) and batching folds crown and ink into one draw, the ink left out of the shadow pass
+    inked(crown, inkOf(dark, kind === 'blossom' ? 0.8 : 1), { ...inkW, material: crown.material as THREE.Material });
     g.add(crown);
   }
   g.scale.setScalar(scale);
@@ -771,10 +784,12 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
 export function buildBush(seed: number, color = '#5fae4e', flowers = '#ffffff'): THREE.Group {
   const g = new THREE.Group();
   const kit = kitMaterial();
+  // (b4 r2: leaf clusters in two tones — the bushes' own shared material, one draw for all of them)
+  const leaf = leafMaterial();
   // (bush lumps at detail 4: small on screen, and the season's caps follow the same leaf clusters within a hair)
   const geo = canopy(seed, 0.42, new THREE.Color(color).offsetHSL(0, 0, 0.12).getStyle(), color, 5, 4);
   surface(geo);
-  const bush = new THREE.Mesh(geo, kit);
+  const bush = new THREE.Mesh(geo, leaf);
   bush.name = 'bush';
   bush.position.y = 0.2;
   bush.castShadow = true;
@@ -786,7 +801,8 @@ export function buildBush(seed: number, color = '#5fae4e', flowers = '#ffffff'):
   const petal = new THREE.Color(flowers);
   for (let i = 0; i < 6; i += 1) {
     const a = rand() * Math.PI * 2;
-    const b = new THREE.SphereGeometry(0.035, 8, 6).translate(Math.cos(a) * 0.3, 0.25 + rand() * 0.25, Math.sin(a) * 0.3 + 0.05);
+    // (b4 r2: 6×4 — a bloom on a bush is a few pixels wide)
+    const b = new THREE.SphereGeometry(0.035, 6, 4).translate(Math.cos(a) * 0.3, 0.25 + rand() * 0.25, Math.sin(a) * 0.3 + 0.05);
     b.deleteAttribute('uv');
     const n = b.getAttribute('position').count;
     const col = new Float32Array(n * 3);
@@ -887,7 +903,9 @@ export function buildMushrooms(seed: number, glow = false): THREE.Group {
     if (parts.dots) m.add(new THREE.Mesh(surface(parts.dots), kit));
     m.position.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
     m.rotation.z = (rand() - 0.5) * 0.2;
-    m.castShadow = true;
+    // (b4 r2: the stem and cap cast — a Group's own castShadow draws nothing; batching used to hide that)
+    stem.castShadow = true;
+    cap.castShadow = true;
     g.add(m);
   }
   return g;
