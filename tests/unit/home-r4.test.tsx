@@ -154,6 +154,27 @@ describe('sheetRest (b4 r4): every input makes way, and the moment waits for the
     r.ctl.stop();
   });
 
+  it('a card closes and gives keyboard focus back to a row in the sheet resting under it: the sheet makes way, so the row shows', () => {
+    const r = rig();
+    r.keyCheck();
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    r.ctl.rested();
+    r.state.card = true;
+    r.state.modal = true;
+    r.ctl.card(true); // (the bag's card: it rests at its peek under it)
+    expect(r.last()).toBe('peek');
+    r.ctl.rested();
+    const b = document.getElementById('check')!;
+    b.focus(); // (the card gives focus back as it closes)
+    vi.spyOn(b, 'matches').mockImplementation((sel: string) => sel === ':focus-visible');
+    r.state.card = false;
+    r.state.modal = false;
+    r.ctl.card(false);
+    expect(r.last()).toBe('way');
+    expect(document.activeElement).toBe(b);
+    r.ctl.stop();
+  });
+
   it('keyboard focus in a sheet resting at its peek makes way (focus untouched); a card over "make way" rests it at its peek', () => {
     const r = rig();
     r.tapCheck();

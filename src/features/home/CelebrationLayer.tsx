@@ -404,6 +404,9 @@ function PostcardModal() {
   const eligible = !!arrival && !stale && !cinematic && placeOk && !!cards;
   // One card at a time: an eligible arrival waits for any open dialog (the week card, a story, welcome back…).
   const [turn, setTurn] = useState(false);
+  // (b4 r4, home) where focus was as the card took its turn (a row in the open Today sheet, say): it goes back there
+  // when the card closes, as the story and the island's cards do, so a keyboard person keeps their place
+  const focusBefore = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!eligible) {
       setTurn(false);
@@ -413,6 +416,8 @@ function PostcardModal() {
     const check = () => {
       // moment batch: one celebration at a time — after the step's own beat and toast, and its turn in the order
       if (modalLayerOpen() || !celebrationTurn('trip')) return false;
+      const el = document.activeElement;
+      focusBefore.current = el instanceof HTMLElement && el !== document.body ? el : null; // (b4 r4, home)
       setTurn(true);
       return true;
     };
@@ -424,6 +429,10 @@ function PostcardModal() {
   const close = () => {
     setTurn(false);
     setQueue((q) => q.slice(1));
+    // (b4 r4, home) back where it was, once the app behind is live again
+    const back = focusBefore.current;
+    focusBefore.current = null;
+    if (back) window.setTimeout(() => back.isConnected && focusQuietly(back, { preventScroll: true }), 0);
   };
   useLayer(!!shown, { onEscape: close });
   const day = arrival?.day ?? '';

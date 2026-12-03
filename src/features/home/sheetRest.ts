@@ -393,6 +393,13 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
 
   return {
     card(up) {
+      // (the last card gone, with keyboard focus back on a row in a sheet resting at its peek: it makes way, so it shows)
+      if (!up && shown === 'peek' && phase === 'resting' && keyboard() && keyboardFocusIn(h.sheet) && !d.modal()) {
+        kind = 'way';
+        phase = 'moving';
+        go('way');
+        return;
+      }
       if (!up || !h.open()) return;
       const now = d.now();
       busyAt = now;
