@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MIN_PLANT_SHARE, plantShot, type PlantShot } from '@/game/scene/stepMoment';
-import { ASIDE_WAIT, IslandFocusCamera, LEAD_S, ShotProjector, type FocusBand, type FramePet } from '@/game/scene/focusCamera';
+import { ASIDE_WAIT_MAX, IslandFocusCamera, LEAD_S, ShotProjector, type FocusBand, type FramePet } from '@/game/scene/focusCamera';
 import { registerFocusResolver, setIslandFocus } from '@/game/scene/islandFocus';
 import { placeSpot, plantTagAz, PLANT_SPOTS } from '@/game/world/rooted';
 import { groundHeight } from '@/game/world/island';
@@ -160,7 +160,8 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
     expect(aside).not.toBeNull();
     expect(walkable(map, aside.x, aside.z)).toBe(true);
     expect(cam.takeAside(map, pet)).toBeNull(); // once per framing
-    const after = run(cam, ASIDE_WAIT + 0.1, o);
+    // (the camera waits until it has nearly got there: never past ASIDE_WAIT_MAX)
+    const after = run(cam, ASIDE_WAIT_MAX + 0.1, o);
     expect(after.target.distanceTo(new THREE.Vector3(SEA_GLASS.x, SEA_GLASS.y + SEA_GLASS.r * 0.42, SEA_GLASS.z))).toBeLessThan(1e-6);
     // standing at the aside spot, Mallow is wholly out of the frame
     const proj = new ShotProjector().set(after.target, after.offset, after.shown.x, after.shown.y, 30, 390 / 844);

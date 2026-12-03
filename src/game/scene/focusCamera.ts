@@ -85,8 +85,12 @@ export const LEAD_S = 1.3;
 export const LOOK_RATE = 6;
 /** The director's ordinary glide pace (1/s), for working out the way there. */
 const GLIDE_RATE = 2.2;
-/** When no view clears the companion, it steps aside first: the camera waits this long (seconds) before it glides. */
+/**
+ * When no view clears the companion, it steps aside first: the camera waits at least this long (seconds) before it
+ * glides — longer for a longer walk (until it has nearly got there), never past ASIDE_WAIT_MAX.
+ */
 export const ASIDE_WAIT = 1.2;
+export const ASIDE_WAIT_MAX = 2;
 /** A view costing this much or more (the companion over a twentieth of the screen, say) asks it to step aside. */
 const ASIDE_COST = 0.3;
 const NO_BAND: FocusBand = { top: 0.08, bottom: 0.92, left: 0, right: 1 };
@@ -470,6 +474,9 @@ export class IslandFocusCamera {
       }
     }
     if (!best) return null;
+    // the camera waits until it has nearly got there (its little turn, then the walk), never past ASIDE_WAIT_MAX
+    const walk = 0.3 + Math.hypot(best[2] - pet.x, best[3] - pet.z) / Math.max(0.1, pet.speed ?? 0.6);
+    this.wait = Math.max(this.wait, Math.min(ASIDE_WAIT_MAX, walk - 0.45));
     return { x: best[2], z: best[3], face: Math.atan2(this.target.x - best[2], this.target.z - best[3]) };
   }
 

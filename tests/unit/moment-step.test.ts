@@ -165,7 +165,7 @@ describe('the plant grows (world/rooted.ts)', () => {
   it('the pop: a dip, a stretch to 1.4× (b4 r2), a settle; half as strong with low stimulation', () => {
     expect(popScale(0)).toBe(1);
     expect(popScale(1)).toBe(1);
-    expect(popScale(0.13)).toBeCloseTo(0.9, 5);
+    expect(popScale(0.13)).toBeCloseTo(0.92, 5);
     expect(popScale(0.42)).toBeCloseTo(1.4, 5);
     expect(popScale(0.42, 0.5)).toBeCloseTo(1.2, 5);
     expect(POP_S).toBeLessThanOrEqual(1);

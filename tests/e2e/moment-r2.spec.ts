@@ -23,7 +23,7 @@ const WATER = { id: 'h-water', title: 'Drink water', emoji: '💧', category: 'h
 type Box = { left: number; right: number; top: number; bottom: number };
 type Diag = {
   step: { t: number; beats: number; glance: number; plant: { habitId: string; share: number } | null };
-  islands: { plants: { habitId: string; size?: number }[]; focus: { active: boolean; aside: boolean } };
+  islands: { plants: { habitId: string; size?: number; bursts?: number }[]; focus: { active: boolean; aside: boolean } };
   petBox: () => Box & { band: Box | null };
   petForehead: () => { x: number; y: number };
   vfx: { activeParticles: number };
@@ -62,7 +62,7 @@ test('a check: the glance comes close — the habit’s plant stands ≥ 12 % of
       const d = w.__THREE_GAME_DIAGNOSTICS__;
       if (w.__t0 >= 0) {
         const p = d.islands.plants.find((q) => q.habitId === 'h-walk');
-        w.__rows.push({ t: d.step.t, beats: d.step.beats, glance: d.step.glance, share: d.step.plant?.habitId === 'h-walk' ? d.step.plant.share : 0, size: p?.size ?? 1, vfx: d.vfx.activeParticles });
+        w.__rows.push({ t: d.step.t, beats: d.step.beats, glance: d.step.glance, share: d.step.plant?.habitId === 'h-walk' ? d.step.plant.share : 0, size: p?.size ?? 1, bursts: p?.bursts ?? 0 });
         if (performance.now() - w.__t0 > 4000) return;
       }
       requestAnimationFrame(tick);
@@ -71,7 +71,7 @@ test('a check: the glance comes close — the habit’s plant stands ≥ 12 % of
   });
   await page.getByRole('button', { name: 'Complete Morning walk' }).first().click();
   await page.waitForTimeout(4500);
-  const rows = (await page.evaluate(() => (window as unknown as W).__rows)) as { t: number; beats: number; glance: number; share: number; size: number; vfx: number }[];
+  const rows = (await page.evaluate(() => (window as unknown as W).__rows)) as { t: number; beats: number; glance: number; share: number; size: number; bursts: number }[];
   const beat = rows.filter((r) => r.beats >= 1 && r.t >= 0);
   await info.attach('rows', { body: JSON.stringify(beat.filter((_, i) => i % 3 === 0), null, 1), contentType: 'application/json' });
   expect(beat.length).toBeGreaterThan(20);
@@ -82,9 +82,11 @@ test('a check: the glance comes close — the habit’s plant stands ≥ 12 % of
   expect(Math.min(...pop.map((r) => r.share))).toBeGreaterThanOrEqual(0.12);
   expect(Math.max(...beat.map((r) => r.share))).toBeGreaterThan(0.16);
   expect(Math.max(...beat.map((r) => r.size))).toBeGreaterThan(1.35);
-  // a burst of leaves (and a few sparkles) as it springs up
-  const before = Math.max(...beat.filter((r) => r.t < 1.4).map((r) => r.vfx));
-  expect(Math.max(...beat.filter((r) => r.t >= 1.5 && r.t <= 2.2).map((r) => r.vfx))).toBeGreaterThan(before + 8);
+  // a burst of leaves (and a few sparkles) as it springs up out of its dip, once
+  const bursts = beat.filter((r) => r.t < 1.45).map((r) => r.bursts);
+  const after = beat.filter((r) => r.t >= 1.7).map((r) => r.bursts);
+  expect(Math.max(...after) - Math.max(...bursts)).toBe(1);
+  expect(beat.find((r) => r.bursts > Math.max(...bursts))!.t).toBeGreaterThan(1.5);
   // and back: the camera on Mallow again by 2.5 s
   expect(beat.at(-1)!.glance).toBe(0);
   await page.screenshot({ path: `artifacts/e2e/${info.project.name}-moment-r2-glance.png` });

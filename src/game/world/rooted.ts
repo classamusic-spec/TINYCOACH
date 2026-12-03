@@ -703,6 +703,8 @@ export interface PlantInfo {
   size?: number;
   /** moment batch: the growth pop is playing. */
   popping?: boolean;
+  /** moment (b4 r2, QA): how many leaf bursts this plant has thrown (the pop's, as it springs up). */
+  bursts?: number;
 }
 
 const GROW_S = 1.1;
@@ -721,7 +723,7 @@ const POP_CALM_S = 1.1;
 /** The pop's shape: [time 0..1, size] keyframes (size relative to the plant's own; scaled by the pop's strength). */
 const POP_KEYS: readonly (readonly [number, number])[] = [
   [0, 1],
-  [0.13, 0.9],
+  [0.13, 0.92],
   [0.42, 1.4],
   [0.68, 0.95],
   [1, 1],
@@ -879,6 +881,7 @@ export class PlantLayer {
   /** The pop's leaf burst, from the plant's middle: a ring of leaves flung out and up (sized to the plant). */
   private leafBurst(info: PlantInfo, full: boolean): void {
     if (!this.vfx) return;
+    info.bursts = (info.bursts ?? 0) + 1;
     const y = groundHeight(info.x, info.z);
     // (a taller plant, a bigger burst; a seedling's stays small enough to read as its own leaves)
     const k = THREE.MathUtils.clamp(0.55 + info.top * 1.3, 0.75, 1.5);

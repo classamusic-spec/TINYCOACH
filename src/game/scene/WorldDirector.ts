@@ -364,6 +364,8 @@ export class WorldDirector {
   /** (moment, b4 r2) strolls allowed last frame (the tour's end), and the phone's line of sight (reused). */
   private lastRoam: boolean | null = null;
   private readonly sightV = { dx: 0, dz: 1, rise: 0.4, face: 0.5 };
+  /** (moment, b4 r2) the heading toward the Home camera, held while the step glance looks elsewhere. */
+  private faceHome = 0;
   /** Each place's own scenery (realm blooms, crystals, gems, pines, the greenhouse), measured before batching. */
   private envPieces: Record<string, Piece[]> = {};
   private treePieces: Piece[] = [];
@@ -901,7 +903,11 @@ export class WorldDirector {
     w.tempo = input.watching && input.view === 'home' ? WATCH_TEMPO : null;
     // it faces the viewer: the camera on Home and in the Garden, straight ahead elsewhere (the Studio orbits)
     const cam = this.camera.position;
-    w.faceHeading = input.view === 'home' || input.view === 'garden' ? Math.atan2(cam.x - P.x, cam.z - P.z) : 0;
+    const face = input.view === 'home' || input.view === 'garden' ? Math.atan2(cam.x - P.x, cam.z - P.z) : 0;
+    // (moment, b4 r2: the tiny-step moment's close glance at a plant isn't "you": it keeps facing where the Home
+    // camera stands, so it turns back to you, not to the plant's side, when the glance returns)
+    if (!this.step.glancing) this.faceHome = face;
+    w.faceHeading = this.step.glancing ? this.faceHome : face;
     const f = this.wander.update(dt, w);
     P.set(f.x, groundHeight(f.x, f.z), f.z);
     // the contact shadow lies on the slope under it

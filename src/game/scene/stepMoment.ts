@@ -12,9 +12,9 @@
  * | 2.5 s | over; Mallow lingers a moment, then carries on (it may stroll over to the plant later: plantsBridge.ts) |
  *
  * The camera glances at the plant whenever it is small on screen or off the free band — on phones it always is (the
- * island is the hero there, the plant a few pixels): from 0.8 s it glides in close, so the plant stands about a seventh
+ * island is the hero there, the plant a few pixels): from 0.75 s it glides in close, so the plant stands about a seventh
  * of the screen's height (at least MIN_PLANT_SHARE, before the pop's stretch), seen from its own side of the island and
- * left of the care buttons; it holds through the pop and glides back by 2.3 s (1.5 s in all), the look leading both
+ * left of the care buttons; it holds through the pop and glides back by 2.25 s (1.5 s in all), the look leading both
  * ways (nothing between the plant and Mallow sweeps across the lens). The shot is chosen once,
  * when the glance starts (`plantShot`): a turn and a look-down angle whose line of sight is clear of props and of
  * Mallow, preferring one where Mallow (in the background) doesn't stand behind the plant.
@@ -44,7 +44,7 @@ import type { WorldDirector } from './WorldDirector';
 /** The moment's timeline (seconds after the check). */
 export const STEP_TIMES = { send: 0.95, trail: 1.13, pop: 1.45, back: 1.85, end: 2.5 } as const;
 /** The camera glance (seconds): starts, eases in, holds through the pop, eases back: 1.5 s in all. */
-export const GLANCE = { start: 0.8, in: 0.45, hold: 0.63, out: 0.42 } as const;
+export const GLANCE = { start: 0.75, in: 0.45, hold: 0.63, out: 0.42 } as const;
 const GLANCE_LEN = GLANCE.in + GLANCE.hold + GLANCE.out;
 /** Turning toward the plant stops at a three-quarter view (radians from facing you). */
 const MAX_TOWARD = 0.85;
@@ -52,7 +52,7 @@ const MAX_TOWARD = 0.85;
  * b4 r2 (Rewards 3): the glance is a close shot of the plant. It stands about this share of the screen's height at rest
  * (the pop stretches it 1.4×); a plant shorter than MIN_PLANT_SHARE on screen, or off the free band, gets the glance.
  */
-export const PLANT_SHARE = { portrait: 0.138, wide: 0.135 } as const;
+export const PLANT_SHARE = { portrait: 0.155, wide: 0.15 } as const;
 export const MIN_PLANT_SHARE = 0.12;
 /** The shot's distance limits (world units). */
 const SHOT_NEAR = 1.2;
@@ -318,6 +318,8 @@ export class StepMoment {
   };
   /** The plant last shown in a moment (QA: its size on screen). */
   private lastPlant: string | null = null;
+  /** Where the Home camera stood when the check came (the glance moves the real one away). */
+  private readonly homeCam = new THREE.Vector3();
   private readonly out = { x: 0.5, y: 0.5 };
   private readonly v1 = new THREE.Vector3();
   private readonly v2 = new THREE.Vector3();
@@ -356,6 +358,7 @@ export class StepMoment {
     this.trailUntil = -1;
     this.plantId = null;
     this.stats.beats += 1;
+    if (!this.glancing) this.homeCam.copy(this.camera.position);
     if (this.mode === 'asleep') {
       // it keeps sleeping: a sleepy stir (touch's clip that plays while asleep)
       d.pet.play('sleepy');
@@ -446,7 +449,8 @@ export class StepMoment {
       if (plant && moves) {
         // a three-quarter turn toward the plant at most (it never turns its back on you), a little lift and a wave
         const f = d.wander.frame;
-        const cam = this.camera.position;
+        // (from where the Home camera stood: the glance is already on its way to the plant)
+        const cam = this.homeCam;
         const toViewer = Math.atan2(cam.x - f.x, cam.z - f.z);
         const toPlant = Math.atan2(plant.x - f.x, plant.z - f.z);
         const off = wrapAngle(toPlant - toViewer);
