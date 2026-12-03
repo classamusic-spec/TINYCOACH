@@ -734,7 +734,19 @@ export class StepMoment {
     // (b4 r3) the dip's veil takes the scene's own haze (its fog), so the cut softens into the place it is in
     if (this.cutting) {
       const fog = (d.root?.parent as THREE.Scene | null | undefined)?.fog;
-      if (fog) this.veil.material.uniforms.uColor.value.copy(fog.color);
+      if (fog) {
+        const c = this.veil.material.uniforms.uColor.value as THREE.Color;
+        c.copy(fog.color);
+        // (b4 r3, lead) A dark haze (night) is toned toward its own grey and dimmed: night fogs are saturated blues
+        // that would flash full-screen while the frame around them is dim. Day and dusk hazes stay as they are.
+        const l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+        const k = 1 - THREE.MathUtils.smoothstep(l, 0.08, 0.35);
+        if (k > 0) {
+          const s = 0.65 * k;
+          const b = 1 - 0.3 * k;
+          c.setRGB((c.r + (l - c.r) * s) * b, (c.g + (l - c.g) * s) * b, (c.b + (l - c.b) * s) * b);
+        }
+      }
     }
     // over (the glance and the cut have ended by now too — a frame late at most; when no camera drives them, they
     // simply stop here)
