@@ -82,8 +82,10 @@ export type CelebrationId = (typeof ORDER)[number];
 export const GAP_MS = 1800;
 /** After an evolution's card closes, the new place breathes this long with nothing on top (ms; the brief asks ≥ 6 s). */
 export const BREATH_MS = 7000;
-/** The tiny-step moment after each check: Mallow's glad beat and the plant's growth (ms). */
-export const STEP_BEAT_MS = 2600;
+/** The tiny-step moment after each check: Mallow's glad beat and the plant's growth (ms).
+ * (b4 r3, lead) 3000: the moment now runs to 3.0 s (stepMoment STEP_TIMES.end), the camera's way back included, so a
+ * card never lands while the close-up glides home. */
+export const STEP_BEAT_MS = 3000;
 /** An evolution follows the step that brought it this soon after the step's own beat (ms). */
 export const EVOLUTION_AFTER_STEP_MS = 700;
 /** A turn holds the stage this long while its card or toast appears (ms). */
