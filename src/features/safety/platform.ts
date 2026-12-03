@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { backupFileName, buildExportPayload, downloadJson, type ExportPayload } from '@/features/settings/dataTools';
+import { isNativeApp } from '@/native/platform';
 
 /** Running as an installed app (Home Screen / desktop window), not in a browser tab. */
 export function isStandalone(): boolean {
@@ -60,7 +61,8 @@ export function installPath(opts: { standalone: boolean; ios: boolean; hasPrompt
 
 export function useInstallPath(): InstallPath {
   const hasPrompt = useInstallPrompt((s) => s.event !== null);
-  return installPath({ standalone: isStandalone(), ios: isIOS(), hasPrompt });
+  // native (b4): the iPhone/Android app is already installed: no Home Screen note, no install row
+  return installPath({ standalone: isStandalone() || isNativeApp(), ios: isIOS(), hasPrompt });
 }
 
 /** Show Chromium's install dialog. Resolves true when the person said yes. */

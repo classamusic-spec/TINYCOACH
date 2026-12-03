@@ -31,6 +31,8 @@ import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
 import { habitIconLabel } from '@/design-system/stickers/habits';
 // plants: the habit's plant at the top of its page
 import { PlantHeader } from '@/features/plants/PlantHeader';
+// native (b4): the reminder time's hint inside the phone app
+import { isNativeApp } from '@/native/platform';
 
 type ScheduleKind = Schedule['kind'];
 
@@ -471,7 +473,10 @@ function HabitEditor() {
                 <Bell size={18} /> Reminder time
               </span>
               <span className="block text-sm text-ink-soft">
-                Saved for when notifications arrive. For a nudge today, add a calendar reminder in Settings.
+                {/* native (b4): the phone app sends this habit's hello at this time */}
+                {isNativeApp()
+                  ? 'A hello at this time on this habit’s days, when habit hellos are on in Settings → Reminders.'
+                  : 'Saved for when notifications arrive. For a nudge today, add a calendar reminder in Settings.'}
               </span>
             </span>
             <input

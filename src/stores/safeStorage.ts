@@ -103,6 +103,17 @@ export function storageIsMemoryOnly(): boolean {
   return memory !== null;
 }
 
+/* ---------------------------------------------- native (b4): change listener */
+
+// The phone app copies saved stores into storage the OS won't clear (src/native/storage/mirror.ts): it listens here
+// and copies what changed a moment later. Nothing listens in a browser.
+let changed: (() => void) | null = null;
+
+/** Called after saved data changed (a save landed, or a store was removed); null stops it. */
+export function setAppStorageListener(fn: (() => void) | null): void {
+  changed = fn;
+}
+
 /* ---------------------------------------------------------- pending writes */
 
 /** Newest value per key that hasn't reached storage yet (it didn't fit). */
@@ -162,6 +173,7 @@ function commit(writes: ReadonlyMap<string, string>): boolean {
   }
   pending.clear();
   updateStatus();
+  changed?.(); // native (b4)
   return true;
 }
 
@@ -317,6 +329,7 @@ export function safeJSONStorage<S>(options: SafeStorageOptions = {}): PersistSto
         /* keep the unreadable text where it is */
       }
       updateStatus();
+      changed?.(); // native (b4)
     },
   };
 }

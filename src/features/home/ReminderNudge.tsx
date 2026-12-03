@@ -16,6 +16,8 @@ import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { CalendarReminder } from '@/features/settings/CalendarReminder';
+// native (b4): inside the phone app the phone says hello (CalendarReminder shows the native picker); only words change
+import { useNativeSlots } from '@/native/slots';
 
 export function useReminderNudgeVisible(): boolean {
   const tutorialDone = useProfile((s) => s.tutorialDone);
@@ -57,6 +59,7 @@ export function ReminderNudge() {
   const added = useSettings((s) => !!s.notifications.calendarReminderAt);
   const [open, setOpen] = useState(false);
   const ref = useCountShowing(visible);
+  const nativeCopy = useNativeSlots((s) => s.copy); // native (b4)
   // The first day (no earlier day with a step): the offer is about tomorrow.
   const firstDay = useProgress((s) => s.showedUpDays.every((d) => d === todayKey()));
 
@@ -71,7 +74,7 @@ export function ReminderNudge() {
             <CalendarHeart size={20} aria-hidden />
           </span>
           <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
-            {firstDay ? 'Want a hello tomorrow?' : 'A gentle daily nudge?'} {petName} can say hi from your calendar.
+            {firstDay ? 'Want a hello tomorrow?' : 'A gentle daily nudge?'} {petName} can say hi {nativeCopy?.nudgeFrom ?? 'from your calendar'}.
           </p>
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             Set it up
@@ -96,7 +99,7 @@ export function ReminderNudge() {
           </Button>
         }
       >
-        <p className="mb-3">Pick a time. Your calendar does the reminding, with no notifications from us and no guilt.</p>
+        <p className="mb-3">{nativeCopy?.nudgeDialog ?? 'Pick a time. Your calendar does the reminding, with no notifications from us and no guilt.'}</p>
         <CalendarReminder />
       </Dialog>
     </>

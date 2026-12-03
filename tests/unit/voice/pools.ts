@@ -46,6 +46,8 @@ import { PLANT_SPECIES, PLANT_STAGES, type PlantSpecies } from '@/game/rules/roo
 import { WATCH_LINES } from '@/features/home/lines/watch';
 // arc batch: the monthly recap card's line
 import { RECAP_LINES } from '@/features/home/lines/recap';
+// native (b4): the phone app's hellos (notification bodies)
+import { HABIT_HELLO_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -201,6 +203,11 @@ export function otherScopePools(): VoicePool[] {
     ),
     // watch: Mallow's rare ambient lines in Watch mode (no "you", no questions)
     ...entries(WATCH_LINES).map(([k, lines]) => pool(`watch.WATCH_LINES.${k}`, `${LINES}watch.ts`, 'spoken', lines)),
+    // native (b4): the phone app's hellos, notification bodies in the calendar notes' register (64 characters); the
+    // daily hello reuses reminderIcs.REMINDER_LINES, already checked above
+    pool('notifications.HABIT_HELLO_LINES', `${LINES}notifications.ts`, 'calendar', HABIT_HELLO_LINES),
+    ...entries(MAILBOX_LINES).map(([k, v]) => pool(`notifications.MAILBOX_LINES.${k}`, `${LINES}notifications.ts`, 'calendar', v)),
+    pool('notifications.TEST_HELLO_LINE', `${LINES}notifications.ts`, 'calendar', [TEST_HELLO_LINE]),
     pool(
       'stories.STORY_TEXT.panels',
       'game/rules/expeditionStoryText.ts',
@@ -211,7 +218,7 @@ export function otherScopePools(): VoicePool[] {
 }
 
 /** The `lines/*.ts` modules and what they hold; the lint fails for one that isn't here. */
-export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'no lines'>> = {
+export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'native' | 'no lines'>> = {
   'care.ts': 'voice',
   'focus.ts': 'voice',
   'moments.ts': 'voice',
@@ -225,6 +232,8 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'trips.ts': 'explore',
   'watch.ts': 'watch',
   'recap.ts': 'arc',
+  // native (b4)
+  'notifications.ts': 'native',
 };
 
 export { CAPS };

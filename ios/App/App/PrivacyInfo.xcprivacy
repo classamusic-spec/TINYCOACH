@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Tiny Coach's privacy manifest. No tracking, no tracking domains, and no data collected: everything stays on the
+  phone (the app makes no network requests; automatic backups go only into the phone's own backup).
+  Required-reason APIs in the app and its packages (checked with `nm -u` on the built app, 2026-12-02):
+  - File timestamps (C617.1): @capacitor/filesystem (ion-ios-filesystem) reads the dates of the app's own files (the
+    storage copy and the daily automatic backups, inside the app container).
+  - Nothing else: no UserDefaults (the stores live in the WebView's storage and in the app's files), no disk space,
+    no boot time, no keyboard APIs. Capacitor's frameworks ship their own (empty) manifests.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

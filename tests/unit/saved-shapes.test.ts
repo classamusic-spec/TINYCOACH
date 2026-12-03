@@ -352,3 +352,24 @@ describe('arc: saves from before the year-long forms (progress v3) load at every
     expect(nextIsletGoal(s.progress.showedUpDays, day(81), isl.islets.length)).toMatchObject({ kind: 'next', index: 2, need: 155 });
   });
 });
+
+// native (b4): settings' optional `notifications.mailbox` (the phone app's Mailbox hello). Saves from before it (the
+// 6699d8a garden, 400cd95's demo) load exactly as they were, with no `mailbox` (the phone app reads absent as on); a
+// saved choice comes back; anything that isn't a yes/no is dropped.
+describe('native (b4): the Mailbox hello switch in settings', () => {
+  it('older saves load unchanged; a saved choice stays; a damaged value is dropped', async () => {
+    const { default: dayone } = await import('./fixtures/saves/dayone-6699d8a.json');
+    for (const save of [dayone as Save, demo as Save]) {
+      seed(save);
+      const { settings } = await loadStores();
+      expect('mailbox' in settings.notifications).toBe(false);
+      expectWellFormed((await loadStores()) as Stores);
+    }
+    seed(onboarded as Save, 'tc.settings.v1', (s) => (s.notifications = { ...(s.notifications as object), mailbox: false }));
+    expect((await loadStores()).settings.notifications.mailbox).toBe(false);
+    seed(onboarded as Save, 'tc.settings.v1', (s) => (s.notifications = { ...(s.notifications as object), mailbox: 'sometimes' }));
+    const { settings } = await loadStores();
+    expect('mailbox' in settings.notifications).toBe(false);
+    expect(typeof settings.notifications.enabled).toBe('boolean'); // the rest of the save is untouched
+  });
+});

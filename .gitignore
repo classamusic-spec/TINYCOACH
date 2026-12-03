@@ -23,3 +23,6 @@ artifacts/adult/*
 !artifacts/ui-polish/
 artifacts/ui-polish/*
 !artifacts/ui-polish/capture.mjs
+
+# Capacitor: the phone app's web build (npm run build:native); ios/ and android/ carry their own .gitignore files
+dist-native/

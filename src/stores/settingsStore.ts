@@ -39,6 +39,11 @@ export interface NotificationPrefs {
    * lives only in Settings. Absent until it first shows (settings v3).
    */
   calendarNudgeDays?: string[];
+  /**
+   * native (b4): the phone app's "Mailbox" hello, when a trip or dream is home with its story. Absent (every save
+   * before it, and the web, which never sends one) means on.
+   */
+  mailbox?: boolean;
 }
 
 /** The Today reminder card shows on at most this many different days, ever. */
@@ -209,6 +214,7 @@ function normalizeNotifications(raw: unknown): NotificationPrefs {
   if (typeof n.calendarNudgeDismissed === 'boolean') out.calendarNudgeDismissed = n.calendarNudgeDismissed;
   const nudgeDays = dayList(n.calendarNudgeDays).slice(0, CALENDAR_NUDGE_DAYS);
   if (nudgeDays.length) out.calendarNudgeDays = nudgeDays;
+  if (typeof n.mailbox === 'boolean') out.mailbox = n.mailbox; // native (b4)
   return out;
 }
 
