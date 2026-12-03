@@ -32,6 +32,11 @@ export const PET_GLOBALS = {
   /** The sky the glass form reflects (zenith / horizon), from the world palette. */
   uSkyTop: { value: new THREE.Color('#5aaef0') },
   uSkyHorizon: { value: new THREE.Color('#d6ecf6') },
+  /**
+   * (b4 light) Mallow's hero rim: a soft rim of the hour's light on its silhouette (the grade's colour × strength,
+   * written by the director), so a neutral-lit companion still belongs to a golden or dusky scene.
+   */
+  uHeroRim: { value: new THREE.Color(0, 0, 0) },
 };
 
 const NOISE_GLSL = /* glsl */ `
@@ -174,6 +179,7 @@ uniform vec3 uLightDirV;
 uniform vec3 uLightColor;
 uniform vec3 uAmbient;
 uniform float uNight;
+uniform vec3 uHeroRim;
 uniform float uOcc;
 uniform vec4 uFaceClear;
 varying vec3 vNormalV;
@@ -325,6 +331,8 @@ void main() {
   // weaker on pale forms (their own light colour already reads; a strong cool rim washed them grey)
   col += uRimColor * fres * uRim * mix(1.0, 1.4, uNight);
   col += vec3(0.62, 0.72, 1.0) * fres * 0.35 * uNight * (1.0 - 0.6 * paleBody);
+  // (b4 light) the hour's rim, softer across the face
+  col += uHeroRim * fres * (1.0 - 0.5 * faceMask);
 
   // Crisp specular glint: small and sharp, on gems, crystals and leaves only. Bodies carry the oval gloss,
   // and the half-vector glint landed beside it as a second disc.
@@ -508,6 +516,7 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
       uNight: PET_GLOBALS.uNight,
       uSkyTop: PET_GLOBALS.uSkyTop,
       uSkyHorizon: PET_GLOBALS.uSkyHorizon,
+      uHeroRim: PET_GLOBALS.uHeroRim,
     },
     vertexShader: VERT,
     fragmentShader: FRAG,

@@ -39,7 +39,13 @@
         try {
           if (tcst.timeZone) tch = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tcst.timeZone }).format(new Date())) % 24;
         } catch (e) {}
-        var tcp = tch >= 5 && tch < 8 ? 'dawn' : tch >= 8 && tch < 17 ? 'day' : tch >= 17 && tch < 21 ? 'dusk' : 'night';
+        // a first run (no garden yet) opens on the day sky: onboarding and the hatch use a clear first morning
+        // whatever the clock says (game/world/grade.ts); unreadable storage keeps the hour's sky
+        var tcfirst = false;
+        try {
+          tcfirst = !(JSON.parse(localStorage.getItem('tc.profile.v1') || '{}').state || {}).onboarded;
+        } catch (e) {}
+        var tcp = tcfirst ? 'day' : tch >= 5 && tch < 8 ? 'dawn' : tch >= 8 && tch < 17 ? 'day' : tch >= 17 && tch < 21 ? 'dusk' : 'night';
         // [sun at (ORB), its light, far banks, haze, sky stops (SKIES), vignette, dewdrop outline, glass]: src/app/splash/looks.ts
         var L = {
           dawn: ['22% 83%', 'rgba(255,248,220,.95) 0,rgba(255,214,150,.6) 8vmax,rgba(255,186,140,.24) 26vmax,transparent 52vmax', ['255,240,226,.8', '255,236,220,.75', '244,206,214,.6'], '255,246,226,.4', '#a9a3d8 0%,#d9b1cf 26%,#f7c4b6 50%,#ffdcb4 74%,#fff0cc 100%', '120,70,110,.2', '#2a6aa3', '.55'],

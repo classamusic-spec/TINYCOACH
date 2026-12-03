@@ -671,3 +671,167 @@ export class CareProps {
     };
   }
 }
+
+/* ------------------------------------------------------------------ Sunshine (b4 light) */
+
+/** Seconds the Sunshine care moment lasts (the pet's 'sun' clip turns it toward the light meanwhile). */
+export const SUNSHINE_TIME = 2.8;
+const SUN_FADE_IN = 0.4;
+const SUN_FADE_OUT = 0.9;
+/** The beam: an open, slightly leaning cone of light behind the companion, and a warm pool of light on the grass. */
+const BEAM_H = 4.6;
+const BEAM_TOP = 0.46;
+const BEAM_BOTTOM = 0.8;
+const BEAM_LEAN = 0.2;
+const POOL_R = 0.9;
+
+/**
+ * Sunshine (b4 light, audit 2026-12-02: "nearly invisible by day"). The old beam was a pale additive cylinder, and
+ * adding light to a bright day sky barely changes it. Now one merged mesh (one draw while it shows, none otherwise):
+ * - a leaning cone of light whose near wall is never drawn (it would veil the face), so the light falls behind and
+ *   around the companion; its slow rays are a golden tint (premultiplied alpha: it warms a bright sky toward gold,
+ *   which reads by day) plus an additive glow (which reads by night);
+ * - a warm pool of light on the grass around its feet, with a soft bright ring;
+ * - golden motes rising in it (VFX sparkles), and `glow` (0..1), which the director uses to warm the companion's own
+ *   light while it basks.
+ * Reduced motion or low stimulation (`calm`): the rays hold still, fewer motes, a little softer. No per-frame allocation.
+ */
+export class Sunshine {
+  readonly mesh: THREE.Mesh;
+  /** 0..1 how much it shines right now (the director warms the companion's light with it). */
+  glow = 0;
+  private t = -1;
+  private readonly uniforms = {
+    uTime: { value: 0 },
+    uOpacity: { value: 0 },
+    uDay: { value: 1 },
+    uCalm: { value: 0 },
+  };
+  private readonly mote = new THREE.Vector3();
+
+  constructor() {
+    const beam = new THREE.CylinderGeometry(BEAM_TOP, BEAM_BOTTOM, BEAM_H, 40, 1, true);
+    beam.translate(0, BEAM_H / 2, 0);
+    beam.rotateZ(BEAM_LEAN);
+    const pool = new THREE.CircleGeometry(POOL_R, 48);
+    pool.rotateX(-Math.PI / 2);
+    pool.translate(0, 0.018, 0);
+    const part = (g: THREE.BufferGeometry, v: number) => {
+      g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(v), 1));
+      return g;
+    };
+    const geo = mergeGeometries([part(beam, 0), part(pool, 1)])!;
+    beam.dispose();
+    pool.dispose();
+    const mat = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      // premultiplied: rgb is the tint × alpha plus the additive glow (src ONE, dst ONE − src alpha)
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      vertexShader: /* glsl */ `
+        attribute float aPart;
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vPart;
+        void main(){
+          vUv = uv; vPart = aPart;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float uTime; uniform float uOpacity; uniform float uDay; uniform float uCalm;
+        varying vec2 vUv; varying vec3 vN; varying vec3 vV; varying float vPart;
+        void main(){
+          vec3 gold = vec3(1.0, 0.72, 0.2);
+          vec3 glow = vec3(1.0, 0.85, 0.52);
+          float a; float add;
+          if (vPart < 0.5) {
+            // only the far wall: the near one would veil the companion's face
+            if (gl_FrontFacing) discard;
+            float along = smoothstep(0.0, 0.16, vUv.y) * smoothstep(1.0, 0.5, vUv.y);
+            float facing = pow(abs(dot(normalize(vN), normalize(vV))), 1.4);
+            float t = uTime * (1.0 - uCalm);
+            float rays = 0.5 + 0.5 * sin(vUv.x * 31.4159 + t * 0.8) * sin(vUv.x * 12.566 - t * 0.45);
+            float shape = along * facing * mix(rays, 0.75, 0.25);
+            a = shape * (0.62 * uDay + 0.1);
+            add = shape * (0.32 + 0.4 * (1.0 - uDay));
+          } else {
+            float r = length(vUv - 0.5) * 2.0;
+            float pool = smoothstep(1.0, 0.2, r);
+            float ring = smoothstep(0.62, 0.8, r) * smoothstep(1.0, 0.82, r);
+            a = (pool * 0.34 + ring * 0.16) * (0.55 + 0.45 * uDay);
+            add = pool * 0.3 + ring * 0.12;
+          }
+          a *= uOpacity;
+          add *= uOpacity;
+          gl_FragColor = vec4(gold * a + glow * add, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.name = 'sunshine';
+    this.mesh.visible = false;
+    this.mesh.frustumCulled = false;
+    // after the companion and the world, before the sky particles
+    this.mesh.renderOrder = 2;
+  }
+
+  /** The care action: the beam fades in, holds while the companion basks, and fades out. */
+  play(): void {
+    this.t = 0;
+    this.mesh.visible = true;
+  }
+
+  get active(): boolean {
+    return this.t >= 0;
+  }
+
+  /**
+   * Per frame: follow the companion (`at`, its feet; `size` ≈ its body width in world units), fade by the moment's
+   * envelope, rays and motes. `night` 0..1 shifts it from a golden tint (day) to a glow (night).
+   */
+  update(dt: number, at: THREE.Vector3, size: number, night: number, calm: boolean, time: number, vfx: VfxSystem | null): void {
+    if (this.t < 0) {
+      this.glow = 0;
+      return;
+    }
+    this.t += dt;
+    const k = this.t;
+    const env = Math.min(1, k / SUN_FADE_IN) * Math.min(1, Math.max(0, (SUNSHINE_TIME - k) / SUN_FADE_OUT));
+    const e = env * env * (3 - 2 * env);
+    this.glow = e;
+    const u = this.uniforms;
+    u.uOpacity.value = e * (calm ? 0.8 : 1);
+    u.uDay.value = 1 - THREE.MathUtils.clamp(night, 0, 1);
+    u.uCalm.value = calm ? 1 : 0;
+    u.uTime.value = time;
+    this.mesh.position.set(at.x, at.y, at.z - 0.12);
+    this.mesh.scale.setScalar(Math.max(0.7, size));
+    // golden motes rising through the light (a third as many when calm; VfxSystem keeps them still under reduced motion)
+    if (vfx && e > 0.2 && Math.random() < dt * (calm ? 4 : 12)) {
+      const s = Math.max(0.7, size);
+      this.mote.set(at.x + (Math.random() - 0.5) * 0.9 * s, at.y + 0.25 + Math.random() * 1.5 * s, at.z + (Math.random() - 0.5) * 0.6 * s);
+      vfx.burst('sparkle', this.mote, { count: 1, color: ['#ffd23f', '#ffbf2e', '#fff1a8'], speed: 0.3, up: 1, gravity: 0.2, size: 0.1, life: 1.3 });
+    }
+    if (k >= SUNSHINE_TIME) {
+      this.t = -1;
+      this.glow = 0;
+      this.mesh.visible = false;
+      u.uOpacity.value = 0;
+    }
+  }
+
+  /** QA / diagnostics. */
+  info() {
+    return { active: this.active, t: +Math.max(0, this.t).toFixed(2), glow: +this.glow.toFixed(3), visible: this.mesh.visible };
+  }
+
+  dispose(): void {
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+  }
+}
