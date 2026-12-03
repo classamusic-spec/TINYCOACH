@@ -226,7 +226,8 @@ let DEPTH: THREE.MeshDepthMaterial | null = null;
 /** The shadow pass for kit meshes: ink shells cast no shadow (their vertices leave the clip volume). */
 export function kitDepthMaterial(): THREE.MeshDepthMaterial {
   if (DEPTH) return DEPTH;
-  const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
+  // (three's own shadow depth material uses the default packing: PCF shadows sample the depth texture)
+  const m = new THREE.MeshDepthMaterial();
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = 'attribute float aKitInk;\n' + shader.vertexShader.replace(
       '#include <project_vertex>',
