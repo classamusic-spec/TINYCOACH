@@ -32,6 +32,8 @@ import { useProgress } from '@/stores/progressStore';
 import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } from './lines/islands';
 // calm: with fewer surprises the cards wait on the Today note until they're asked for (features/calm)
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
+// moment batch: one celebration at a time
+import { celebrationTurn } from './moments/sequence';
 // plants: Mallow may say something about a plant it just tended
 import { PlantTendLines } from '@/features/plants/PlantTendLines';
 // plants: the Today row's plant chip rides in this chunk (PlantChipSlot loads it from here: a chunk of its own split
@@ -92,6 +94,8 @@ function useCalmTurn(name: 'islet' | 'rooted', want: boolean, childMode: () => b
       }
       calmSince ||= Date.now();
       if (Date.now() - calmSince < CALM_MS) return;
+      // moment batch: one celebration at a time — its turn in the order (moments/sequence.ts)
+      if (!celebrationTurn(name, { asked: showingWaiting() })) return;
       window.clearInterval(id);
       holder = name;
       setTurn(true);

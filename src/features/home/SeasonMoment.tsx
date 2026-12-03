@@ -35,6 +35,8 @@ import { ARRIVALS, FULL_MOON_LINE, SEASON_AMBIENT, SOLSTICE_LINE, seedMoment } f
 import { setSeasonLineProvider } from './lines/seasonHook';
 // calm: with fewer surprises each season moment waits on the Today note until it's asked for (features/calm)
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
+// moment batch: one celebration at a time
+import { celebrationTurn, claimCelebration } from './moments/sequence';
 
 /** Home settles first (the welcome back's wave and line go first). */
 const SETTLE_MS = 3500;
@@ -150,12 +152,15 @@ export function SeasonMoment() {
       }
       const asked = queue.map((m) => canSurprise(`season:${m.kind}`))[0]; // calm: every one listed, the first asked for
       if (now - started < SETTLE_MS || (last && now - last < GAP_MS) || !asked || !calm()) return;
+      // moment batch: one celebration at a time — its turn in the order (moments/sequence.ts)
+      if (!celebrationTurn('season', { asked: showingWaiting() })) return;
       // (another tab may have said it already: what's still due, in order)
       const next = planNow().find((m) => m.kind === queue[0]!.kind);
       queue = queue.slice(1);
       if (next) {
         show(next);
         last = now;
+        claimCelebration('season', LINE_MS); // (its line and toast hold the stage while they show)
       }
     }, CHECK_MS);
     return () => window.clearInterval(id);

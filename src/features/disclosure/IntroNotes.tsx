@@ -31,6 +31,8 @@ import type { UnlockKey } from './unlocks';
 /** Home settles first (the hello, the welcome back, a story). */
 const SETTLE_MS = 1500;
 const TICK_MS = 250;
+/** A note holds the stage this long as it appears, before the next celebration may come (moment batch). */
+const NOTE_HOLD_MS = 2500;
 /** The fewer-surprises gate's name for these notes. */
 export const GATE_ID = 'introductions';
 
@@ -88,7 +90,10 @@ export function IntroNotes() {
       }
       calmSince ||= Date.now();
       if (Date.now() - calmSince < SETTLE_MS) return;
+      // moment batch: one celebration at a time — its turn in the order; the note holds the stage as it appears
+      if (!host().celebrationTurn('intro')) return;
       window.clearInterval(t);
+      host().claimCelebration('intro', NOTE_HOLD_MS);
       setShown(id);
     }, TICK_MS);
     return () => window.clearInterval(t);

@@ -4,6 +4,10 @@
  * riding along, the classic Sunbeam postcard). Driven purely by store state and
  * gameEvents — no business rules live here.
  *
+ * Moment batch: one celebration at a time. Each of these takes its turn in the one order (moments/sequence.ts): the
+ * evolution first (after the step's own beat), then, once the new place has breathed for 7 s, "Welcome to …", a
+ * level-up, and the day's bag or postcard, each after a calm gap.
+ *
  * The mood screen is never covered: a postcard or level-up that arrives there waits (the postcard until Home),
  * so a low check-in's response and helpline note stay readable (bond.ts makes the same promise).
  */
@@ -43,9 +47,16 @@ import { EXPEDITION_COPY, normalizeWorld } from '@/game/rules/expeditionStories'
 import { TRIP_COPY as TRIP } from './lines/trips';
 // calm: with fewer surprises an evolution waits for "Watch now" on the Today note (features/calm)
 import { useEvolutionHeld } from '@/features/calm/gateStore';
+// moment batch: one celebration at a time
+import { celebrationTurn, celebrationWaiting, claimCelebration, whenCelebrationTurn } from './moments/sequence';
 
 /** The trip moment cards (TripCards.tsx), in their own small chunk: fetched once the app has settled or a card is due. */
 const tripCards = lazyModule(() => import('./TripCards'));
+
+/** The place note's time on screen (the toast's own default), held as its turn (moment batch). */
+const PLACE_TOAST_MS = 3600;
+/** The level-up banner's time on screen (wide screens; phones show the toast's own 3.6 s). */
+const LEVEL_BANNER_MS = 2700;
 
 /** Where focus was when an evolution began (#root goes inert under it): it goes back there afterwards. */
 let focusBeforeEvolution: HTMLElement | null = null;
@@ -115,9 +126,10 @@ function EvolutionOverlay() {
       // the companion moves into the place made for its new form (switch back any time in Garden → Places)
       usePet.getState().grant(world.id);
       usePet.getState().setEnvironment(world.id);
-      toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time on the Island tab → Places' });
+      // moment batch: the new place breathes first (nothing on top for 7 s); then this note, on its own turn
+      whenCelebrationTurn('place', () => toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time on the Island tab → Places' }), { claimMs: PLACE_TOAST_MS });
     } else {
-      toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in the Island journal → Forms' });
+      whenCelebrationTurn('place', () => toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in the Island journal → Forms' }), { claimMs: PLACE_TOAST_MS });
     }
   };
 
@@ -246,10 +258,14 @@ function LevelBanner() {
   const watching = useWatch((s) => s.watching); // (watch: a level-up waits until Watch mode ends, like a cinematic)
   useEffect(() => gameEvents.on('level:up', ({ level: l }) => setQueue((q) => [...q, l])), []);
   // Show queued level-ups one at a time, never on top of an evolution or right before one starts, and never over
-  // the mood screen (they wait until you leave it).
+  // the mood screen (they wait until you leave it). Moment batch: on its turn (moments/sequence.ts), so it never
+  // replaces the step's own toast (its Undo) and never lands in a new place's breath.
   useEffect(() => {
     if (level !== null || queue.length === 0 || cinematic || pending !== null || onMood || watching) return;
-    const t = window.setTimeout(() => {
+    const startAt = Date.now() + 900;
+    const t = window.setInterval(() => {
+      if (Date.now() < startAt || document.visibilityState !== 'visible' || !celebrationTurn('level')) return;
+      window.clearInterval(t);
       const l = queue[queue.length - 1]!;
       setQueue([]);
       sound.play('level_up_soft');
@@ -257,12 +273,14 @@ function LevelBanner() {
       if (window.innerWidth < 1024) {
         // Phones: a toast near the nav, never on top of the companion.
         toast({ icon: habitToastIcon('⭐'), title: `Level ${l}!`, body: isUnlocked('wardrobe') ? '+10 Dewdrops for growing together' : undefined });
+        claimCelebration('level', PLACE_TOAST_MS);
         return;
       }
       setLevel(l);
-      window.setTimeout(() => setLevel(null), 2700);
-    }, 900);
-    return () => window.clearTimeout(t);
+      claimCelebration('level', LEVEL_BANNER_MS);
+      window.setTimeout(() => setLevel(null), LEVEL_BANNER_MS);
+    }, 200);
+    return () => window.clearInterval(t);
   }, [level, queue, cinematic, pending, onMood, watching]);
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+118px)] z-[72] flex justify-center lg:top-[calc(var(--safe-top)+12px)]">
@@ -376,7 +394,8 @@ function PostcardModal() {
     }
     if (turn) return;
     const check = () => {
-      if (modalLayerOpen()) return false;
+      // moment batch: one celebration at a time — after the step's own beat and toast, and its turn in the order
+      if (modalLayerOpen() || !celebrationTurn('trip')) return false;
       setTurn(true);
       return true;
     };
@@ -545,7 +564,10 @@ export function CelebrationLayer() {
     if (pending === null || !hatched || cinematic || view !== 'home' || held || watching) return;
     const startAt = Date.now() + 1700;
     const id = window.setInterval(() => {
-      if (Date.now() < startAt || modalLayerOpen()) return;
+      // moment batch: due and about to play, so every other celebration waits for it; it starts after the step's own
+      // beat, first in the one order of celebrations (moments/sequence.ts)
+      celebrationWaiting('evolution');
+      if (Date.now() < startAt || modalLayerOpen() || !celebrationTurn('evolution')) return;
       window.clearInterval(id);
       sound.play('evolution_charge', { force: true });
       haptic('medium');

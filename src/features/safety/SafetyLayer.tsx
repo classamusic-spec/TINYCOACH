@@ -21,6 +21,8 @@ import { INSTALL_CALM_MS, INSTALL_GRACE_MS, installMomentOwed, isCalmHome, welco
 import { captureInstallPrompt, isStandalone, requestPersistence, useInstallPath } from './platform';
 import { formatBackupDate, readRestoredNote, RESTORED_FLAG } from './restore';
 import { useSafety, useSafetyUi } from './safetyStore';
+// moment batch: one celebration at a time
+import { celebrationTurn } from '@/features/home/moments/sequence';
 
 // Chromium can fire `beforeinstallprompt` before React mounts: listen from the first import.
 captureInstallPrompt();
@@ -100,6 +102,8 @@ function useInstallMoment(childMode: boolean) {
       }
       calmSince ||= now;
       if (now - calmSince < INSTALL_CALM_MS) return;
+      // moment batch: one celebration at a time — its turn in the order (features/home/moments/sequence.ts)
+      if (!celebrationTurn('install')) return;
       window.clearInterval(id);
       useSafety.getState().patch({ installShownAt: new Date().toISOString() });
       useSafetyUi.getState().openInstall();

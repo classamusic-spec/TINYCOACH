@@ -54,6 +54,8 @@ import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { addDays } from '@/utils/time';
 import { seededRandom } from '@/utils/id';
+// moment batch: one celebration at a time — a later visit starts after the first one's calm gap
+import { __resetSequence as laterVisit } from '@/features/home/moments/sequence';
 
 const HOUR = 3_600_000;
 const NOON = Date.parse('2026-11-30T12:00:00Z');
@@ -609,6 +611,7 @@ describe('week card', () => {
       expect(useProfile.getState().gentleUntil).toBe(addDays(today, 6));
       cleanup();
       useMemories.setState({ weekCardWeek: null });
+      laterVisit();
       home(createElement(WeekCard));
       act(() => vi.advanceTimersByTime(800));
       fireEvent.click(screen.getByRole('button', { name: 'Pick a little theme' }));
@@ -646,6 +649,7 @@ describe('week card', () => {
       expect(useMemories.getState().weekCardWeek).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Open' }));
       cleanup();
+      laterVisit();
       home(createElement(WelcomeBack), createElement(WeekCard));
       act(() => vi.advanceTimersByTime(800));
       expect(screen.getByRole('alertdialog', { name: 'Week in bloom' })).toBeTruthy();

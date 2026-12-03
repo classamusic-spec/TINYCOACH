@@ -14,6 +14,8 @@ import { gameEvents } from '@/game/core/events';
 import { plannedSteps, sunbeamGoalToday, todayKey } from '@/game/services/progression';
 import { PRESSED_FLOWERS } from '@/game/rules/pressedFlowers';
 import { addDays } from '@/utils/time';
+// moment batch: one celebration at a time — a later visit starts after the first one's calm gap
+import { __resetSequence as laterVisit } from '@/features/home/moments/sequence';
 
 beforeEach(() => {
   localStorage.clear();
@@ -116,6 +118,7 @@ it('a fresh start comes at most once in 30 days; another long break gets the gen
   fireEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(useProfile.getState().freshStartOn).toBe(addDays(today, -16));
   cleanup();
+  laterVisit();
   // 30 days after the last one, a long break may ask again.
   useProfile.setState({ lastActiveDay: addDays(today, -15), freshStartOn: addDays(today, -30), welcomedOn: addDays(today, -31) });
   show();

@@ -32,6 +32,8 @@ import { WELCOME_BACK_GAP, WEEK_THEMES, weekCardDecision, weekRecap, type WeekCa
 import { StagePortrait } from './StagePortrait';
 import { usePetLine } from './ThoughtBubble';
 import { WEEK_LINES } from './lines/week';
+// moment batch: one celebration at a time
+import { celebrationTurn } from './moments/sequence';
 
 /** First look a moment after Home settles, then keep checking for a calm moment for a little while. */
 const CALM_CHECK_MS = 700;
@@ -118,6 +120,11 @@ export function WeekCard() {
       const busy =
         !!useStage.getState().cinematic || useProgress.getState().pendingEvolution !== null || document.querySelector('[aria-modal="true"]') !== null;
       if (busy && tries < CALM_CHECK_TRIES) return;
+      // moment batch: calm, then its turn in the one order of celebrations (waiting for it uses no tries)
+      if (!busy && !celebrationTurn('week')) {
+        tries -= 1;
+        return;
+      }
       window.clearInterval(id);
       if (busy) return; // still busy: the next Home visit this week tries again
       useMemories.getState().markWeekCard(plan.week);
