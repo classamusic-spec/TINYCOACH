@@ -44,7 +44,10 @@ async function shotOf(page: Page): Promise<Shot> {
     const diag = (window as unknown as { __THREE_GAME_DIAGNOSTICS__?: { petBox: () => { left: number; right: number; top: number; bottom: number } } }).__THREE_GAME_DIAGNOSTICS__;
     const pb = diag?.petBox();
     const panel = rect(document.querySelector('[data-studio-panel]'));
-    const card = rect(document.querySelector('[data-home-card]'));
+    // the evolution's card where it rests (its offsets: it rises and fades in with a transform, which a busy machine can
+    // hold back for a while; the studio frames Mallow from where it will rest too)
+    const c = document.querySelector<HTMLElement>('[data-home-card]');
+    const card = c && c.offsetWidth > 0 ? { top: c.offsetTop, bottom: c.offsetTop + c.offsetHeight, left: c.offsetLeft, right: c.offsetLeft + c.offsetWidth } : null;
     if (!pb) return { pet: null, panel, card, faceCovered: 0, vh };
     const pet = { top: pb.top * vh, bottom: pb.bottom * vh, left: pb.left * vw, right: pb.right * vw };
     const face = { l: pet.left + (pet.right - pet.left) * 0.15, r: pet.right - (pet.right - pet.left) * 0.15, t: pet.top, b: pet.top + (pet.bottom - pet.top) * 0.8 };
@@ -132,8 +135,24 @@ async function evolvePreview(page: Page, size: string) {
   await page.getByRole('button', { name: 'Evolve preview' }).click();
   await page.waitForTimeout(1500);
   await expectClear(page, `${size} evolve: charging`);
-  await expect(page.getByRole('dialog', { name: /evolved into/ })).toBeVisible({ timeout: 15_000 });
-  await expectClear(page, `${size} evolve: the card`);
+  await expect(page.getByRole('dialog', { name: /evolved into/ })).toBeAttached({ timeout: 15_000 });
+  // while the card is there (the studio closes it on its own about 2 s later), the camera frames Mallow above it
+  // (phones) or beside it (wide screens): Mallow's box apart from where the card rests, the face clear
+  let withCard: Shot | null = null;
+  await expect
+    .poll(
+      async () => {
+        const s = await shotOf(page);
+        if (!s.card) return false;
+        withCard = s;
+        return clear(s);
+      },
+      { timeout: 15_000, intervals: [100] },
+    )
+    .toBe(true);
+  const w = withCard as Shot | null;
+  expect(w?.card, `${size}: measured with the card there`).toBeTruthy();
+  expect(w!.pet!.bottom - w!.pet!.top, `${size}: Mallow a fair size above the card`).toBeGreaterThan(w!.vh * 0.09);
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-arc-studio-evolve-${size}.png` });
   // the studio closes the card on its own and shows the new form
   await expect(page.getByRole('dialog', { name: /evolved into/ })).toHaveCount(0, { timeout: 15_000 });
