@@ -392,8 +392,9 @@ export function buildFence() {
       new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.06, -a + Math.PI / 2, lean, 'YXZ')),
       new THREE.Vector3(1, 0.96 + rand() * 0.08, 1),
     );
-    const local = board.toNonIndexed();
-    board.dispose();
+    // (ExtrudeGeometry is already non-indexed: flattening it again only made three warn, D-117)
+    const local = board.index ? board.toNonIndexed() : board;
+    if (local !== board) board.dispose();
     local.computeVertexNormals();
     // paint in the board's own space (moss at its foot), then place it
     paintGeoLocal(local, woodPaint(i));
