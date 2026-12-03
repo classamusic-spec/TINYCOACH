@@ -10,6 +10,10 @@
  */
 import * as THREE from 'three';
 import { BAND_BASE, BANDS, bandWeights, createBandWeights, type Band, type BandWeights } from './grade';
+// (b4 r3, light) the realms' own grades: Honey bloom's seasons, the Starlight grove's hours and seasons
+import { GROVE_FROST_K, GROVE_SEASON_K, GROVE_SKY, groveHours, honeySeasons, realmSeasons, resetRealmFx } from './realmGrades';
+
+export { groveHourWeights, REALM_FX } from './realmGrades';
 
 export interface Palette {
   skyTop: THREE.Color;
@@ -230,7 +234,8 @@ const BLOSSOM = {
   sunElevation: 34,
   day: {
     skyTop: C('#7cbcf0'), skyHorizon: C('#ffd36e'), skyBelow: C('#d4941e'), fog: C('#f2bc5a'), sun: C('#ffe3a0'),
-    hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff8ea'), cloudShade: C('#f4c48a'),
+    // (b4 r3, light: honey-tinted cloud tops — the far banks and billows — never the interface's near-white)
+    hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff0d2'), cloudShade: C('#f4c48a'),
     petLight: C('#fff0d0'),
     // (b4 light) plum shade from the fill, a honey rim behind
     fill: C('#9a78b4'), rim: C('#ffd48a'), heroRim: C('#ffe2a8'),
@@ -323,10 +328,6 @@ const WINTER_NIGHT: Tint = {
 };
 
 const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
-/** (b4 r2) The Starlight grove's violet glow at golden hour and dawn. */
-const STAR_GLOW_HORIZON = C('#8248cc');
-const STAR_GLOW_BELOW = C('#4c2c9c');
-const STAR_GLOW_CLOUD = C('#8a6ad8');
 
 /**
  * Season uniforms read by the world's shaders. `paletteAt` writes them, so they follow the same fade as the
@@ -610,7 +611,26 @@ export const NIGHT = { value: 0 };
  * `paletteAt` writes it per place. On Home the camera looks down, so the sky behind the companion is 10–14° below
  * the horizon: a place whose haze must frame the companion (Honey bloom's amber) reaches it sooner.
  */
-export const SKY_SHAPE = { uBelowReach: { value: 2.2 }, uBelowCurve: { value: 0.7 }, uBanks: { value: 1 } };
+export const SKY_SHAPE = {
+  uBelowReach: { value: 2.2 },
+  uBelowCurve: { value: 0.7 },
+  uBanks: { value: 1 },
+  /** (b4 r3, light) Stars below the horizon (the Starlight grove: the sky all round the floating isle, where a phone looks). */
+  uStarsLow: GROVE_SKY.uStarsLow,
+  /** (b4 r3, light) The aurora's strength by the hour (the grove: brightest at night). */
+  uAuroraK: GROVE_SKY.uAuroraK,
+};
+
+/**
+ * (b4 r3, light) The dome's colours, shared: the sky (sky.ts) and Honey bloom's far billows (realms.ts), which take on
+ * the haze at their own elevation so they sit in the same air. The director writes them every frame (applyPalette).
+ */
+export const SKY_COLORS = {
+  uTop: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uBelow: { value: new THREE.Color() },
+  uSunDir: { value: new THREE.Vector3(0.3, 0.5, -0.8).normalize() },
+};
 
 /**
  * The clouds' lit and shaded colours (the 3D clouds, the first-run descent, and (b4 r2) the sky's far cloud banks);
@@ -674,6 +694,11 @@ function applyBandBase(out: Palette): void {
     out.heroTint += g.heroTint * k;
     out.heroRimIntensity += g.heroRimI * k;
     out.lamps += g.lamps * k;
+    // (b4 r3, light) noon contrast (grade.ts BAND_BASE.day): key, sky light, a lower sun from the side
+    if (g.keyK !== undefined) out.sunIntensity *= 1 + (g.keyK - 1) * k;
+    if (g.hemiK !== undefined) out.hemiIntensity *= 1 + (g.hemiK - 1) * k;
+    if (g.elevMax !== undefined && out.sunElevation > g.elevMax) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, g.elevMax, k);
+    if (g.azAdd !== undefined) out.sunAzimuth += g.azAdd * k;
   }
 }
 
@@ -736,7 +761,10 @@ export function paletteAt(
   SKY_SHAPE.uBelowReach.value = env === 'env-blossom' ? BLOSSOM.belowReach : SKY_REACH_DEFAULT;
   SKY_SHAPE.uBelowCurve.value = env === 'env-blossom' ? BLOSSOM.belowCurve : SKY_CURVE_DEFAULT;
   // (b4 r2) the sky's far cloud banks: softer under the Starlight grove's stars and the moonlit place
-  SKY_SHAPE.uBanks.value = env === 'env-starbloom' ? 0.5 : env === 'env-moonlight' ? 0.6 : 1;
+  // (b4 r3, light: the grove's banks carry its hour now — rose, periwinkle, violet — so they show a little more)
+  SKY_SHAPE.uBanks.value = env === 'env-starbloom' ? 0.62 : env === 'env-moonlight' ? 0.6 : 1;
+  // (b4 r3, light) the realm effects for this place (realmGrades.ts)
+  resetRealmFx(env);
   if (env === 'env-greenhouse') {
     // Soft rainy daylight: desaturated, cooler, gentler sun; a slate rainy night.
     dayNight(out, GREENHOUSE);
@@ -744,6 +772,8 @@ export function paletteAt(
   } else if (env === 'env-blossom') {
     // Honey bloom garden: golden hour all day, its own plum-and-indigo night.
     dayNight(out, BLOSSOM);
+    // (b4 r3, light) a lighter honey horizon and the season's own honey (spring rosier … winter pale cream)
+    honeySeasons(out, seasons, winter);
   } else if (env === 'env-starbloom') {
     // Starlight grove: a starry dusk that never quite ends (night stays under the nap threshold by day).
     const r = REALM.starbloom;
@@ -768,15 +798,9 @@ export function paletteAt(
     out.heroRim.lerp(r.heroRim, k * 0.6);
     out.stars = Math.max(out.stars, 0.95);
     out.night = Math.max(out.night, 0.62);
-    // (b4 r2) its golden hour and dawn glow violet: the hour's warm horizon leaking into the indigo read grey-violet
-    // (median saturation 0.42 at golden hour against 0.53–0.65 at the other daytime hours)
-    const glowK = out.bands.golden + 0.85 * out.bands.dawn;
-    if (glowK > 0) {
-      out.skyHorizon.lerp(STAR_GLOW_HORIZON, 0.7 * glowK);
-      out.skyBelow.lerp(STAR_GLOW_BELOW, 0.5 * glowK);
-      out.fog.lerp(STAR_GLOW_BELOW, 0.4 * glowK);
-      out.cloud.lerp(STAR_GLOW_CLOUD, 0.4 * glowK);
-    }
+    // (b4 r2) its golden hour and dawn glowed violet (the hour's warm horizon leaking into the indigo read grey-violet)
+    // (b4 r3, light) …and now every hour has its own look: morning rose, a periwinkle day, violet dusk, indigo night
+    groveHours(out, hour);
   } else if (env === 'env-prism') {
     // Prism isle: pastel periwinkle → blush sky, soft bright light; a periwinkle night.
     dayNight(out, PRISM);
@@ -786,7 +810,8 @@ export function paletteAt(
   const w = THREE.MathUtils.clamp(winter, 0, 1);
   SEASON_UNIFORMS.uWinter.value = w;
   // spring, summer and autumn stay out of the realms (they keep their own look)
-  const garden = isRealm(env) ? 0 : 1;
+  // (b4 r3, light) …except a share on the Starlight grove's lawn, grass and fireflies (its seasons looked alike)
+  const garden = isRealm(env) ? (env === 'env-starbloom' ? GROVE_SEASON_K : 0) : 1;
   const sw = seasonsTmp;
   sw.spring = THREE.MathUtils.clamp(seasons?.spring ?? 0, 0, 1) * garden;
   sw.summer = THREE.MathUtils.clamp(seasons?.summer ?? 0, 0, 1) * garden;
@@ -796,8 +821,11 @@ export function paletteAt(
   SEASON_UNIFORMS.uSummer.value = sw.summer;
   SEASON_UNIFORMS.uAutumn.value = sw.autumn;
   SEASON_UNIFORMS.uMoon.value = THREE.MathUtils.clamp(moon, 0, 1);
+  // (b4 r3, light) the season showing now (the grove's dressing, its fireflies and a touch of it in its light)
+  realmSeasons(out, env, seasons, w);
   applySeasonGrades(out, sw, env);
-  SEASON_UNIFORMS.uFrost.value = w * out.frost * (isRealm(env) ? REALM_WINTER : 1);
+  // (b4 r3, light: the grove's snowy ground reads at a glance — its frost at GROVE_FROST_K, other realms 0.45)
+  SEASON_UNIFORMS.uFrost.value = w * out.frost * (env === 'env-starbloom' ? GROVE_FROST_K : isRealm(env) ? REALM_WINTER : 1);
   applyFullMoon(out, moon);
   applyFirstMorning(out, first);
   return out;

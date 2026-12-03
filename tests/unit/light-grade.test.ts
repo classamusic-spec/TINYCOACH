@@ -160,7 +160,9 @@ describe('season grades', () => {
     for (const env of ['env-blossom', 'env-starbloom', 'env-prism']) {
       const plain = at(12, null, env);
       const snowy = at(12, 'winter', env);
-      expect(dE00(lab(plain.skyHorizon.clone().convertLinearToSRGB()), lab(snowy.skyHorizon.clone().convertLinearToSRGB())), env).toBeLessThan(6);
+      // (b4 r3: Honey bloom's sky now takes its season on purpose — pale honey-cream in winter, light-r3.test.ts —
+      // so only the grove's and the isle's skies are held still here)
+      if (env !== 'env-blossom') expect(dE00(lab(plain.skyHorizon.clone().convertLinearToSRGB()), lab(snowy.skyHorizon.clone().convertLinearToSRGB())), env).toBeLessThan(6);
       // and their own fill/rim (Honey bloom's plum shade, Starlight grove's violet, Prism's lilac)
       expect(plain.fill.b, env).toBeGreaterThan(plain.fill.g);
     }
@@ -309,9 +311,11 @@ describe('day skies with depth (b4 r2)', () => {
         const p = at(h, s, 'env-starbloom');
         const x = hsl(p.skyHorizon);
         expect(x.s, `${s} ${h}`).toBeGreaterThan(0.4);
-        // violet (250–290°), not the grey-violet mix
-        expect(x.h * 360, `${s} ${h}`).toBeGreaterThan(245);
-        expect(x.h * 360, `${s} ${h}`).toBeLessThan(295);
+        // violet (250–290°) at golden hour, not the grey-violet mix; (b4 r3) dawn's glow is violet-rose now (the
+        // brief's "a violet-rose glow at the horizon"; every hour of the grove its own look, light-r3.test.ts)
+        const [lo, hi] = h === 6.5 ? [285, 340] : [245, 295];
+        expect(x.h * 360, `${s} ${h}`).toBeGreaterThan(lo);
+        expect(x.h * 360, `${s} ${h}`).toBeLessThan(hi);
       }
       // and it stays a starry dusk all day
       expect(at(12, s, 'env-starbloom').stars).toBeGreaterThan(0.9);

@@ -21,7 +21,7 @@ import { puffyFlowerGeometry } from '@/game/pet/geometry';
 import { groundHeight } from './island';
 import { BUSHES, inPond, pathDistance, PET_SPOT, SEASON_NOOK, SNOWMAN, TREE_A, TREE_B } from './layout';
 import { noise3, seededRandom } from './noise';
-import { glslColor, SEASON_UNIFORMS, type SeasonWeights } from './palette';
+import { glslColor, REALM_FX, SEASON_UNIFORMS, type SeasonWeights } from './palette';
 import type { FallKind } from './atmosphere';
 import type { Season } from './seasons';
 
@@ -689,7 +689,8 @@ export class SeasonalWorld {
       }
     }
     // (realms keep their own look: only winter's snow falls there)
-    const allowed = opts.fall && (!this.scene.realm || this.fallKind === 'snow');
+    // (b4 r3, light) …except the Starlight grove, where spring's petals and autumn's leaves fall glowing (palette.ts REALM_FX)
+    const allowed = opts.fall && (!this.scene.realm || this.fallKind === 'snow' || REALM_FX.grove);
     const k = w[SEASON_OF_FALL[this.fallKind]] * (allowed ? 1 : 0);
     opts.atmosphere.setFall(this.fallKind, k, opts.reduced);
     return w;

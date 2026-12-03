@@ -9,7 +9,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { noise3, seededRandom } from './noise';
 import { groundHeight, islet } from './island';
 import { WORLD_TIME } from './foliage';
-import { CLOUD_UNIFORMS, NIGHT, SEASON_UNIFORMS } from './palette';
+import { CLOUD_UNIFORMS, NIGHT, REALM_FX, SEASON_UNIFORMS } from './palette';
 import { FULL_MOON_DIR } from './sky';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 
@@ -195,16 +195,17 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer, uDensity: DENSITY, uFace: FACE_CLEAR },
+    // (b4 r3, light) uFlyBoost: the Starlight grove's summer (palette.ts REALM_FX) — more fireflies, and bigger
+    uniforms: { uTime: WORLD_TIME, uNight: NIGHT, uPointScale: POINT_SCALE, uPointMax: POINT_MAX, uBoost: { value: 0 }, uSummer: SEASON_UNIFORMS.uSummer, uDensity: DENSITY, uFace: FACE_CLEAR, uFlyBoost: REALM_FX.uFlyBoost },
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uNight; uniform float uPointScale; uniform float uPointMax; uniform float uBoost;
-      uniform float uSummer; uniform float uDensity;
+      uniform float uSummer; uniform float uDensity; uniform float uFlyBoost;
       varying float vA; varying float vNightish;
       ${FACE_CLEAR_GLSL}
       void main(){
         // summer: the fireflies come out at dusk (and there are more of them)
         float uNightF = max(uNight, uSummer * smoothstep(0.06, 0.22, uNight));
-        float boost = max(uBoost, uSummer * 0.3);
+        float boost = max(uBoost, uSummer * 0.3) + uFlyBoost * 0.5;
         vec3 p = position;
         float t = uTime * (0.15 + aSeed * 0.2);
         p.x += sin(t * 2.0 + aSeed * 30.0) * 0.35;
@@ -218,7 +219,7 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         vA *= smoothstep(1.4, 3.0, -mv.z) * smoothstep(0.6, 1.6, -mv.z);
         vNightish = uNightF;
         // never larger than POINT_MAX (a tenth of the screen) however close one drifts
-        gl_PointSize = min(mix(0.05, 0.09, uNightF) * uPointScale / max(-mv.z, 0.05), uPointMax);
+        gl_PointSize = min(mix(0.05, 0.09, uNightF) * (1.0 + 0.7 * uFlyBoost) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
         // (b4 light) never across the companion's face, and fewer close to the camera
         vA *= tcKeep(gl_Position, fract(aSeed * 13.7));
@@ -456,6 +457,8 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uColors: { value: [new THREE.Color(), new THREE.Color(), new THREE.Color()] },
     uDensity: DENSITY,
     uFace: FACE_CLEAR,
+    /** (b4 r3, light) 1 in the Starlight grove: petals and leaves glow there instead of dimming with the night. */
+    uFallGlow: REALM_FX.uFallGlow,
   };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -463,7 +466,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
-      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity;
+      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity; uniform float uFallGlow;
       varying float vA; varying float vSeed; varying float vRot;
       ${FACE_CLEAR_GLSL}
       void main(){
@@ -477,16 +480,17 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
         vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(0.6, 1.6, -mv.z) * smoothstep(-1.2, -0.4, p.y);
-        vA *= step(aSeed, uShare * uDensity);
+        // (b4 r3, light) more of them in the Starlight grove (glowing petals and leaves), and bigger below
+        vA *= step(aSeed, min(1.0, uShare * (1.0 + 0.9 * uFallGlow)) * uDensity);
         vSeed = aSeed;
         vRot = aSeed * 6.2831 + uTime * (0.5 + aSeed) * uSpin;
-        gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * (1.0 - uNight * 0.25) * uPointScale / max(-mv.z, 0.05), uPointMax);
+        gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * mix(1.0 - uNight * 0.25, 1.45, uFallGlow) * uPointScale / max(-mv.z, 0.05), uPointMax);
         gl_Position = projectionMatrix * mv;
         // (b4 light) never across the companion's face, and fewer close to the camera
         vA *= tcKeep(gl_Position, fract(aSeed * 7.13 + 0.37));
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uNight; uniform float uKind; uniform vec3 uColors[3];
+      uniform float uNight; uniform float uKind; uniform vec3 uColors[3]; uniform float uFallGlow;
       varying float vA; varying float vSeed; varying float vRot;
       void main(){
         vec2 q = gl_PointCoord - 0.5;
@@ -515,8 +519,11 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
           }
           a *= 0.95;
           // unlit sprites: dimmer and cooler as night falls
-          c *= mix(1.0, 0.42, uNight);
-          c = mix(c, c * vec3(0.7, 0.78, 1.15), uNight * 0.6);
+          // (b4 r3, light) …but luminous in the Starlight grove (glowing petals and amber leaves against the indigo)
+          c *= mix(mix(1.0, 0.42, uNight), 1.22, uFallGlow);
+          // (the grove's petals a clearer pink, so spring never reads as snow)
+          c *= mix(vec3(1.0), vec3(1.0, 0.6, 0.86), uFallGlow * step(0.5, uKind) * step(uKind, 1.5));
+          c = mix(c, c * vec3(0.7, 0.78, 1.15), uNight * 0.6 * (1.0 - uFallGlow));
         }
         a *= vA;
         if (a < 0.01) discard;

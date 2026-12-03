@@ -19,6 +19,8 @@ import { blocked, HOUSE, TREE_A, TREE_B } from './layout';
 import { noise3, seededRandom } from './noise';
 import { createKitMaterial, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial, kitShadow, mergeKit, surface } from './kit';
 import { paintStone, rockGeometry } from './rocks';
+// (b4 r3, light) Honey bloom's far billows and the Starlight grove's season dressing
+import { GroveSeasons, honeyBillows, type GroveCluster } from './realmLooks';
 
 export type RealmId = 'env-blossom' | 'env-starbloom' | 'env-prism';
 export const REALM_IDS: readonly RealmId[] = ['env-blossom', 'env-starbloom', 'env-prism'];
@@ -473,6 +475,8 @@ function buildBlossomRealm(): Realm {
   const dyn = new THREE.Group();
   dyn.userData.dynamic = true;
   dyn.add(motes);
+  // (b4 r3, light) far honey billows behind the island (their own draw, kept out of the realm's batches)
+  dyn.add(honeyBillows());
   group.add(dyn);
   return { id: 'env-blossom', group, hideCottage: false, glowMats: [], update: () => undefined };
 }
@@ -512,8 +516,12 @@ function buildStarbloomRealm(): Realm {
   const goldMat = std('#ffd25a', { roughness: 0.35, metalness: 0.3, emissive: '#c69713', emissiveIntensity: 0.55 });
   const palette = Object.values(crystals);
 
+  // (b4 r3, light) every cluster as built, for the season dressing (winter's caps sit on these crystals' tips)
+  const clusters: GroveCluster[] = [];
   const cluster = (x: number, z: number, scale: number, main: Mat, sides: Mat[], leaves = true) => {
     const g = on(new THREE.Group(), x, z);
+    const rec: GroveCluster = { x, z, s: scale, crystals: [], tips: [] };
+    clusters.push(rec);
     const base = mesh(slateGeo(scale), kit);
     base.scale.set(1.2, 0.45, 1.0);
     inked(base, inkOf(slateC, 0.7), { width: INK.small });
@@ -522,6 +530,7 @@ function buildStarbloomRealm(): Realm {
     tall.position.y = -0.02;
     crystalInk(tall, `#${main.color.getHexString()}`);
     g.add(tall);
+    rec.crystals.push(tall);
     sides.forEach((m, i) => {
       const a = (i / sides.length) * Math.PI * 2 + rand() * 0.6;
       const c = mesh(crystalGeometry((0.45 + rand() * 0.25) * scale, (0.1 + rand() * 0.05) * scale), m);
@@ -529,6 +538,7 @@ function buildStarbloomRealm(): Realm {
       c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
       crystalInk(c, `#${m.color.getHexString()}`);
       g.add(c);
+      rec.crystals.push(c);
     });
     if (leaves) {
       for (const side of [-1, 1]) {
@@ -594,6 +604,9 @@ function buildStarbloomRealm(): Realm {
     stars.push({ m, base: m.position.clone(), phase: i * 2.1 });
   });
   dyn.add(buildMotes({ seed: 41, count: 80, colors: ['#cfefff', '#e8d2ff', '#ffe9a8', '#9ff0ff'], kind: 2, dir: 1, size: 0.13, speed: 0.12 }));
+  // (b4 r3, light) the season's dressing, adapted to the night (realmLooks.ts): one mesh, one draw, no shadow
+  const seasons = new GroveSeasons(group, clusters);
+  dyn.add(seasons.mesh);
   group.add(dyn);
 
   const mats = [...palette];
@@ -606,6 +619,8 @@ function buildStarbloomRealm(): Realm {
       mats.forEach((m, i) => {
         m.emissiveIntensity = (0.55 + night * 0.7 + 0.18 * Math.sin(t * 1.3 + i * 2.1)) * CRYSTAL_GLOW;
       });
+      // (b4 r3, light) the season's dressing follows the season showing now
+      seasons.update();
       for (const s of stars) {
         s.m.position.y = s.base.y + Math.sin(t * 0.9 + s.phase) * 0.08;
         s.m.rotation.y = Math.sin(t * 0.6 + s.phase) * 0.6;
@@ -768,7 +783,9 @@ function buildPrismRealm(): Realm {
   const diamondGeo = new THREE.OctahedronGeometry(1, 0);
   diamondGeo.scale(0.3, 0.42, 0.3);
   const diamond = mesh(diamondGeo, diamondMat, false);
-  const dBase = new THREE.Vector3(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z) + 2.25, HOUSE.z);
+  // (b4 r3, light) a little higher over the shrine: it never sits behind any form's crown from the Home camera, phone
+  // or desktop, at rest or on a stroll (measured; the closest was 4% of the screen, desktop, form 3, before the lift)
+  const dBase = new THREE.Vector3(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z) + 2.6, HOUSE.z - 0.1);
   diamond.position.copy(dBase);
   dyn.add(diamond);
   const orbiters: { m: THREE.Mesh; a: number; r: number; h: number; sp: number }[] = [];

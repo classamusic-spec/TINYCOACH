@@ -95,11 +95,21 @@ export interface BandBase {
   heroRim: string;
   heroRimI: number;
   lamps: number;
+  /**
+   * (b4 r3, light) Noon contrast: the key and the sky light scale (×, at full weight), and the sun stands no higher
+   * than `elevMax` and swings `azAdd` degrees toward the side (a high sun from the camera's side lit every face alike).
+   */
+  keyK?: number;
+  hemiK?: number;
+  elevMax?: number;
+  azAdd?: number;
 }
 
 export const BAND_BASE: Readonly<Record<Band, BandBase>> = {
   dawn: { fill: '#b2a6f0', fillK: 0.45, fillI: 0.5, rim: '#ffd0b4', rimI: 0.32, fog: [18, 64], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8c8', heroRimI: 0.2, lamps: 0.2 },
-  day: { fill: '#cfe2ff', fillK: 0.25, fillI: 0.45, rim: '#fff4e2', rimI: 0.22, fog: [22, 80], sat: 0.06, bloom: 0.52, heroTint: 0.12, heroRim: '#ffffff', heroRimI: 0.1, lamps: 0 },
+  // (b4 r3, light) noon read flat in every place: a lower sun from the side (≤ 46°, +28° round), a touch more key, less
+  // sky light and a cooler, lighter fill, so props show a lit and a shaded side
+  day: { fill: '#c4d8ff', fillK: 0.34, fillI: 0.4, rim: '#fff4e2', rimI: 0.22, fog: [22, 80], sat: 0.06, bloom: 0.52, heroTint: 0.12, heroRim: '#ffffff', heroRimI: 0.1, lamps: 0, keyK: 1.09, hemiK: 0.84, elevMax: 46, azAdd: 28 },
   golden: { fill: '#a6b2f2', fillK: 0.5, fillI: 0.48, rim: '#ffc98a', rimI: 0.45, fog: [20, 72], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8a4', heroRimI: 0.26, lamps: 0.12 },
   dusk: { fill: '#8274e0', fillK: 0.6, fillI: 0.55, rim: '#ff9f7a', rimI: 0.5, fog: [18, 64], sat: 0.1, bloom: 0.58, heroTint: 0.18, heroRim: '#ffb08c', heroRimI: 0.3, lamps: 0.75 },
   night: { fill: '#6474d0', fillK: 0.5, fillI: 0.42, rim: '#9cb4ff', rimI: 0.34, fog: [16, 60], sat: 0.05, bloom: 0.62, heroTint: 0.3, heroRim: '#a2b6ff', heroRimI: 0.24, lamps: 1 },
