@@ -105,6 +105,9 @@ export function VisitorArrivals() {
     settleMs: 1500,
     gate: 'visitor', // calm: with fewer surprises the hello and its toast wait for "Show me"
     extra: () => noToasts() && awake() && worldShowing() && visitorsToday().includes(next!),
+    // moment batch: its turn in the one order; the toast and the line after it hold the stage
+    seq: 'visitor',
+    claimMs: TOAST_MS + 4400,
   });
 
   // Now and then, a visitor met before is mentioned (ambient, so idle chatter rules apply).

@@ -38,9 +38,9 @@ function completeHabitNow(habitId: string, { lowEnergy = false, now = new Date()
 
   gameEvents.emit('habit:completed', { habitId, title: habit.title, xp, dew, key });
   const routineBonus = syncRoutineBonus(habit.timeOfDay, dk);
-  gameEvents.emit('pet:react', {
-    action: res.levelsGained.length > 0 || routineBonus || res.sunbeamFull ? 'celebrate' : 'happy',
-  });
+  // moment batch: the tiny-step moment (scene/stepMoment.ts): Mallow faces you for a glad beat and the habit's plant
+  // grows. (No spin and confetti for a full Sunbeam or a level-up any more: those celebrate on their own turn.)
+  gameEvents.emit('pet:react', { action: 'step' });
   return { status: 'completed', xp, dew, routineBonus, ...res };
 }
 

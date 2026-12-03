@@ -18,6 +18,8 @@ import { todayKey } from '@/game/services/progression';
 import { CalendarReminder } from '@/features/settings/CalendarReminder';
 // native (b4): inside the phone app the phone says hello (CalendarReminder shows the native picker); only words change
 import { useNativeSlots } from '@/native/slots';
+// moment batch: one celebration at a time
+import { useCelebrationTurn } from './moments/sequence';
 
 export function useReminderNudgeVisible(): boolean {
   const tutorialDone = useProfile((s) => s.tutorialDone);
@@ -52,8 +54,16 @@ function useCountShowing(visible: boolean) {
   return ref;
 }
 
+/** The card's first showing of the day holds the stage this long as it appears (moment batch). */
+const FIRST_SHOWING_MS = 2500;
+
 export function ReminderNudge() {
-  const visible = useReminderNudgeVisible();
+  const due = useReminderNudgeVisible();
+  // moment batch: the day's first showing takes its turn after the step's celebrations (moments/sequence.ts); once it
+  // has been on screen today it stays where it is
+  const shownToday = useSettings((s) => !!s.notifications.calendarNudgeDays?.includes(todayKey()));
+  const turn = useCelebrationTurn('reminder', due && !shownToday, FIRST_SHOWING_MS);
+  const visible = due && (shownToday || turn);
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const setNotifications = useSettings((s) => s.setNotifications);
   const added = useSettings((s) => !!s.notifications.calendarReminderAt);

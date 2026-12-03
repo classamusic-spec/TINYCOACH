@@ -401,6 +401,16 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get touch() {
         return touch.info();
       },
+      /**
+       * moment batch: the tiny-step moment (stepMoment.ts) — its time, clip, mode, glance and pops — and how far the
+       * companion faces away from the camera right now (`yaw`, degrees; 0 = straight at you).
+       */
+      get step() {
+        const P = director.pet.root.position;
+        const c = camera.position;
+        const off = Math.atan2(Math.sin(director.pet.getHeading() - Math.atan2(c.x - P.x, c.z - P.z)), Math.cos(director.pet.getHeading() - Math.atan2(c.x - P.x, c.z - P.z)));
+        return { ...director.step.info(), yaw: +Math.abs((off * 180) / Math.PI).toFixed(1) };
+      },
       /** touch: where the companion's body is on screen right now (centre 0..1, y down; radius in CSS px). */
       petScreen: () => touch.petScreen(),
       /** QA: where a world point lands on screen (0..1, y down; z > 1 = behind the camera). */

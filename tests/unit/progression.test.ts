@@ -248,8 +248,9 @@ describe('habit completion service', () => {
     gameEvents.on('habit:completed', () => seen.push('completed'));
     gameEvents.on('pet:react', (p) => seen.push(`pet:${p.action}`));
     const h = addHabit();
-    addHabit('Stretch'); // two planned steps: the first one is a plain happy hop, not the Sunbeam finale
+    addHabit('Stretch');
     completeHabit(h.id);
-    expect(seen).toEqual(['completed', 'pet:happy']);
+    // moment batch: every check is the tiny-step moment (a glad beat, the plant grows), whatever else it brings
+    expect(seen).toEqual(['completed', 'pet:step']);
   });
 });

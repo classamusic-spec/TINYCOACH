@@ -22,6 +22,8 @@ import { MEMORY_MILESTONES, pickLine, recentLines } from './petLines';
 import { StagePortrait } from './StagePortrait';
 import { usePetLineStore } from './ThoughtBubble';
 import type { MomentsHost } from './moments/host';
+// moment batch: one celebration at a time
+import { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration } from './moments/sequence';
 
 export const MOMENTS_HOST: MomentsHost = {
   useStage,
@@ -59,4 +61,9 @@ export const MOMENTS_HOST: MomentsHost = {
   canStart,
   isNight,
   TRIP_COPY,
+  // moment batch: one celebration at a time
+  celebrationTurn,
+  celebrationWaiting,
+  celebrationQuiet,
+  claimCelebration,
 };

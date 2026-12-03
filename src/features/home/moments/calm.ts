@@ -1,7 +1,9 @@
 /**
  * When may a moment of its own appear? Moments wait their turn (D-059): never over a dialog, a sheet, a story or a
  * cinematic, never before an evolution that is about to play, after any trip story waiting to be told, and never
- * during the first-run tour or in Little Sprouts.
+ * during the first-run tour or in Little Sprouts. Moment batch: one celebration at a time — every moment also waits
+ * for the calm gap after the last celebration (and the tiny-step moment), and moments due together take their turns
+ * in one order (sequence.ts).
  */
 import { useEffect, useRef } from 'react';
 import { useProfile } from '@/stores/profileStore';
@@ -12,6 +14,7 @@ import { host } from './host';
 // calm: fewer surprises (Calm mode) — the gate loads with this chunk, never with Home's first load
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 import { isWatching } from '@/features/watch/watchStore';
+import type { CelebrationId } from './sequence';
 
 /** The companion is awake (not tucked in, not napping through bedtime): reactions and lines can be seen. */
 export function awake(): boolean {
@@ -20,8 +23,8 @@ export function awake(): boolean {
   return !host().companionAsleep(host().usePet.getState(), s, localHour(new Date(now), s.timeZone), now);
 }
 
-/** Home is in view and settled, and nothing else is on its way or open. */
-export function calmNow(): boolean {
+/** Home is in view and settled, and nothing else is on its way or open (before the celebration gap: see calmNow). */
+function calmBase(): boolean {
   const h = host();
   if (document.visibilityState !== 'visible' || h.littleSproutsActive(window.location.pathname)) return false;
   const st = h.useStage.getState();
@@ -39,17 +42,35 @@ export function calmNow(): boolean {
   );
 }
 
+/**
+ * Home is in view and settled, nothing else is on its way or open, and (moment batch) the calm gap since the last
+ * celebration or tiny step has passed (sequence.ts `celebrationQuiet`).
+ */
+export function calmNow(): boolean {
+  return calmBase() && host().celebrationQuiet();
+}
+
 const TICK_MS = 250;
 
 /**
  * Run `fn` once it has been calm for `settleMs` (and `extra()` agrees), looking from `afterMs` on, while `active`.
  * Leaving Home or a change of `active` starts over. `gate` names a one-time moment: with fewer surprises (Calm mode)
  * it waits on the Today note until the person asks to see it (features/calm/momentGate.ts).
+ * Moment batch: `seq` is its place in the one order of celebrations (sequence.ts): it is listed as waiting while it
+ * settles and runs on its turn; `claimMs` holds the stage that long for a line or a toast. Without `seq` it waits
+ * for the celebration gap only.
  */
 export function useWhenCalm(
   active: boolean,
   fn: () => void,
-  { afterMs = 0, settleMs = 1200, extra, gate }: { afterMs?: number; settleMs?: number; extra?: () => boolean; gate?: string } = {},
+  {
+    afterMs = 0,
+    settleMs = 1200,
+    extra,
+    gate,
+    seq,
+    claimMs = 0,
+  }: { afterMs?: number; settleMs?: number; extra?: () => boolean; gate?: string; seq?: CelebrationId; claimMs?: number } = {},
 ): void {
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -62,15 +83,20 @@ export function useWhenCalm(
     const id = window.setInterval(() => {
       const now = Date.now();
       const asked = gate === undefined || canSurprise(gate); // calm: asked every tick, so it's listed while due
-      if (now < start || !asked || !calmNow() || (extraRef.current && !extraRef.current())) {
+      if (now < start || !asked || !calmBase() || (extraRef.current && !extraRef.current())) {
         calmSince = 0;
         return;
       }
+      const h = host();
+      if (seq) h.celebrationWaiting(seq); // moment batch: listed while it settles, so moments due together line up
       calmSince ||= now;
       if (now - calmSince < settleMs) return;
+      // moment batch: its turn in the one order (the person's own "Show me" doesn't wait behind others)
+      if (seq ? !h.celebrationTurn(seq, { asked: gate !== undefined && showingWaiting() }) : !h.celebrationQuiet()) return;
       window.clearInterval(id);
       fnRef.current();
+      if (seq && claimMs > 0) h.claimCelebration(seq, claimMs);
     }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [active, afterMs, settleMs, gate]);
+  }, [active, afterMs, settleMs, gate, seq, claimMs]);
 }

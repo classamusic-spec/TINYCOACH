@@ -73,7 +73,10 @@ export const V7_SOUND_KEYS = ['evolution_charge', 'pet_hatch', 'level_up_soft', 
 /** Care batch (feeding): a snack tossed to the companion, a soft munch per bite, a little gulp. Quiet and short. */
 export const V8_SOUND_KEYS = ['pet_snack_toss', 'pet_munch', 'pet_gulp'] as const;
 
-export const SOUND_EVENT_KEYS = [...V5_SOUND_KEYS, ...V6_SOUND_KEYS, ...V7_SOUND_KEYS, ...V8_SOUND_KEYS] as const;
+/** Moment batch: the tiny-step moment's soft growth sound, as the habit's plant grows. */
+export const V9_SOUND_KEYS = ['plant_grow'] as const;
+
+export const SOUND_EVENT_KEYS = [...V5_SOUND_KEYS, ...V6_SOUND_KEYS, ...V7_SOUND_KEYS, ...V8_SOUND_KEYS, ...V9_SOUND_KEYS] as const;
 
 export type SoundEventKey = (typeof SOUND_EVENT_KEYS)[number];
 

@@ -32,6 +32,8 @@ import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { addDays } from '@/utils/time';
+// moment batch: one celebration at a time
+import { __resetSequence, GAP_MS } from '@/features/home/moments/sequence';
 
 const home = (...children: ReactNode[]) => render(createElement(MemoryRouter, null, ...children));
 const setViewport = (w: number, h: number) => {
@@ -160,6 +162,7 @@ describe('the Today reminder card', () => {
     expect(screen.getByTestId('reminder-nudge').textContent).toMatch(/Want a hello tomorrow\?/);
     unmount();
     useSettings.getState().reset();
+    __resetSequence(); // (moment batch: a fresh start: the first showing's calm gap is over)
     setup([]);
     render(<ReminderNudge />);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
@@ -192,7 +195,10 @@ describe('a weekly rhythm is welcomed, never "lapsed"', () => {
       act(() => vi.advanceTimersByTime(1000));
       expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy(); // the gift
       expect(usePetLineStore.getState().text).toMatch(/Welcome back|There you are|Hello again|You’re here/);
+      // moment batch: one celebration at a time — Week in bloom once the hello's wave and line are over, after a gap
       act(() => vi.advanceTimersByTime(3000));
+      expect(screen.queryByRole('alertdialog', { name: 'Week in bloom' })).toBeNull();
+      act(() => vi.advanceTimersByTime(3000 + GAP_MS));
       expect(screen.getByRole('alertdialog', { name: 'Week in bloom' })).toBeTruthy();
       expect(screen.queryByRole('alertdialog', { name: /fresh start/ })).toBeNull();
     });
@@ -214,7 +220,8 @@ describe('a weekly rhythm is welcomed, never "lapsed"', () => {
     useProfile.setState({ lastActiveDay: addDays(todayKey(), -15) });
     useMemories.setState({ weekCardWeek: null });
     home(createElement(WelcomeBack), createElement(WeekCard));
-    act(() => vi.advanceTimersByTime(5000));
+    // (moment batch: Week in bloom after the hello's wave and line, and a calm gap)
+    act(() => vi.advanceTimersByTime(5000 + GAP_MS + 1000));
     expect(screen.queryByRole('alertdialog', { name: /fresh start/ })).toBeNull();
     expect(screen.getByRole('alertdialog', { name: 'Week in bloom' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();

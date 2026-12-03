@@ -54,6 +54,9 @@ import { IslandFocusCamera } from './focusCamera';
 import { WatchCamera } from './watchCamera';
 import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
 import type { WatchDoing } from '@/features/watch/watchStore';
+// moment batch: the tiny-step moment — Mallow faces you for a glad beat and the habit's plant grows (stepMoment.ts)
+import { StepMoment, type StepCameraInput } from './stepMoment';
+import { plantGrew, releasePlantHold } from './plantsBridge';
 import {
   bandFocus,
   clampPitch,
@@ -333,6 +336,12 @@ export class WorldDirector {
   readonly watchPotter = new WatchPotter((Math.random() * 0x7fffffff) | 0);
   private napping = false;
   private readonly watchLens = { x: 0.5, y: 0.5 };
+  // ---- moment batch: the tiny-step moment (stepMoment.ts): its timeline, the last input it reads, and the follow
+  // the camera adds on top (its glance aims in that frame)
+  readonly step: StepMoment;
+  private lastIn: DirectorInput | null = null;
+  private readonly followNow = new THREE.Vector3();
+  private readonly stepCam: StepCameraInput;
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
   private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
@@ -540,6 +549,9 @@ export class WorldDirector {
     this.care = new CareProps(camera);
     this.root.add(this.care.group);
     this.root.add(this.vfx.points);
+    // moment batch: the tiny-step moment (its plant pops let plantsBridge's held stage go, and tell Home about it)
+    this.step = new StepMoment(camera, { release: releasePlantHold, grew: (id, up) => plantGrew(this, id, up) });
+    this.stepCam = { band: null, portrait: false, fov: 30, aspect: 1, follow: this.followNow, pet: this.pet.root.position, petHeight: 1 };
 
     camera.near = 0.1;
     camera.far = 200;
@@ -611,6 +623,12 @@ export class WorldDirector {
   play(action: PetAction): void {
     // flavor pass (watch): a nap in Watch mode isn't broken by an idle trick (any tap leaves Watch mode first)
     if (this.napping && action !== 'wake' && action !== 'sleep') return;
+    // moment batch: a checked habit — the tiny-step moment (it never wakes a sleeping companion: stepMoment.ts)
+    if (action === 'step') {
+      const i = this.lastIn;
+      this.step.beat(this, { reduced: !!i?.reduced, lowStim: !!i?.lowStim, view: i?.view ?? 'hidden', watching: !!i?.watching, cinematic: !!i?.cinematic || this.cine.active });
+      return;
+    }
     // any reaction stops a stroll: it turns to you, acts where it stands, lingers, then carries on
     if (action !== 'sleep' && action !== 'focus') this.wander.interrupt();
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
@@ -632,6 +650,7 @@ export class WorldDirector {
   }
 
   update(dt: number, input: DirectorInput): void {
+    this.lastIn = input; // (moment batch: the tiny-step moment reads it when a step comes)
     this.time += dt;
     const t = this.time;
     WORLD_TIME.value = t;
@@ -725,6 +744,8 @@ export class WorldDirector {
       busy: !!input.cinematic || this.cine.active || alongHome(input),
     });
     this.updateWander(dt, input);
+    // moment batch: the tiny-step moment (the wave toward the plant, its growth, the turn back)
+    this.step.update(dt, this, input);
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
     // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree. The seed
@@ -927,6 +948,13 @@ export class WorldDirector {
       potter: this.watchPotter.info(),
       doing: this.watchDoing(),
     };
+  }
+
+  /** moment batch: a checked habit's plant grows in the tiny-step moment (plantsBridge, the frame after the check). */
+  stepPlant(habitId: string, stageUp: boolean): boolean {
+    const i = this.lastIn;
+    if (!i || i.view !== 'home') return false;
+    return this.step.plant(this, habitId, stageUp, { band: i.band ?? null, portrait: i.aspect < 0.95, tour: i.roam === false, reduced: i.reduced, lowStim: !!i.lowStim });
   }
 
   /** QA / diagnostics: the island decor standing in this place. */
@@ -1443,6 +1471,16 @@ export class WorldDirector {
     const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
+    // moment batch: the tiny-step moment's glance at a plant off to the side (stepMoment.ts): a two-shot, ≤ 1.5 s
+    const sc = this.stepCam;
+    sc.band = input.band ?? null;
+    sc.portrait = portrait;
+    sc.fov = shot.fov;
+    sc.aspect = input.aspect;
+    sc.petHeight = this.pet.height * this.stageScale();
+    const glance = this.step.shapeCamera(dt, sc, target, offset, fx, fy);
+    fx = glance.x;
+    fy = glance.y;
     this.findSparkle(dt, input.reduced);
     // flavor pass (watch): Watch mode's slow drift bends the Home framing (watchCamera.ts); a cinematic overrides it
     const lens = this.watchLens;
@@ -1509,7 +1547,8 @@ export class WorldDirector {
     // reduced motion: framings snap instead of gliding; the hatch's reveal glides quickly, so the card never sits on
     // the new face
     const revealGlide = this.cine.active && this.cine.revealed && input.view === 'onboarding' && this.cine.t - this.cine.revealT < 1.5;
-    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide ? 7 : 2.2));
+    // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s)
+    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
     this.focus.lerp(this.focusV.set(fx, fy), k);
@@ -1518,6 +1557,7 @@ export class WorldDirector {
     this.updateFollow(dt, input);
     // (flavor pass, watch: Watch mode takes only part of the follow, so the camera strolls along rather than chasing)
     const fw = this.followW * this.watchCam.followShare(portrait);
+    this.followNow.copy(this.follow).multiplyScalar(fw); // (moment batch: the glance aims in this frame)
     this.camera.position.copy(this.camPos).addScaledVector(this.follow, fw);
     this.camera.lookAt(this.tmp2.copy(this.camTarget).addScaledVector(this.follow, fw));
     if (Math.abs(this.camera.fov - shot.fov) > 0.01) {
@@ -1562,6 +1602,7 @@ export class WorldDirector {
   }
 
   dispose() {
+    this.step.dispose(); // (moment batch)
     this.pet.dispose();
     this.intro.dispose();
     this.islands.dispose();

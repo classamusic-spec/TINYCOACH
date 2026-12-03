@@ -21,6 +21,8 @@ import { withoutRiding } from '@/game/rules/postcards';
 import { prettyDayKey } from '@/utils/time';
 import { useStage } from '@/game/scene/stageStore';
 import { CelebrationLayer } from '@/features/home/CelebrationLayer';
+// moment batch: one celebration at a time
+import { GAP_MS } from '@/features/home/moments/sequence';
 
 afterEach(() => {
   cleanup();
@@ -174,7 +176,10 @@ describe('the evolution waits for an open dialog', () => {
     act(() => vi.advanceTimersByTime(5000));
     expect(useStage.getState().cinematic).toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
+    // moment batch: one celebration at a time — a calm gap after the dialog, then the evolution
     act(() => vi.advanceTimersByTime(400));
+    expect(useStage.getState().cinematic).toBeNull();
+    act(() => vi.advanceTimersByTime(GAP_MS));
     expect(useStage.getState().cinematic?.kind).toBe('evolve');
     useStage.setState({ cinematic: null });
     useProgress.setState({ pendingEvolution: null });

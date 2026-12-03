@@ -428,6 +428,12 @@ export const RECIPES: Record<string, SynthRecipe> = {
     blip(v, t, 520, 250, { dur: 0.13, gain: 0.07, type: 'triangle', wet: 0.08 });
     return 0.12 + bell(v, t + 0.12, semis(16), { dur: 0.3, gain: 0.035, index: 0.6 });
   },
+  // Moment batch: a plant grows (soft: a rising wooden bloop, a rustle, one quiet bell; lowStim halves it).
+  plantGrow: (v, t) => {
+    blip(v, t, 240, 480, { dur: 0.16, gain: 0.07, type: 'triangle', wet: 0.12 });
+    noise(v, t + 0.04, { dur: 0.16, gain: 0.025, freq: 3000, q: 0.7 });
+    return 0.12 + bell(v, t + 0.12, semis(19), { dur: 0.45, gain: 0.045, index: 0.7 });
+  },
   moodSoft: (v, t) => {
     bell(v, t, semis(4), { dur: 0.8, gain: 0.08, index: 0.8 });
     return 0.18 + bell(v, t + 0.18, semis(0), { dur: 0.9, gain: 0.08, index: 0.8 });

@@ -2,14 +2,18 @@
  * plants: Mallow says something about a plant it just tended (Home's island moments mount this; it draws nothing).
  * A new young stage (leafy, a bud) always gets its line; an ordinary tend gets one now and then (about one in three,
  * fixed per tend, no randomness). Calm mode (low stimulation or fewer surprises) keeps only the stage lines. A line
- * never cuts off another: it waits until the bubble is free (up to 15 s), else it is skipped.
+ * never cuts off another: it waits until the bubble is free (up to 30 s), else it is skipped.
  */
 import { useEffect } from 'react';
 import { useSettings } from '@/stores/settingsStore';
 import { stageUpLine, tendLine } from '@/features/home/lines/islands';
 import { useTended, type Tended } from './tendState';
 
-const WAIT_TRIES = 60;
+/**
+ * (moment batch: a new stage's line is now published at the tiny-step moment's pop, about 1.5 s after the check, while
+ * the step's own line and toast still hold a short phone's one lane: it may wait up to 30 s for its turn)
+ */
+const WAIT_TRIES = 120;
 const TRY_MS = 250;
 
 /** Which tends get an ordinary line: a stable hash of the habit and the tend count. */

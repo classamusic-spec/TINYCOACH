@@ -62,6 +62,8 @@ import { useSettings } from '@/stores/settingsStore';
 import { __resetDisclosure } from '@/features/disclosure/unlocks';
 import { setHost } from '@/features/home/moments/host';
 import { MOMENTS_HOST } from '@/features/home/momentsHost';
+// moment batch: one celebration at a time
+import { GAP_MS } from '@/features/home/moments/sequence';
 
 // motion runs exit animations on jsdom's own animation frames, which don't follow fake timers (see expeditions.test).
 vi.mock('motion/react', async (importOriginal) => {
@@ -484,7 +486,8 @@ describe('cards', () => {
     act(() => useExpeditions.getState().apply((d) => comeHome(depart(d, at(`${DAY}T09:10:00Z`)), at(`${DAY}T14:30:00Z`))));
     clock = new Date(`${DAY}T14:30:00Z`);
     step(b!.id);
-    await advanceAndSettle(2400);
+    // moment batch: this step also levels up: the level-up banner takes its turn first (2.7 s), then a calm gap
+    await advanceAndSettle(2400 + 2700 + GAP_MS + 400);
     const postcard = POSTCARDS.find((p) => p.id === useProgress.getState().postcards.at(-1)!.id)!;
     const card = screen.getByRole('dialog', { name: postcard.title });
     expect(within(card).getByRole('button', { name: 'Keep it' })).toBeInTheDocument();

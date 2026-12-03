@@ -25,6 +25,11 @@ import { addDays, diffDays } from '@/utils/time';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
 import { RETURN_LINES } from './lines/returns';
+// moment batch: one celebration at a time
+import { useCelebrationTurn } from './moments/sequence';
+
+/** The wave and its line (900 ms in, then the line's 4.2 s) hold the stage this long (moment batch). */
+const WAVE_AND_LINE_MS = 5200;
 
 /** The opened gift (the flower's drawing, name and note), fetched when a gift is about to show (FlowerGift.tsx). */
 const flowerGift = lazyModule(() => import('./FlowerGift'));
@@ -83,8 +88,9 @@ export function WelcomeBack() {
   }, [onboarded, tutorialDone, wake]);
 
   // The companion notices you (after any cinematic has finished); the gift's art is fetched meanwhile. (The ledger
-  // keeps one yes/no a day, so telling it again is harmless.)
-  const ready = !!moment && !cinematic;
+  // keeps one yes/no a day, so telling it again is harmless.) Moment batch: on its turn in the one order of
+  // celebrations (moments/sequence.ts), holding the stage for its wave and line.
+  const ready = useCelebrationTurn('welcome', !!moment && !cinematic, WAVE_AND_LINE_MS);
   useEffect(() => {
     if (!ready || !moment) return;
     if (moment.gift) void flowerGift.load();

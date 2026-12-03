@@ -29,6 +29,8 @@ import type { motion, useReducedMotion } from 'motion/react';
 import type { focusQuietly, Sheet, useLayer } from '@/design-system';
 import type { canStart, isNight } from '@/game/services/expeditions';
 import type { TRIP_COPY } from '@/features/home/lines/trips';
+// moment batch: one celebration at a time (moments/sequence.ts)
+import type { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration } from './sequence';
 
 export interface MomentsHost {
   useStage: typeof useStage;
@@ -66,6 +68,11 @@ export interface MomentsHost {
   canStart: typeof canStart;
   isNight: typeof isNight;
   TRIP_COPY: typeof TRIP_COPY;
+  // moment batch: one celebration at a time
+  celebrationTurn: typeof celebrationTurn;
+  celebrationWaiting: typeof celebrationWaiting;
+  celebrationQuiet: typeof celebrationQuiet;
+  claimCelebration: typeof claimCelebration;
 }
 
 let current: MomentsHost | null = null;

@@ -28,8 +28,9 @@ export function TomorrowLine() {
       markTomorrowSaid();
       h.usePetLineStore.getState().say(TOMORROW_LINE);
     },
-    // after the step's own line and toast have had their moment
-    { afterMs: 6000, settleMs: 2500, extra: () => awake() && quiet() },
+    // after the step's own line and toast have had their moment; moment batch: its turn in the one order, and the
+    // line holds the stage while it shows
+    { afterMs: 6000, settleMs: 2500, extra: () => awake() && quiet(), seq: 'tomorrow', claimMs: 4400 },
   );
   return null;
 }

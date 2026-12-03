@@ -40,7 +40,9 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { sound } from '@/sound/soundEngine';
 // calm: with fewer surprises the card waits on the Today note until it's asked for (features/calm)
-import { canSurprise } from '@/features/calm/momentGate';
+import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
+// moment batch: one celebration at a time
+import { celebrationTurn } from '@/features/home/moments/sequence';
 
 /** Calm time on Home before the card opens (longer than the story card's 900 ms, so a waiting story goes first). */
 export const FIND_AFTER_MS = 1600;
@@ -95,6 +97,8 @@ export function FindCard() {
       const now = Date.now();
       calmSince ||= now;
       if (now - calmSince < FIND_AFTER_MS) return;
+      // moment batch: one celebration at a time — its turn in the order (features/home/moments/sequence.ts)
+      if (!celebrationTurn('find', { asked: showingWaiting() })) return;
       window.clearInterval(id);
       const s = useFinds.getState();
       const m = pendingMoment(s);

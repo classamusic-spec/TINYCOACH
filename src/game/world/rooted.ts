@@ -682,6 +682,10 @@ export interface PlantInfo {
   shown: number;
   /** plants: the tend wiggle playing now (0 at rest). */
   wiggle: number;
+  /** moment batch: its size now (1 at rest; the tiny-step moment's growth pop dips and stretches it). */
+  size?: number;
+  /** moment batch: the growth pop is playing. */
+  popping?: boolean;
 }
 
 const GROW_S = 1.1;
@@ -690,6 +694,33 @@ const STAGE_FROM = 0.55;
 const FADE_S = 0.9;
 /** A tended plant's wiggle (seconds). */
 const WIGGLE_S = 1.5;
+/**
+ * moment batch: the tiny-step moment's growth pop (seconds): a dip, a stretch up past its size, a settle. Low
+ * stimulation takes it gentler and slower, with no puff; reduced motion fades it instead (a soft pulse, no motion).
+ */
+export const POP_S = 0.8;
+const POP_CALM_S = 1.1;
+/** The pop's shape: [time 0..1, size] keyframes (size relative to the plant's own; scaled by the pop's strength). */
+const POP_KEYS: readonly (readonly [number, number])[] = [
+  [0, 1],
+  [0.14, 0.88],
+  [0.42, 1.28],
+  [0.68, 0.96],
+  [1, 1],
+];
+/** The pop's size at `x` (0..1) with strength `amp` (1, or 0.5 for low stimulation). Pure. */
+export function popScale(x: number, amp = 1): number {
+  if (x <= 0 || x >= 1) return 1;
+  let i = 1;
+  while (i < POP_KEYS.length - 1 && x > POP_KEYS[i]![0]) i += 1;
+  const [x0, v0] = POP_KEYS[i - 1]!;
+  const [x1, v1] = POP_KEYS[i]!;
+  const u = (x - x0) / (x1 - x0);
+  const v = v0 + (v1 - v0) * u * u * (3 - 2 * u);
+  return 1 + (v - 1) * amp;
+}
+const PUFF_LEAVES = ['#9ad66c', '#c8ec8a', '#7cc455'];
+const PUFF_SPARKS = ['#fff6c8', '#d8f5a8', '#ffffff'];
 
 export class PlantLayer {
   readonly mesh: THREE.Mesh;
@@ -701,6 +732,8 @@ export class PlantLayer {
   private shown = new Map<string, { stage: PlantStage; spot: number }>();
   private anims: { t: number; calm: boolean; from: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, calm: false, from: 0 }));
   private wiggles: { t: number; amp: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1 }));
+  /** moment batch: the tiny-step moment's growth pop per spot (t < 0 at rest; `fade` under reduced motion). */
+  private pops: { t: number; amp: number; dur: number; fade: boolean }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1, dur: POP_S, fade: false }));
   private placed: PlantInfo[] = [];
   private readonly at = new THREE.Vector3();
   private readonly still = new THREE.Vector3();
@@ -802,6 +835,27 @@ export class PlantLayer {
     return true;
   }
 
+  /**
+   * moment batch: the habit was just done — its plant grows in the tiny-step moment: a growth pop (a dip, a stretch up
+   * past its size, a settle) with a soft puff of leaves and sparkles. Low stimulation: a gentler, slower pop with no
+   * puff. Reduced motion: a soft fade pulse, no motion and no particles. Returns false when it has no plant here.
+   */
+  grow(habitId: string, o: { reduced: boolean; lowStim?: boolean }): boolean {
+    const info = this.placed.find((p) => p.habitId === habitId);
+    if (!info) return false;
+    const pop = this.pops[info.spot]!;
+    pop.t = 0;
+    pop.fade = o.reduced;
+    pop.amp = o.lowStim ? 0.5 : 1;
+    pop.dur = o.reduced ? FADE_S : o.lowStim ? POP_CALM_S : POP_S;
+    if (!o.reduced && !o.lowStim && this.vfx) {
+      const y = groundHeight(info.x, info.z);
+      this.vfx.burst('leaf', this.at.set(info.x, y + 0.06, info.z), { count: 6, color: PUFF_LEAVES, speed: 0.85, up: 1.3, size: 0.08, life: 1.1, spread: 0.7 });
+      this.vfx.burst('sparkle', this.at.set(info.x, y + info.top * 0.6 + 0.04, info.z), { count: 8, color: PUFF_SPARKS, speed: 0.7, up: 1.1, size: 0.09, life: 1.0 });
+    }
+    return true;
+  }
+
   update(dt: number, night: number, reduced: boolean): void {
     const u = this.uniforms;
     u.uGlowK.value = 0.2 + THREE.MathUtils.smoothstep(night, 0.15, 0.7) * 1.4;
@@ -815,8 +869,22 @@ export class PlantLayer {
         u.uWiggle.value[k] = x >= 1 || reduced ? 0 : w.amp * Math.min(1, x * 8) * Math.pow(1 - x, 1.6);
         if (x >= 1 || reduced) w.t = -1;
       }
+      // moment batch: the growth pop scales the plant on top of any grow-in; the reduced version fades it
+      const pop = this.pops[k]!;
+      let popMul = 1;
+      if (pop.t >= 0) {
+        pop.t += dt;
+        const x = Math.min(1, pop.t / pop.dur);
+        if (pop.fade) {
+          if (this.anims[k]!.t < 0) u.uShow.value[k] = x >= 1 ? 1 : 1 - 0.5 * Math.sin(Math.PI * x);
+        } else popMul = popScale(x, pop.amp);
+        if (x >= 1) pop.t = -1;
+      }
       const a = this.anims[k]!;
-      if (a.t < 0) continue;
+      if (a.t < 0) {
+        if (pop.t >= 0 || popMul !== 1 || u.uGrow.value[k] !== 1) u.uGrow.value[k] = popMul;
+        continue;
+      }
       a.t += dt;
       if (a.calm) {
         const s0 = a.from > 0 ? 0.35 : 0;
@@ -827,9 +895,9 @@ export class PlantLayer {
       const x = Math.min(1, a.t / GROW_S);
       const c1 = 1.6;
       const ease = 1 + (c1 + 1) * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-      u.uGrow.value[k] = Math.max(0.0001, a.from + (1 - a.from) * ease);
+      u.uGrow.value[k] = Math.max(0.0001, (a.from + (1 - a.from) * ease) * popMul);
       if (x >= 1) {
-        u.uGrow.value[k] = 1;
+        u.uGrow.value[k] = popMul;
         a.t = -1;
       }
     }
@@ -841,6 +909,9 @@ export class PlantLayer {
       const a = this.anims[p.spot]!;
       p.shown = a.t < 0 ? 1 : +(a.calm ? Math.min(1, a.t / FADE_S) : Math.min(1, a.t / GROW_S)).toFixed(2);
       p.wiggle = +(this.uniforms.uWiggle.value[p.spot] ?? 0).toFixed(3);
+      // moment batch: its size now (1 at rest; the growth pop dips and stretches it) and how far it shows (a fade)
+      p.size = +(this.uniforms.uGrow.value[p.spot] ?? 1).toFixed(3);
+      p.popping = this.pops[p.spot]!.t >= 0;
     }
     return this.placed;
   }

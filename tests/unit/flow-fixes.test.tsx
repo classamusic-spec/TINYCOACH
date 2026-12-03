@@ -39,6 +39,8 @@ import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
 import { POSTCARDS } from '@/game/rules/postcards';
 import { addDays } from '@/utils/time';
+// moment batch: one celebration at a time
+import { __resetSequence, GAP_MS } from '@/features/home/moments/sequence';
 
 /** Fake timers and Date (the evolution start and the Habits day both read the clock). */
 const fakeClock = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
@@ -408,7 +410,10 @@ describe('the mood screen is never covered', () => {
     await act(async () => {
       await vi.dynamicImportSettled();
     });
+    // moment batch: one celebration at a time — the level-up (it showed off the mood screen) first, then a calm gap
     act(() => vi.advanceTimersByTime(500));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => vi.advanceTimersByTime(4000 + GAP_MS));
     expect(screen.getByRole('dialog', { name: POSTCARDS[0]!.title })).toBeInTheDocument();
   });
 });
@@ -694,6 +699,7 @@ describe('small flow fixes', () => {
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     cleanup(); // Back: Home goes away without an answer
     expect(useProfile.getState().lastActiveDay).toBe(addDays(today, -20));
+    __resetSequence(); // (moment batch: the next visit, after the first one's calm gap)
     show();
     act(() => {
       fireEvent.click(screen.getByRole('button', { name: 'Start gentle this week' }));

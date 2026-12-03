@@ -63,6 +63,8 @@ import { gameEvents } from '@/game/core/events';
 import { sound } from '@/sound/soundEngine';
 import { localHour } from '@/utils/time';
 import { TRIP_COPY as TRIP } from './lines/trips';
+// moment batch: one celebration at a time
+import { celebrationTurn } from './moments/sequence';
 
 /* ------------------------------------------------------------- shared looks */
 
@@ -196,6 +198,8 @@ export function ExpeditionCard() {
       const now = Date.now();
       calmSince ||= now;
       if (now - calmSince < SHOW_AFTER_MS) return;
+      // moment batch: one celebration at a time — its turn in the order (moments/sequence.ts)
+      if (!celebrationTurn('story')) return;
       window.clearInterval(id);
       setOpenId(waitingId);
     }, 150);

@@ -3,17 +3,20 @@
  * islandsBridge's poll (so WorldCanvas needs no hook of its own); the decisions about where to stand are pure
  * (world/plantTend.ts).
  *
+ * moment batch: the plant now grows in the tiny-step moment itself (scene/stepMoment.ts), in view, about 1.5 s after
+ * the check: a growth pop, or its new stage popping up (the hold below lets go then). The stroll over to the plant
+ * comes after the moment, quietly, and ends with a small wiggle and a few sparkles. What follows is that stroll.
+ *
  * - A check on Home, with strolls allowed (the wander brain's want is `roam`: awake, no cinematic, the first-run tour
- *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after its own little hop (the step's
- *   reaction) and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and
- *   bends to it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of
- *   sparkles crosses to it; the plant gives a small happy wiggle and a few sparkles.
- * - One tend at a time: checks made while one is on its way only sparkle their plants.
- * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the plant only sparkles —
- *   under reduced motion a few still sparkles that fade in and out; with low stimulation a third of them.
+ *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after the tiny-step moment (about 4 s)
+ *   and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and bends to
+ *   it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of sparkles crosses
+ *   to it; the plant gives a small happy wiggle and a few sparkles.
+ * - One stroll at a time: checks made while one is on its way grow their plants in their own moments, with no walk.
+ * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the moment's growth is all.
  * - A check that brings a young plant to a new stage (leafy at 7 days, a bud at 14) keeps the old look on the island
- *   until Mallow gets there, then it pops up into the new stage.
- * - Each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
+ *   until the moment's pop (`releasePlantHold`), then it pops up into the new stage.
+ * - Each growth and each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
  */
 import * as THREE from 'three';
 import { gameEvents } from '@/game/core/events';
@@ -29,8 +32,10 @@ import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import { useStage } from './stageStore';
 import type { WorldDirector } from './WorldDirector';
 
-/** After the check: the step's own hop and line come first (seconds). */
-const AFTER_CHECK_S = 1.2;
+/** After the check: the tiny-step moment (its beat, the plant's growth, ≈2.5 s) and a short linger come first (s). */
+const AFTER_CHECK_S = 4.2;
+/** A held stage lets go after this long even if its moment never got to it (it left Home part-way) (seconds). */
+const HOLD_MAX_S = 4;
 /** Give up waiting to set off (a dialog stayed up, it stayed busy) after this long. */
 const WAIT_S = 25;
 /** A walk that hasn't arrived by now is over (it was sent home, say). */
@@ -76,8 +81,9 @@ interface Tend {
 
 const checks: Check[] = [];
 let tend: Tend | null = null;
-/** The stage a plant keeps on the island until its tend lands (a new stage pops then). */
+/** The stage a plant keeps on the island until its moment's pop (a new stage pops then), and since when (s). */
 const holds = new Map<string, PlantStage>();
+const holdsSince = new Map<string, number>();
 let holdVersion = 0;
 /** Why the last tend ended without a walk (QA): it couldn't stroll then, it waited too long, no spot, lost its way. */
 type NoWalk = 'one-at-a-time' | 'no-stroll' | 'waited' | 'no-spot' | 'sent-elsewhere' | 'walk-timeout' | 'undone';
@@ -105,6 +111,7 @@ gameEvents.on('habit:completed', ({ habitId }) => {
   // (held from this very moment, so the island never shows the new stage for a frame before Mallow gets there)
   if (home && stageRank(after) > stageRank(before)) {
     holds.set(habitId, before);
+    holdsSince.set(habitId, performance.now() / 1000);
     holdVersion += 1;
   }
   checks.push({ habitId, home, before, after });
@@ -116,7 +123,30 @@ gameEvents.on('habit:undone', ({ habitId }) => {
 });
 
 function release(habitId: string): void {
+  holdsSince.delete(habitId);
   if (holds.delete(habitId)) holdVersion += 1;
+}
+
+/** moment batch: the tiny-step moment's pop: a new stage the plant was keeping may show now (stepMoment.ts hook). */
+export function releasePlantHold(habitId: string): void {
+  release(habitId);
+}
+
+/** moment batch: the plant grew in the tiny-step moment (stepMoment.ts hook): counted, and Home may say a line. */
+export function plantGrew(director: WorldDirector, habitId: string, stageUp: boolean): void {
+  stats.cheers += 1;
+  stats.last = { habitId, walked: false, stageUp };
+  publish(director, habitId, false, stageUp);
+}
+
+/** Tell Home about the plant (features/plants/tendState.ts): it may say a line. */
+function publish(director: WorldDirector, habitId: string, walked: boolean, stageUp: boolean): void {
+  const info = director.islands.plants.where(habitId);
+  // (the stage from the data: the layer shows a released stage from its next frame on; QA's sample plants have none)
+  const isl = useIslands.getState();
+  const record = isl.young.find((y) => y.habitId === habitId) ?? isl.plants.find((p) => p.habitId === habitId);
+  const name = record ? plantName(record, useHabits.getState().habits) : '';
+  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked });
 }
 
 /** The stage the island should show for this habit while its tend is on the way (else null). */
@@ -136,35 +166,27 @@ function canWalk(director: WorldDirector): boolean {
   return useStage.getState().view === 'home' && !isWatching() && !reducedNow() && director.wanderInfo().want === 'roam';
 }
 
-/** The plant sparkles (and wiggles, motion allowing) where it stands; published for Home's line. */
-function cheer(director: WorldDirector, habitId: string, walked: boolean, stageUp: boolean): void {
-  release(habitId);
+/** Mallow got there: the plant wiggles and sparkles where it stands (motion allowing); published for Home's line. */
+function cheer(director: WorldDirector, habitId: string): void {
   const ok = director.islands.plants.cheer(habitId, { reduced: reducedNow(), lowStim: useSettings.getState().calm?.lowStim ?? false });
   if (!ok) return;
-  if (walked) stats.tends += 1;
-  else stats.cheers += 1;
-  stats.last = { habitId, walked, stageUp };
-  const info = director.islands.plants.where(habitId);
-  // (the stage from the data: the layer shows a released stage from its next frame on; QA's sample plants have none)
-  const isl = useIslands.getState();
-  const record = isl.young.find((y) => y.habitId === habitId) ?? isl.plants.find((p) => p.habitId === habitId);
-  const name = record ? plantName(record, useHabits.getState().habits) : '';
-  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked });
+  stats.tends += 1;
+  stats.last = { habitId, walked: true, stageUp: false };
+  publish(director, habitId, true, false);
 }
 
-/** Stop this tend; the plant still answers the check (sparkles) when Home is showing. */
-function abort(director: WorldDirector, sparkle: boolean, why: NoWalk): void {
-  const t = tend;
+/** Stop this stroll (the plant already grew in the moment: nothing more to show). */
+function abort(_director: WorldDirector, _sparkle: boolean, why: NoWalk): void {
+  if (!tend) return;
   tend = null;
-  if (!t) return;
   stats.noWalk = why;
-  release(t.habitId);
-  if (sparkle && !t.undone && useStage.getState().view === 'home') cheer(director, t.habitId, false, t.stageUp);
 }
 
 /** Once a frame (after the director's update). Allocates nothing on an ordinary frame. */
 export function pollPlants(director: WorldDirector): void {
   const now = performance.now() / 1000;
+  // (moment batch: a hold whose moment never got to it — Home left part-way — lets go)
+  if (holdsSince.size) for (const [id, since] of holdsSince) if (now - since > HOLD_MAX_S) release(id);
   if (checks.length) {
     const batch = checks.splice(0, checks.length);
     for (const c of batch) {
@@ -173,13 +195,14 @@ export function pollPlants(director: WorldDirector): void {
         continue;
       }
       const stageUp = stageRank(c.after) > stageRank(c.before);
+      // moment batch: the plant grows in the tiny-step moment, in view, about 1.5 s from now (stepMoment.ts)
+      if (!director.stepPlant(c.habitId, stageUp)) release(c.habitId);
       if (tend || !canWalk(director)) {
-        // one tend at a time; and no walk while it can't stroll: the plant only sparkles
+        // one stroll at a time; and none while it can't stroll (the plant grew in the moment all the same)
         stats.noWalk = tend ? 'one-at-a-time' : 'no-stroll';
-        cheer(director, c.habitId, false, stageUp);
         continue;
       }
-      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp, undone: false, trailFrom: 0, trailTo: 0, map: null, spot: null, retries: 0 };
+      tend = { habitId: c.habitId, phase: 'wait', since: now, fireAt: 0, fired: false, stageUp: false, undone: false, trailFrom: 0, trailTo: 0, map: null, spot: null, retries: 0 };
     }
   }
   const t = tend;
@@ -234,8 +257,7 @@ export function pollPlants(director: WorldDirector): void {
   if (!t.fired && !t.undone && now >= t.trailFrom && now < t.trailTo) trail(director, t.habitId);
   if (!t.fired && now >= t.fireAt) {
     t.fired = true;
-    if (t.undone) release(t.habitId);
-    else cheer(director, t.habitId, true, t.stageUp);
+    if (!t.undone) cheer(director, t.habitId);
   }
   if (t.fired && (f.spot !== TEND_SPOT || f.state !== 'activity' || now - t.since > WALK_S + 15)) tend = null;
 }

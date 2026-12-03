@@ -64,6 +64,8 @@ import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
+// moment batch: one celebration at a time (a calm gap after a cinematic)
+import { GAP_MS } from '@/features/home/moments/sequence';
 
 // motion runs exit animations on jsdom's own animation frames, which don't follow fake timers. Exits are
 // presentation only, so here a closed card leaves the DOM at once.
@@ -644,6 +646,9 @@ describe('cards', () => {
     await advanceAndSettle(3000);
     expect(screen.queryByRole('dialog', { name: 'Mallow packed a little bag!' })).toBeNull();
     act(() => useStage.setState({ cinematic: null }));
+    // moment batch: a calm gap after the cinematic, then the card's turn
+    expect(screen.queryByRole('dialog', { name: 'Mallow packed a little bag!' })).toBeNull();
+    await advanceAndSettle(GAP_MS + 400);
     const button = screen.getByRole('button', { name: 'Have a lovely trip' });
     act(() => {
       fireEvent.click(button);

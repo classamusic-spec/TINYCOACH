@@ -251,6 +251,11 @@ const ROWS: Record<SoundEventKey, Row> = {
     cooldownMs: 120,
   }),
   pet_gulp: R('pet', 'gulp', 260, 'tiny cute gulp, soft descending boop, satisfied', { defaultGain: 0.5, cooldownMs: 200 }),
+  // ---------- V9 (moment batch: the tiny-step moment) ----------
+  plant_grow: R('reward', 'plantGrow', 600, 'a little plant grows: a soft rising wooden bloop, a gentle leaf rustle and one quiet bell, cozy', {
+    defaultGain: 0.55,
+    cooldownMs: 250,
+  }),
 };
 
 export const SOUND_MANIFEST: Record<SoundEventKey, SoundManifestEntry> = Object.fromEntries(
