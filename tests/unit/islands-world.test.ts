@@ -156,11 +156,13 @@ describe('rooted plants in 3D', () => {
     }
   });
 
-  it('stay light: every species, rooted or in bloom, ≤ 1.2k triangles with its mound and name tag', () => {
+  // (b4 r3, moment: the plot — soil, pebbles, edge leaves, 196 triangles that cast no shadow — replaced the 50-triangle
+  // mound, so the limit is 1.3k; ten plants in bloom add ~1.4k to the main pass and ~0.5k less to the shadow map)
+  it('stay light: every species, rooted or in bloom, ≤ 1.3k triangles with its plot and name tag', () => {
     for (const species of ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'] as PlantSpecies[]) {
       for (const bloom of [false, true]) {
         const g = buildPlant({ habitId: 'h', name: 'Drink water', species, spot: 0, stage: bloom ? 'bloom' : 'rooted' }, 1.7, 2.2);
-        expect(tris(g), `${species} ${bloom}`).toBeLessThanOrEqual(1200);
+        expect(tris(g), `${species} ${bloom}`).toBeLessThanOrEqual(1300);
         expect(g.getAttribute('uv')).toBeTruthy(); // the name tag samples the atlas; plants its white corner
       }
     }

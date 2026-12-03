@@ -11,7 +11,7 @@ import type { Pose } from '@/game/pet/PetRig';
 import { FAST_TURN_S, WanderBrain, wrapAngle } from '@/game/pet/wander';
 import { buildWalkMap } from '@/game/world/walkMap';
 import { gaitFor } from '@/game/pet/gait';
-import { GLANCE, glanceWeight, inBand, nextGladClip, StepMoment, stepMode, STEP_TIMES } from '@/game/scene/stepMoment';
+import { CUT, cutState, GLANCE, glanceWeight, inBand, nextGladClip, StepMoment, stepMode, STEP_TIMES } from '@/game/scene/stepMoment';
 import { PlantLayer, popScale, POP_S } from '@/game/world/rooted';
 import { gameEvents } from '@/game/core/events';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
@@ -220,7 +220,9 @@ describe('the plant grows (world/rooted.ts)', () => {
     expect(shader.vertexShader).toMatch(/uPop\[tcP\], step\(0\.001, aSway\)/);
   });
 
-  it('low stimulation: a gentler pop and a smaller burst of leaves (no sparkles); reduced motion: a soft fade pulse, no motion, no particles', () => {
+  // (b4 r3: reduced motion's growth is a soft glow and a few still sparkles — the dithered fade read as the plant
+  // breaking up in the new still close view)
+  it('low stimulation: a gentler pop and a smaller burst of leaves (no sparkles); reduced motion: a soft glow, no motion', () => {
     const calls = { burst: 0, emit: 0, kinds: [] as string[] };
     const layer = layerWith(calls);
     layer.grow('h1', { reduced: false, lowStim: true });
@@ -231,16 +233,20 @@ describe('the plant grows (world/rooted.ts)', () => {
     calls.burst = 0;
     calls.emit = 0;
     layer.grow('h1', { reduced: true });
-    const shown: number[] = [];
-    const uniforms = (layer as unknown as { uniforms: { uShow: { value: number[] }; uGrow: { value: number[] } } }).uniforms;
-    for (let i = 0; i < 60; i += 1) {
+    const lift: number[] = [];
+    const uniforms = (layer as unknown as { uniforms: { uShow: { value: number[] }; uGrow: { value: number[] }; uPop: { value: number[] }; uLift: { value: number[] } } }).uniforms;
+    for (let i = 0; i < 90; i += 1) {
       layer.update(1 / 60, 0, true);
-      shown.push(uniforms.uShow.value[0]!);
+      lift.push(uniforms.uLift.value[0]!);
       expect(uniforms.uGrow.value[0]).toBe(1);
+      expect(uniforms.uPop.value[0]).toBe(1); // no motion
+      expect(uniforms.uShow.value[0]).toBe(1); // no dither
     }
-    expect(Math.min(...shown)).toBeLessThan(0.6);
-    expect(shown.at(-1)).toBe(1);
-    expect(calls.burst + calls.emit).toBe(0);
+    expect(Math.max(...lift)).toBeGreaterThan(0.9);
+    expect(lift.at(-1)).toBe(0);
+    // a few sparkles appear where they are and fade (emitted still, never a moving burst)
+    expect(calls.burst).toBe(0);
+    expect(calls.emit).toBe(5);
   });
 });
 
@@ -252,16 +258,29 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it('the glance: out and back within 1.5 s, held through the pop', () => {
+  // (b4 r3: the close-up holds 1.4 s — the plant at its biggest for ≥ 1.2 s, the reviewer's bar — and the moment is
+  // about 3 s; it was a 0.63 s hold in a 1.5 s glance)
+  it('the glance: held 1.4 s through the pop and its settle, back before the moment ends at about 3 s', () => {
     const len = GLANCE.in + GLANCE.hold + GLANCE.out;
-    expect(len).toBeLessThanOrEqual(1.5);
+    expect(GLANCE.hold).toBeGreaterThanOrEqual(1.2);
     expect(glanceWeight(0)).toBe(0);
     expect(glanceWeight(len)).toBe(0);
     expect(glanceWeight(GLANCE.in + 0.1)).toBe(1);
-    // the pop lands while the glance holds
+    // the pop and its settle land while the glance holds
     const popInGlance = STEP_TIMES.pop - GLANCE.start;
     expect(glanceWeight(popInGlance)).toBe(1);
-    expect(STEP_TIMES.end).toBeLessThanOrEqual(2.5);
+    expect(glanceWeight(popInGlance + POP_S)).toBe(1);
+    expect(GLANCE.start + len).toBeLessThanOrEqual(STEP_TIMES.end);
+    expect(STEP_TIMES.end).toBeGreaterThanOrEqual(2.8);
+    expect(STEP_TIMES.end).toBeLessThanOrEqual(3.2);
+    // Calm and reduced motion's cut: two dips around a still close view, over by the moment's end
+    expect(CUT.start + 2 * CUT.dip + CUT.view).toBeLessThanOrEqual(STEP_TIMES.end);
+    expect(cutState(CUT.dip / 2).shown).toBe(false);
+    expect(cutState(CUT.dip + 0.01).shown).toBe(true);
+    expect(cutState(CUT.dip + 0.01).dip).toBeGreaterThan(0.9); // the cut is made while the dip is full
+    expect(cutState(CUT.dip + CUT.view / 2)).toEqual({ dip: 0, shown: true, done: false });
+    expect(cutState(CUT.dip + CUT.view + 0.01).shown).toBe(false);
+    expect(cutState(2 * CUT.dip + CUT.view + 0.01).done).toBe(true);
   });
 
   it('what counts as on screen: inside the free band, left of a phone’s care column, in front of the camera', () => {
@@ -299,11 +318,18 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     const grew: string[] = [];
     const released: string[] = [];
     const m = new StepMoment(camera, { release: (id) => released.push(id), grew: (id) => grew.push(id) });
+    // (b4 r3: the director's camera side too — the glance and the cut keep their own clocks there)
+    const cam = { band: { top: 0.12, bottom: 0.56, left: 0, right: 1 }, portrait: aspect < 0.95, fov: 30, aspect, follow: new THREE.Vector3(), pet: pet.root.position, petHeight: 1, petRadius: 0.4, obstacles: [] };
+    const target = new THREE.Vector3();
+    const offset = new THREE.Vector3();
     const run = (s: number, o = { view: 'home', reduced: false, lowStim: false }) => {
       for (let t = 0; t < s; t += 1 / 30) {
         vi.advanceTimersByTime(1000 / 30);
         brain.update(1 / 30, { want: o.reduced ? 'snap' : 'roam', busy: false, faceHeading: 0, night: 0 });
         m.update(1 / 30, d, o);
+        target.set(0, 0.6, 0);
+        offset.set(0, 2, 8.4);
+        m.shapeCamera(1 / 30, cam, target, offset, 0.5, 0.36);
         layer.update(1 / 30, 0, o.reduced);
       }
     };
@@ -312,7 +338,7 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
   const home = { band: { top: 0.12, bottom: 0.56, left: 0, right: 1 }, portrait: true, tour: false, reduced: false, lowStim: false };
   const beatOpts = { reduced: false, lowStim: false, view: 'home', watching: false, cinematic: false };
 
-  it('a check: a glad beat at once, a wave toward the plant, the plant grows at about 1.45 s, then back to you', () => {
+  it('a check: a glad beat at once, a wave toward the plant, the plant grows at about 1.55 s, then back to you', () => {
     const r = rig();
     r.m.beat(r.d, beatOpts);
     expect(GLAD_CLIPS).toContain(r.played[0]);
@@ -320,9 +346,9 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     r.run(1.2);
     expect(r.played).toContain('send');
     expect(r.grew).toEqual([]);
-    r.run(0.4);
+    r.run(0.45);
     expect(r.grew).toEqual(['h1']);
-    r.run(0.6);
+    r.run(0.85);
     expect(r.played).toContain('step-turn');
     r.run(1.5);
     expect(r.m.info().t).toBe(-1); // over
@@ -346,8 +372,8 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     r.m.beat(r.d, beatOpts);
     r.m.plant(r.d, 'h2', false, home);
     expect(r.played[1]).not.toBe(r.played[0]); // the next glad beat, not the same one
-    r.run(1.0);
-    expect(r.grew).toEqual(['h1']); // at 1.5 s after its own check
+    r.run(1.1);
+    expect(r.grew).toEqual(['h1']); // at 1.55 s after its own check
     r.run(0.5);
     expect(r.grew).toEqual(['h1', 'h2']);
     expect(r.m.info().glances).toBeLessThanOrEqual(1); // a quick series glances once at most
@@ -364,16 +390,22 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     r.m.dispose();
   });
 
-  it('Calm (low stimulation): the same beat at half the motion, no wave, no trail, no camera glance', () => {
+  // (b4 r3: Calm and reduced motion now show the plant — a dip cuts to a still close view and back, no camera motion)
+  it('Calm (low stimulation): the same beat at half the motion, no wave, no trail, no glance — a cut to the plant', () => {
     const r = rig();
     r.m.beat(r.d, { ...beatOpts, lowStim: true });
     expect(STEP_STYLE.amp).toBe(0.5);
     r.m.plant(r.d, 'h1', false, { ...home, lowStim: true });
-    r.run(2.6, { view: 'home', reduced: false, lowStim: true });
+    expect(r.m.cutting).toBe(true);
+    expect(r.m.snap).toBe(true); // the director snaps: no camera motion
+    r.run(3.2, { view: 'home', reduced: false, lowStim: true });
     expect(r.played).not.toContain('send');
     expect(r.calls.emit).toBe(0);
     expect(r.m.info().glances).toBe(0);
+    expect(r.m.info().cuts).toBe(1);
     expect(r.grew).toEqual(['h1']);
+    expect(r.m.cutting).toBe(false);
+    expect(r.m.dip).toBe(0);
   });
 
   it('reduced motion: the face alone (a pleased squint), no camera move; asleep: it keeps sleeping', () => {
@@ -382,8 +414,9 @@ describe('the moment’s timeline (scene/stepMoment.ts)', () => {
     expect(r.played).toEqual(['squint']);
     expect(STEP_STYLE.amp).toBe(0);
     r.m.plant(r.d, 'h1', false, { ...home, reduced: true });
-    r.run(2.6, { view: 'home', reduced: true, lowStim: false });
+    r.run(3.2, { view: 'home', reduced: true, lowStim: false });
     expect(r.m.info().glances).toBe(0);
+    expect(r.m.info().cuts).toBe(1); // (b4 r3) the still close view, through two dips
     expect(r.grew).toEqual(['h1']);
 
     const s = rig('sleep');

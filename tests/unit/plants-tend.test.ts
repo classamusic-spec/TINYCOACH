@@ -169,7 +169,8 @@ describe('Mallow tends a checked habit’s plant', () => {
   });
 
   it('never walks under reduced motion (still sparkles at the plant), asleep or in the tour (want home), or in Watch mode', async () => {
-    // moment batch: the plant grows in the moment all the same (reduced motion: a soft fade pulse, no particles)
+    // moment batch: the plant grows in the moment all the same (b4 r3, reduced motion: a soft glow and a few sparkles
+    // that appear and fade where they are — never a moving burst)
     const grown = async (s: Awaited<ReturnType<typeof setup>>) => {
       for (let i = 0; i < 30 * 2; i += 1) s.frame();
     };
@@ -179,7 +180,8 @@ describe('Mallow tends a checked habit’s plant', () => {
     expect(reduced.bridge.plantsDiagnostics()).toMatchObject({ phase: null, tends: 0 });
     await grown(reduced);
     expect(reduced.bridge.plantsDiagnostics()).toMatchObject({ phase: null, cheers: 1, tends: 0 });
-    expect(reduced.counts.emit + reduced.counts.burst).toBe(0);
+    expect(reduced.counts.burst).toBe(0);
+    expect(reduced.counts.emit).toBe(5);
     expect(reduced.brain.frame.spot).toBeNull();
 
     const asleep = await setup({ want: 'home' });

@@ -25,6 +25,7 @@
 import * as THREE from 'three';
 import { groundHeight } from '@/game/world/island';
 import { walkable, type Obstacle, type WalkMap } from '@/game/world/walkMap';
+import { insideProp, sightBlockedTo, type SightRock } from '@/game/world/sightBounds';
 import { isWatching } from '@/features/watch/watchStore';
 import { resolveFocus, setIslandFocus, useIslandFocus, type FocusTarget, type IslandFocus } from './islandFocus';
 
@@ -34,8 +35,23 @@ export const FOCUS_HOLD = 6;
 export const STALE_MS = 4000;
 /** The shot looks down this much (radians, ≈ 29°). */
 const ELEVATION = 0.5;
-/** Small targets (a find): a steeper look down (≈ 52°), past the toadstool caps and the bench seat. */
-const SMALL_ELEVATION = 0.9;
+/**
+ * Small targets (a find): b4 r3 (moment) frames them lower (≈ 35°, was 52°: the top half of the shot was bare lawn), so
+ * the find and its neighbours — rim stones, the pond, a post — fill the shot; where a rock or a prop stands in the way
+ * from there, a steeper view is taken (`SMALL_UPS`, judged by the line of sight to the find itself).
+ */
+const SMALL_ELEVATION = 0.62;
+/** (b4 r3) Small targets: the look-downs tried above SMALL_ELEVATION (radians), gentlest first. */
+const SMALL_UPS = [0, 0.28, 0.56, 0.73] as const;
+
+/** (b4 r3) Small targets fill a little more of the screen (the frame circle's share of its height: phones, wide). */
+const SMALL_SHARE = { portrait: 0.3, wide: 0.34 } as const;
+/** (b4 r3) A view whose line of sight to the find runs through a rock or a prop costs this much. */
+const SIGHT_COST = 2.5;
+/** (b4 r3) Where a find is looked at for that line of sight: this far above its ground (about its top). */
+export const FIND_SIGHT_Y = 0.04;
+/** (b4 r3) The last stretch of that line of sight that is the find itself (world units). */
+export const FIND_SIGHT_KEEP = 0.05;
 
 /** The free band the UI leaves (normalized 0..1, y from the top), as stageStore publishes it. */
 export interface FocusBand {
@@ -69,11 +85,18 @@ export interface FocusFrameInput {
   pet?: FramePet | null;
   from?: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } } | null;
   /** moment (b4 r2): what stands on the island (the walk map's obstacles), so the camera never stands in a crown. */
-  obstacles?: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top'>[] | null;
+  obstacles?: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top' | 'crown'>[] | null;
+  /** (b4 r3, moment) The island's small rocks (rim and stepping stones, world/sightBounds.ts): a find is seen past them. */
+  rocks?: readonly SightRock[] | null;
 }
 
 /** Extra turns tried (radians) when the companion (or a crown) stands in the thing's own view: smallest first. */
 export const AVOID_TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4] as const;
+/**
+ * (b4 r3, moment) Small targets in a crowded corner (a woodland pine, a grove crystal beside them): the turns tried
+ * after AVOID_TURNS, round to the far side, each dearer by its size.
+ */
+const SMALL_TURNS: readonly number[] = [...AVOID_TURNS, 1.75, -1.75, 2.1, -2.1, 2.45, -2.45, Math.PI];
 /** Then the same turns from higher up (radians more look-down), never past STEEPEST. */
 const STEEPER = 0.32;
 const STEEPEST = 1.35;
@@ -192,10 +215,8 @@ function insideScenery(obstacles: NonNullable<FocusFrameInput['obstacles']>, gro
     const ob = obstacles[j]!;
     const reach = Math.max(ob.r, ob.rTop) + margin;
     if (Math.abs(x - ob.x) > reach || Math.abs(z - ob.z) > reach) continue;
-    const above = y - ground[j]!;
-    if (above >= ob.top + margin) continue;
-    const r = (above < 0.75 || ob.rTop <= 0 ? ob.r : ob.rTop) + margin;
-    if (Math.hypot(x - ob.x, z - ob.z) < r) return true;
+    // (b4 r3, moment: crowns as measured per height band and side — sightBounds.ts — not their widest reach all round)
+    if (insideProp(ob, ground[j]!, x, y, z, margin)) return true;
   }
   return false;
 }
@@ -245,7 +266,8 @@ export function focusShot(t: FocusTarget, o: FocusFrameInput, aim: THREE.Vector3
   // close enough to see it plainly, with a little of the island around it: its framing circle (2r: the thing, its
   // tag, some ground) fills about a quarter of the screen's height, never more than the band offers (a tall plant in
   // bloom stops at the far limit)
-  const share = Math.min(o.portrait ? 0.24 : 0.28, bandH * 0.8);
+  // (b4 r3, moment: small things — a find — fill a little more of it)
+  const share = Math.min(t.r < 0.3 ? (o.portrait ? SMALL_SHARE.portrait : SMALL_SHARE.wide) : o.portrait ? 0.24 : 0.28, bandH * 0.8);
   // (small things — a find, r 0.2 — may come closer than 3.2, never nearer than 2; a plant's frame is wider than that)
   const near = THREE.MathUtils.clamp(t.r * 6, 2, 3.2);
   const dist = THREE.MathUtils.clamp((2 * t.r) / (2 * share * Math.tan(THREE.MathUtils.degToRad(o.fov / 2))), near, 9);
@@ -408,6 +430,20 @@ export class IslandFocusCamera {
   }
 
   /**
+   * (b4 r3, moment) A small thing (a find) must be seen, not just its spot: the line of sight from the camera to the find
+   * itself (a little above its ground) through the island's small rocks and the props (world/sightBounds.ts). Big
+   * targets (a plant) keep the scenery check above.
+   */
+  private sightCost(o: FocusFrameInput, t: FocusTarget): number {
+    if (t.r >= 0.3 || (!o.rocks?.length && !o.obstacles?.length)) return 0;
+    const cam = this.proj.cam.copy(this.aim).add(this.offset);
+    const gy = t.y ?? groundHeight(t.x, t.z);
+    this.findAt.set(t.x, gy + FIND_SIGHT_Y, t.z);
+    return sightBlockedTo(cam, this.findAt, o.rocks ?? [], o.obstacles ?? [], FIND_SIGHT_KEEP) ? SIGHT_COST : 0;
+  }
+  private readonly findAt = new THREE.Vector3();
+
+  /**
    * moment (b4 r2): the companion's cost in a framing (0: clear). It counts when it stands over the thing on screen
    * (2), when it covers more than a sliver of the screen (its share of it, × 4: the band and the strip under the HUD
    * alike), when the camera would stand right by it (3), and when the glide there would bring it close to the lens or
@@ -488,15 +524,25 @@ export class IslandFocusCamera {
   private clearView(t: FocusTarget, o: FocusFrameInput): number {
     this.needsAside = false;
     this.up = 0;
+    this.sightOk = true;
     const pet = o.pet;
     if (!pet && !o.obstacles?.length) return 0;
     let best = 0;
     let bestUp = 0;
     let bestCost = Infinity;
-    search: for (const up of [0, STEEPER]) {
-      for (const d of AVOID_TURNS) {
+    // (b4 r3, moment: a find is framed lower, then from higher up where a rock or a prop stands in its way)
+    const small = t.r < 0.3;
+    const ups: readonly number[] = small ? SMALL_UPS : [0, STEEPER];
+    const turns: readonly number[] = small ? SMALL_TURNS : AVOID_TURNS;
+    search: for (const up of ups) {
+      for (const d of turns) {
+        // (b4 r3: the cheap parts first; a view that can't beat the best so far skips the costly ones)
+        let cost = Math.abs(d) * 0.25 + (up > 0 ? (small ? up : 0.4) : 0);
+        if (cost >= bestCost - 1e-6) continue;
         focusShot(this.turned(t, d, up), o, this.aim, this.offset, this.shot);
-        const cost = (pet ? this.petCost(o, pet) : 0) + this.sceneryCost(o, t) + Math.abs(d) * 0.25 + (up > 0 ? 0.4 : 0);
+        cost += pet ? this.petCost(o, pet) : 0;
+        if (cost < bestCost - 1e-6) cost += this.sceneryCost(o, t);
+        if (cost < bestCost - 1e-6) cost += this.sightCost(o, t);
         if (cost < bestCost - 1e-6) {
           bestCost = cost;
           best = d;
@@ -509,6 +555,8 @@ export class IslandFocusCamera {
     this.up = bestUp;
     focusShot(this.turned(t, best, bestUp), o, this.aim, this.offset, this.shot);
     this.needsAside = !!pet && this.petCost(o, pet) >= ASIDE_COST;
+    // (b4 r3, QA) the chosen view's line of sight to a find is clear of rocks and props
+    this.sightOk = this.sightCost(o, t) === 0;
     return best;
   }
 
@@ -589,6 +637,26 @@ export class IslandFocusCamera {
     return this.since < LEAD_S;
   }
 
+  /**
+   * (b4 r3, moment) The lawn's close-up clearing while a framing holds (world/lawnClear.ts): the thing's middle, and
+   * how strongly the blades between the lens and it are mown — full once the camera is within 1.15× the framing's
+   * distance, none past 2.6× (so nothing changes until the camera is close). A reused object.
+   */
+  lawn(camera: { x: number; y: number; z: number }): { x: number; y: number; z: number; w: number } {
+    const l = this.lawnAt;
+    l.w = 0;
+    if (!this.active || !this.target || this.wait > 0) return l;
+    const dist = this.offset.length();
+    const now = Math.hypot(camera.x - this.aim.x, camera.y - this.aim.y, camera.z - this.aim.z);
+    const x = Math.max(0, Math.min(1, (now - dist * 1.15) / (dist * 1.45)));
+    l.x = this.aim.x;
+    l.y = this.aim.y;
+    l.z = this.aim.z;
+    l.w = 1 - x * x * (3 - 2 * x);
+    return l;
+  }
+  private readonly lawnAt = { x: 0, y: 0, z: 0, w: 0 };
+
   /** The request being held, and what it frames (null when nothing holds); no copies, for per-frame readers. */
   get heldRequest(): IslandFocus | null {
     return this.active ? this.req : null;
@@ -597,8 +665,21 @@ export class IslandFocusCamera {
     return this.active ? this.target : null;
   }
 
+  /**
+   * (b4 r3, QA and tests) The framing this request holds (or will hold, once Mallow has stepped aside): writes its
+   * target and offset; false when nothing is framed. No clock is advanced.
+   */
+  framing(target: THREE.Vector3, offset: THREE.Vector3): boolean {
+    if (!this.active || !this.target || !this.lastIn) return false;
+    focusShot(this.turned(this.target, this.turn, this.up), this.lastIn, target, offset, this.shot);
+    return true;
+  }
+
+  /** (b4 r3, QA) The framing's line of sight to a find is clear (true for a plant or nothing). */
+  private sightOk = true;
+
   /** QA / diagnostics. */
-  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number; turn: number; aside: boolean } {
-    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2), turn: +this.turn.toFixed(2), aside: this.needsAside };
+  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number; turn: number; up: number; aside: boolean; sight: boolean } {
+    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2), turn: +this.turn.toFixed(2), up: +this.up.toFixed(2), aside: this.needsAside, sight: this.sightOk };
   }
 }

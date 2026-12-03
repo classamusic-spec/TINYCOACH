@@ -345,7 +345,10 @@ describe('finds on the island: seeds and placing', () => {
     const near = offset.length();
     expect(near).toBeGreaterThanOrEqual(2);
     expect(near).toBeLessThan(3.2); // closer than any plant
-    expect(Math.asin(offset.y / near)).toBeGreaterThan(0.8); // looking down past the stems
+    // (b4 r3, moment: framed lower — ≈ 35°, the find and its neighbours fill the shot; a steeper view is taken only where
+    // a rock or a prop stands in the way: tests/unit/moment-r3.test.ts)
+    expect(Math.asin(offset.y / near)).toBeGreaterThan(0.55);
+    expect(Math.asin(offset.y / near)).toBeLessThan(0.7);
     focusShot({ x: -1.17, z: -0.88, r: 0.6 }, o, aim, offset, screen);
     expect(offset.length()).toBeGreaterThanOrEqual(3.2); // a plant-sized frame is unchanged
     for (const [env, looks] of Object.entries(FIND_LOOK_IN)) {

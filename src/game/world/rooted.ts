@@ -28,8 +28,9 @@ import { registerFocusResolver, type FocusTarget } from '@/game/scene/islandFocu
 import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { inPond, ISLAND_R, LANTERN, MAILBOX, pathX } from './layout';
-import { seededRandom } from './noise';
-import { kitShade } from './kit';
+import { noise3, seededRandom } from './noise';
+import { kitShade, shadowPass } from './kit';
+import { setLawnPlots } from './lawnClear';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bakePart, bloomHead, emptyGeometry, Parts, post, puff, tube, vgrad } from './islandsKit';
 import type { Piece } from './walkMap';
@@ -155,9 +156,174 @@ function nearPath(x: number, z: number): boolean {
 const LEAF = '#6fbf54';
 const LEAF_DARK = '#4f9a45';
 
-function mound(p: Parts): void {
-  // a turned-soil mound (like the week bed's) so the plant reads as planted
-  p.add(new THREE.SphereGeometry(0.14, 10, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.32, 1), '#6e4a31', { jitter: 0.06, seed: 3 });
+/* ------------------------------------------------------------------ the plot (moment, b4 r3: Materials) */
+
+/**
+ * b4 r3 (moment, Materials 2 → 2.5+): the habit's plot is what the tiny-step moment's close-up lands on, so it is
+ * finished for close range: a low dome of crumbly tilled soil (an uneven outline and clods, lighter dry crumbs on top),
+ * a darker turned rim where the soil was heaped, moss creeping in from the lawn round its foot, a few pebbles and a
+ * ring of small leaves at its edge. The kit's world-anchored painterly noise (the plants' material) runs over it too.
+ * 196 triangles; it casts no shadow (the plant layer draws only the plants and tags into the shadow map).
+ */
+export const PLOT_R = 0.185;
+const SOIL = new THREE.Color('#714a30');
+const SOIL_DRY = new THREE.Color('#9c7049');
+const SOIL_DEEP = new THREE.Color('#553520');
+const SOIL_RIM = new THREE.Color('#432817');
+const MOSS_EDGE = new THREE.Color('#5f9440');
+const PEBBLES = ['#cbbda5', '#b3a48c', '#d9cdb8'] as const;
+const RING_LEAVES = ['#4f9a45', '#6fbf54', '#3f8a3c'] as const;
+/**
+ * The soil's texel in the name-tag atlas's white strip (the plants sample (0.5, 0.08)): the plant shader knows the soil
+ * by it and gives it crumbs up close (`SOIL_CRUMBS`).
+ */
+const SOIL_UV: readonly [number, number] = [0.5, 0.03];
+/**
+ * The soil up close (the plant shader, on the soil's texel only): crumbs at two sizes and a few shallow furrows, from the
+ * kit's world-anchored noise (`vKitW`, `tcKitNoise`), fading out by Home's distance so far plots never shimmer. No
+ * triangles: the close-up's texture is all in the shader.
+ */
+const SOIL_CRUMBS = /* glsl */ `
+          if (vMapUv.y < ${((SOIL_UV[1] + 0.08) / 2).toFixed(3)}) {
+            vec2 tcSq = vKitW.xz;
+            float tcSc = tcKitNoise(tcSq * 58.0) * 0.55 + tcKitNoise(tcSq * 131.0 + 4.1) * 0.45;
+            float tcSr = smoothstep(0.6, 1.0, 0.5 + 0.5 * sin(dot(tcSq, vec2(0.83, 0.56)) * 78.0 + tcKitNoise(tcSq * 9.0) * 2.4));
+            float tcNear = 1.0 - smoothstep(2.4, 5.5, distance(vKitW, cameraPosition));
+            diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * tcSc - 0.14 * tcSr, tcNear);
+          }`;
+/** Radial segments of the soil and its rings (radius share of PLOT_R, height share of the dome). */
+const PLOT_SEGS = 20;
+const PLOT_RINGS: readonly (readonly [number, number])[] = [
+  [0.5, 0.9],
+  [0.8, 0.78],
+  [1, 0],
+];
+
+/** The turned rim's lip above the dome's line (world units). */
+const plotLip = (dome: number) => 0.012 + dome * 0.12;
+
+/** The soil's height at a share `rk` of the plot's radius (the dome's profile, without the clods). */
+export function plotHeight(rk: number, dome: number): number {
+  const prof: readonly (readonly [number, number])[] = [[0, dome], [0.5, dome * 0.9], [0.8, dome * 0.78 + plotLip(dome)], [1, -0.006]];
+  if (rk >= 1) return -0.006;
+  let i = 1;
+  while (i < prof.length - 1 && rk > prof[i]![0]) i += 1;
+  const [r0, h0] = prof[i - 1]!;
+  const [r1, h1] = prof[i]!;
+  return h0 + ((h1 - h0) * (Math.max(0, rk) - r0)) / (r1 - r0);
+}
+
+/** The soil's dome: a centre point and three rings (the crest at 80 % of the radius, the foot at the lawn). */
+function soilDome(dome: number, seed: number): THREE.BufferGeometry {
+  const pos: number[] = [0, dome, 0];
+  for (const [rk, hk] of PLOT_RINGS) {
+    for (let i = 0; i < PLOT_SEGS; i += 1) {
+      const a = (i / PLOT_SEGS) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      // an uneven outline (hand-dug, never a lathe's circle) and clods on top
+      const wob = 1 + (noise3(ca * 1.7 + 3, sa * 1.7, seed * 0.37, seed) - 0.5) * 0.22;
+      const r = PLOT_R * rk * wob;
+      // (the crest is the turned rim: a little lip above the dome's line)
+      const lip = rk === 0.8 ? plotLip(dome) : 0;
+      const clod = rk < 1 ? (noise3(ca * 4.1, sa * 4.1, seed * 0.71, seed + 7) - 0.5) * 0.014 : 0;
+      pos.push(ca * r, dome * hk + lip + clod - (rk === 1 ? 0.006 : 0), sa * r);
+    }
+  }
+  const idx: number[] = [];
+  for (let i = 0; i < PLOT_SEGS; i += 1) idx.push(0, 1 + ((i + 1) % PLOT_SEGS), 1 + i);
+  for (let ring = 0; ring < PLOT_RINGS.length - 1; ring += 1) {
+    const a0 = 1 + ring * PLOT_SEGS;
+    const b0 = a0 + PLOT_SEGS;
+    for (let i = 0; i < PLOT_SEGS; i += 1) {
+      const j = (i + 1) % PLOT_SEGS;
+      idx.push(a0 + i, a0 + j, b0 + i, a0 + j, b0 + j, b0 + i);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+
+/** A small rounded pebble resting at height `y` (smooth normals: a vinyl-toy pebble, not a faceted lump). */
+function plotPebble(r: number, x: number, y: number, z: number, yaw: number): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, 0);
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+  // (sphere normals; the scale below turns them into the flattened pebble's)
+  for (let i = 0; i < p.count; i += 1) {
+    const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
+    n.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l);
+  }
+  return g.scale(r * 1.25, r * 0.62, r).rotateY(yaw).translate(x, y + r * 0.22, z);
+}
+
+/** A small leaf lying at the plot's edge, pointing out: a diamond folded along its midrib (four triangles). */
+function edgeLeaf(a: number, r0: number, len: number, y0: number): THREE.BufferGeometry {
+  const w = len * 0.34;
+  const fold = len * 0.12;
+  // (its base tucked at the soil's edge, `y0`; the tip curls up a little)
+  const pts = [
+    [0, y0, 0],
+    [-w, y0 + 0.002, len * 0.45],
+    [0, y0 + 0.006 + fold * 0.3, len],
+    [w, y0 + 0.002, len * 0.45],
+  ];
+  const mid = [0, y0 + 0.003 + fold, len * 0.45];
+  const tri = [pts[0]!, pts[1]!, mid, pts[1]!, pts[2]!, mid, pts[2]!, pts[3]!, mid, pts[3]!, pts[0]!, mid].flat();
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+  g.computeVertexNormals();
+  // (pointing outward from the plot's middle)
+  return g.translate(0, 0, r0).rotateY(Math.PI / 2 - a);
+}
+
+/**
+ * The plot (local: origin on the ground, +z toward the Home camera). `dome`: its middle's height (young plants stand
+ * on a soft dome; a pool's soil is flat).
+ */
+function plot(p: Parts, seed: number, dome: number): number {
+  const rnd = seededRandom(7000 + seed * 13);
+  const c = new THREE.Color();
+  p.add(soilDome(dome, seed), (v) => {
+    const r = Math.hypot(v.x, v.z) / PLOT_R;
+    // crumbly tilled soil: lighter dry crumbs in patches on top, deeper in the low places
+    const crumbs = THREE.MathUtils.smoothstep(noise3(v.x * 23, v.y * 23, v.z * 23, seed + 3), 0.45, 0.75);
+    c.copy(SOIL).lerp(SOIL_DEEP, THREE.MathUtils.smoothstep(r, 0.35, 0.6) * 0.35).lerp(SOIL_DRY, crumbs * 0.55 * (1 - r));
+    // the turned rim: darker, heaped soil
+    c.lerp(SOIL_RIM, THREE.MathUtils.smoothstep(r, 0.62, 0.8) * 0.75);
+    // the foot: the lawn's moss creeps up the rim's outer slope, in patches
+    const moss = THREE.MathUtils.smoothstep(r, 0.84, 1.0) * THREE.MathUtils.smoothstep(noise3(v.x * 9, 1.3, v.z * 9, seed + 11), 0.22, 0.5);
+    return c.lerp(MOSS_EDGE, moss);
+  }, { jitter: 0.035, seed: seed + 5 });
+  const soilVerts = p.list[p.list.length - 1]!.getAttribute('position').count;
+  // a few pebbles turned up with the soil, on the far side and the sides (the name tag stands front right)
+  for (let i = 0; i < 3; i += 1) {
+    const a = Math.PI * (0.45 + i * 0.52) + (rnd() - 0.5) * 0.4;
+    const rk = 0.58 + rnd() * 0.2;
+    const r = PLOT_R * rk;
+    p.add(plotPebble(0.019 + rnd() * 0.01, Math.cos(a) * r, plotHeight(rk, dome), Math.sin(a) * -r, rnd() * 6), PEBBLES[i % PEBBLES.length]!, { jitter: 0.04, seed: seed + i });
+  }
+  // small leaves round the foot (clover and chickweed in from the lawn), tucked under the soil's edge and lying out on
+  // the lawn, leaving the tag's corner clear
+  const n = 10;
+  const tagA = Math.atan2(TAG_AT.z, TAG_AT.x);
+  for (let i = 0; i < n; i += 1) {
+    const a = (i / n) * Math.PI * 2 + (rnd() - 0.5) * 0.35;
+    if (Math.abs(Math.atan2(Math.sin(a - tagA), Math.cos(a - tagA))) < 0.32) continue;
+    const len = 0.048 + rnd() * 0.022;
+    const rk = 0.9 + rnd() * 0.08;
+    p.add(edgeLeaf(a, PLOT_R * rk, len, Math.max(0, plotHeight(rk, dome)) + 0.002 + rnd() * 0.006), RING_LEAVES[i % RING_LEAVES.length]!, { jitter: 0.05, seed: seed + 20 + i });
+  }
+  return soilVerts;
+}
+
+/** How high a plot's soil domes (by what grows on it). */
+function plotDome(species: PlantSpecies, stage: PlantStage): number {
+  if (isYoung(stage)) return 0.05;
+  return species === 'reeds' ? 0.006 : 0.032;
 }
 
 function reeds(p: Parts, bloom: boolean, rand: () => number): void {
@@ -318,10 +484,28 @@ const SPECIES: Record<PlantSpecies, (p: Parts, bloom: boolean, rand: () => numbe
 /** plants: each kind's young leaves and its closed bud (rules YOUNG_COLORS: the stickers use the same). */
 const YOUNG_LOOK = YOUNG_COLORS;
 
+/**
+ * (b4 r3, moment) A leaf seen up close: a finer outline, a little curl toward the tip, and its own colours — darker at
+ * the base, lighter toward the tip, a pale midrib down the middle. The tiny-step moment's close-up mostly lands on a
+ * seedling, whose two leaves fill the frame.
+ */
+export interface LeafLook {
+  segs: number;
+  rings: number;
+  curl: number;
+  leaf: string;
+  dark: string;
+}
+
 /** A rounded leaf (an ellipsoid pinched to a soft tip, a little cupped), its base at the origin, lying along +z. */
-function leafShape(len: number, w: number): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, 8, 5);
+function leafShape(len: number, w: number, look?: LeafLook): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, look?.segs ?? 8, look?.rings ?? 5);
   const p = g.getAttribute('position');
+  const col = look ? new Float32Array(p.count * 3) : null;
+  const light = look ? new THREE.Color(look.leaf) : null;
+  const dark = look ? new THREE.Color(look.dark) : null;
+  const rib = new THREE.Color('#eaf7c6');
+  const c = new THREE.Color();
   for (let i = 0; i < p.count; i += 1) {
     const x = p.getX(i);
     const y = p.getY(i);
@@ -329,15 +513,23 @@ function leafShape(len: number, w: number): THREE.BufferGeometry {
     const tip = Math.max(0, z);
     const back = Math.max(0, -z);
     const narrow = (1 - 0.62 * tip * tip) * (1 - 0.45 * back * back);
-    p.setXYZ(i, x * w * narrow, y * w * 0.2 + 0.18 * w * (1 - x * x), ((z + 1) / 2) * len);
+    const along = (z + 1) / 2;
+    p.setXYZ(i, x * w * narrow, y * w * 0.2 + 0.18 * w * (1 - x * x) + (look?.curl ?? 0) * w * along * along, along * len);
+    if (col && light && dark) {
+      c.copy(dark).lerp(light, THREE.MathUtils.smoothstep(along, 0.05, 0.75));
+      // the pale midrib on top, fading out toward the tip
+      if (y > 0) c.lerp(rib, (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.08, 0.45)) * 0.38 * (1 - along * 0.6));
+      col.set([c.r, c.g, c.b], i * 3);
+    }
   }
   g.deleteAttribute('normal');
+  if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return g;
 }
 
 /** A leaf on the stem at height `y`, turned `yaw` around it and lifted `pitch` from flat. */
-function leafAt(len: number, w: number, y: number, yaw: number, pitch: number, out = 0.006): THREE.BufferGeometry {
-  return leafShape(len, w)
+function leafAt(len: number, w: number, y: number, yaw: number, pitch: number, out = 0.006, look?: LeafLook): THREE.BufferGeometry {
+  return leafShape(len, w, look)
     .rotateX(-pitch)
     .translate(0, 0, out)
     .rotateY(yaw)
@@ -354,9 +546,11 @@ function seedling(p: Parts, species: PlantSpecies): void {
   const look = YOUNG_LOOK[species];
   const h = 0.085;
   stem(p, h, 0.008, look.dark, 0.006);
+  // (b4 r3, moment: the close-up's leaves — a finer outline, a curl and a midrib; ~110 more triangles, young plants only)
+  const close: LeafLook = { segs: 12, rings: 6, curl: 0.55, leaf: look.leaf, dark: look.dark };
   for (let i = 0; i < SEEDLING_LEAVES; i += 1) {
     const yaw = Math.PI / 2 + (i % 2 ? Math.PI : 0) + 0.25;
-    p.add(leafAt(0.075, 0.042, h - 0.004, yaw, 0.55), vgrad(look.leaf, look.dark, h + 0.03, h - 0.01), { sway: 0.6 });
+    p.add(leafAt(0.075, 0.042, h - 0.004, yaw, 0.55, 0.006, close), null, { sway: 0.6 });
   }
   p.add(ball(0.011, [0.006, h + 0.012, 0.004], [1, 1.5, 1], 1), look.leaf, { sway: 0.6 });
 }
@@ -592,28 +786,50 @@ function uvConst(g: THREE.BufferGeometry): THREE.BufferGeometry {
  * growing in and wiggling) and a uv.
  */
 export function buildPlant(view: PlantView, x: number, z: number): THREE.BufferGeometry {
+  const { cast, plot } = buildPlantParts(view, x, z);
+  const all = mergeGeometries([cast, plot], false) ?? emptyGeometry(['aPlant']);
+  cast.dispose();
+  plot.dispose();
+  return all;
+}
+
+/**
+ * (b4 r3, moment) One plant in two pieces: what casts a shadow (the plant and its name tag) and its plot (the soil,
+ * pebbles and edge leaves, which cast none). The layer merges every plant's first piece before every plot, so the
+ * shadow pass draws only the first part of the one mesh (no new draws).
+ */
+export function buildPlantParts(view: PlantView, x: number, z: number): { cast: THREE.BufferGeometry; plot: THREE.BufferGeometry } {
   const parts = new Parts();
   const rand = seededRandom(1000 + view.spot * 31 + view.species.length);
-  mound(parts);
   if (isYoung(view.stage)) YOUNG[view.stage](parts, view.species);
   else SPECIES[view.species](parts, view.stage === 'bloom', rand);
   const local = parts.merge();
   if (isYoung(view.stage)) local.scale(YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage]);
   uvConst(local);
   const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT);
-  const all = mergeGeometries([local, ...tags], false) ?? emptyGeometry();
+  const cast = mergeGeometries([local, ...tags], false) ?? emptyGeometry();
   local.dispose();
   for (const t of tags) t.dispose();
+  // the plot keeps its size through the young stages (the plant on it grows; the soil doesn't jump)
+  const plotParts = new Parts();
+  const soilVerts = plot(plotParts, Math.max(0, view.spot) + 1, plotDome(view.species, view.stage));
+  const soil = uvConst(plotParts.merge());
+  // (the soil first: its own texel, so the shader gives it crumbs up close)
+  const suv = soil.getAttribute('uv');
+  for (let i = 0; i < soilVerts; i += 1) suv.setXY(i, SOIL_UV[0], SOIL_UV[1]);
   const scale = view.stage === 'rooted' ? 0.86 : 1;
   const y = groundHeight(x, z) - 0.01;
   const yaw = Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z);
-  all.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(scale, scale, scale)));
-  const n = all.getAttribute('position').count;
-  all.setAttribute('aPlant', new THREE.BufferAttribute(new Float32Array(n).fill(Math.max(0, view.spot)), 1));
-  const base = new Float32Array(n * 3);
-  for (let i = 0; i < n; i += 1) base.set([x, y, z], i * 3);
-  all.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
-  return all;
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(scale, scale, scale));
+  for (const g of [cast, soil]) {
+    g.applyMatrix4(m);
+    const n = g.getAttribute('position').count;
+    g.setAttribute('aPlant', new THREE.BufferAttribute(new Float32Array(n).fill(Math.max(0, view.spot)), 1));
+    const base = new Float32Array(n * 3);
+    for (let i = 0; i < n; i += 1) base.set([x, y, z], i * 3);
+    g.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
+  }
+  return { cast, plot: soil };
 }
 
 /* ------------------------------------------------------------------ material + layer */
@@ -625,6 +841,8 @@ interface PlantUniforms {
   uShow: { value: number[] };
   /** plants: a tended plant's happy wiggle, per spot (0 at rest). */
   uWiggle: { value: number[] };
+  /** (b4 r3, moment) reduced motion's growth: a soft glow per spot (0 at rest), instead of a pop. */
+  uLift: { value: number[] };
   uGlowK: { value: number };
   uSwayK: { value: number };
 }
@@ -635,6 +853,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     uPop: { value: new Array(SPOT_COUNT).fill(1) },
     uShow: { value: new Array(SPOT_COUNT).fill(1) },
     uWiggle: { value: new Array(SPOT_COUNT).fill(0) },
+    uLift: { value: new Array(SPOT_COUNT).fill(0) },
     uGlowK: { value: 0.3 },
     uSwayK: { value: 1 },
   };
@@ -643,8 +862,8 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     Object.assign(shader.uniforms, uniforms, { uTime: WORLD_TIME, uWind: WIND, uFrost: SEASON_UNIFORMS.uFrost });
     shader.vertexShader =
       `attribute float aPlant;\nattribute vec3 aBase;\nattribute float aGlow;\nattribute float aSway;\n` +
-      `uniform float uGrow[${SPOT_COUNT}];\nuniform float uPop[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uWiggle[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
-      `varying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\n` +
+      `uniform float uGrow[${SPOT_COUNT}];\nuniform float uPop[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uWiggle[${SPOT_COUNT}];\nuniform float uLift[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
+      `varying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\nvarying float vTcLift;\n` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -659,11 +878,13 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
         // (the moment's pop springs up what grows — the parts the breeze moves — and leaves the mound and tag be)
         transformed = aBase + (transformed - aBase) * max(0.0001, uGrow[tcP]) * mix(1.0, uPop[tcP], step(0.001, aSway));
         vTcShow = uShow[tcP];
+        // (b4 r3, moment: reduced motion's growth glow lights the plant, not its plot or tag)
+        vTcLift = uLift[tcP] * step(0.001, aSway);
         vTcGlow = aGlow;
         vTcUp = normalize(mat3(modelMatrix) * objectNormal).y;`,
       );
     shader.fragmentShader =
-      `uniform float uGlowK;\nuniform float uFrost;\nvarying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\n` +
+      `uniform float uGlowK;\nuniform float uFrost;\nvarying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\nvarying float vTcLift;\n` +
       `float tcBayer(vec2 p) { ivec2 q = ivec2(mod(p, 4.0)); int i = q.x + q.y * 4;\n` +
       `  float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);\n` +
       `  return (m[i] + 0.5) / 16.0; }\n` +
@@ -676,13 +897,14 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.55);`,
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.55);
+          ${SOIL_CRUMBS}`,
         )
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (vTcGlow * uGlowK + vTcLift * 0.55);`);
     // world kit (batch 4): the kit's toon ramp and painterly noise, look only (growth is untouched; no ink shells)
     kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'rooted-plants-v3|kit';
+  material.customProgramCacheKey = () => 'rooted-plants-v4|kit';
   material.userData.kitFade = true; // world (b4 r2): plants fade between the camera and the companion's face
   return { material, uniforms };
 }
@@ -706,18 +928,23 @@ export interface PlantInfo {
   popping?: boolean;
   /** moment (b4 r2, QA): how many leaf bursts this plant has thrown (the pop's, as it springs up). */
   bursts?: number;
+  /** (b4 r3, moment, QA) reduced motion's growth glow now (0 at rest). */
+  lift?: number;
 }
 
 const GROW_S = 1.1;
 /** A plant reaching a new stage pops up into it from this size. */
 const STAGE_FROM = 0.55;
 const FADE_S = 0.9;
+/** (b4 r3, moment) Reduced motion's growth glow, up and back (seconds). */
+export const LIFT_S = 1.2;
 /** A tended plant's wiggle (seconds). */
 const WIGGLE_S = 1.5;
 /**
  * moment batch: the tiny-step moment's growth pop (seconds): a dip, a stretch up past its size, a settle. Low
- * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion fades it instead (a soft pulse, no
- * motion, no particles). b4 r2 (Rewards 3): a stronger stretch (1.4×) and a small burst of leaves as it springs up.
+ * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion glows it instead (b4 r3: a soft
+ * glow and a few still sparkles; no motion). b4 r2 (Rewards 3): a stronger stretch (1.4×) and a small burst of leaves
+ * as it springs up.
  */
 export const POP_S = 0.8;
 const POP_CALM_S = 1.1;
@@ -765,6 +992,8 @@ export class PlantLayer {
   private readonly still = new THREE.Vector3();
   /** Bumped on every rebuild (the walk map follows). */
   version = 0;
+  /** (b4 r3, moment) Vertices of the plants and tags at the front of the mesh: all the shadow pass draws (no plots). */
+  private castCount = 0;
 
   constructor(private vfx?: VfxSystem) {
     const { material, uniforms } = plantMaterial(this.atlas.texture);
@@ -775,6 +1004,13 @@ export class PlantLayer {
     this.mesh.receiveShadow = true;
     this.mesh.userData.dynamic = true;
     this.mesh.visible = false;
+    // (b4 r3, moment) the plots lie flat on the lawn: their soil, pebbles and leaves stay out of the shadow map
+    shadowPass(this.mesh, { count: () => this.castCount });
+  }
+
+  /** (b4 r3, moment, QA) Triangles in the plant mesh, and how many of them go into the shadow map. */
+  shadowInfo(): { triangles: number; shadowTriangles: number } {
+    return { triangles: Math.round(this.mesh.geometry.getAttribute('position').count / 3), shadowTriangles: Math.round(this.castCount / 3) };
   }
 
   /** plants: "Show me on the island" asks this layer where a habit's plant stands (see `set`). */
@@ -796,9 +1032,13 @@ export class PlantLayer {
       const { x, z } = placeSpot(p.spot, pieces);
       return { habitId: p.habitId, spot: p.spot, species: p.species, stage: p.stage, bloom: p.stage === 'bloom', x, z, top: plantTop(p.species, p.stage), shown: 1, wiggle: 0 };
     });
-    const geos = shown.map((p, i) => buildPlant(p, this.placed[i]!.x, this.placed[i]!.z));
-    const merged = geos.length ? (mergeGeometries(geos, false) ?? emptyGeometry(['aPlant'])) : emptyGeometry(['aPlant']);
-    for (const g of geos) g.dispose();
+    // (b4 r3, moment: every plant and tag first, then every plot — the shadow pass draws only the first part)
+    const geos = shown.map((p, i) => buildPlantParts(p, this.placed[i]!.x, this.placed[i]!.z));
+    const list = [...geos.map((g) => g.cast), ...geos.map((g) => g.plot)];
+    const merged = list.length ? (mergeGeometries(list, false) ?? emptyGeometry(['aPlant'])) : emptyGeometry(['aPlant']);
+    this.castCount = geos.reduce((n, g) => n + g.cast.getAttribute('position').count, 0);
+    for (const g of list) g.dispose();
+    setLawnPlots(this.placed);
     merged.computeBoundingSphere();
     this.mesh.geometry.dispose();
     this.mesh.geometry = merged;
@@ -864,8 +1104,9 @@ export class PlantLayer {
   /**
    * moment batch: the habit was just done — its plant grows in the tiny-step moment: a growth pop (a dip, a stretch up
    * to 1.4× its size, a settle) and, as it springs up, a small burst of leaves with a few sparkles. Low stimulation: a
-   * gentler, slower pop (1.2×) and a smaller, slower burst of leaves, no sparkles. Reduced motion: a soft fade pulse, no
-   * motion and no particles. Returns false when it has no plant here.
+   * gentler, slower pop (1.2×) and a smaller, slower burst of leaves, no sparkles. Reduced motion (b4 r3): no motion —
+   * the plant glows softly up and back (`uLift`, LIFT_S) while a few sparkles appear around it and fade where they are
+   * (it was a dithered fade pulse, which up close read as the plant breaking up). Returns false when it has no plant here.
    */
   grow(habitId: string, o: { reduced: boolean; lowStim?: boolean }): boolean {
     const info = this.placed.find((p) => p.habitId === habitId);
@@ -874,8 +1115,17 @@ export class PlantLayer {
     pop.t = 0;
     pop.fade = o.reduced;
     pop.amp = o.lowStim ? 0.5 : 1;
-    pop.dur = o.reduced ? FADE_S : o.lowStim ? POP_CALM_S : POP_S;
+    pop.dur = o.reduced ? LIFT_S : o.lowStim ? POP_CALM_S : POP_S;
     pop.burst = o.reduced || !this.vfx ? 0 : o.lowStim ? 1 : 2;
+    if (o.reduced && this.vfx) {
+      // (still sparkles: they appear and fade where they are)
+      const y = groundHeight(info.x, info.z);
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2 + 0.7;
+        this.at.set(info.x + Math.cos(a) * 0.16, y + 0.06 + info.top * (0.4 + 0.5 * ((i * 0.37) % 1)), info.z + Math.sin(a) * 0.12);
+        this.vfx.emit('sparkle', this.at, this.still, { color: PUFF_SPARKS, size: 0.07, life: LIFT_S + 0.3 });
+      }
+    }
     return true;
   }
 
@@ -920,9 +1170,9 @@ export class PlantLayer {
           if (info) this.leafBurst(info, pop.burst === 2);
           pop.burst = 0;
         }
-        if (pop.fade) {
-          if (this.anims[k]!.t < 0) u.uShow.value[k] = x >= 1 ? 1 : 1 - 0.5 * Math.sin(Math.PI * x);
-        } else popMul = popScale(x, pop.amp);
+        // (b4 r3: reduced motion glows the plant softly up and back — no motion, no dither)
+        if (pop.fade) u.uLift.value[k] = x >= 1 ? 0 : Math.sin(Math.PI * x);
+        else popMul = popScale(x, pop.amp);
         if (x >= 1) pop.t = -1;
       }
       u.uPop.value[k] = popMul;
@@ -955,6 +1205,7 @@ export class PlantLayer {
       // moment batch: its size now (1 at rest; the growth pop dips and stretches it) and how far it shows (a fade)
       p.size = +((this.uniforms.uGrow.value[p.spot] ?? 1) * (this.uniforms.uPop.value[p.spot] ?? 1)).toFixed(3);
       p.popping = this.pops[p.spot]!.t >= 0;
+      p.lift = +(this.uniforms.uLift.value[p.spot] ?? 0).toFixed(3);
     }
     return this.placed;
   }

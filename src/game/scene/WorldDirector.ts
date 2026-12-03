@@ -60,6 +60,9 @@ import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
 import type { WatchDoing } from '@/features/watch/watchStore';
 // moment batch: the tiny-step moment — Mallow faces you for a glad beat and the habit's plant grows (stepMoment.ts)
 import { StepMoment, type StepCameraInput } from './stepMoment';
+// (b4 r3, moment) the lawn's close-up clearing (world/lawnClear.ts); the rocks a find is seen past (sightBounds.ts)
+import { setLawnFocus } from '@/game/world/lawnClear';
+import { sightRocks, type SightRock } from '@/game/world/sightBounds';
 import { plantGrew, releasePlantHold } from './plantsBridge';
 import {
   bandFocus,
@@ -373,6 +376,8 @@ export class WorldDirector {
   private readonly sightV = { dx: 0, dz: 1, rise: 0.4, face: 0.5 };
   /** (moment, b4 r2) the heading toward the Home camera, held while the step glance looks elsewhere. */
   private faceHome = 0;
+  /** (b4 r3, moment) the island's small rocks, for "Show me where"'s line of sight (measured once). */
+  private sightRocks: SightRock[] = [];
   /** Each place's own scenery (realm blooms, crystals, gems, pines, the greenhouse), measured before batching. */
   private envPieces: Record<string, Piece[]> = {};
   private treePieces: Piece[] = [];
@@ -517,6 +522,8 @@ export class WorldDirector {
     batchStatic(this.meadowTrees, dynamicMats);
     // world (b4 r2): every kit mesh can fade from in front of the companion's face (later layers join on a rescan)
     this.faceFade.register(this.root);
+    // (b4 r3, moment: the rim and stepping stones "Show me where" sees a find past, measured once — world/sightBounds.ts)
+    this.sightRocks = sightRocks(this.root);
 
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
@@ -582,6 +589,8 @@ export class WorldDirector {
     // moment batch: the tiny-step moment (its plant pops let plantsBridge's held stage go, and tell Home about it)
     this.step = new StepMoment(camera, { release: releasePlantHold, grew: (id, up) => plantGrew(this, id, up) });
     this.stepCam = { band: null, portrait: false, fov: 30, aspect: 1, follow: this.followNow, pet: this.pet.root.position, petHeight: 1, petRadius: 0.4, obstacles: [] };
+    // (b4 r3, moment: Calm and reduced motion's cut dips through this veil — drawn only while it shows)
+    this.root.add(this.step.veil);
     this.focusFrom = { pos: this.camPos, aim: this.camTarget, focus: this.focus };
 
     camera.near = 0.1;
@@ -1575,7 +1584,8 @@ export class WorldDirector {
     fp.r = fg.body;
     fp.crown = Math.max(fg.crown[0] ?? 0, fg.crown[1] ?? 0, fg.crown[2] ?? 0, fg.crown[3] ?? 0);
     fp.speed = fg.speed * ASIDE_PACE;
-    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom, obstacles: this.wander.walkMap.obstacles }, target, offset, fx, fy);
+    // (b4 r3, moment: `rocks` — a find is framed where its line of sight clears the rim and stepping stones)
+    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom, obstacles: this.wander.walkMap.obstacles, rocks: this.sightRocks }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
     // (moment, b4 r2: a stroll under way stops where it is — no walking into the shot; and if no view clears the
@@ -1593,6 +1603,8 @@ export class WorldDirector {
     // (moment, b4 r2: the glance's close shot keeps its line of sight clear of props and of the companion)
     sc.petRadius = gaitFor(this.pet.stage).body;
     sc.obstacles = this.wander.walkMap.obstacles;
+    // (b4 r3, moment: where the glide starts, so the glance picks a way there and back that keeps the face from the HUD)
+    sc.from = this.focusFrom;
     const glance = this.step.shapeCamera(dt, sc, target, offset, fx, fy);
     fx = glance.x;
     fy = glance.y;
@@ -1667,8 +1679,9 @@ export class WorldDirector {
     // b4 r2 (home): a card coming to rest on a phone's Home reframes quickly too, so it never sits on the face (its
     // leaving glides back calmly)
     const cardGlide = this.cardGlide(dt, input.view === 'home' && portrait && input.band?.card ? input.band.bottom : 0);
-    // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s)
-    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
+    // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s; b4 r3: Calm and reduced
+    // motion's cut never glides — `step.snap`)
+    const k = input.reduced || this.step.snap ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
     // (moment, b4 r2: "Show me where" — the look leads the glide there and back, so the companion slips out of the
     // frame while it is still small, never sweeping past the lens or under the care dock: focusCamera.ts LEAD_S)
@@ -1689,6 +1702,9 @@ export class WorldDirector {
     this.camera.updateProjectionMatrix();
     // Off-axis lens shift so the companion lands on the UI's chosen focus point.
     this.applyLensShift();
+    // (b4 r3, moment: the lawn makes room for a close-up — the step moment's plant, or "Show me where"'s thing)
+    const lawn = this.step.lawn.w > 0 ? this.step.lawn : this.islandFocus.lawn(this.camera.position);
+    setLawnFocus(lawn.x, lawn.y, lawn.z, lawn.w);
   }
 
   /**
