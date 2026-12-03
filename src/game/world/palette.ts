@@ -235,7 +235,7 @@ const BLOSSOM = {
   day: {
     skyTop: C('#7cbcf0'), skyHorizon: C('#ffd36e'), skyBelow: C('#d4941e'), fog: C('#f2bc5a'), sun: C('#ffe3a0'),
     // (b4 r3, light: honey-tinted cloud tops — the far banks and billows — never the interface's near-white)
-    hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff0d2'), cloudShade: C('#f4c48a'),
+    hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fde6c0'), cloudShade: C('#f4c48a'),
     petLight: C('#fff0d0'),
     // (b4 light) plum shade from the fill, a honey rim behind
     fill: C('#9a78b4'), rim: C('#ffd48a'), heroRim: C('#ffe2a8'),

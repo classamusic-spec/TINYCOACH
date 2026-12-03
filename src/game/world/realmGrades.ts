@@ -46,20 +46,20 @@ export const REALM_FX: { grove: boolean; uFallGlow: { value: number }; season: '
  */
 const HONEY_SEASONS: Record<'spring' | 'autumn' | 'winter', Lean> = {
   spring: {
-    skyHorizon: C('#ffd8c4'), skyBelow: C('#dc8c4c'), fog: C('#f0b48a'), cloud: C('#ffe6dc'), cloudShade: C('#f0aa9e'),
+    skyHorizon: C('#ffd8c4'), skyBelow: C('#dc8c4c'), fog: C('#f0b48a'), cloud: C('#fadcd0'), cloudShade: C('#f0aa9e'),
     sun: C('#ffdcc8'), hemiSky: C('#ffe6dc'),
   },
   autumn: {
-    skyHorizon: C('#ffcf8a'), skyBelow: C('#d07e1c'), fog: C('#e8a44c'), cloud: C('#ffe8c4'), cloudShade: C('#e89c5a'),
+    skyHorizon: C('#ffcf8a'), skyBelow: C('#d07e1c'), fog: C('#e8a44c'), cloud: C('#f8dcb4'), cloudShade: C('#e89c5a'),
     sun: C('#ffca86'), hemiSky: C('#ffe0b0'),
   },
   winter: {
-    skyHorizon: C('#fff2d6'), skyBelow: C('#c6965a'), fog: C('#ecd4a8'), cloud: C('#fff2dc'), cloudShade: C('#e8d6bc'),
+    skyHorizon: C('#fff2d6'), skyBelow: C('#c6965a'), fog: C('#ecd4a8'), cloud: C('#f6e8d4'), cloudShade: C('#e8d6bc'),
     sun: C('#fff2dc'), hemiSky: C('#fff6ea'),
   },
 };
 /** (b4 r3, light) …and summer's far banks a touch brighter gold than the realm's base clouds. */
-const HONEY_SUMMER: Lean = { skyHorizon: C('#ffe39a'), cloudShade: C('#f6c870'), cloud: C('#ffefc8') };
+const HONEY_SUMMER: Lean = { skyHorizon: C('#ffe39a'), cloudShade: C('#f6c870'), cloud: C('#fde4b6') };
 /** (b4 r3, light) The lighter honey horizon every season leans from (the old #ffd36e read as one amber with the haze). */
 const HONEY_HORIZON = C('#ffe4a4');
 
