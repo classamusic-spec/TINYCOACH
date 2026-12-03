@@ -35,12 +35,19 @@
  * | find | a find's card |
  * | collection, anniversary | a set, the album or the shelf completed; 50, 100, 200, 365 days together |
  * | visitor, season | a visitor's first arrival; a season, the year's seed, the longest night, a full moon |
+ * | recap | the monthly recap card (arc: MonthRecapMoment; after a season arriving the same day: the change, then the look back) |
  * | intro | the quiet note when parts of the app appear |
  * | install | the Home Screen note |
  * | tomorrow | day one's plan for tomorrow (Mallow's line) |
  * | reminder | the Today reminder card's first showing |
  *
  * First-load and small: Home's lazy moments take these functions from the moments host (host.ts). Nothing is saved.
+ *
+ * A new moment joins by taking an id in ORDER (where it should go when due with others) and asking for its turn as its
+ * last check: `useWhenCalm(…, { seq: id, claimMs })` (moments/calm.ts), `celebrationTurn(id)` in its own loop, or
+ * `useCelebrationTurn(id, want, claimMs)` for an inline card. A card or dialog holds the stage by itself (it registers a
+ * layer); a toast or a line claims its time (`claimCelebration`). A card whose content loads lazily asks only once it is
+ * ready to show (a turn holds the stage for TURN_HOLD_MS as its card appears).
  */
 import { useEffect, useState } from 'react';
 import { modalLayerOpen } from '@/design-system/layers';
@@ -63,6 +70,7 @@ export const ORDER = [
   'anniversary',
   'visitor',
   'season',
+  'recap',
   'intro',
   'install',
   'tomorrow',
