@@ -1009,6 +1009,11 @@ export class WorldDirector {
     return this.hourSmoothed;
   }
 
+  /** (b4 r2, light) Whether the first morning (or its ease into the real hour) is showing. */
+  get firstLightActive(): boolean {
+    return this.firstLight > 0;
+  }
+
   /** (b4 light) QA: force the first morning on ('on'), off ('off'), or follow the view ('auto'). */
   forceFirstLight(v: string | undefined) {
     this.firstLightForced = v === 'on' || v === '1' ? 1 : v === 'off' || v === '0' ? 0 : null;

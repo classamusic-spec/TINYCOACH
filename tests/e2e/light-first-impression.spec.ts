@@ -115,6 +115,8 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
   await expect.poll(async () => (await grade(page)).band).toBe('dusk');
   await page.waitForTimeout(2500);
   const plain = await grade(page);
+  // (b4 r2) outside the first morning the greeting follows the clock's hour exactly
+  await expect.poll(() => greeting(page)).toBe('Good evening');
   await qa(page, 'season=winter');
   await page.waitForTimeout(2500);
   const winter = await grade(page);
@@ -131,6 +133,7 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
   // Sunshine, by day: a tap on the care dock's sun lights the beam for a moment
   await qa(page, 'hour=12');
   await page.waitForTimeout(1500);
+  await expect.poll(() => greeting(page)).toBe('Good afternoon');
   // (the care dock's sun today; home's batch folds the dock into one button that fans out, so after that merge the
   // same care action is played through the QA hook if the button isn't on screen)
   const sun = page.getByRole('button', { name: 'Sunshine Mallow' });

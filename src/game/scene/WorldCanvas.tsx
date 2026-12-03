@@ -668,9 +668,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       useVisitors.getState().recordVisits(seen, today.current);
     }
     if (stage.renderedStage !== input.stage) useStage.setState({ renderedStage: input.stage });
-    // (b4 r2, light) the hour the world shows — on day one's first Home that is the first morning and its ease, so the
-    // greeting ("Good morning" … "Good evening") always matches the sky (it said "Good evening" under a morning sky)
-    const worldHour = director.shownHour >= 0 ? director.shownHour : input.hour;
+    // (b4 r2, light) the hour the world shows — while the first morning or its ease shows (onboarding, day one's first
+    // Home), the eased hour, so the greeting ("Good morning" … "Good evening") matches the sky (it said "Good evening"
+    // under a morning sky); otherwise the clock's hour, exactly as before (the smoothed hour only creeps toward it)
+    const worldHour = director.firstLightActive && director.shownHour >= 0 ? director.shownHour : input.hour;
     if (stage.renderedHour === null || Math.abs(stage.renderedHour - worldHour) > 0.25) useStage.setState({ renderedHour: worldHour });
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
