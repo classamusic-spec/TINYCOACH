@@ -2124,7 +2124,8 @@ export class PetRig {
   update(dt: number): void {
     // (world batch 4, outline code: the lawn under the companion, where the ink under its feet is lifted to)
     PET_GLOBALS.uGroundY.value = this.root.position.y;
-    const step = Math.min(dt, 1 / 20);
+    // (b4 integrate: a bad or empty frame time moves nothing — see the springs below)
+    const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 1 / 20) : 0;
     this.time += step;
     const t = this.time;
     const p: Pose = {
@@ -2325,36 +2326,49 @@ export class PetRig {
     for (const o of this.outlineMats) o.uniforms.uFlash.value = flash;
 
     // Secondary motion springs
-    const vHop = (p.hop + p.float - this.prev.hop) / step;
-    const aHop = (vHop - this.prev.vHop) / step;
-    const vTilt = (p.tiltZ - this.prev.tilt) / step;
-    const aTilt = (vTilt - this.prev.vTilt) / step;
-    // (turning on the island swings the leaves too)
-    const dHeading = this.heading - this.headingPrev;
-    const turned = dHeading - Math.round(dHeading / TAU) * TAU;
-    this.headingPrev = this.heading;
-    // (whole turns ending a spin are no swing at all: touch spins end on a multiple of a turn)
-    const dYaw = p.yaw - this.prev.yaw;
-    const vYaw = (dYaw - Math.round(dYaw / TAU) * TAU + turned) / step;
-    this.prev.hop = p.hop + p.float;
-    this.prev.vHop = vHop;
-    this.prev.tilt = p.tiltZ;
-    this.prev.vTilt = vTilt;
-    this.prev.yaw = p.yaw;
-    this.prev.vYaw = vYaw;
-    for (const ap of this.appendages) {
-      const wind = 0.05 * Math.sin(t * 1.6 + ap.phase) * calm;
-      const targetX = -p.perk * ap.perkScale;
-      const fx = -ap.stiffness * (ap.x - targetX) - ap.damping * ap.vx + aHop * 0.012 * ap.floppiness;
-      const fz = -ap.stiffness * (ap.z - wind) - ap.damping * ap.vz - aTilt * 0.02 * ap.floppiness - vYaw * 0.05 * ap.floppiness;
-      ap.vx += fx * step;
-      ap.vz += fz * step;
-      ap.x += ap.vx * step;
-      ap.z += ap.vz * step;
-      ap.x = Math.max(-0.9, Math.min(0.9, ap.x));
-      ap.z = Math.max(-0.9, Math.min(0.9, ap.z));
-      const side = Math.sign(ap.rest.z) || 1;
-      ap.pivot.rotation.set(ap.rest.x + ap.x, ap.rest.y, ap.rest.z + ap.z * side);
+    // (b4 integrate: a frame with no time in it — two updates inside one tick, or the clock restarting when rendering
+    // resumes — divided by zero here and left every leaf, ear and crystal NaN for good, so they vanished. Such a frame
+    // moves nothing, and a spring that is somehow not finite starts again from rest.)
+    if (step > 1e-4) {
+      const pv = this.prev;
+      if (!Number.isFinite(pv.hop + pv.vHop + pv.tilt + pv.vTilt + pv.yaw + pv.vYaw)) {
+        pv.hop = p.hop + p.float;
+        pv.tilt = p.tiltZ;
+        pv.yaw = p.yaw;
+        pv.vHop = pv.vTilt = pv.vYaw = 0;
+      }
+      const vHop = (p.hop + p.float - this.prev.hop) / step;
+      const aHop = (vHop - this.prev.vHop) / step;
+      const vTilt = (p.tiltZ - this.prev.tilt) / step;
+      const aTilt = (vTilt - this.prev.vTilt) / step;
+      // (turning on the island swings the leaves too)
+      const dHeading = this.heading - this.headingPrev;
+      const turned = dHeading - Math.round(dHeading / TAU) * TAU;
+      this.headingPrev = this.heading;
+      // (whole turns ending a spin are no swing at all: touch spins end on a multiple of a turn)
+      const dYaw = p.yaw - this.prev.yaw;
+      const vYaw = (dYaw - Math.round(dYaw / TAU) * TAU + turned) / step;
+      this.prev.hop = p.hop + p.float;
+      this.prev.vHop = vHop;
+      this.prev.tilt = p.tiltZ;
+      this.prev.vTilt = vTilt;
+      this.prev.yaw = p.yaw;
+      this.prev.vYaw = vYaw;
+      for (const ap of this.appendages) {
+        if (!Number.isFinite(ap.x + ap.vx + ap.z + ap.vz)) ap.x = ap.vx = ap.z = ap.vz = 0;
+        const wind = 0.05 * Math.sin(t * 1.6 + ap.phase) * calm;
+        const targetX = -p.perk * ap.perkScale;
+        const fx = -ap.stiffness * (ap.x - targetX) - ap.damping * ap.vx + aHop * 0.012 * ap.floppiness;
+        const fz = -ap.stiffness * (ap.z - wind) - ap.damping * ap.vz - aTilt * 0.02 * ap.floppiness - vYaw * 0.05 * ap.floppiness;
+        ap.vx += fx * step;
+        ap.vz += fz * step;
+        ap.x += ap.vx * step;
+        ap.z += ap.vz * step;
+        ap.x = Math.max(-0.9, Math.min(0.9, ap.x));
+        ap.z = Math.max(-0.9, Math.min(0.9, ap.z));
+        const side = Math.sign(ap.rest.z) || 1;
+        ap.pivot.rotation.set(ap.rest.x + ap.x, ap.rest.y, ap.rest.z + ap.z * side);
+      }
     }
 
     // Halo + sparkles
