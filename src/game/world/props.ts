@@ -588,7 +588,7 @@ const ROOF_ROWS: [number, number, number, number][] = [
  * Still a ConeGeometry of the old roof's radius and height, reshaped: the winter dressing finds the roof by
  * type and sizes its snow cap from those parameters (the top row stays inside the cap).
  */
-function cottageRoof(look: CottagePaint = CLASSIC_PAINT): THREE.ConeGeometry {
+function cottageRoof(look: CottagePaint = CLASSIC_PAINT, radial = 96): THREE.ConeGeometry {
   const rings: { y: number; flare: number; tab: number; row: number; under: boolean }[] = [];
   ROOF_ROWS.forEach(([top, bottom, , flare], row) => {
     const us = row === 0 ? [0, 0.35, 0.7, 0.88, 1] : [0, 0.4, 0.75, 0.9, 1];
@@ -603,7 +603,6 @@ function cottageRoof(look: CottagePaint = CLASSIC_PAINT): THREE.ConeGeometry {
     }
   });
   const steps = rings.length - 1;
-  const radial = 96;
   const g = new THREE.ConeGeometry(ROOF_R, ROOF_H, radial, steps);
   g.deleteAttribute('uv');
   const pos = g.getAttribute('position');
@@ -798,13 +797,18 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   bodyInk.name = 'cottage-ink';
   bodyInk.userData.kitInk = true;
   body.add(bodyInk);
-  const roof = new THREE.Mesh(surface(cottageRoof(look)), kit);
+  // (72 around: three to nine segments a shingle tab; world batch 4 trimmed it from 96)
+  const roof = new THREE.Mesh(surface(cottageRoof(look, 72)), kit);
   roof.position.y = 1.05;
   roof.castShadow = true;
   roof.receiveShadow = true;
   kitShadow(roof);
-  // (the roof's shell is its own mesh: the winter dressing finds the roof as a ConeGeometry)
-  inked(roof, inkOf(look.underside, 1.1), { width: INK.big });
+  // (the roof's shell is its own mesh — the winter dressing finds the roof as a ConeGeometry — built from a half-resolution
+  // roof: the scalloped eaves keep three segments a tab, the line costs half)
+  const roofInk = new THREE.Mesh(inkShell(cottageRoof(look, 48), inkOf(look.underside, 1.1), { width: INK.big }), kitInkMaterial());
+  roofInk.name = 'roof-ink';
+  roofInk.userData.kitInk = true;
+  roof.add(roofInk);
   g.add(body, roof, pane);
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
   g.rotation.y = -0.55;

@@ -112,7 +112,8 @@ export function groundHeight(x: number, z: number): number {
 }
 
 function islandTop(): THREE.Mesh {
-  const rings = 34;
+  // (28 rings: the path and its sand are painted per pixel and every height is analytic — world batch 4 trimmed it)
+  const rings = 28;
   const segs = 128;
   const pos: number[] = [];
   const col: number[] = [];
@@ -175,7 +176,8 @@ function islandTop(): THREE.Mesh {
 }
 
 function turfLip(): THREE.Mesh {
-  const geo = new THREE.TorusGeometry(ISLAND_R - 0.04, 0.2, 14, 128);
+  // (9 tube segments: half the lip is buried in the island; world batch 4 trimmed it from 14)
+  const geo = new THREE.TorusGeometry(ISLAND_R - 0.04, 0.2, 9, 128);
   geo.rotateX(Math.PI / 2);
   geo.scale(1, 0.8, 1);
   const pos = geo.getAttribute('position');
@@ -437,9 +439,12 @@ export function floatingRockGeometry(): THREE.BufferGeometry {
     paintBy(flat, () => c.set(vine ? '#4f8f3c' : '#6b4a30'));
     parts.push(surface(flat));
   }
+  // (the line goes round the rock, its cap and its lip: the tuft, flowers and roots are too small for their own)
+  const outline = mergeKit(parts.slice(0, 3).map((p) => p.clone()));
   const merged = mergeKit(parts);
   for (const p of parts) p.dispose();
-  const shell = inkShell(merged, inkOf('#5b3a24', 0.9), { width: INK.prop, weld: 1e-3 });
+  const shell = inkShell(outline, inkOf('#5b3a24', 0.9), { width: INK.prop, weld: 1e-3 });
+  outline.dispose();
   const out = mergeKit([merged, shell]);
   merged.dispose();
   shell.dispose();
@@ -552,9 +557,12 @@ export function islet(seed: number, treeColor = '#7cc35a'): THREE.Group {
   const crownFlat = crownGeo.toNonIndexed();
   crownGeo.dispose();
   parts.push(surface(crownFlat));
+  // (the line goes round the rock, its top and the trunk: the far crown keeps its soft edge)
+  const outline = mergeKit(parts.slice(0, 3).map((p) => p.clone()));
   const merged = mergeKit(parts);
   for (const p of parts) p.dispose();
-  const shell = inkShell(merged, inkOf('#5b3a24', 0.9), { width: INK.prop, weld: 1e-3 });
+  const shell = inkShell(outline, inkOf('#5b3a24', 0.9), { width: INK.prop, weld: 1e-3 });
+  outline.dispose();
   const mesh = new THREE.Mesh(mergeKit([merged, shell]), kitMaterial());
   merged.dispose();
   shell.dispose();

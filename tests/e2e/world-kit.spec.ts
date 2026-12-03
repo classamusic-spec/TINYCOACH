@@ -21,15 +21,15 @@ const diag = async <T>(page: Page, fn: (d: Diag) => T): Promise<T> => {
 };
 const qa = (page: Page, spec: string) => page.evaluate((s) => (window as unknown as { __THREE_GAME_TEST_HOOKS__: { setState: (x: string) => boolean } }).__THREE_GAME_TEST_HOOKS__.setState(s), spec);
 
-/** The 3D canvas as luminance samples on a 160-wide grid (a real screenshot, decoded in the page). */
-async function canvasLuma(page: Page): Promise<{ w: number; h: number; luma: number[] }> {
+/** The 3D canvas as luminance samples on a grid `width` wide (a real screenshot, decoded in the page). */
+async function canvasLuma(page: Page, width = 160): Promise<{ w: number; h: number; luma: number[] }> {
   const png = await page.locator('[data-testid="world-canvas"] canvas').screenshot();
-  return page.evaluate(async (b64) => {
+  return page.evaluate(async ([b64, gw]) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
     await img.decode();
-    const w = 160;
-    const h = Math.round((160 * img.height) / img.width);
+    const w = Math.min(gw as number, img.width);
+    const h = Math.round((w * img.height) / img.width);
     const off = new OffscreenCanvas(w, h);
     const ctx = off.getContext('2d')!;
     ctx.drawImage(img, 0, 0, w, h);
@@ -37,7 +37,7 @@ async function canvasLuma(page: Page): Promise<{ w: number; h: number; luma: num
     const luma: number[] = [];
     for (let i = 0; i < data.length; i += 4) luma.push(0.2126 * data[i]! + 0.7152 * data[i + 1]! + 0.0722 * data[i + 2]!);
     return { w, h, luma };
-  }, png.toString('base64'));
+  }, [png.toString('base64'), width] as const);
 }
 
 /** Wait until the canvas has really drawn (preserveDrawingBuffer is off: read right after a frame). */
@@ -58,22 +58,18 @@ test('the island is sticker-inked on the kit and costs fewer draws than before',
   const calls = await diag(page, (d) => d.renderer.calls);
   const wide = (page.viewportSize()?.width ?? 0) > 700;
   expect(calls).toBeLessThanOrEqual(wide ? 132 + 4 : 107 + 4);
-  // the ink is really drawn: hiding it changes a fair share of the island's pixels (outlines on every prop)
-  const inked = await canvasLuma(page);
+  // the ink is really drawn: hiding it brightens the island (dark lines on every prop), well past the frame-to-frame
+  // noise of grass, motes and clouds measured between two inked frames
+  const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
+  const inked = mean((await canvasLuma(page)).luma);
+  await settle(page, 600);
+  const inked2 = mean((await canvasLuma(page)).luma);
   await qa(page, 'ink=0');
   await settle(page);
-  const plain = await canvasLuma(page);
+  const plain = mean((await canvasLuma(page)).luma);
   await qa(page, 'ink=1');
-  let changed = 0;
-  let darker = 0;
-  for (let i = 0; i < inked.luma.length; i += 1) {
-    const d = plain.luma[i]! - inked.luma[i]!;
-    if (Math.abs(d) > 18) changed += 1;
-    if (d > 18) darker += 1;
-  }
-  // (lines are thin: a few percent of a 160-wide grid, and almost all of them darker than what they cover)
-  expect(changed / inked.luma.length).toBeGreaterThan(0.012);
-  expect(darker / Math.max(1, changed)).toBeGreaterThan(0.7);
+  const noise = Math.abs(inked2 - inked);
+  expect(plain - (inked + inked2) / 2).toBeGreaterThan(Math.max(0.6, noise * 4));
   expect(errors).toEqual([]);
 });
 
@@ -125,7 +121,8 @@ test('every place renders on the kit without errors, within the draw budget', as
 });
 
 test('Prism Guardian’s ink wraps under its feet (no gap where it stands on the lawn)', async ({ page }) => {
-  await openSeeded(page, seedEntries({ days: 60, stage: 5 }), '/studio');
+  // (Home: its feet stand clear of the interface on phones and wide screens alike)
+  await openSeeded(page, seedEntries({ days: 30, stage: 5 }));
   await diag(page, () => true);
   await qa(page, 'stage=5;env=env-prism;hour=11;season=off;wander=off');
   await settle(page, 4000);
@@ -135,13 +132,14 @@ test('Prism Guardian’s ink wraps under its feet (no gap where it stands on the
     const { x, z } = d.wander;
     return [-0.16, 0.16].map((dx) => ({ ground: d.project(x + dx, 0, z + 0.2), up: d.project(x + dx, 0.18, z + 0.2) }));
   });
-  const { w, h, luma } = await canvasLuma(page);
+  // (fine samples: on a 1280-wide desktop the line under a foot is only a few pixels tall)
+  const { w, h, luma } = await canvasLuma(page, 640);
   const at = (sx: number, sy: number) => luma[Math.min(h - 1, Math.max(0, Math.round(sy * h))) * w + Math.min(w - 1, Math.max(0, Math.round(sx * w)))]!;
   // scan down each foot's column from inside the body to a little below the lawn line: the ink band is there
   for (const p of pts) {
     let darkest = 255;
-    for (let k = 0; k <= 24; k += 1) {
-      const t = k / 24;
+    for (let k = 0; k <= 60; k += 1) {
+      const t = k / 60;
       const sy = p.up.y + (p.ground.y - p.up.y) * (t * 1.6);
       darkest = Math.min(darkest, at(p.ground.x, sy));
     }

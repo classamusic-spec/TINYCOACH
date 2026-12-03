@@ -94,7 +94,8 @@ function bladeGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   const w = 0.032;
   const h = 0.15;
-  const rows = 4;
+  // (three rows: a blade is a few pixels tall; world batch 4 trimmed it from four to keep the triangle budget)
+  const rows = 3;
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
@@ -239,7 +240,8 @@ export function buildFlowers(max = 220): FlowerField {
   group.name = 'flowers';
   const petals: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i += 1) {
-    const p = new THREE.SphereGeometry(1, 8, 6);
+    // (world batch 4: 6×4 petals — they are a few pixels wide — keep a long-time garden's 220 flowers light)
+    const p = new THREE.SphereGeometry(1, 6, 4);
     p.scale(0.032, 0.012, 0.045);
     p.translate(0, 0, 0.04);
     p.rotateY((i / 5) * Math.PI * 2);
@@ -247,9 +249,9 @@ export function buildFlowers(max = 220): FlowerField {
   }
   const head = mergeGeometries(petals)!;
   head.translate(0, 0.17, 0);
-  const center = new THREE.SphereGeometry(0.022, 8, 6);
+  const center = new THREE.SphereGeometry(0.022, 6, 4);
   center.translate(0, 0.18, 0);
-  const stem = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 5);
+  const stem = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 4, 1, true);
   stem.translate(0, 0.085, 0);
 
   const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#1a1010' });
@@ -769,7 +771,8 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
 export function buildBush(seed: number, color = '#5fae4e', flowers = '#ffffff'): THREE.Group {
   const g = new THREE.Group();
   const kit = kitMaterial();
-  const geo = canopy(seed, 0.42, new THREE.Color(color).offsetHSL(0, 0, 0.12).getStyle(), color, 5);
+  // (bush lumps at detail 4: small on screen, and the season's caps follow the same leaf clusters within a hair)
+  const geo = canopy(seed, 0.42, new THREE.Color(color).offsetHSL(0, 0, 0.12).getStyle(), color, 5, 4);
   surface(geo);
   const bush = new THREE.Mesh(geo, kit);
   bush.name = 'bush';
