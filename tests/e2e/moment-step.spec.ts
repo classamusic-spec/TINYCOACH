@@ -24,6 +24,9 @@ interface Sample {
   yaw: number;
   clip: string | null;
   glance: number;
+  /** (b4 r3) Calm and reduced motion's cut: a dip and a still close view of the plant (the camera elsewhere). */
+  cut: boolean;
+  cutShown: boolean;
   beats: number;
   popped: number;
   size: Record<string, number>;
@@ -32,7 +35,7 @@ interface Sample {
 }
 
 type Diag = {
-  step: { t: number; yaw: number; clip: string | null; glance: number; beats: number; popped: number };
+  step: { t: number; yaw: number; clip: string | null; glance: number; cut: boolean; cutShown: boolean; beats: number; popped: number };
   islands: { plants: { habitId: string; size?: number; screen: { x: number; y: number; z: number } }[] };
   petBox: () => { band: Sample['band'] };
   wander: { state: string };
@@ -74,7 +77,7 @@ async function sample(page: Page) {
           size[p.habitId] = p.size ?? 1;
           screen[p.habitId] = p.screen;
         }
-        w.__samples.push({ ms: Math.round(performance.now() - w.__t0), t: s.t, yaw: s.yaw, clip: s.clip, glance: s.glance, beats: s.beats, popped: s.popped, size, screen, band: d.petBox().band });
+        w.__samples.push({ ms: Math.round(performance.now() - w.__t0), t: s.t, yaw: s.yaw, clip: s.clip, glance: s.glance, cut: s.cut, cutShown: s.cutShown, beats: s.beats, popped: s.popped, size, screen, band: d.petBox().band });
         if (performance.now() - w.__t0 > 6000) return;
       }
       requestAnimationFrame(tick);
@@ -127,21 +130,25 @@ test('a check: Mallow faces you within 0.3 s for a glad beat, and the habit’s 
   await page.screenshot({ path: `artifacts/e2e/${info.project.name}-moment-step.png` });
 });
 
-test('Calm mode: the same glad beat, smaller; no camera move, no wave, a gentler growth (1.2×, b4 r2)', async ({ page }) => {
+// (b4 r3: no glide — a dip cuts to a still close view of the plant and back)
+test('Calm mode: the same glad beat, smaller; no camera glide, no wave, a gentler growth (1.2×, b4 r2)', async ({ page }) => {
   await openHome(page, { lowStim: true });
   await sample(page);
   await page.getByRole('button', { name: 'Complete Morning walk' }).first().click();
-  await page.waitForTimeout(3200);
+  await page.waitForTimeout(3600);
   const s = (await samples(page)).filter((x) => x.beats >= 1);
   expect(s.length).toBeGreaterThan(10);
   expect(Math.max(...s.map((x) => x.glance))).toBe(0);
+  expect(s.some((x) => x.cutShown)).toBe(true);
   expect(s.map((x) => x.clip)).not.toContain('send');
   const peak = Math.max(...s.map((x) => x.size['h-walk'] ?? 1));
   expect(peak).toBeGreaterThan(1.12);
   expect(peak).toBeLessThan(1.22);
 });
 
-test('reduced motion: the face alone, no turn and no camera move, and the plant fades instead of moving', async ({ page }) => {
+// (b4 r3: the camera never glides — a dip cuts to a still close view of the plant and back; the plant glows instead of
+// moving; Mallow's yaw from the camera is read only while the camera is Home's, not the close view's)
+test('reduced motion: the face alone, no turn and no camera glide, and the plant glows instead of moving', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openHome(page);
   await sample(page);
@@ -151,7 +158,8 @@ test('reduced motion: the face alone, no turn and no camera move, and the plant 
   expect(s.length).toBeGreaterThan(10);
   expect(new Set(s.map((x) => x.clip).filter(Boolean))).toEqual(new Set(['squint']));
   expect(Math.max(...s.map((x) => x.glance))).toBe(0);
-  expect(Math.max(...s.map((x) => x.yaw))).toBeLessThanOrEqual(2);
+  expect(s.some((x) => x.cutShown)).toBe(true);
+  expect(Math.max(...s.filter((x) => !x.cutShown).map((x) => x.yaw))).toBeLessThanOrEqual(2);
   expect(Math.max(...s.map((x) => x.size['h-walk'] ?? 1))).toBe(1);
   expect(Math.max(...s.map((x) => x.popped))).toBeGreaterThanOrEqual(1);
 });

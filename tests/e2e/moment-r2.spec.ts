@@ -124,9 +124,13 @@ test('Show me where with Mallow right by the find: it steps aside, then stays ou
   expect(settled.length).toBeGreaterThan(20);
   expect(Math.max(...settled.map(cover))).toBeLessThan(0.03);
   if (info.project.name === 'desktop') {
-    // its face never under the care dock (the column along the band's right edge) on the way
-    const under = held.filter((r) => r.band && r.fh.x > r.band.right - 0.07 && r.fh.x < r.band.right && r.fh.y > 0.28 && r.fh.y < 0.64);
-    expect(under.length).toBeLessThanOrEqual(2);
+    // its face never under the care dock (the column along the band's right edge) on the way — at most a brief pass
+    // (b4 r3: timed, not counted in frames — a loaded machine draws fewer, longer frames; and the view that shows the
+    // find itself now outranks one that hides it behind a rim stone)
+    const isUnder = (r: (typeof rows)[number]) => !!r.band && r.active && r.fh.x > r.band.right - 0.07 && r.fh.x < r.band.right && r.fh.y > 0.28 && r.fh.y < 0.64;
+    let underMs = 0;
+    for (let i = 1; i < rows.length; i += 1) if (isUnder(rows[i]!)) underMs += rows[i]!.ms - rows[i - 1]!.ms;
+    expect(underMs).toBeLessThanOrEqual(150);
   }
   await page.screenshot({ path: `artifacts/e2e/${info.project.name}-moment-r2-showme.png` });
 });
