@@ -8,16 +8,15 @@
  * comes after the moment, quietly, and ends with a small wiggle and a few sparkles. What follows is that stroll.
  *
  * - A check on Home, with strolls allowed (the wander brain's want is `roam`: awake, no cinematic, the first-run tour
- *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after its own little hop (the step's
- *   reaction) and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and
- *   bends to it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of
- *   sparkles crosses to it; the plant gives a small happy wiggle and a few sparkles.
- * - One tend at a time: checks made while one is on its way only sparkle their plants.
- * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the plant only sparkles —
- *   under reduced motion a few still sparkles that fade in and out; with low stimulation a third of them.
+ *   done, not in focus or onboarding, motion not reduced) and not in Watch mode: after the tiny-step moment (about 4 s)
+ *   and once no dialog is up (the packing card), Mallow walks to the nearest open lawn toward the plant and bends to
+ *   it (the stroll's `smell` clip) or, from further off, waves to it (`greet`) while a short trail of sparkles crosses
+ *   to it; the plant gives a small happy wiggle and a few sparkles.
+ * - One stroll at a time: checks made while one is on its way grow their plants in their own moments, with no walk.
+ * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the moment's growth is all.
  * - A check that brings a young plant to a new stage (leafy at 7 days, a bud at 14) keeps the old look on the island
- *   until Mallow gets there, then it pops up into the new stage.
- * - Each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
+ *   until the moment's pop (`releasePlantHold`), then it pops up into the new stage.
+ * - Each growth and each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
  */
 import * as THREE from 'three';
 import { gameEvents } from '@/game/core/events';
