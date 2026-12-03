@@ -11,11 +11,20 @@
  * - Never during a cinematic, the first-run tour or Watch mode; leaving the screen it started on lets go. A request
  *   that can't be shown within STALE_MS (nothing there, another screen) is dropped, so nothing moves later by surprise.
  * - Letting go clears the request (`setIslandFocus(null)`), so asking again is a new request.
+ * - moment (b4 r2): the companion never blocks it. When the framing starts, a stroll under way stops, and it tries
+ *   the thing's own view first, then views turned a little either way (`AVOID_TURNS`), and keeps the cheapest: the
+ *   companion out of the picture (off the thing, off all but a sliver of the screen), never under the lens, and the
+ *   glide there never close by it nor (wide screens) its face under the care dock. The look leads that glide (and the
+ *   one back), so the companion slips out of the frame while still small. If no view clears it, it steps aside first
+ *   (`takeAside`: the nearest walkable spot outside the frame, briskly) and the camera waits ASIDE_WAIT before it
+ *   glides. On wide screens the thing sits a little left of the band's middle, clear of the care dock.
  *
- * No per-frame allocation: one shot vector pair and one screen-focus object are reused.
+ * No per-frame allocation: one shot vector pair and one screen-focus object are reused (the clear view is worked out
+ * once, when a framing starts).
  */
 import * as THREE from 'three';
 import { groundHeight } from '@/game/world/island';
+import { walkable, type WalkMap } from '@/game/world/walkMap';
 import { isWatching } from '@/features/watch/watchStore';
 import { resolveFocus, setIslandFocus, useIslandFocus, type FocusTarget, type IslandFocus } from './islandFocus';
 
@@ -36,12 +45,129 @@ export interface FocusBand {
   right: number;
 }
 
+/** moment (b4 r2): the companion as a framing sees it — its ground position, height and body reach. */
+export interface FramePet {
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  /** Its body's reach, and its crown's (leaves, ears, crystals: the widest span above the body). */
+  r: number;
+  crown?: number;
+}
+
 export interface FocusFrameInput {
   view: string;
   portrait: boolean;
   band: FocusBand | null;
   /** The view's field of view (degrees). */
   fov: number;
+  /** moment (b4 r2): the view's aspect, the companion, and the camera now (its position, its aim, its screen focus). */
+  aspect?: number;
+  pet?: FramePet | null;
+  from?: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } } | null;
+}
+
+/** Extra turns tried (radians) when the companion stands in the thing's own view: smallest first. */
+export const AVOID_TURNS = [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4] as const;
+/** The glide there may not bring the companion closer than this to the lens (it would fill the view as it passes). */
+const PASS_CLEAR = 2.6;
+/** On wide screens, the care dock stands along the free band's right edge (this share of the screen's width). */
+const DOCK_W = 0.085;
+/**
+ * The look leads the glide for this long (seconds) after a framing starts or lets go: the camera turns to the thing
+ * (or back to the companion) quickly and then travels, so the companion slips out of the frame while it is still far
+ * away and small, never sweeping past the lens or under the care dock. `LOOK_RATE` is that turn's pace (1/s).
+ */
+export const LEAD_S = 1.3;
+export const LOOK_RATE = 6;
+/** The director's ordinary glide pace (1/s), for working out the way there. */
+const GLIDE_RATE = 2.2;
+/** When no view clears the companion, it steps aside first: the camera waits this long (seconds) before it glides. */
+export const ASIDE_WAIT = 1.2;
+/** A view costing this much or more (the companion over a twentieth of the screen, say) asks it to step aside. */
+const ASIDE_COST = 0.3;
+const NO_BAND: FocusBand = { top: 0.08, bottom: 0.92, left: 0, right: 1 };
+
+/**
+ * moment (b4 r2): where world points land on screen (0..1, y down) for a camera at `aim + offset` looking at `aim`,
+ * the aim lens-shifted to (fx, fy) — the director's projection (WorldDirector.applyLensShift) in closed form. Reused
+ * vectors: no allocation.
+ */
+export class ShotProjector {
+  readonly cam = new THREE.Vector3();
+  private readonly f = new THREE.Vector3();
+  private readonly r = new THREE.Vector3();
+  private readonly u = new THREE.Vector3();
+  private fx = 0.5;
+  private fy = 0.5;
+  private tanV = 0.27;
+  private aspect = 1;
+  readonly p = { x: 0, y: 0, depth: 0 };
+
+  set(aim: THREE.Vector3, offset: THREE.Vector3, fx: number, fy: number, fovDeg: number, aspect: number): this {
+    return this.look(this.cam.copy(aim).add(offset), aim, fx, fy, fovDeg, aspect);
+  }
+
+  /** A camera at `cam` (copied) looking at `aim`. */
+  look(cam: { x: number; y: number; z: number }, aim: { x: number; y: number; z: number }, fx: number, fy: number, fovDeg: number, aspect: number): this {
+    this.cam.set(cam.x, cam.y, cam.z);
+    this.f.set(aim.x - cam.x, aim.y - cam.y, aim.z - cam.z).normalize();
+    this.r.set(-this.f.z, 0, this.f.x).normalize();
+    this.u.crossVectors(this.r, this.f);
+    this.fx = fx;
+    this.fy = fy;
+    this.tanV = Math.tan(THREE.MathUtils.degToRad(fovDeg / 2));
+    this.aspect = aspect;
+    return this;
+  }
+
+  project(x: number, y: number, z: number): { x: number; y: number; depth: number } {
+    const vx = x - this.cam.x;
+    const vy = y - this.cam.y;
+    const vz = z - this.cam.z;
+    const p = this.p;
+    p.depth = vx * this.f.x + vy * this.f.y + vz * this.f.z;
+    const d = Math.max(1e-3, p.depth);
+    const nx = (vx * this.r.x + vy * this.r.y + vz * this.r.z) / (d * this.tanV * this.aspect) + (2 * this.fx - 1);
+    const ny = (vx * this.u.x + vy * this.u.y + vz * this.u.z) / (d * this.tanV) + (1 - 2 * this.fy);
+    p.x = (nx + 1) / 2;
+    p.y = (1 - ny) / 2;
+    return p;
+  }
+
+  /** The companion's box on screen (feet to crown, side to side); false when it is behind the camera. */
+  petBox(pet: FramePet, out: FocusBand): boolean {
+    out.left = Infinity;
+    out.right = -Infinity;
+    out.top = Infinity;
+    out.bottom = -Infinity;
+    let seen = false;
+    for (let i = 0; i < 4; i += 1) {
+      const k = i === 0 ? 0 : i === 1 ? 0.5 : i === 2 ? 0.8 : 1;
+      const reach = i < 2 ? pet.r : Math.max(pet.r, pet.crown ?? 0);
+      for (let side = -1; side <= 1; side += 2) {
+        const p = this.project(pet.x + this.r.x * reach * side, pet.y + pet.h * k, pet.z + this.r.z * reach * side);
+        if (p.depth < 0.15) continue;
+        seen = true;
+        out.left = Math.min(out.left, p.x);
+        out.right = Math.max(out.right, p.x);
+        out.top = Math.min(out.top, p.y);
+        out.bottom = Math.max(out.bottom, p.y);
+      }
+    }
+    return seen;
+  }
+}
+
+/** Distance from point `p` to the segment a→b. */
+function segmentDistance(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, px: number, py: number, pz: number): number {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const abz = b.z - a.z;
+  const len2 = abx * abx + aby * aby + abz * abz;
+  const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((px - a.x) * abx + (py - a.y) * aby + (pz - a.z) * abz) / len2)) : 0;
+  return Math.hypot(a.x + abx * t - px, a.y + aby * t - py, a.z + abz * t - pz);
 }
 
 /**
@@ -62,7 +188,8 @@ export function focusShot(t: FocusTarget, o: FocusFrameInput, aim: THREE.Vector3
   let fy: number;
   let bandH: number;
   if (o.view === 'home' && o.band) {
-    fx = (o.band.left + o.band.right) / 2;
+    // (moment, b4 r2: wide screens keep it clear of the care dock along the band's right edge)
+    fx = o.portrait ? (o.band.left + o.band.right) / 2 : o.band.left + (o.band.right - DOCK_W - o.band.left) / 2;
     fy = o.band.top + (o.band.bottom - o.band.top) * 0.55;
     bandH = Math.max(0.15, o.band.bottom - o.band.top);
   } else if (o.view === 'garden') {
@@ -103,6 +230,22 @@ export class IslandFocusCamera {
   private readonly offset = new THREE.Vector3();
   private readonly shot = { x: 0.5, y: 0.5 };
   private readonly out = { x: 0.5, y: 0.5 };
+  /** moment (b4 r2): the extra turn that keeps the companion out of this framing, and whether it must step aside. */
+  private turn = 0;
+  private needsAside = false;
+  private asideGiven = false;
+  private readonly tryT: FocusTarget = { x: 0, z: 0, r: 0.3 };
+  private readonly proj = new ShotProjector();
+  private readonly box: FocusBand = { top: 0, bottom: 0, left: 0, right: 0 };
+  private readonly mid = new THREE.Vector3();
+  private readonly midAim = new THREE.Vector3();
+  private lastIn: FocusFrameInput | null = null;
+  /** Seconds since a framing last started or let go (the look leads the glide for LEAD_S). */
+  private since = 99;
+  /** A framing has just started (the director stops a stroll under way: `takeStart`). */
+  private started = false;
+  /** The companion steps aside first: the framing waits this long yet (seconds). */
+  private wait = 0;
 
   /**
    * Once a frame from WorldDirector.updateCamera: while a framing holds, replaces the view's target, offset and screen
@@ -130,22 +273,174 @@ export class IslandFocusCamera {
           this.active = true;
           this.held = 0;
           this.view = o.view;
+          // (moment, b4 r2: a view the companion doesn't stand in, worked out once as the framing starts)
+          this.turn = this.clearView(this.target, o);
+          this.asideGiven = false;
+          this.lastIn = o;
+          this.since = 0;
+          this.started = true;
+          this.wait = this.needsAside ? ASIDE_WAIT : 0;
         }
       }
     }
-    if (this.active) {
+    this.since += dt;
+    if (this.active && this.wait > 0) {
+      // (the companion stepping aside first: the camera stays a moment, then glides, the look leading)
+      this.wait -= dt;
+      this.since = 0;
+      if (!can || o.view !== this.view) this.letGo();
+    } else if (this.active) {
       this.held += dt;
-      if (!can || o.view !== this.view || this.held >= FOCUS_HOLD) this.letGo();
+      if (!can || o.view !== this.view || this.held >= FOCUS_HOLD) {
+        this.letGo();
+        this.since = 0;
+      }
     }
     this.out.x = fx;
     this.out.y = fy;
-    if (!this.active || !this.target) return this.out;
-    focusShot(this.target, o, this.aim, this.offset, this.shot);
+    if (!this.active || !this.target || this.wait > 0) return this.out;
+    focusShot(this.turned(this.target, this.turn), o, this.aim, this.offset, this.shot);
     target.copy(this.aim);
     offset.copy(this.offset);
     this.out.x = this.shot.x;
     this.out.y = this.shot.y;
     return this.out;
+  }
+
+  /** The target with an extra turn on top of its own view (a reused object). */
+  private turned(t: FocusTarget, d: number): FocusTarget {
+    const s = this.tryT;
+    s.x = t.x;
+    s.z = t.z;
+    s.r = t.r;
+    if (t.y === undefined) delete s.y;
+    else s.y = t.y;
+    if (t.elev === undefined) delete s.elev;
+    else s.elev = t.elev;
+    s.turn = (t.turn ?? 0) + d;
+    return s;
+  }
+
+  /**
+   * moment (b4 r2): the companion's cost in a framing (0: clear). It counts when it stands over the thing on screen
+   * (2), when it covers more than a sliver of the screen (its share of it, × 4: the band and the strip under the HUD
+   * alike), when the camera would stand right by it (3), and when the glide there would bring it close to the lens or
+   * (wide screens) under the care dock.
+   */
+  private petCost(o: FocusFrameInput, pet: FramePet): number {
+    const aspect = o.aspect ?? (o.portrait ? 0.46 : 1.6);
+    const band = o.view === 'home' && o.band ? o.band : NO_BAND;
+    let cost = 0;
+    const box = this.box;
+    this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+    // (the camera itself right by it: its body fills the view, whatever the box says)
+    const cam = this.proj.cam;
+    if (Math.hypot(cam.x - pet.x, cam.z - pet.z) < Math.max(pet.r, pet.crown ?? 0) + 0.6 && cam.y < pet.y + pet.h + 0.8) cost += 3;
+    if (this.proj.petBox(pet, box)) {
+      const w = Math.max(0, Math.min(box.right, 1) - Math.max(box.left, 0));
+      const h = Math.max(0, Math.min(box.bottom, 1) - Math.max(box.top, 0));
+      const share = w * h;
+      if (share > 0.03) cost += share * 5;
+      // the thing itself: its framing circle on screen, never less than a fifth of the band's height across
+      const ry = Math.max(0.1, (band.bottom - band.top) * 0.12);
+      const rx = ry / aspect;
+      if (box.left < this.shot.x + rx && box.right > this.shot.x - rx && box.top < this.shot.y + ry && box.bottom > this.shot.y - ry) cost += 2;
+    }
+    const from = o.from;
+    if (from) {
+      // the glide there: the director moves the camera and its aim along straight lines
+      const end = this.proj.cam;
+      const d = segmentDistance(from.pos, end, pet.x, pet.y + pet.h * 0.5, pet.z);
+      if (d < PASS_CLEAR) cost += (PASS_CLEAR - d) * 1.5;
+      if (!o.portrait && o.view === 'home' && o.band) {
+        // (wide screens: its face never passes under the care dock on the way — the glide as the director runs it,
+        // the look leading; a tenth of a second at a time)
+        const ex = end.x;
+        const ey = end.y;
+        const ez = end.z;
+        const dockL = o.band.right - DOCK_W;
+        let under = 0;
+        for (let t = 0.1; t <= LEAD_S + 1e-6; t += 0.1) {
+          const kp = 1 - Math.exp(-GLIDE_RATE * t);
+          const kl = 1 - Math.exp(-LOOK_RATE * t);
+          this.mid.set(from.pos.x + (ex - from.pos.x) * kp, from.pos.y + (ey - from.pos.y) * kp, from.pos.z + (ez - from.pos.z) * kp);
+          this.midAim.copy(from.aim).lerp(this.aim, kl);
+          const fx = from.focus.x + (this.shot.x - from.focus.x) * kl;
+          const fy = from.focus.y + (this.shot.y - from.focus.y) * kl;
+          const p = this.proj.look(this.mid, this.midAim, fx, fy, o.fov, aspect).project(pet.x, pet.y + pet.h * 0.72, pet.z);
+          if (p.depth < 0.15) continue;
+          const half = pet.r / (p.depth * Math.tan(THREE.MathUtils.degToRad(o.fov / 2)) * aspect) / 2;
+          if (p.x + half > dockL && p.x - half < o.band.right && p.y > o.band.top && p.y < o.band.bottom) under += 0.1;
+        }
+        if (under > 0) cost += 0.3 + under;
+        this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+      }
+    }
+    return cost;
+  }
+
+  /** moment (b4 r2): the turn (radians) whose framing keeps the companion clear; asks it to step aside if none does. */
+  private clearView(t: FocusTarget, o: FocusFrameInput): number {
+    this.needsAside = false;
+    const pet = o.pet;
+    if (!pet) return 0;
+    let best = 0;
+    let bestCost = Infinity;
+    for (const d of AVOID_TURNS) {
+      focusShot(this.turned(t, d), o, this.aim, this.offset, this.shot);
+      const cost = this.petCost(o, pet) + Math.abs(d) * 0.25;
+      if (cost < bestCost - 1e-6) {
+        bestCost = cost;
+        best = d;
+      }
+      // (its own view, already clear)
+      if (d === 0 && cost < 0.05) break;
+    }
+    focusShot(this.turned(t, best), o, this.aim, this.offset, this.shot);
+    this.needsAside = this.petCost(o, pet) >= ASIDE_COST;
+    return best;
+  }
+
+  /**
+   * moment (b4 r2): once per framing, when no view cleared the companion: the nearest walkable spot (on the walk map)
+   * where it would stand wholly outside the frame and away from the thing, for the director to walk it there. Null
+   * otherwise. Works out a few dozen spots once, never per frame.
+   */
+  takeAside(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' | 'crownMax'>, pet: FramePet): { x: number; z: number; face: number } | null {
+    if (!this.active || !this.needsAside || this.asideGiven || !this.target || !this.lastIn) return null;
+    this.asideGiven = true;
+    const o = this.lastIn;
+    const aspect = o.aspect ?? (o.portrait ? 0.46 : 1.6);
+    focusShot(this.turned(this.target, this.turn), o, this.aim, this.offset, this.shot);
+    this.proj.set(this.aim, this.offset, this.shot.x, this.shot.y, o.fov, aspect);
+    const cam = this.proj.cam;
+    const at: FramePet = { ...pet };
+    const reach = Math.max(pet.r, pet.crown ?? 0);
+    for (const d of [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.6]) {
+      let best: { x: number; z: number } | null = null;
+      let bestAway = -Infinity;
+      for (let k = 0; k < 16; k += 1) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = pet.x + Math.sin(a) * d;
+        const z = pet.z + Math.cos(a) * d;
+        if (!walkable(map, x, z)) continue;
+        // (never under the lens, never by the thing itself)
+        if (Math.hypot(cam.x - x, cam.z - z) < reach + 0.6 || Math.hypot(this.target.x - x, this.target.z - z) < reach + 0.35) continue;
+        at.x = x;
+        at.z = z;
+        at.y = groundHeight(x, z);
+        const b = this.box;
+        if (this.proj.petBox(at, b) && b.right > -0.03 && b.left < 1.03 && b.bottom > -0.03 && b.top < 1.03) continue;
+        // (of the spots this far, the one furthest from the thing)
+        const away = Math.hypot(this.target.x - x, this.target.z - z);
+        if (away > bestAway) {
+          bestAway = away;
+          best = { x, z };
+        }
+      }
+      if (best) return { x: best.x, z: best.z, face: Math.atan2(this.target.x - best.x, this.target.z - best.z) };
+    }
+    return null;
   }
 
   /** Let go: the camera glides back, and the request is cleared so asking again is new. */
@@ -154,8 +449,21 @@ export class IslandFocusCamera {
     this.req = null;
     this.target = null;
     this.held = 0;
+    this.wait = 0;
     if (useIslandFocus.getState().focus) setIslandFocus(null);
     this.n = useIslandFocus.getState().n;
+  }
+
+  /** moment (b4 r2): true once when a framing has just started (a stroll under way stops where it is). */
+  takeStart(): boolean {
+    const s = this.started;
+    this.started = false;
+    return s;
+  }
+
+  /** moment (b4 r2): the look leads the glide now (just after a framing started or let go). */
+  get leading(): boolean {
+    return this.since < LEAD_S;
   }
 
   /** The request being held, and what it frames (null when nothing holds); no copies, for per-frame readers. */
@@ -167,7 +475,7 @@ export class IslandFocusCamera {
   }
 
   /** QA / diagnostics. */
-  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number } {
-    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2) };
+  info(): { active: boolean; request: IslandFocus | null; target: FocusTarget | null; held: number; turn: number; aside: boolean } {
+    return { active: this.active, request: this.req ? { ...this.req } : null, target: this.target ? { ...this.target } : null, held: +this.held.toFixed(2), turn: +this.turn.toFixed(2), aside: this.needsAside };
   }
 }

@@ -52,7 +52,7 @@ import type { StageView } from './stageStore';
 // (opening) the first-run establishing shot and the returning settle bend the camera's framing
 import { IntroCamera } from './introCamera';
 // plants: "Show me on the island" — a page's request frames one spot on the island (focusCamera.ts)
-import { IslandFocusCamera } from './focusCamera';
+import { IslandFocusCamera, LOOK_RATE } from './focusCamera';
 // flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
 import { WatchCamera } from './watchCamera';
 import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
@@ -71,6 +71,7 @@ import {
   ONBOARDING_ZOOM,
   ONBOARDING_ZOOM_WIDE,
   onboardingZoom,
+  PHONE_HOME,
   phoneHomeDir,
   phoneHomeShot,
   tiltDown,
@@ -351,12 +352,18 @@ export class WorldDirector {
   private lastIn: DirectorInput | null = null;
   private readonly followNow = new THREE.Vector3();
   private readonly stepCam: StepCameraInput;
+  // (moment, b4 r2: "Show me where" — the companion as the framing sees it, and the camera now; reused objects)
+  private readonly focusPet = { x: 0, y: 0, z: 0, h: 1, r: 0.4, crown: 0.6 };
+  private readonly focusFrom: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } };
   /** The companion's strolls (wander.ts) on this place's walk map (walkMap.ts). */
   readonly wander: WanderBrain;
   private wanderIn: WanderInput = { want: 'snap', busy: false, faceHeading: 0, night: 0 };
   private wantCtx: WantContext = { stage: 0, view: 'hidden', reduced: false, cinematic: false, asleep: false };
   private wantNow: WanderWant = 'snap';
   private walkKey = '';
+  /** (moment, b4 r2) strolls allowed last frame (the tour's end), and the phone's line of sight (reused). */
+  private lastRoam: boolean | null = null;
+  private readonly sightV = { dx: 0, dz: 1, rise: 0.4, face: 0.5 };
   /** Each place's own scenery (realm blooms, crystals, gems, pines, the greenhouse), measured before batching. */
   private envPieces: Record<string, Piece[]> = {};
   private treePieces: Piece[] = [];
@@ -563,7 +570,8 @@ export class WorldDirector {
     this.root.add(this.vfx.points);
     // moment batch: the tiny-step moment (its plant pops let plantsBridge's held stage go, and tell Home about it)
     this.step = new StepMoment(camera, { release: releasePlantHold, grew: (id, up) => plantGrew(this, id, up) });
-    this.stepCam = { band: null, portrait: false, fov: 30, aspect: 1, follow: this.followNow, pet: this.pet.root.position, petHeight: 1 };
+    this.stepCam = { band: null, portrait: false, fov: 30, aspect: 1, follow: this.followNow, pet: this.pet.root.position, petHeight: 1, petRadius: 0.4, obstacles: [] };
+    this.focusFrom = { pos: this.camPos, aim: this.camTarget, focus: this.focus };
 
     camera.near = 0.1;
     camera.far = 200;
@@ -857,13 +865,16 @@ export class WorldDirector {
     const stage = this.pet.stage;
     // flavor pass (watch): Watch mode adds a spot to sit and watch the snail from (walkMap.ts `watchSnail`)
     const watchSnail = !!input.watching && input.view === 'home' && this.visitors.shown.includes('snail');
-    const key = `${env}|${season}|${grove}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}|${watchSnail ? 'w' : ''}`;
+    // (moment, b4 r2: on phones, spots are judged along the phone camera's own line of sight to the face — home's
+    // phone shot turns a little left and looks down more steeply — so no prop stands in front of the face there)
+    const sight = this.phoneSight(input.aspect < 0.95);
+    const key = `${env}|${season}|${grove}|${this.visitors.shown.join('+')}|${stage}|${blooms > 0 ? 1 : 0}|${this.decor.walkKey}|${this.islands.walkKey}|${watchSnail ? 'w' : ''}|${sight ? `${sight.dx.toFixed(2)},${sight.face.toFixed(2)}` : ''}`;
     if (key !== this.walkKey) {
       this.walkKey = key;
       const g = gaitFor(stage);
       this.wander.setStage(stage);
       const pieces = [...(this.realms[env] ? [] : this.treePieces), ...(cottageShown(env) ? this.cottagePieces : []), ...(this.envPieces[env] ?? [])];
-      this.wander.setMap(buildWalkMap({ env, season, grove, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput(), watchSnail }));
+      this.wander.setMap(buildWalkMap({ env, season, grove, visitors: visitorPlaces(this.visitors.shown), pieces, bedBlooms: blooms, body: g.body, crown: g.crown, decor: this.decor.walk(env), ...this.islands.walkInput(), watchSnail, sight }));
     }
     const P = this.pet.root.position;
     const c = this.wantCtx;
@@ -879,7 +890,12 @@ export class WorldDirector {
     c.preview = input.preview;
     const w = this.wanderIn;
     w.want = this.wantNow = wanderWant(c);
-    w.busy = this.pet.busy;
+    // (moment, b4 r2: day one — the first-run tour has just ended on Home: it stays home facing you a good while, and
+    // strolls that keep facing you after that: wander.ts `welcome`)
+    if (this.lastRoam === false && input.roam === true && input.view === 'home') this.wander.welcome();
+    if (input.roam !== undefined) this.lastRoam = input.roam;
+    // (moment, b4 r2: while "Show me where" holds a framing it stays where it is — no stroll into the shot)
+    w.busy = this.pet.busy || this.islandFocus.active;
     w.night = this.night;
     // flavor pass (watch): it potters while watched (pet/watchPotter.ts): shorter rests, longer visits, its own picks
     w.tempo = input.watching && input.view === 'home' ? WATCH_TEMPO : null;
@@ -1490,9 +1506,23 @@ export class WorldDirector {
     fx = islandShot.x;
     fy = islandShot.y;
     // plants: "Show me on the island" — while a request holds, its spot is framed instead (focusCamera.ts)
-    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false }, target, offset, fx, fy);
+    // (moment, b4 r2: it frames the thing from a view the companion doesn't stand in, and never glides close by it)
+    const fp = this.focusPet;
+    fp.x = this.pet.root.position.x;
+    fp.y = this.pet.root.position.y;
+    fp.z = this.pet.root.position.z;
+    fp.h = this.pet.height * this.stageScale();
+    const fg = gaitFor(this.pet.stage);
+    fp.r = fg.body;
+    fp.crown = Math.max(fg.crown[0] ?? 0, fg.crown[1] ?? 0, fg.crown[2] ?? 0, fg.crown[3] ?? 0);
+    const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
+    // (moment, b4 r2: a stroll under way stops where it is — no walking into the shot; and if no view clears the
+    // companion, it steps aside, out of the frame, and looks at the thing from there)
+    if (this.islandFocus.takeStart()) this.wander.halt();
+    const aside = this.islandFocus.takeAside(this.wander.walkMap, fp);
+    if (aside && this.wantNow === 'roam' && this.wander.stepAside(aside.x, aside.z, aside.face)) this.pet.play('step-turn');
     // moment batch: the tiny-step moment's glance at a plant off to the side (stepMoment.ts): a two-shot, ≤ 1.5 s
     const sc = this.stepCam;
     sc.band = input.band ?? null;
@@ -1500,6 +1530,9 @@ export class WorldDirector {
     sc.fov = shot.fov;
     sc.aspect = input.aspect;
     sc.petHeight = this.pet.height * this.stageScale();
+    // (moment, b4 r2: the glance's close shot keeps its line of sight clear of props and of the companion)
+    sc.petRadius = gaitFor(this.pet.stage).body;
+    sc.obstacles = this.wander.walkMap.obstacles;
     const glance = this.step.shapeCamera(dt, sc, target, offset, fx, fy);
     fx = glance.x;
     fy = glance.y;
@@ -1572,8 +1605,11 @@ export class WorldDirector {
     // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s)
     const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
-    this.camTarget.lerp(target, k);
-    this.focus.lerp(this.focusV.set(fx, fy), k);
+    // (moment, b4 r2: "Show me where" — the look leads the glide there and back, so the companion slips out of the
+    // frame while it is still small, never sweeping past the lens or under the care dock: focusCamera.ts LEAD_S)
+    const kLook = this.islandFocus.leading && !input.reduced && lead < 0 ? Math.max(k, 1 - Math.exp(-dt * LOOK_RATE)) : k;
+    this.camTarget.lerp(target, kLook);
+    this.focus.lerp(this.focusV.set(fx, fy), kLook);
     // Home (and Focus) frame the companion wherever it strolls: the follow anchor is added on top of the view's
     // framing, so switching views still glides calmly and the framing never re-centres on small steps.
     this.updateFollow(dt, input);
@@ -1588,6 +1624,21 @@ export class WorldDirector {
     this.camera.updateProjectionMatrix();
     // Off-axis lens shift so the companion lands on the UI's chosen focus point.
     this.applyLensShift();
+  }
+
+  /**
+   * moment (b4 r2): the phone Home camera's line of sight to the companion's face (walkMap.ts `Sight`): its turn (the
+   * phone shot's), its pitch, the face's height. Null on wide screens (the walk map's own front view). Reused object.
+   */
+  private phoneSight(portrait: boolean): { dx: number; dz: number; rise: number; face: number } | null {
+    if (!portrait) return null;
+    const v = this.sightV;
+    const yaw = THREE.MathUtils.degToRad(this.phoneShot.yawDeg);
+    v.dx = Math.sin(yaw);
+    v.dz = Math.cos(yaw);
+    v.rise = Math.tan(THREE.MathUtils.degToRad(PHONE_HOME.pitch));
+    v.face = this.pet.faceY * this.stageScale();
+    return v;
   }
 
   /** b4/home: the phone Home shot, worked out again only when the layout or the form changes (never per frame). */

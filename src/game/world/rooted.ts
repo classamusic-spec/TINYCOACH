@@ -86,6 +86,16 @@ export function plantTop(species: PlantSpecies, stage: PlantStage): number {
 
 /** Where the Home camera stands (tags turn to face it). */
 const CAMERA_AT = { x: 0, z: 7.5 };
+/** The name tag's place beside the plant, in the plant's own frame (it faces CAMERA_AT): right and in front. */
+const TAG_AT = { x: 0.11, z: 0.17 } as const;
+
+/**
+ * moment (b4 r2): the direction (azimuth, radians, atan2(x, z)) from a plant standing at (x, z) to its name tag, so the
+ * tiny-step moment's close shot can keep the tag beside the plant rather than in front of it.
+ */
+export function plantTagAz(x: number, z: number): number {
+  return Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z) + Math.atan2(TAG_AT.x, TAG_AT.z);
+}
 
 export interface PlantView {
   habitId: string;
@@ -531,7 +541,7 @@ class TagAtlas {
 function tagParts(k: number): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
   const tilt = -0.32;
-  const at = new THREE.Vector3(0.11, 0, 0.17);
+  const at = new THREE.Vector3(TAG_AT.x, 0, TAG_AT.z);
   const stake = bakePart(post(0.008, 0.007, 0.13, [at.x, -0.02, at.z], 5), '#8a5a36');
   out.push(uvConst(stake));
   const W = 0.2;
@@ -610,6 +620,8 @@ export function buildPlant(view: PlantView, x: number, z: number): THREE.BufferG
 
 interface PlantUniforms {
   uGrow: { value: number[] };
+  /** moment (b4 r2): the tiny-step moment's growth pop, per spot: it springs the plant up, not its mound or name tag. */
+  uPop: { value: number[] };
   uShow: { value: number[] };
   /** plants: a tended plant's happy wiggle, per spot (0 at rest). */
   uWiggle: { value: number[] };
@@ -620,6 +632,7 @@ interface PlantUniforms {
 function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMaterial; uniforms: PlantUniforms } {
   const uniforms: PlantUniforms = {
     uGrow: { value: new Array(SPOT_COUNT).fill(1) },
+    uPop: { value: new Array(SPOT_COUNT).fill(1) },
     uShow: { value: new Array(SPOT_COUNT).fill(1) },
     uWiggle: { value: new Array(SPOT_COUNT).fill(0) },
     uGlowK: { value: 0.3 },
@@ -630,7 +643,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     Object.assign(shader.uniforms, uniforms, { uTime: WORLD_TIME, uWind: WIND, uFrost: SEASON_UNIFORMS.uFrost });
     shader.vertexShader =
       `attribute float aPlant;\nattribute vec3 aBase;\nattribute float aGlow;\nattribute float aSway;\n` +
-      `uniform float uGrow[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uWiggle[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
+      `uniform float uGrow[${SPOT_COUNT}];\nuniform float uPop[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uWiggle[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
       `varying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\n` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
@@ -643,7 +656,8 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
         transformed.x += sin(uTime * 13.0) * 0.16 * tcH * tcW;
         transformed.z += cos(uTime * 10.0) * 0.05 * tcH * tcW;
         transformed.y = aBase.y + (transformed.y - aBase.y) * (1.0 + 0.07 * tcW * sin(uTime * 13.0 + 1.6));
-        transformed = aBase + (transformed - aBase) * max(0.0001, uGrow[tcP]);
+        // (the moment's pop springs up what grows — the parts the breeze moves — and leaves the mound and tag be)
+        transformed = aBase + (transformed - aBase) * max(0.0001, uGrow[tcP]) * mix(1.0, uPop[tcP], step(0.001, aSway));
         vTcShow = uShow[tcP];
         vTcGlow = aGlow;
         vTcUp = normalize(mat3(modelMatrix) * objectNormal).y;`,
@@ -668,7 +682,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     // world kit (batch 4): the kit's toon ramp and painterly noise, look only (growth is untouched; no ink shells)
     kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'rooted-plants-v2|kit';
+  material.customProgramCacheKey = () => 'rooted-plants-v3|kit';
   return { material, uniforms };
 }
 
@@ -699,18 +713,21 @@ const FADE_S = 0.9;
 const WIGGLE_S = 1.5;
 /**
  * moment batch: the tiny-step moment's growth pop (seconds): a dip, a stretch up past its size, a settle. Low
- * stimulation takes it gentler and slower, with no puff; reduced motion fades it instead (a soft pulse, no motion).
+ * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion fades it instead (a soft pulse, no
+ * motion, no particles). b4 r2 (Rewards 3): a stronger stretch (1.4×) and a small burst of leaves as it springs up.
  */
 export const POP_S = 0.8;
 const POP_CALM_S = 1.1;
 /** The pop's shape: [time 0..1, size] keyframes (size relative to the plant's own; scaled by the pop's strength). */
 const POP_KEYS: readonly (readonly [number, number])[] = [
   [0, 1],
-  [0.14, 0.88],
-  [0.42, 1.28],
-  [0.68, 0.96],
+  [0.13, 0.9],
+  [0.42, 1.4],
+  [0.68, 0.95],
   [1, 1],
 ];
+/** The leaf burst leaves as the plant springs up out of its dip (a share of the pop's time). */
+export const POP_BURST_AT = 0.13;
 /** The pop's size at `x` (0..1) with strength `amp` (1, or 0.5 for low stimulation). Pure. */
 export function popScale(x: number, amp = 1): number {
   if (x <= 0 || x >= 1) return 1;
@@ -722,7 +739,7 @@ export function popScale(x: number, amp = 1): number {
   const v = v0 + (v1 - v0) * u * u * (3 - 2 * u);
   return 1 + (v - 1) * amp;
 }
-const PUFF_LEAVES = ['#9ad66c', '#c8ec8a', '#7cc455'];
+const PUFF_LEAVES = ['#9ad66c', '#c8ec8a', '#7cc455', '#b6e47a'];
 const PUFF_SPARKS = ['#fff6c8', '#d8f5a8', '#ffffff'];
 
 export class PlantLayer {
@@ -735,8 +752,11 @@ export class PlantLayer {
   private shown = new Map<string, { stage: PlantStage; spot: number }>();
   private anims: { t: number; calm: boolean; from: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, calm: false, from: 0 }));
   private wiggles: { t: number; amp: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1 }));
-  /** moment batch: the tiny-step moment's growth pop per spot (t < 0 at rest; `fade` under reduced motion). */
-  private pops: { t: number; amp: number; dur: number; fade: boolean }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1, dur: POP_S, fade: false }));
+  /**
+   * moment batch: the tiny-step moment's growth pop per spot (t < 0 at rest; `fade` under reduced motion; `burst`: the
+   * leaf burst still to come — 2 full, 1 Calm's smaller one, 0 none or done).
+   */
+  private pops: { t: number; amp: number; dur: number; fade: boolean; burst: 0 | 1 | 2 }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1, dur: POP_S, fade: false, burst: 0 }));
   private placed: PlantInfo[] = [];
   private readonly at = new THREE.Vector3();
   private readonly still = new THREE.Vector3();
@@ -840,8 +860,9 @@ export class PlantLayer {
 
   /**
    * moment batch: the habit was just done — its plant grows in the tiny-step moment: a growth pop (a dip, a stretch up
-   * past its size, a settle) with a soft puff of leaves and sparkles. Low stimulation: a gentler, slower pop with no
-   * puff. Reduced motion: a soft fade pulse, no motion and no particles. Returns false when it has no plant here.
+   * to 1.4× its size, a settle) and, as it springs up, a small burst of leaves with a few sparkles. Low stimulation: a
+   * gentler, slower pop (1.2×) and a smaller, slower burst of leaves, no sparkles. Reduced motion: a soft fade pulse, no
+   * motion and no particles. Returns false when it has no plant here.
    */
   grow(habitId: string, o: { reduced: boolean; lowStim?: boolean }): boolean {
     const info = this.placed.find((p) => p.habitId === habitId);
@@ -851,12 +872,24 @@ export class PlantLayer {
     pop.fade = o.reduced;
     pop.amp = o.lowStim ? 0.5 : 1;
     pop.dur = o.reduced ? FADE_S : o.lowStim ? POP_CALM_S : POP_S;
-    if (!o.reduced && !o.lowStim && this.vfx) {
-      const y = groundHeight(info.x, info.z);
-      this.vfx.burst('leaf', this.at.set(info.x, y + 0.06, info.z), { count: 6, color: PUFF_LEAVES, speed: 0.85, up: 1.3, size: 0.08, life: 1.1, spread: 0.7 });
-      this.vfx.burst('sparkle', this.at.set(info.x, y + info.top * 0.6 + 0.04, info.z), { count: 8, color: PUFF_SPARKS, speed: 0.7, up: 1.1, size: 0.09, life: 1.0 });
-    }
+    pop.burst = o.reduced || !this.vfx ? 0 : o.lowStim ? 1 : 2;
     return true;
+  }
+
+  /** The pop's leaf burst, from the plant's middle: a ring of leaves flung out and up (sized to the plant). */
+  private leafBurst(info: PlantInfo, full: boolean): void {
+    if (!this.vfx) return;
+    const y = groundHeight(info.x, info.z);
+    // (a taller plant, a bigger burst; a seedling's stays small enough to read as its own leaves)
+    const k = THREE.MathUtils.clamp(0.55 + info.top * 1.3, 0.75, 1.5);
+    this.at.set(info.x, y + info.top * 0.55, info.z);
+    if (full) {
+      this.vfx.burst('leaf', this.at, { count: 12, color: PUFF_LEAVES, speed: 1.05 * k, up: 0.75, spread: 1.25, size: 0.085 * k, life: 1.15, radius: 0.08 * k });
+      this.vfx.burst('sparkle', this.at.set(info.x, y + info.top * 0.8 + 0.04, info.z), { count: 7, color: PUFF_SPARKS, speed: 0.75 * k, up: 1.1, size: 0.075 * k, life: 0.9 });
+    } else {
+      // Calm: fewer, slower leaves (the particle system keeps a third of a burst in Calm mode), no sparkles
+      this.vfx.burst('leaf', this.at, { count: 6, color: PUFF_LEAVES, speed: 0.6 * k, up: 0.9, spread: 0.9, size: 0.075 * k, life: 1.0, radius: 0.05 * k });
+    }
   }
 
   update(dt: number, night: number, reduced: boolean): void {
@@ -878,16 +911,19 @@ export class PlantLayer {
       if (pop.t >= 0) {
         pop.t += dt;
         const x = Math.min(1, pop.t / pop.dur);
+        if (pop.burst > 0 && x >= POP_BURST_AT) {
+          const info = this.placed.find((p) => p.spot === k);
+          if (info) this.leafBurst(info, pop.burst === 2);
+          pop.burst = 0;
+        }
         if (pop.fade) {
           if (this.anims[k]!.t < 0) u.uShow.value[k] = x >= 1 ? 1 : 1 - 0.5 * Math.sin(Math.PI * x);
         } else popMul = popScale(x, pop.amp);
         if (x >= 1) pop.t = -1;
       }
+      u.uPop.value[k] = popMul;
       const a = this.anims[k]!;
-      if (a.t < 0) {
-        if (pop.t >= 0 || popMul !== 1 || u.uGrow.value[k] !== 1) u.uGrow.value[k] = popMul;
-        continue;
-      }
+      if (a.t < 0) continue;
       a.t += dt;
       if (a.calm) {
         const s0 = a.from > 0 ? 0.35 : 0;
@@ -898,9 +934,9 @@ export class PlantLayer {
       const x = Math.min(1, a.t / GROW_S);
       const c1 = 1.6;
       const ease = 1 + (c1 + 1) * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
-      u.uGrow.value[k] = Math.max(0.0001, (a.from + (1 - a.from) * ease) * popMul);
+      u.uGrow.value[k] = Math.max(0.0001, a.from + (1 - a.from) * ease);
       if (x >= 1) {
-        u.uGrow.value[k] = popMul;
+        u.uGrow.value[k] = 1;
         a.t = -1;
       }
     }
@@ -913,7 +949,7 @@ export class PlantLayer {
       p.shown = a.t < 0 ? 1 : +(a.calm ? Math.min(1, a.t / FADE_S) : Math.min(1, a.t / GROW_S)).toFixed(2);
       p.wiggle = +(this.uniforms.uWiggle.value[p.spot] ?? 0).toFixed(3);
       // moment batch: its size now (1 at rest; the growth pop dips and stretches it) and how far it shows (a fade)
-      p.size = +(this.uniforms.uGrow.value[p.spot] ?? 1).toFixed(3);
+      p.size = +((this.uniforms.uGrow.value[p.spot] ?? 1) * (this.uniforms.uPop.value[p.spot] ?? 1)).toFixed(3);
       p.popping = this.pops[p.spot]!.t >= 0;
     }
     return this.placed;

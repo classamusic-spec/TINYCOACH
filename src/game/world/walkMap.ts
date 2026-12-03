@@ -74,7 +74,21 @@ export interface Spot {
   weight: number;
 }
 
+/**
+ * moment (b4 r2): the Home camera's line of sight to the companion's face, for judging spots: the horizontal direction
+ * toward the camera (unit), how steeply it looks down (tan of its pitch) and the face's height. Phones pass their own
+ * (home's phone camera turns a little left and looks down 22°); without one, the wide Home camera (in front, 16°).
+ */
+export interface Sight {
+  dx: number;
+  dz: number;
+  rise: number;
+  face: number;
+}
+
 export interface WalkMapInput {
+  /** moment (b4 r2): the camera's line of sight (phones); spots where a prop (even the one visited) hides the face drop. */
+  sight?: Sight | null;
   env: string;
   /** Winter (kept for older callers: the same as `season: 'winter'`). */
   winter?: boolean;
@@ -115,6 +129,8 @@ export interface DecorSpot {
 
 export interface WalkMap {
   env: string;
+  /** moment (b4 r2): the line of sight spots were judged with (null: the wide Home camera's). */
+  sight?: Sight | null;
   body: number;
   crown: readonly number[];
   crownMax: number;
@@ -273,17 +289,28 @@ export function segmentClear(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' |
 /**
  * Can the Home camera (in front, looking down ~16°) see a companion standing at (x, z)? Tall things in front hide its
  * face; mid-height things right in front (the lantern, the mailbox, a bush) would stand across its body.
+ * moment (b4 r2): with a `sight` (phones), along that camera's own line of sight and to the form's own face height, and
+ * what it came to see counts too (from behind the mailbox, the mailbox stood in front of a Sprout's face).
  */
-export function inView(obstacles: readonly Obstacle[], x: number, z: number, target?: readonly [number, number]): boolean {
+export function inView(obstacles: readonly Obstacle[], x: number, z: number, target?: readonly [number, number], sight?: Sight | null): boolean {
+  const dx = sight ? sight.dx : 0;
+  const dz = sight ? sight.dz : 1;
+  const rise = sight ? sight.rise : SIGHT_RISE;
+  const face = sight ? sight.face : FACE_Y;
+  const body = sight ? Math.min(BODY_Y, face * 0.65) : BODY_Y;
+  const low = sight ? Math.min(0.4, face * 0.8) : 0.4;
   for (const ob of obstacles) {
-    if (ob.z <= z || ob.top < 0.4) continue;
-    // (what it came to see may stand in front of it)
-    if (target && Math.hypot(ob.x - target[0], ob.z - target[1]) < 0.05) continue;
+    const ox = ob.x - x;
+    const oz = ob.z - z;
+    const along = ox * dx + oz * dz; // toward the camera
+    if (along <= 0 || ob.top < low) continue;
+    // (what it came to see may stand in front of it — the wide view only)
+    if (!sight && target && Math.hypot(ob.x - target[0], ob.z - target[1]) < 0.05) continue;
     const rad = Math.max(ob.r, ob.rTop);
-    const ahead = Math.max(0, ob.z - z - rad); // how far in front (toward the camera) its near edge is
-    const side = Math.abs(ob.x - x);
-    if (side < rad + 0.3 && FACE_Y + SIGHT_RISE * ahead < ob.top) return false;
-    if (side < rad + 0.25 && BODY_Y + SIGHT_RISE * ahead < ob.top) return false;
+    const ahead = Math.max(0, along - rad); // how far in front (toward the camera) its near edge is
+    const side = Math.abs(ox * dz - oz * dx);
+    if (side < rad + 0.3 && face + rise * ahead < ob.top) return false;
+    if (side < rad + 0.25 && body + rise * ahead < ob.top) return false;
   }
   return true;
 }
@@ -293,7 +320,7 @@ const headingTo = (fx: number, fz: number, tx: number, tz: number) => Math.atan2
 /** The first candidate that is walkable, in view of the camera and reachable from home; null if none. */
 function firstFree(map: WalkMap, list: readonly [number, number][], target?: readonly [number, number]): [number, number] | null {
   for (const [x, z] of list) {
-    if (walkable(map, x, z) && inView(map.obstacles, x, z, target) && planPath(map, HOME, { x, z })) return [x, z];
+    if (walkable(map, x, z) && inView(map.obstacles, x, z, target, map.sight) && planPath(map, HOME, { x, z })) return [x, z];
   }
   return null;
 }
@@ -477,6 +504,7 @@ export function buildWalkMap(input: WalkMapInput): WalkMap {
   }
   const map: WalkMap = {
     env: input.env,
+    sight: input.sight ?? null,
     body: input.body ?? 0.5,
     crown,
     crownMax,

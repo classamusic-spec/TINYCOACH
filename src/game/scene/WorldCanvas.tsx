@@ -448,13 +448,14 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /**
        * moment batch: the tiny-step moment (stepMoment.ts) — its time, clip, mode, glance and pops — and how far the
-       * companion faces away from the camera right now (`yaw`, degrees; 0 = straight at you).
+       * companion faces away from the camera right now (`yaw`, degrees; 0 = straight at you); (b4 r2) the moment's
+       * plant on screen now (`plant.share`: its height as a share of the screen's, the pop included).
        */
       get step() {
         const P = director.pet.root.position;
         const c = camera.position;
         const off = Math.atan2(Math.sin(director.pet.getHeading() - Math.atan2(c.x - P.x, c.z - P.z)), Math.cos(director.pet.getHeading() - Math.atan2(c.x - P.x, c.z - P.z)));
-        return { ...director.step.info(), yaw: +Math.abs((off * 180) / Math.PI).toFixed(1) };
+        return { ...director.step.info(), yaw: +Math.abs((off * 180) / Math.PI).toFixed(1), plant: director.step.measure(director) };
       },
       /** touch: where the companion's body is on screen right now (centre 0..1, y down; radius in CSS px). */
       petScreen: () => touch.petScreen(),
