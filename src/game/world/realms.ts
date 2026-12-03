@@ -19,6 +19,7 @@ import { blocked, HOUSE, TREE_A, TREE_B } from './layout';
 import { noise3, seededRandom } from './noise';
 import { createKitMaterial, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial, kitShadow, mergeKit, surface } from './kit';
 import { paintStone, rockGeometry } from './rocks';
+import { crystalize, paintGem } from './crystals'; // (b4 r3, world: the crystals' material)
 
 export type RealmId = 'env-blossom' | 'env-starbloom' | 'env-prism';
 export const REALM_IDS: readonly RealmId[] = ['env-blossom', 'env-starbloom', 'env-prism'];
@@ -498,6 +499,10 @@ function buildStarbloomRealm(): Realm {
     sapphire: glow('#3986de', '#1a43b0'),
     aqua: glow('#37d4e0', '#0f8aa6'),
   };
+  // (b4 r3, world) the crystals' material: an inner gradient, a rim on the facets, a faint inner band (`paintGem` below)
+  crystalize(crystals.magenta, { rim: '#ffd8ff', base: 0.62, tip: 1.18 });
+  crystalize(crystals.sapphire, { rim: '#d2e6ff', base: 0.62, tip: 1.18 });
+  crystalize(crystals.aqua, { rim: '#d6fdff', base: 0.62, tip: 1.18 });
   // world kit: slate bases (the same dodecahedra: same footprints), leaves and islets in the kit with sticker ink;
   // the crystals keep their animated glow and gain an indigo ink line
   const kit = kitMaterial();
@@ -518,13 +523,13 @@ function buildStarbloomRealm(): Realm {
     base.scale.set(1.2, 0.45, 1.0);
     inked(base, inkOf(slateC, 0.7), { width: INK.small });
     g.add(base);
-    const tall = mesh(crystalGeometry(1.0 * scale, 0.2 * scale), main);
+    const tall = mesh(paintGem(crystalGeometry(1.0 * scale, 0.2 * scale)), main); // (b4 r3, world: paintGem)
     tall.position.y = -0.02;
     crystalInk(tall, `#${main.color.getHexString()}`);
     g.add(tall);
     sides.forEach((m, i) => {
       const a = (i / sides.length) * Math.PI * 2 + rand() * 0.6;
-      const c = mesh(crystalGeometry((0.45 + rand() * 0.25) * scale, (0.1 + rand() * 0.05) * scale), m);
+      const c = mesh(paintGem(crystalGeometry((0.45 + rand() * 0.25) * scale, (0.1 + rand() * 0.05) * scale)), m); // (b4 r3, world: paintGem)
       c.position.set(Math.cos(a) * 0.17 * scale, -0.02, Math.sin(a) * 0.14 * scale);
       c.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
       crystalInk(c, `#${m.color.getHexString()}`);
@@ -566,7 +571,7 @@ function buildStarbloomRealm(): Realm {
   DISTANT.forEach(([x, y, z, s], i) => {
     const isl = skyIslet(rand, '#3a3f7a', '#4a5aa0');
     for (let k = 0; k < 3; k += 1) {
-      const c = mesh(crystalGeometry(0.9 - k * 0.2, 0.16), palette[(i + k) % 3]!, false);
+      const c = mesh(paintGem(crystalGeometry(0.9 - k * 0.2, 0.16)), palette[(i + k) % 3]!, false); // (b4 r3, world: paintGem)
       c.position.set((k - 1) * 0.4, 0.1, (k % 2) * 0.2);
       c.rotation.z = (k - 1) * -0.35;
       isl.add(c);
@@ -656,10 +661,14 @@ function buildPrismRealm(): Realm {
     peri: gem('#a2b0ee', '#8f9fe0'),
   };
   const list = Object.values(gems);
+  // (b4 r3, world) the orbiting gems wear the crystal look too (their geometry is `paintGem`'s)
+  for (const m of list) crystalize(m, { base: 0.72, tip: 1.12, rim: '#fff6ea', rimK: 0.34, edgeK: 0.4, bandK: 0.12 });
   // world kit: the gem trees' birches and crowns, the gems (one glowing gem draw for every colour) and the teal leaves
   const kit = kitMaterial();
   const gemC = new Map<Mat, string>([[gems.amber, '#f6b24a'], [gems.rose, '#e9a6c6'], [gems.peri, '#a2b0ee']]);
   const gemMat = gemMaterial();
+  // (b4 r3, world) the gems' material: an inner gradient, a rim on the facets, a faint inner band (`paintGem` below)
+  crystalize(gemMat, { base: 0.7, tip: 1.12, rim: '#fff6ea', rimK: 0.34, edgeK: 0.4, bandK: 0.12 });
   const crownMat = createKitMaterial({ emissive: '#04140f', key: 'prism-crown', batchKey: 'prism-crown' });
   const birchMarks = (geo: THREE.BufferGeometry, h: number) => {
     paintTrunk(geo, h, '#f6efe2', '#d8ccb8', 51);
@@ -679,7 +688,7 @@ function buildPrismRealm(): Realm {
   };
   const gemMesh = (geo: THREE.BufferGeometry, m: Mat, inkW: number = INK.small) => {
     const c = gemC.get(m) ?? '#a2b0ee';
-    const g = mesh(facetPaint(geo, c, 505), gemMat);
+    const g = mesh(paintGem(facetPaint(geo, c, 505)), gemMat); // (b4 r3, world: paintGem)
     inked(g, inkOf(c, 0.75), { width: inkW });
     return g;
   };
@@ -749,7 +758,7 @@ function buildPrismRealm(): Realm {
   DISTANT.forEach(([x, y, z, s], i) => {
     const isl = skyIslet(rand, '#e3c9d8', '#bfe8d0');
     for (let k = 0; k < 3; k += 1) {
-      const c = mesh(facetPaint(gemGeometry(0.75 - Math.abs(k - 1) * 0.2, 0.2), gemC.get(list[(i + k) % 3]!)!, 505), gemMat, false);
+      const c = mesh(paintGem(facetPaint(gemGeometry(0.75 - Math.abs(k - 1) * 0.2, 0.2), gemC.get(list[(i + k) % 3]!)!, 505)), gemMat, false); // (b4 r3, world: paintGem)
       c.position.set((k - 1) * 0.42, 0.1, (k % 2) * 0.2);
       c.rotation.z = (k - 1) * -0.3;
       isl.add(c);
@@ -773,7 +782,7 @@ function buildPrismRealm(): Realm {
   dyn.add(diamond);
   const orbiters: { m: THREE.Mesh; a: number; r: number; h: number; sp: number }[] = [];
   for (let i = 0; i < 6; i += 1) {
-    const m = mesh(gemGeometry(0.26, 0.08, 0.3, 0.3), list[i % 3]!, false);
+    const m = mesh(paintGem(gemGeometry(0.26, 0.08, 0.3, 0.3)), list[i % 3]!, false); // (b4 r3, world: paintGem)
     dyn.add(m);
     orbiters.push({ m, a: -Math.PI * (0.12 + (i / 6) * 0.76), r: 2.6 + (i % 2) * 0.5, h: 1.7 + (i % 3) * 0.35, sp: 0.4 + (i % 3) * 0.12 });
   }

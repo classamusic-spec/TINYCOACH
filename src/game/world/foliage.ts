@@ -240,6 +240,38 @@ const restHash = (i: number) => {
 };
 
 /**
+ * (b4 r3, world) A petal for the meadow's flowers: a unit low dome over a hexagon (the 6 × 4 ellipsoid's outline from
+ * above) — one fan from its top — and a flat underside: 10 triangles, not 36. The rim's normals lean up (`rimTilt`,
+ * radians above level before the petal is flattened), so after the flattening the petal shades nearly flat-lit with a
+ * soft darker edge, as the round petal did (it held its 45° ring almost level and fell off only at its rim).
+ */
+export function domePetal(rimTilt = 0.62): THREE.BufferGeometry {
+  const pos: number[] = [0, 1, 0];
+  const nor: number[] = [0, 1, 0];
+  const ch = Math.cos(rimTilt);
+  const sh = Math.sin(rimTilt);
+  // (the ring where three's 6-segment sphere puts its equator, so the outline is the same hexagon)
+  for (let k = 0; k < 6; k += 1) {
+    const a = (k / 6) * Math.PI * 2;
+    pos.push(-Math.cos(a), 0, Math.sin(a));
+    nor.push(-Math.cos(a) * ch, sh, Math.sin(a) * ch);
+  }
+  for (let k = 0; k < 6; k += 1) {
+    const a = (k / 6) * Math.PI * 2;
+    pos.push(-Math.cos(a), 0, Math.sin(a));
+    nor.push(0, -1, 0);
+  }
+  const idx: number[] = [];
+  for (let k = 0; k < 6; k += 1) idx.push(0, 1 + k, 1 + ((k + 1) % 6));
+  for (let k = 1; k < 5; k += 1) idx.push(7, 7 + k + 1, 7 + k);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/**
  * Meadow flowers. The first BASE_MEADOW are scattered island-wide; every
  * later bloom (one per completed step) appears closer to the companion's
  * front lawn first, so the garden visibly grows outward from your pet.
@@ -250,15 +282,20 @@ export function buildFlowers(max = 220): FlowerField {
   const petals: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i += 1) {
     // (world batch 4: 6×4 petals — they are a few pixels wide — keep a long-time garden's 220 flowers light)
-    const p = new THREE.SphereGeometry(1, 6, 4);
+    // (b4 r3, world: a low dome with the ellipsoid's own normals and a flat underside — the same outline and shading
+    // from above, 10 triangles instead of 36: a year-in meadow of 220 flowers was 49k of a phone's triangles)
+    const p = domePetal();
     p.scale(0.032, 0.012, 0.045);
     p.translate(0, 0, 0.04);
     p.rotateY((i / 5) * Math.PI * 2);
     petals.push(p);
   }
   const head = mergeGeometries(petals)!;
+  for (const p of petals) p.dispose();
   head.translate(0, 0.17, 0);
-  const center = new THREE.SphereGeometry(0.022, 6, 4);
+  // (b4 r3, world: the centre's lower half sat among the petals; its dome is all that shows)
+  const center = new THREE.SphereGeometry(0.022, 6, 2, 0, Math.PI * 2, 0, Math.PI / 2);
+  center.deleteAttribute('uv');
   center.translate(0, 0.18, 0);
   const stem = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 4, 1, true);
   stem.translate(0, 0.085, 0);

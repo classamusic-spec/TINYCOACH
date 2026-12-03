@@ -12,6 +12,7 @@ import { WORLD_TIME } from './foliage';
 import { CLOUD_UNIFORMS, NIGHT, SEASON_UNIFORMS } from './palette';
 import { FULL_MOON_DIR } from './sky';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
+import { shadowPass } from './kit'; // (b4 r3, world: the snow caps cast no shadow)
 
 // (b4 r2) the cloud colours live in palette.ts now (the sky's far banks read them too); re-exported for old imports
 export { CLOUD_UNIFORMS } from './palette';
@@ -810,6 +811,8 @@ export function buildWinterDressing(src: WinterSources): WinterDressing {
     ),
   );
   const ground = mergeGeometries([man, drifts()])!;
+  // (b4 r3, world) how much of `ground` is the snowman: the only piece that casts (below)
+  const manCount = man.getAttribute('position').count;
   man.dispose();
   const roof = src.roof ? coneCap(src.roof, 0.6, 0.045, 8) : null;
   const pieces = [pines, crowns, ground, roof];
@@ -826,6 +829,9 @@ export function buildWinterDressing(src: WinterSources): WinterDressing {
   mesh.receiveShadow = true;
   mesh.userData.dynamic = true;
   mesh.visible = false;
+  // (b4 r3, world) only the snowman draws into the shadow map: the caps lie on crowns, pine tiers and the roof that cast
+  // already, and the drifts are flat (4.6k of a phone's shadow-map triangles in woodland winter, no shadow lost)
+  shadowPass(mesh, { start: start.man, count: manCount });
   return {
     mesh,
     setScene: ({ pines: p, trees, roof: r }) => {

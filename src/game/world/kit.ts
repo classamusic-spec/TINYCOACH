@@ -118,6 +118,37 @@ float tcKitNoise(vec2 p) {
 }
 `;
 
+/**
+ * (b4 r3, world: rocks up close) A stone's grain: two octaves of a world-anchored 3D value noise and darker flecks over
+ * the painted colour, ±10 % value. It fades out where a grain cell would be under about a pixel (Home's distance), so
+ * it never shimmers; up close ("Show me where" at the pond, the step's close glance) the stone reads as stone.
+ */
+const STONE_GLSL = /* glsl */ `
+varying float vKitLocalY;
+float tcKitHash3(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float tcKitNoise3(vec3 p) {
+  vec3 i = floor(p); vec3 f = fract(p); vec3 u = f * f * (3.0 - 2.0 * f);
+  float a = mix(tcKitHash3(i), tcKitHash3(i + vec3(1.0, 0.0, 0.0)), u.x);
+  float b = mix(tcKitHash3(i + vec3(0.0, 1.0, 0.0)), tcKitHash3(i + vec3(1.0, 1.0, 0.0)), u.x);
+  float c = mix(tcKitHash3(i + vec3(0.0, 0.0, 1.0)), tcKitHash3(i + vec3(1.0, 0.0, 1.0)), u.x);
+  float d = mix(tcKitHash3(i + vec3(0.0, 1.0, 1.0)), tcKitHash3(i + vec3(1.0, 1.0, 1.0)), u.x);
+  return mix(mix(a, b, u.y), mix(c, d, u.y), u.z);
+}
+`;
+const STONE_FRAG = (below: number) => /* glsl */ `
+      {
+        // (b4 r3) stone grain: up close only, never on ink, and (a floating rock) only on the rock under its cap
+        vec3 tcSq = vKitW * 58.0;
+        float tcSfw = length(fwidth(tcSq));
+        float tcSk = (1.0 - smoothstep(0.55, 1.4, tcSfw)) * step(vKitLocalY, ${below.toFixed(3)});
+        if (tcSk > 0.0) {
+          float tcSg = tcKitNoise3(tcSq) * 0.62 + tcKitNoise3(tcSq * 2.4 + 11.0) * 0.38;
+          float tcSf = smoothstep(0.76, 0.86, tcKitNoise3(tcSq * 1.7 + 5.0));
+          vec3 tcSc = diffuseColor.rgb * (0.9 + 0.2 * tcSg) * (1.0 - tcSf * 0.13);
+          diffuseColor.rgb = mix(diffuseColor.rgb, tcSc, tcSk);
+        }
+      }`;
+
 const INK_FRAG_GLSL = /* glsl */ `
 varying float vKitInk;
 uniform vec3 uAmbient;
@@ -177,6 +208,8 @@ export interface KitShadeOptions {
   ink?: boolean;
   /** The face fade (compiled only into a material's `TC_KIT_FADE` twin; default on — the lawn turns it off). */
   fade?: boolean;
+  /** (b4 r3) A stone's grain up close (`STONE_GLSL`), only below this local height (a floating rock's cap is grass). */
+  stone?: { below?: number };
 }
 
 /**
@@ -201,6 +234,8 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
   // vertex: the world position for the noise; ink shells pushed out along their (smooth) normal, wider with distance.
   // A shell right by the camera (a close "Show me where" view can stand inside a bush) is dropped: seen from inside, a
   // shell is a dark wall. (Its vertices leave the clip volume — no discard, so early depth testing stays on.)
+  // (b4 r3) a stone's grain gates on its local height
+  if (o.stone) shader.vertexShader = 'varying float vKitLocalY;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n    vKitLocalY = position.y;');
   shader.vertexShader = (ink ? INK_VERT_GLSL : 'varying vec3 vKitW;\n') + shader.vertexShader.replace(
     '#include <project_vertex>',
     `float tcKitHide = 0.0;
@@ -245,7 +280,7 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
         float tcKn = tcKitNoise(tcKq * 4.3) * 0.62 + tcKitNoise(tcKq * 11.0 + 7.1) * 0.38;
         vec3 tcKt = mix(vec3(0.95, 0.965, 1.025), vec3(1.045, 1.025, 0.965), tcKn);
         diffuseColor.rgb *= mix(vec3(1.0), tcKt, uKitPaint${ink ? ' * (1.0 - step(0.5, vKitInk))' : ''});
-      }`,
+      }${o.stone ? STONE_FRAG(o.stone.below ?? 1e4) : ''}`,
     );
   }
   if (ink) {
@@ -263,7 +298,7 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
       }`,
     );
   }
-  shader.fragmentShader = 'varying vec3 vKitW;\n' + (paint ? PAINT_GLSL.replace('varying vec3 vKitW;\n', '') : '') + (ink ? INK_FRAG_GLSL : '') + (fade ? FADE_FRAG_HEAD : '') + (KIT_RAMP_OK ? '' : 'uniform float uKitToon;\n') + fs;
+  shader.fragmentShader = 'varying vec3 vKitW;\n' + (paint ? PAINT_GLSL.replace('varying vec3 vKitW;\n', '') : '') + (paint && o.stone ? STONE_GLSL : '') + (ink ? INK_FRAG_GLSL : '') + (fade ? FADE_FRAG_HEAD : '') + (KIT_RAMP_OK ? '' : 'uniform float uKitToon;\n') + fs;
 }
 
 /* ------------------------------------------------------------------ materials */
@@ -280,6 +315,8 @@ export interface KitMaterialOptions {
   key?: string;
   /** Batching identity (materials with the same key merge into one draw: see batch.ts). */
   batchKey?: string;
+  /** (b4 r3) A stone's grain up close (see `KitShadeOptions.stone`). */
+  stone?: { below?: number };
 }
 
 /** Attributes every kit geometry carries (batching keeps them; missing ones are filled with 0). */
@@ -299,9 +336,9 @@ export function createKitMaterial(o: KitMaterialOptions = {}): THREE.MeshStandar
   const extra = o.extra;
   mat.onBeforeCompile = (shader) => {
     extra?.(shader);
-    kitShade(shader, { toon: o.toon });
+    kitShade(shader, { toon: o.toon, ...(o.stone ? { stone: o.stone } : {}) });
   };
-  const key = `world-kit-v1${o.key ? `|${o.key}` : ''}${o.toon && o.toon !== KIT.uKitToon ? '|t' : ''}`;
+  const key = `world-kit-v1${o.key ? `|${o.key}` : ''}${o.toon && o.toon !== KIT.uKitToon ? '|t' : ''}${o.stone ? `|stone${o.stone.below ?? ''}` : ''}`;
   mat.customProgramCacheKey = () => key;
   mat.userData.keepAttributes = [...KIT_ATTRIBUTES];
   mat.userData.batchKey = o.batchKey ?? key;
@@ -316,6 +353,16 @@ let SHARED: THREE.MeshStandardMaterial | null = null;
 export function kitMaterial(): THREE.MeshStandardMaterial {
   SHARED ??= createKitMaterial({ batchKey: 'world-kit-shared' });
   return SHARED;
+}
+
+let STONE: THREE.MeshStandardMaterial | null = null;
+/**
+ * (b4 r3, world) The kit for loose stones drawn on their own (the pond's rim stones, the stepping stones): the shared
+ * look plus a stone's grain up close. Their instanced draws were their own already, so this adds no draw call.
+ */
+export function stoneMaterial(): THREE.MeshStandardMaterial {
+  STONE ??= createKitMaterial({ key: 'stone', batchKey: 'world-kit-stone', stone: {} });
+  return STONE;
 }
 
 let LEAF: THREE.MeshStandardMaterial | null = null;
@@ -366,6 +413,12 @@ export interface ShadowPassOptions {
    * [parts that cast | the rest] (ink shells, or parts that should cast nothing).
    */
   count?: number | (() => number);
+  /**
+   * (b4 r3, world) The slice starts here instead (vertices, or indices for an indexed geometry), kept inside the main
+   * pass's own range: a merged mesh whose casting part sits in its middle (the winter dressing's snowman, between the
+   * snow caps on the crowns and the roof's).
+   */
+  start?: number;
   /** Small things: they cast only while this says the camera is close enough for their shadow to show. */
   near?: (camera: THREE.Camera) => boolean;
 }
@@ -385,9 +438,12 @@ export function shadowPass(mesh: THREE.Object3D, o: ShadowPassOptions): void {
       geometry.drawRange.count = 0;
       return;
     }
-    if (o.count !== undefined) {
-      const n = typeof o.count === 'function' ? o.count() : o.count;
-      geometry.drawRange.count = Math.max(0, Math.min(start + count, n) - start);
+    // (b4 r3, world) a slice from `start`: [start, start + count) ∩ the main pass's range
+    const s0 = o.start !== undefined ? Math.max(start, o.start) : start;
+    if (o.count !== undefined || o.start !== undefined) {
+      const n = o.count === undefined ? Infinity : typeof o.count === 'function' ? o.count() : o.count;
+      geometry.drawRange.start = s0;
+      geometry.drawRange.count = Math.max(0, Math.min(start + count, (o.start ?? 0) + n) - s0);
     }
   };
   mesh.onAfterShadow = (_r, _s, _c, _sc, geometry) => {
