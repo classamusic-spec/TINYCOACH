@@ -1394,7 +1394,7 @@ export class PetRig {
     lathe.geometry.dispose();
     this.body = { ...lathe, geometry: carved };
     // (soft underside occlusion: 0.4 drew a dark belt under the head)
-    // (b4 r3, world: the ink hulls from the same profile and feet at hull detail — about a quarter of the triangles)
+    // (b4 r3, world: the ink hulls from the same profile and feet at hull detail — about a third of the triangles)
     const hullFrom = ink.length ? chibiHullGeometry(spec, o.feet ?? FEET_CARVE) : undefined;
     this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }), ink, 'body', hullFrom);
     // arms: chunky nubs right under the crease, pointing down and out (~35°). Their ink is lighter than the

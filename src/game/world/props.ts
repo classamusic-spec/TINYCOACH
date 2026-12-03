@@ -158,7 +158,19 @@ export function buildPond() {
   kitShadow(stones);
   // (b4 r2) little stones: their shadows only show close up ("Show me where" at the pond) — from Home's distance they
   // were 2.6k of a phone's shadow-map triangles for a few pixels each
-  shadowPass(stones, { near: nearPond });
+  // (b4 r3) and near the pond they cast from the light level: a small stone's shadow needs no more
+  let s0 = 0;
+  let c0 = 0;
+  stones.onBeforeShadow = (_r, _s, camera, _sc, geometry) => {
+    s0 = geometry.drawRange.start;
+    c0 = geometry.drawRange.count;
+    geometry.drawRange.start = 0;
+    geometry.drawRange.count = nearPond(camera) ? farCount : 0;
+  };
+  stones.onAfterShadow = (_r, _s, _c, _sc, geometry) => {
+    geometry.drawRange.start = s0;
+    geometry.drawRange.count = c0;
+  };
   g.add(stones);
   // lily pads: a deep rim and a fresh middle (kit vertex colour); the reeds' place in the trip list
   const padLight = new THREE.Color('#86cc5e');

@@ -178,6 +178,8 @@ const GEM_LIGHT = /* glsl */ `
  * Its geometry must carry `paintGem`'s attributes. Uniforms are per material (one crystal colour each).
  */
 export function crystalize<T extends THREE.MeshStandardMaterial>(mat: T, o: CrystalLook = {}): T {
+  // (once per material: a shared material built twice keeps its first look)
+  if (mat.userData.gem) return mat;
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey.bind(mat);
   const u = {

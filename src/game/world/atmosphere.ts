@@ -830,7 +830,7 @@ export function buildWinterDressing(src: WinterSources): WinterDressing {
   mesh.userData.dynamic = true;
   mesh.visible = false;
   // (b4 r3, world) only the snowman draws into the shadow map: the caps lie on crowns, pine tiers and the roof that cast
-  // already, and the drifts are flat (about 7k of a phone's shadow-map triangles in winter, no shadow lost)
+  // already, and the drifts are flat (4.6k of a phone's shadow-map triangles in woodland winter, no shadow lost)
   shadowPass(mesh, { start: start.man, count: manCount });
   return {
     mesh,

@@ -160,6 +160,17 @@ describe('world (b4 r3): rocks up close', () => {
     // Home's detail is the old one: 16 stones × (80 faces + 80 ink) = 2,560 triangles; near is 180 faces + 180 ink
     expect((far.count / 3) * stones.count).toBe(2560);
     expect(near.count).toBe(far.count * 2.25);
+    // the shadow map: nothing from Home's distance, the light level near the pond
+    const shadow = (x: number, y: number, z: number) => {
+      cam.position.set(x, y, z);
+      cam.updateMatrixWorld(true);
+      stones.onBeforeShadow(null as never, null as never, cam, cam, geo, null as never, null as never);
+      const r = { start: geo.drawRange.start, count: geo.drawRange.count };
+      stones.onAfterShadow(null as never, null as never, cam, cam, geo, null as never, null as never);
+      return r;
+    };
+    expect(shadow(0, 8, 14).count).toBe(0);
+    expect(shadow(POND.x + 0.6, 0.8, POND.z + 1.2)).toEqual({ start: 0, count: far.count });
   });
 
   it('the stepping stones and rim stones wear the stone material (their draws were their own already)', () => {

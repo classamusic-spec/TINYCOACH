@@ -30,32 +30,49 @@ function pushed(g: THREE.BufferGeometry, width: number): THREE.BufferGeometry {
   return out;
 }
 
-/** The largest distance from a sample of `from`'s vertices to the surface `to` (brute force over a coarse grid). */
-function farthest(from: THREE.BufferGeometry, to: THREE.BufferGeometry, step: number): number {
+/**
+ * The largest distance from `from`'s vertices (every `step`th) to the surface `to`, searched within `reach` (a point
+ * farther than that counts as `reach`: the test fails either way). Triangles are bucketed in a uniform grid once, so
+ * each point checks only a few of them.
+ */
+function farthest(from: THREE.BufferGeometry, to: THREE.BufferGeometry, step: number, reach = 0.01): number {
   const p = from.getAttribute('position');
   const q = to.getAttribute('position');
   const idx = to.index!;
-  const tri = new THREE.Triangle();
+  const cell = 0.03;
+  const grid = new Map<string, THREE.Triangle[]>();
+  for (let t = 0; t < idx.count; t += 3) {
+    const tri = new THREE.Triangle(
+      new THREE.Vector3().fromBufferAttribute(q, idx.getX(t)),
+      new THREE.Vector3().fromBufferAttribute(q, idx.getX(t + 1)),
+      new THREE.Vector3().fromBufferAttribute(q, idx.getX(t + 2)),
+    );
+    const box = new THREE.Box3().setFromPoints([tri.a, tri.b, tri.c]);
+    for (let x = Math.floor(box.min.x / cell); x <= Math.floor(box.max.x / cell); x += 1)
+      for (let y = Math.floor(box.min.y / cell); y <= Math.floor(box.max.y / cell); y += 1)
+        for (let z = Math.floor(box.min.z / cell); z <= Math.floor(box.max.z / cell); z += 1) {
+          const k = `${x},${y},${z}`;
+          const list = grid.get(k) ?? [];
+          list.push(tri);
+          grid.set(k, list);
+        }
+  }
   const v = new THREE.Vector3();
   const c = new THREE.Vector3();
-  const boxes: { box: THREE.Box3; a: number; b: number; k: number }[] = [];
-  for (let t = 0; t < idx.count; t += 3) {
-    const a = idx.getX(t);
-    const b = idx.getX(t + 1);
-    const k = idx.getX(t + 2);
-    const box = new THREE.Box3().setFromPoints([new THREE.Vector3().fromBufferAttribute(q, a), new THREE.Vector3().fromBufferAttribute(q, b), new THREE.Vector3().fromBufferAttribute(q, k)]);
-    boxes.push({ box, a, b, k });
-  }
   let worst = 0;
   for (let i = 0; i < p.count; i += step) {
     v.fromBufferAttribute(p, i);
-    let best = Infinity;
-    for (const f of boxes) {
-      if (f.box.distanceToPoint(v) >= best) continue;
-      tri.set(new THREE.Vector3().fromBufferAttribute(q, f.a), new THREE.Vector3().fromBufferAttribute(q, f.b), new THREE.Vector3().fromBufferAttribute(q, f.k));
-      tri.closestPointToPoint(v, c);
-      best = Math.min(best, c.distanceTo(v));
-    }
+    let best = reach;
+    const lo = [v.x - reach, v.y - reach, v.z - reach];
+    const hi = [v.x + reach, v.y + reach, v.z + reach];
+    for (let x = Math.floor(lo[0]! / cell); x <= Math.floor(hi[0]! / cell); x += 1)
+      for (let y = Math.floor(lo[1]! / cell); y <= Math.floor(hi[1]! / cell); y += 1)
+        for (let z = Math.floor(lo[2]! / cell); z <= Math.floor(hi[2]! / cell); z += 1) {
+          for (const tri of grid.get(`${x},${y},${z}`) ?? []) {
+            tri.closestPointToPoint(v, c);
+            best = Math.min(best, c.distanceTo(v));
+          }
+        }
     worst = Math.max(worst, best);
   }
   return worst;
@@ -87,10 +104,10 @@ describe('world (b4 r3): the ink hulls come from a lighter body', () => {
       const width = (m.material as THREE.ShaderMaterial).uniforms.uThickness!.value as number;
       const a = pushed(old, width);
       const b = pushed(light, width);
-      // the old line within about 0.002 of the new one, and the new within that of the old (a wide line a little more: the
-      // gold one, 0.084, moves up to 0.003 under the floor at the walls of the arch between the feet)
-      const limit = 0.0016 + width * 0.018;
-      expect(farthest(a, b, 2)).toBeLessThan(limit);
+      // the old line within about 0.002 of the new one, and the new within that of the old: at most 0.0023 for the usual
+      // lines and 0.003 for the gold one (0.084), both at the walls of the arch between the feet; 0.0018 elsewhere
+      const limit = 0.0018 + width * 0.018;
+      expect(farthest(a, b, 1)).toBeLessThan(limit);
       expect(farthest(b, a, 1)).toBeLessThan(limit);
       a.dispose();
       b.dispose();

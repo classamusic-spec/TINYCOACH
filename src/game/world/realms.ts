@@ -141,18 +141,14 @@ const bloomMaterial = () => (BLOOM_MAT ??= createKitMaterial({ emissive: '#2a221
 /** Gems that catch light: kit vertex colour with a soft glow of their own colour (one draw for every gem colour). */
 let GEM_MAT: THREE.MeshStandardMaterial | null = null;
 const gemMaterial = () =>
-  (GEM_MAT ??= crystalize(
-    createKitMaterial({
-      roughness: 0.3,
-      key: 'realm-gem',
-      batchKey: 'realm-gem',
-      extra: (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.24;');
-      },
-    }),
-    // (b4 r3, world: an inner gradient, a rim on the facets and a faint inner band; its geometry is `paintGem`'s)
-    { base: 0.7, tip: 1.12, rim: '#fff6ea', rimK: 0.34, edgeK: 0.4, bandK: 0.12 },
-  ));
+  (GEM_MAT ??= createKitMaterial({
+    roughness: 0.3,
+    key: 'realm-gem',
+    batchKey: 'realm-gem',
+    extra: (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * 0.24;');
+    },
+  }));
 
 /** A soft "pillow" leaf: an ellipsoid with a pointed tip, base at the origin, growing up +Y. */
 function pillowLeaf(len: number, width: number): THREE.BufferGeometry {
@@ -671,6 +667,8 @@ function buildPrismRealm(): Realm {
   const kit = kitMaterial();
   const gemC = new Map<Mat, string>([[gems.amber, '#f6b24a'], [gems.rose, '#e9a6c6'], [gems.peri, '#a2b0ee']]);
   const gemMat = gemMaterial();
+  // (b4 r3, world) the gems' material: an inner gradient, a rim on the facets, a faint inner band (`paintGem` below)
+  crystalize(gemMat, { base: 0.7, tip: 1.12, rim: '#fff6ea', rimK: 0.34, edgeK: 0.4, bandK: 0.12 });
   const crownMat = createKitMaterial({ emissive: '#04140f', key: 'prism-crown', batchKey: 'prism-crown' });
   const birchMarks = (geo: THREE.BufferGeometry, h: number) => {
     paintTrunk(geo, h, '#f6efe2', '#d8ccb8', 51);
