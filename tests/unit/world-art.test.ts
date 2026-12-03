@@ -234,12 +234,14 @@ describe('world art (2026-11-30)', () => {
     }
   });
 
-  it('leaves every place’s daytime sky as it was', () => {
+  it('keeps every place’s daytime sky its own (b4 r2: clearer, less milky blues; Prism’s blush)', () => {
+    // (b4 r2) the reviewer read the old noon horizons (#c2e4fd meadow, #c4e9f1 woodland) as a flat white haze on
+    // phones; the day keys now keep the horizon in the zenith's blue family. Pinned so a change is deliberate.
     const noon = (env: string) => '#' + paletteAt(12, env, createPalette()).skyHorizon.getHexString();
-    expect(noon('env-meadow')).toBe('#c2e4fd');
-    expect(noon('env-prism')).toBe('#ecdff1');
-    expect(noon('env-greenhouse')).toBe('#bdd3e3');
-    expect(noon('env-woodland')).toBe('#c4e9f1');
+    expect(noon('env-meadow')).toBe('#aed9fa');
+    expect(noon('env-prism')).toBe('#e7dbf0');
+    expect(noon('env-greenhouse')).toBe('#b5cee2');
+    expect(noon('env-woodland')).toBe('#b7e1ef');
   });
 
   it('rounds the tree crowns: fine lumps with short edges, buried triangles dropped, about the old cost', () => {

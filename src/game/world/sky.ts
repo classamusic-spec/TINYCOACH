@@ -1,9 +1,16 @@
 /**
  * Gradient sky dome with sun disc + halo, a moon, twinkling stars, (Starlight grove) an aurora and, on full-moon
  * nights, a big full moon. One draw call (shader-cookbook "Gradient Sky Dome", extended).
+ *
+ * (b4 r2, light) Depth: Home looks down at the island, so most of the sky a phone shows is the haze just below the
+ * horizon, and it read as a flat white wall by day (a terracotta one in Honey bloom). Now the zenith's colour comes
+ * down sooner, and below the horizon rows of far cloud banks recede toward it: scalloped tops lit from above and
+ * toward the sun, shaded underneath, each farther row deeper in the haze. They take the palette's cloud colours, so
+ * every place, season and hour paints its own. The dome draws after the opaque world (its depth sits on the far
+ * plane), so only the sky that shows is shaded.
  */
 import * as THREE from 'three';
-import { SEASON_UNIFORMS, SKY_SHAPE } from './palette';
+import { CLOUD_UNIFORMS, SEASON_UNIFORMS, SKY_SHAPE } from './palette';
 
 /**
  * Where the full moon rises (world direction from the island): just above the horizon behind it, a little right of
@@ -35,6 +42,10 @@ export function createSky() {
     /** 0..1 a full-moon night (palette.ts SEASON_UNIFORMS.uMoon): the big moon shows as night falls. */
     uMoon: SEASON_UNIFORMS.uMoon,
     uMoonDir: { value: FULL_MOON_DIR.clone() },
+    /** (b4 r2) The far cloud banks: their colours (shared with the 3D clouds) and how strongly each place shows them. */
+    uCloud: CLOUD_UNIFORMS.uCloud,
+    uCloudShade: CLOUD_UNIFORMS.uCloudShade,
+    uBanks: SKY_SHAPE.uBanks,
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -50,17 +61,50 @@ export function createSky() {
       }`,
     fragmentShader: /* glsl */ `
       varying vec3 vDir;
-      uniform vec3 uTop, uHorizon, uBelow, uSunColor, uSunDir, uMoonDir;
-      uniform float uStars, uNight, uTime, uDim, uAurora, uBelowReach, uBelowCurve, uMoon;
+      uniform vec3 uTop, uHorizon, uBelow, uSunColor, uSunDir, uMoonDir, uCloud, uCloudShade;
+      uniform float uStars, uNight, uTime, uDim, uAurora, uBelowReach, uBelowCurve, uMoon, uBanks;
       float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+      // (b4 r2) a row of far cloud tops along the azimuth: rounded lumps whose size swells and shrinks along the row,
+      // small bumps on them (integer frequencies everywhere: no seam behind the island)
+      float tcPuffs(float az, float n, float ph){
+        float big = pow(abs(sin(az * n + ph)), 0.55);
+        float small = pow(abs(sin(az * (n * 2.0 + 3.0) + ph * 1.7 + 1.3)), 0.7);
+        float swell = 0.45 + 0.55 * (0.5 + 0.5 * sin(az * floor(n * 0.21) + ph * 3.1));
+        return (big * 0.72 + small * 0.28) * swell;
+      }
       void main(){
         vec3 d = normalize(vDir);
         float y = d.y;
+        // (b4 r2) a steeper zenith gradient (0.42, was 0.55): the blue comes down toward the horizon
         vec3 col = y > 0.0
-          ? mix(uHorizon, uTop, pow(clamp(y, 0.0, 1.0), 0.55))
+          ? mix(uHorizon, uTop, pow(clamp(y, 0.0, 1.0), 0.42))
           : mix(uHorizon, uBelow, pow(clamp(-y * uBelowReach, 0.0, 1.0), uBelowCurve));
-        // sun / moon
         vec3 sd = normalize(uSunDir);
+        // (b4 r2) far cloud banks below the horizon: three rows of cloud tops, farther rows smaller and hazier, each
+        // row wavy, its lumps swelling and shrinking, thinning out in places; tops lit (more toward the sun), bodies
+        // shaded and dissolving downward into the haze between rows
+        if (uBanks > 0.001 && y < 0.035 && y > -0.34) {
+          float az = atan(d.x, -d.z);
+          vec2 sh = normalize(vec2(sd.x, sd.z) + vec2(1e-4));
+          float sunSide = 0.5 + 0.5 * dot(normalize(vec2(d.x, d.z) + vec2(1e-4)), sh);
+          vec3 haze = mix(uHorizon, uBelow, 0.4);
+          for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float ph = fi * 2.7 + 0.4;
+            float y0 = -0.016 - fi * 0.085 + 0.012 * sin(az * (5.0 + fi * 2.0) + ph * 1.3);
+            float amp = 0.016 + fi * 0.012;
+            float top = y0 + amp * tcPuffs(az, 58.0 - fi * 16.0, ph);
+            float aa = 0.002 + fi * 0.0014;
+            float thin = mix(0.35, 1.0, smoothstep(-0.7, 0.1, sin(az * (9.0 + fi * 3.0) + ph * 2.1)));
+            float cov = smoothstep(top + aa, top - aa, y) * smoothstep(y0 - 0.05, y0 + 0.004, y) * thin;
+            float inside = clamp((top - y) / (amp + 0.034), 0.0, 1.0);
+            vec3 c = mix(uCloud, uCloudShade, smoothstep(0.05, 1.0, inside) * 0.85);
+            c += uCloud * (1.0 - smoothstep(0.0, 0.25, inside)) * (0.06 + 0.16 * sunSide) * (1.0 - 0.6 * uNight);
+            c = mix(c, haze, 0.5 - fi * 0.18);
+            col = mix(col, c, cov * uBanks * (1.0 - 0.45 * uNight));
+          }
+        }
+        // sun / moon
         float sdot = clamp(dot(d, sd), 0.0, 1.0);
         float disc = smoothstep(0.9993, 0.9996, sdot);
         float halo = pow(sdot, 12.0) * 0.35 + pow(sdot, 140.0) * 0.45;
@@ -122,6 +166,8 @@ export function createSky() {
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), mat);
   mesh.frustumCulled = false;
-  mesh.renderOrder = -10;
+  // (b4 r2) after every opaque object (its depth is the far plane), so only the sky that shows is shaded; transparent
+  // things (particles, glows, the clouds of the first-run descent) still draw after it
+  mesh.renderOrder = 1000;
   return { mesh, uniforms };
 }

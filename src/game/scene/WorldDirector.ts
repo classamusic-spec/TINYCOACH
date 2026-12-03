@@ -25,7 +25,7 @@ import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, 
 import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, SEASON_UNIFORMS, type Palette } from '@/game/world/palette';
 // (b4 light) the seasonal lighting model: the post grade, the first morning and its ease into the real hour
-import { firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
+import { firstLightHold, firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
 // (b4/home: HOUSE, where every place's landmark stands, for the phone Home framing)
 import { BUSHES, HOUSE, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
@@ -719,7 +719,8 @@ export class WorldDirector {
     // ---- time of day
     // (b4 light) the first morning: onboarding and the hatch show a clear morning whatever the clock says, and day
     // one's first Home eases from it into the real hour, the day running forward through its own grades (grade.ts)
-    this.firstLight = this.firstLightForced ?? stepFirstLight(this.firstLight, dt, input.view === 'onboarding');
+    // (b4 r2) the morning also holds while day one's Home tour runs (`roam` is false until it's done), then eases
+    this.firstLight = this.firstLightForced ?? stepFirstLight(this.firstLight, dt, firstLightHold(input.view, this.firstLight, input.roam !== false));
     const shownHour = firstLightHour(input.hour, this.firstLight);
     if (this.hourSmoothed < 0) this.hourSmoothed = shownHour;
     let dh = shownHour - this.hourSmoothed;
@@ -1003,6 +1004,11 @@ export class WorldDirector {
     return Math.min(1, c.t / 0.8) * (c.greeted || c.revealed ? 0.4 : 1);
   }
 
+  /** (b4 r2, light) The hour the world shows (the first morning and its ease included): the greeting follows it. */
+  get shownHour(): number {
+    return this.hourSmoothed;
+  }
+
   /** (b4 light) QA: force the first morning on ('on'), off ('off'), or follow the view ('auto'). */
   forceFirstLight(v: string | undefined) {
     this.firstLightForced = v === 'on' || v === '1' ? 1 : v === 'off' || v === '0' ? 0 : null;
@@ -1027,6 +1033,8 @@ export class WorldDirector {
       rim: { color: '#' + this.rim.color.getHexString(), intensity: r3(this.rim.intensity) },
       hemi: { sky: '#' + this.hemi.color.getHexString(), ground: '#' + this.hemi.groundColor.getHexString(), intensity: r3(this.hemi.intensity) },
       fog: { color: '#' + p.fog.getHexString(), near: r3(p.fogNear), far: r3(p.fogFar) },
+      // (b4 r2) the sky dome's own colours and the far cloud banks' strength
+      sky: { top: '#' + p.skyTop.getHexString(), horizon: '#' + p.skyHorizon.getHexString(), below: '#' + p.skyBelow.getHexString(), cloud: '#' + p.cloud.getHexString(), cloudShade: '#' + p.cloudShade.getHexString() },
       hero: { light: '#' + PET_GLOBALS.uLightColor.value.getHexString(), ambient: '#' + PET_GLOBALS.uAmbient.value.getHexString(), rim: '#' + PET_GLOBALS.uHeroRim.value.getHexString() },
     };
   }

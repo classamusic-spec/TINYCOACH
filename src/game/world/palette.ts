@@ -84,8 +84,8 @@ const KEYS: Key[] = [
   [5, { top: '#1a2456', horizon: '#5a5f9c', below: '#38406f', sun: '#c9b8ff', sunI: 0.5, elev: 30, az: -60, hemiSky: '#6e70b0', hemiGround: '#2c2c48', hemiI: 0.55, petAmb: '#8a86c8', petLight: '#d8ccff', fog: '#4a4f86', stars: 0.6, night: 0.75, cloud: '#9d92c8', cloudShade: '#5f5890', grass: '#7c8aa6' }],
   // Dawn is cool and misty (pale peach horizon over a lavender haze); dusk is a warm ember glow — they must never read alike.
   [6.5, { top: '#8494d6', horizon: '#ffd6c0', below: '#dccbee', sun: '#ffcca8', sunI: 1.0, elev: 8, az: 70, hemiSky: '#e6d6f0', hemiGround: '#7c7092', hemiI: 0.75, petAmb: '#e2c8de', petLight: '#ffdcc6', fog: '#e2d4f2', stars: 0.1, night: 0.15, cloud: '#fde4dc', cloudShade: '#bcaee0', grass: '#dcdad0' }],
-  [8.5, { top: '#5aaef0', horizon: '#ffeccc', below: '#d6ecf6', sun: '#ffeccc', sunI: 1.25, elev: 28, az: 50, hemiSky: '#d7ecff', hemiGround: '#8fb57a', hemiI: 0.85, petAmb: '#d4def0', petLight: '#fff4e2', fog: '#e2f0f6', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c8d6ee', grass: '#ffffff' }],
-  [12.5, { top: '#3f9bea', horizon: '#bfe4ff', below: '#cfe8f7', sun: '#fff7e6', sunI: 1.35, elev: 58, az: 30, hemiSky: '#dbeeff', hemiGround: '#94bd7c', hemiI: 0.9, petAmb: '#d2dff0', petLight: '#fffaf0', fog: '#d6ecfa', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c4d4ee', grass: '#ffffff' }],
+  [8.5, { top: '#55acf0', horizon: '#cfe9fa', below: '#b2d9f1', sun: '#ffeccc', sunI: 1.25, elev: 28, az: 50, hemiSky: '#d7ecff', hemiGround: '#8fb57a', hemiI: 0.85, petAmb: '#d4def0', petLight: '#fff4e2', fog: '#e2f0f6', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c8d6ee', grass: '#ffffff' }],
+  [12.5, { top: '#3a98ea', horizon: '#acd8fa', below: '#9ccdee', sun: '#fff7e6', sunI: 1.35, elev: 58, az: 30, hemiSky: '#dbeeff', hemiGround: '#94bd7c', hemiI: 0.9, petAmb: '#d2dff0', petLight: '#fffaf0', fog: '#d6ecfa', stars: 0, night: 0, cloud: '#ffffff', cloudShade: '#c4d4ee', grass: '#ffffff' }],
   [16.5, { top: '#4f95dc', horizon: '#ffd9a8', below: '#f5d8c0', sun: '#ffd08a', sunI: 1.25, elev: 24, az: -45, hemiSky: '#ffe6c4', hemiGround: '#a88d60', hemiI: 0.85, petAmb: '#e8d2c0', petLight: '#ffe2b8', fog: '#f7dfc4', stars: 0, night: 0, cloud: '#fff3e2', cloudShade: '#e0bfa8', grass: '#fff0d0' }],
   [18.5, { top: '#34488f', horizon: '#ff8a5c', below: '#f0946e', sun: '#ff8a52', sunI: 1.05, elev: 7, az: -70, hemiSky: '#f2b498', hemiGround: '#6e4a58', hemiI: 0.72, petAmb: '#e2aea6', petLight: '#ffbe94', fog: '#f09c7e', stars: 0.15, night: 0.2, cloud: '#ffb48c', cloudShade: '#a26c8c', grass: '#f0caa8' }],
   [20, { top: '#1d2a66', horizon: '#6a5c9e', below: '#3d3f78', sun: '#b8a8ff', sunI: 0.6, elev: 25, az: -50, hemiSky: '#6a6cb6', hemiGround: '#262a4a', hemiI: 0.58, petAmb: '#8c88cc', petLight: '#d0c8ff', fog: '#3c4280', stars: 0.75, night: 0.8, cloud: '#8d88c0', cloudShade: '#4a4a86', grass: '#7a86b0' }],
@@ -180,6 +180,18 @@ function dayNight(
     night: Tint;
     dayFill?: number;
     sunElevation?: number;
+    /** (b4 r2) A soft pastel glow: the sky light grows by this much while the sun is low, and `nightGlow` at night. */
+    glow?: number;
+    nightGlow?: number;
+    /** (b4 r2) The sun never sinks below this (degrees) while it's up: a pastel golden hour instead of a deep dusk. */
+    minElevation?: number;
+    /** (b4 r2) How strongly `lowSun` takes over when the sun is low (default 0.6), and the fill's lift then (× 1 + it). */
+    lowK?: number;
+    lowFill?: number;
+    /** (b4 r2) Golden hour counts as a low sun for this place's extras (lowSun, glow, fill, azimuth). */
+    golden?: boolean;
+    /** (b4 r2) Where the low sun stands (degrees azimuth): this place's light comes from there at dawn, golden and dusk. */
+    lowAzimuth?: number;
   },
 ) {
   const n = out.night;
@@ -192,8 +204,14 @@ function dayNight(
   // `sunElevation` holds the sun lower by day (longer shadows) — never higher than the hour's own sun
   if (look.dayFill !== undefined) out.hemiIntensity *= THREE.MathUtils.lerp(1, look.dayFill, k);
   if (look.sunElevation !== undefined && out.sunElevation > look.sunElevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, look.sunElevation, k);
-  if (look.lowSun) tint(out, look.lowSun, 0.6 * low * (1 - n));
+  // (b4 r2) a place may count golden hour as low sun for its extras
+  const lowish = look.golden ? Math.max(low, 0.85 * out.bands.golden) : low;
+  if (look.lowSun) tint(out, look.lowSun, (look.lowK ?? 0.6) * lowish * (1 - n));
+  if (look.lowFill) out.fillIntensity *= 1 + look.lowFill * lowish * (1 - n);
+  if (look.lowAzimuth !== undefined) out.sunAzimuth = THREE.MathUtils.lerp(out.sunAzimuth, look.lowAzimuth, lowish * (1 - n));
   tint(out, look.night, 0.8 * n);
+  if (look.glow) out.hemiIntensity *= 1 + Math.max(look.glow * lowish * (1 - n), (look.nightGlow ?? look.glow) * n);
+  if (look.minElevation !== undefined && out.sunElevation < look.minElevation) out.sunElevation = THREE.MathUtils.lerp(out.sunElevation, look.minElevation, 1 - n);
 }
 
 /**
@@ -211,15 +229,17 @@ const BLOSSOM = {
   dayFill: 0.72,
   sunElevation: 34,
   day: {
-    skyTop: C('#7cbcf0'), skyHorizon: C('#fbd06c'), skyBelow: C('#c8782a'), fog: C('#eeb058'), sun: C('#ffe3a0'),
+    skyTop: C('#7cbcf0'), skyHorizon: C('#ffd36e'), skyBelow: C('#d4941e'), fog: C('#f2bc5a'), sun: C('#ffe3a0'),
     hemiSky: C('#fff0c4'), hemiGround: C('#6e5070'), grassTint: C('#fff2b0'), cloud: C('#fff8ea'), cloudShade: C('#f4c48a'),
     petLight: C('#fff0d0'),
     // (b4 light) plum shade from the fill, a honey rim behind
     fill: C('#9a78b4'), rim: C('#ffd48a'), heroRim: C('#ffe2a8'),
   } satisfies Tint,
-  dayWeight: { skyTop: 0.85, hemiGround: 0.9, grassTint: 0.7, petLight: 0.5, fill: 0.55, rim: 0.6, heroRim: 0.5 },
-  /** Dawn and dusk: a rosy apricot haze (amber over the dawn's lavender would mix to grey). */
-  lowSun: { skyBelow: C('#d68a74'), fog: C('#e8a486') } satisfies Tint,
+  // (b4 r2: the sky's honey and its clouds reach their full colour at dayK 0.88 — 12% of the plain blue haze left in
+  // the amber read as muddy terracotta)
+  dayWeight: { skyTop: 0.85, skyHorizon: 1.14, skyBelow: 1.14, fog: 1.14, cloud: 1.14, cloudShade: 1.14, hemiGround: 0.9, grassTint: 0.7, petLight: 0.5, fill: 0.55, rim: 0.6, heroRim: 0.5 },
+  /** Dawn and dusk: a warm apricot haze (amber over the dawn's lavender would mix to grey). */
+  lowSun: { skyBelow: C('#df9468'), fog: C('#eca47e') } satisfies Tint,
   night: {
     skyTop: C('#1f1b4d'), skyHorizon: C('#6a4a72'), skyBelow: C('#4a3866'), fog: C('#3a2d5a'),
     cloud: C('#7d6c9c'), cloudShade: C('#3e3263'), hemiGround: C('#2c2440'), fill: C('#6e5aa8'),
@@ -230,17 +250,44 @@ const BLOSSOM = {
 const PRISM = {
   dayK: 0.65,
   day: {
-    skyTop: C('#a9b9ff'), skyHorizon: C('#ffdcea'), skyBelow: C('#fff0e2'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
-    hemiSky: C('#fff0fa'), hemiGround: C('#b8a0c8'), grassTint: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'),
+    skyTop: C('#a9b9ff'), skyHorizon: C('#ffdcea'), skyBelow: C('#f4d6ec'), fog: C('#f6e2f0'), sun: C('#fff4dc'),
+    hemiSky: C('#fff0fa'), hemiGround: C('#b4acdc'), grassTint: C('#e6fff0'), cloud: C('#ffffff'), cloudShade: C('#e0d0f4'),
     petLight: C('#fff6fa'),
     // (b4 light) a lilac fill and a blush rim
     fill: C('#b8acf2'), rim: C('#ffd2ea'),
   } satisfies Tint,
-  dayWeight: { hemiGround: 0.6, grassTint: 0.6, petLight: 0.4, fill: 0.5, rim: 0.5 },
+  // (b4 r2) its own periwinkle bounce and fill win at every daytime hour (the hour's golden-brown bounce turned the
+  // teal canopies dark at golden hour), and its sky light is a touch brighter by day
+  dayWeight: { skyBelow: 1.4, fog: 1.3, hemiGround: 1.4, grassTint: 0.6, petLight: 0.4, fill: 1.2, rim: 0.5 },
+  dayFill: 1.25,
+  /**
+   * (b4 r2) Dawn and dusk: a periwinkle sky light and bounce. The hour's ember dusk (peach sky light over a plum
+   * bounce) turned the isle's teal canopies slate — they read as storm clouds at winter dusk.
+   */
+  lowSun: {
+    hemiSky: C('#ece4ff'), hemiGround: C('#bab2f2'), fill: C('#c6bef8'), skyBelow: C('#ecbcdc'), fog: C('#e0c4e8'),
+    cloud: C('#fff0f8'), cloudShade: C('#d8c2ee'), sun: C('#ffd8ea'),
+  } satisfies Tint,
+  /** (b4 r2) …at full strength (other places take 0.6 of their low-sun look), with the camera-side fill ×1.9. */
+  lowK: 1,
+  lowFill: 0.9,
+  /**
+   * (b4 r2) Golden hour counts as low sun here too, and the low sun swings round to the front (azimuth 150°), so the
+   * crowns' fronts catch it instead of falling into their own shade (side-lit, they read dark against the sky).
+   */
+  golden: true,
+  lowAzimuth: 150,
+  /** (b4 r2) …and a soft pastel golden hour: its low sun stays above 24°, so the canopies' tops still catch it. */
+  minElevation: 24,
   night: {
     skyTop: C('#232c6c'), skyHorizon: C('#7363a6'), skyBelow: C('#474384'), fog: C('#433f7e'),
     cloud: C('#9693cc'), cloudShade: C('#4e4b8c'),
+    // (b4 r2) a lighter periwinkle night light, so the canopies keep their teal under it
+    hemiSky: C('#9a96e6'), hemiGround: C('#625eb0'), fill: C('#8e8ae6'),
   } satisfies Tint,
+  /** (b4 r2) The isle glows softly when the sun is low and at night (its sky light ×1.55 at dusk, ×1.25 at night). */
+  glow: 0.55,
+  nightGlow: 0.25,
 };
 
 /** Rainy greenhouse: soft grey rain light by day; a slate-blue rainy night (not daylight grey). */
@@ -328,19 +375,38 @@ interface SeasonBand {
 type SeasonGrade = Record<Band, SeasonBand>;
 
 /**
- * Spring, summer and autumn: by day each leans the hour's palette toward its own light — spring fresh and soft (a
- * clear blue, a pale butter-mint horizon, a fresh green bounce), summer warm and saturated (a deep blue over a warm
- * haze, golden sun, a deep green bounce), autumn amber (a muted blue over an amber haze, a lower honey sun and a
- * golden-brown bounce). Dawn takes 0.85 of the day look, golden hour all of it, dusk 0.8 (as the old night fade did),
- * and night keeps the place's own night (day colours never mix into navy): only a light touch of the season's own.
+ * Spring, summer and autumn: each leans the hour's palette toward its own light — spring fresh and soft (a fresh green
+ * bounce), summer warm and saturated (golden sun, a deep green bounce), autumn amber (a lower honey sun and a
+ * golden-brown bounce). Dawn takes 0.85 of that light, golden hour all of it, dusk 0.8 (as the old night fade did), and
+ * night keeps the place's own night (day colours never mix into navy): only a light touch of the season's own.
+ *
+ * (b4 r2) The sky is its own tint, by day only: each season's day sky stays in the zenith's blue family — fresh in
+ * spring, deep in summer, crisp in autumn — with lighter horizons and haze. The old seasons leaned the blue horizon
+ * toward their warm haze (a butter-mint, a cream, an amber), and blue mixed with warm reads grey: summer's noon haze
+ * was #e0e5df. Warmth lives in the light, the sun's halo and the clouds; autumn's amber horizon comes at golden hour
+ * and dusk (`skyBands`).
  */
-function gardenSeason(day: { tint: Tint; weight: Partial<Record<Tintable, number>>; sun: number; elevation?: number }, night: Tint, accents: Partial<Record<Band, SeasonBand>> = {}): SeasonGrade {
-  const band = (k: number, extra?: SeasonBand): SeasonBand => ({ tint: day.tint, weight: day.weight, k, sun: day.sun, elevation: day.elevation, ...extra });
+function gardenSeason(
+  light: { tint: Tint; weight: Partial<Record<Tintable, number>>; sun: number; elevation?: number },
+  sky: { tint: Tint; weight: Partial<Record<Tintable, number>> },
+  night: Tint,
+  accents: Partial<Record<Band, SeasonBand>> = {},
+  skyBands: Partial<Record<'dawn' | 'golden' | 'dusk', { tint: Tint; weight: Partial<Record<Tintable, number>> }>> = {},
+): SeasonGrade {
+  const band = (k: number, withSky: { tint: Tint; weight: Partial<Record<Tintable, number>> } | null, extra?: SeasonBand): SeasonBand => ({
+    tint: withSky ? { ...light.tint, ...withSky.tint } : light.tint,
+    // (the sky keys' weights are already scaled for this band's k: they are divided back out below)
+    weight: withSky ? { ...light.weight, ...Object.fromEntries(Object.entries(withSky.weight).map(([key, v]) => [key, (v ?? 1) / k])) } : light.weight,
+    k,
+    sun: light.sun,
+    elevation: light.elevation,
+    ...extra,
+  });
   return {
-    dawn: band(0.85, accents.dawn),
-    day: band(1, accents.day),
-    golden: band(1, accents.golden),
-    dusk: band(0.8, accents.dusk),
+    dawn: band(0.85, skyBands.dawn ?? null, accents.dawn),
+    day: band(1, sky, accents.day),
+    golden: band(1, skyBands.golden ?? null, accents.golden),
+    dusk: band(0.8, skyBands.dusk ?? null, accents.dusk),
     night: { tint: night, k: 0.35, ...accents.night },
   };
 }
@@ -348,12 +414,15 @@ function gardenSeason(day: { tint: Tint; weight: Partial<Record<Tintable, number
 const SPRING = gardenSeason(
   {
     tint: {
-      skyTop: C('#64b2f4'), skyHorizon: C('#f4f8d6'), skyBelow: C('#e2f2d6'), fog: C('#e6f3df'), sun: C('#fff6e2'),
-      hemiSky: C('#e6f6ff'), hemiGround: C('#9fd27a'), cloud: C('#ffffff'), cloudShade: C('#d6d6f0'), petLight: C('#fffaf0'),
+      sun: C('#fff6e2'), hemiSky: C('#e6f6ff'), hemiGround: C('#9fd27a'), cloud: C('#ffffff'), cloudShade: C('#d6d6f0'), petLight: C('#fffaf0'),
       fill: C('#c4b8f4'), rim: C('#fff0e6'),
     },
-    weight: { skyTop: 0.35, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.4, hemiSky: 0.4, hemiGround: 0.5, cloud: 0.4, cloudShade: 0.45, petLight: 0.3, fill: 0.3, rim: 0.3 },
+    weight: { sun: 0.4, hemiSky: 0.4, hemiGround: 0.5, cloud: 0.4, cloudShade: 0.45, petLight: 0.3, fill: 0.3, rim: 0.3 },
     sun: 1.02,
+  },
+  {
+    tint: { skyTop: C('#4ea8f2'), skyHorizon: C('#b2e2f6'), skyBelow: C('#9cd3ee'), fog: C('#c2e3ee') },
+    weight: { skyTop: 0.4, skyHorizon: 0.55, skyBelow: 0.5, fog: 0.45 },
   },
   { hemiGround: C('#2a3a48') },
   { day: { sat: 0.03 } },
@@ -362,12 +431,15 @@ const SPRING = gardenSeason(
 const SUMMER = gardenSeason(
   {
     tint: {
-      skyTop: C('#2f8ae6'), skyHorizon: C('#ffe6b2'), skyBelow: C('#fde0bc'), fog: C('#f4e2c6'), sun: C('#ffe2a2'),
-      hemiSky: C('#fff0cf'), hemiGround: C('#76b452'), cloud: C('#fffaf0'), cloudShade: C('#e2cdb2'), petLight: C('#fff2d8'),
+      sun: C('#ffe2a2'), hemiSky: C('#fff0cf'), hemiGround: C('#76b452'), cloud: C('#fffaf0'), cloudShade: C('#d2d9ec'), petLight: C('#fff2d8'),
       rim: C('#ffd896'),
     },
-    weight: { skyTop: 0.4, skyHorizon: 0.45, skyBelow: 0.4, fog: 0.4, sun: 0.5, hemiSky: 0.45, hemiGround: 0.5, cloud: 0.35, cloudShade: 0.4, petLight: 0.35, rim: 0.4 },
+    weight: { sun: 0.5, hemiSky: 0.45, hemiGround: 0.5, cloud: 0.35, cloudShade: 0.4, petLight: 0.35, rim: 0.4 },
     sun: 1.08,
+  },
+  {
+    tint: { skyTop: C('#2a86e4'), skyHorizon: C('#94ccf6'), skyBelow: C('#84bfec'), fog: C('#b6d9f2') },
+    weight: { skyTop: 0.45, skyHorizon: 0.55, skyBelow: 0.5, fog: 0.45 },
   },
   { hemiGround: C('#26384a'), skyHorizon: C('#3d4f8e') },
 );
@@ -375,15 +447,24 @@ const SUMMER = gardenSeason(
 const AUTUMN = gardenSeason(
   {
     tint: {
-      skyTop: C('#679fd6'), skyHorizon: C('#ffd49c'), skyBelow: C('#f2c08e'), fog: C('#f0cc9e'), sun: C('#ffc97c'),
-      hemiSky: C('#ffe3ba'), hemiGround: C('#b48a52'), cloud: C('#fff2e0'), cloudShade: C('#e6b892'), petLight: C('#ffe8cc'),
+      sun: C('#ffc97c'), hemiSky: C('#ffe3ba'), hemiGround: C('#b48a52'), cloud: C('#fff2e0'), cloudShade: C('#e6b892'), petLight: C('#ffe8cc'),
       fill: C('#9ea6e8'), rim: C('#ffbe78'),
     },
-    weight: { skyTop: 0.4, skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45, sun: 0.55, hemiSky: 0.45, hemiGround: 0.55, cloud: 0.4, cloudShade: 0.45, petLight: 0.35, fill: 0.35, rim: 0.45 },
+    weight: { sun: 0.55, hemiSky: 0.45, hemiGround: 0.55, cloud: 0.4, cloudShade: 0.45, petLight: 0.35, fill: 0.35, rim: 0.45 },
     sun: 1.0,
     elevation: 38,
   },
+  {
+    tint: { skyTop: C('#5b97d8'), skyHorizon: C('#acd0ee'), skyBelow: C('#a0c4e4'), fog: C('#c4d4e2') },
+    weight: { skyTop: 0.45, skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45 },
+  },
   { hemiGround: C('#33293f'), skyHorizon: C('#4a4580') },
+  {},
+  {
+    // the amber haze, at golden hour and dusk (where a warm horizon belongs)
+    golden: { tint: { skyHorizon: C('#ffcf94'), skyBelow: C('#f2be8c'), fog: C('#f0c89c') }, weight: { skyHorizon: 0.5, skyBelow: 0.45, fog: 0.45 } },
+    dusk: { tint: { skyHorizon: C('#ffb27c'), skyBelow: C('#eea482') }, weight: { skyHorizon: 0.32, skyBelow: 0.3 } },
+  },
 );
 
 /**
@@ -440,8 +521,12 @@ const WINTER_GRADE: SeasonGrade = {
 
 export const SEASON_GRADES: Readonly<Record<keyof SeasonWeights, SeasonGrade>> = { spring: SPRING, summer: SUMMER, autumn: AUTUMN, winter: WINTER_GRADE };
 
-/** Realms keep their own look: winter reaches them at this share, and their sky and haze at a fifth of that. */
+/**
+ * Realms keep their own look: winter reaches them at this share, and their sky and haze at a fifth of that. (b4 r2)
+ * The Prism isle's pastel light takes less of it (its winter dusk's blue bounce turned the teal canopies slate).
+ */
 const REALM_WINTER = 0.45;
+const realmWinter = (env: string) => (env === 'env-prism' ? 0.25 : REALM_WINTER);
 const REALM_SKY = 0.2;
 const SKY_KEYS: ReadonlySet<Tintable> = new Set<Tintable>(['skyTop', 'skyHorizon', 'skyBelow', 'fog']);
 const realmWeights: Partial<Record<Tintable, number>> = {};
@@ -494,7 +579,7 @@ export function applySeasonGrades(out: Palette, w: SeasonWeights, env: string): 
     }
   }
   const wk = Math.min(1, w.winter);
-  out.frost = wk > 0 ? applySeasonGrade(out, WINTER_GRADE, wk * (realm ? REALM_WINTER : 1), realm) : 0;
+  out.frost = wk > 0 ? applySeasonGrade(out, WINTER_GRADE, wk * (realm ? realmWinter(env) : 1), realm) : 0;
   return out;
 }
 
@@ -521,7 +606,16 @@ export const NIGHT = { value: 0 };
  * `paletteAt` writes it per place. On Home the camera looks down, so the sky behind the companion is 10–14° below
  * the horizon: a place whose haze must frame the companion (Honey bloom's amber) reaches it sooner.
  */
-export const SKY_SHAPE = { uBelowReach: { value: 2.2 }, uBelowCurve: { value: 0.7 } };
+export const SKY_SHAPE = { uBelowReach: { value: 2.2 }, uBelowCurve: { value: 0.7 }, uBanks: { value: 1 } };
+
+/**
+ * The clouds' lit and shaded colours (the 3D clouds, the first-run descent, and (b4 r2) the sky's far cloud banks);
+ * the director writes them every frame from the palette.
+ */
+export const CLOUD_UNIFORMS = {
+  uCloud: { value: new THREE.Color('#ffffff') },
+  uCloudShade: { value: new THREE.Color('#c8d6ee') },
+};
 const SKY_REACH_DEFAULT = 2.2;
 const SKY_CURVE_DEFAULT = 0.7;
 
@@ -637,6 +731,8 @@ export function paletteAt(
 
   SKY_SHAPE.uBelowReach.value = env === 'env-blossom' ? BLOSSOM.belowReach : SKY_REACH_DEFAULT;
   SKY_SHAPE.uBelowCurve.value = env === 'env-blossom' ? BLOSSOM.belowCurve : SKY_CURVE_DEFAULT;
+  // (b4 r2) the sky's far cloud banks: softer under the Starlight grove's stars and the moonlit place
+  SKY_SHAPE.uBanks.value = env === 'env-starbloom' ? 0.5 : env === 'env-moonlight' ? 0.6 : 1;
   if (env === 'env-greenhouse') {
     // Soft rainy daylight: desaturated, cooler, gentler sun; a slate rainy night.
     dayNight(out, GREENHOUSE);

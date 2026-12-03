@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { BAND_BASE, BANDS, bandWeights, FIRST_LIGHT_EASE_S, FIRST_MORNING_HOUR, firstLightHour, mainBand, stepFirstLight, type Band } from '@/game/world/grade';
+import { BAND_BASE, BANDS, bandWeights, FIRST_LIGHT_EASE_S, FIRST_MORNING_HOUR, firstLightHold, firstLightHour, mainBand, stepFirstLight, type Band } from '@/game/world/grade';
 import { createPalette, paletteAt, SEASON_GRADES, SEASON_UNIFORMS, type Palette, type SeasonWeights } from '@/game/world/palette';
 
 const BAND_HOURS: Record<Band, number> = { dawn: 6.5, day: 12, golden: 16.5, dusk: 18.5, night: 22.5 };
@@ -246,5 +246,90 @@ describe('the first morning', () => {
     expect(first.saturation).toBeGreaterThan(plain.saturation);
     expect(first.sunIntensity).toBeGreaterThan(plain.sunIntensity);
     expect(mainBand(first.bands)).toBe('day');
+  });
+});
+
+// ------------------------------------------------------------------ b4 round 2
+
+describe('day skies with depth (b4 r2)', () => {
+  it('keep every garden season’s noon horizon and haze blue and coloured (no warm-into-blue grey)', () => {
+    for (const s of [null, 'spring', 'summer', 'autumn', 'winter'] as const) {
+      const p = at(12, s);
+      for (const [name, c] of [['horizon', p.skyHorizon], ['haze', p.skyBelow]] as const) {
+        const h = hsl(c);
+        // blue family, and saturated enough to read as sky (summer's haze was #e3e5e2: s ≈ 0.04)
+        expect(h.h, `${s} ${name}`).toBeGreaterThan(0.5);
+        expect(h.h, `${s} ${name}`).toBeLessThan(0.62);
+        expect(h.s, `${s} ${name}`).toBeGreaterThan(0.45);
+      }
+      // a real gradient: the zenith clearly deeper than the horizon
+      expect(hsl(p.skyTop).l, `${s}`).toBeLessThan(hsl(p.skyHorizon).l - 0.12);
+    }
+  });
+
+  it('keeps autumn’s amber where it belongs: a warm horizon at golden hour, a crisp blue sky by day', () => {
+    const warmth = (c: THREE.Color) => c.r - c.b;
+    expect(warmth(at(16.5, 'autumn').skyHorizon)).toBeGreaterThan(warmth(at(16.5, null).skyHorizon) - 0.02);
+    expect(warmth(at(16.5, 'autumn').skyHorizon)).toBeGreaterThan(0.3);
+    expect(warmth(at(12, 'autumn').skyHorizon)).toBeLessThan(0);
+  });
+
+  it('paints Honey bloom’s day haze honey-gold (not terracotta), and the Blossom still stands out against it', () => {
+    const p = at(12, null, 'env-blossom');
+    const h = hsl(p.skyBelow);
+    // golden (hue 33–45°), saturated, the full colour (it stopped at 88% and the blue left in it read as #c98c66)
+    expect(h.h * 360).toBeGreaterThan(33);
+    expect(h.h * 360).toBeLessThan(45);
+    expect(h.s).toBeGreaterThan(0.7);
+    const lum = (c: THREE.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    const ear = new THREE.Color('#fbc624');
+    expect((lum(ear) + 0.05) / (lum(p.skyBelow) + 0.05)).toBeGreaterThanOrEqual(1.6);
+  });
+
+  it('keeps the Prism isle pastel and light from dawn to dusk in every season (no slate storm crowns)', () => {
+    for (const s of [null, 'summer', 'winter'] as const) {
+      for (const h of [6.5, 16.5, 18.5]) {
+        const p = at(h, s, 'env-prism');
+        // the bounce that lights the crowns' lower halves stays a light periwinkle, never the hour's plum or brown
+        const g = hsl(p.hemiGround);
+        expect(g.l, `${s} ${h}`).toBeGreaterThan(0.55);
+        expect(g.h * 360, `${s} ${h}`).toBeGreaterThan(220);
+        expect(g.h * 360, `${s} ${h}`).toBeLessThan(270);
+        // and the low sun stays up and in front (its crowns' fronts catch it)
+        expect(p.sunElevation, `${s} ${h}`).toBeGreaterThan(20);
+      }
+    }
+    // its day haze is blush-lavender, not grey
+    expect(hsl(at(12, null, 'env-prism').skyBelow).s).toBeGreaterThan(0.3);
+  });
+
+  it('lets the far islets out of the haze: fog starts beyond 16 units at every hour and reaches past 60', () => {
+    for (const h of [3, 6.5, 12, 16.5, 18.5, 22]) {
+      const p = at(h, 'winter');
+      expect(p.fogNear, `${h}`).toBeGreaterThanOrEqual(16);
+      expect(p.fogFar, `${h}`).toBeGreaterThanOrEqual(60);
+    }
+  });
+});
+
+describe('day one’s first light (b4 r2)', () => {
+  it('holds the first morning on onboarding and through the Home tour, then eases (≥ 12 s)', () => {
+    // onboarding
+    expect(firstLightHold('onboarding', 0, false)).toBe(true);
+    expect(firstLightHold('onboarding', 0, true)).toBe(true);
+    // day one's Home while the tour runs, the morning already showing
+    expect(firstLightHold('home', 1, false)).toBe(true);
+    expect(firstLightHold('home', 0.4, false)).toBe(true);
+    // the tour done: it eases; someone who never saw the morning opens on the real hour
+    expect(firstLightHold('home', 1, true)).toBe(false);
+    expect(firstLightHold('home', 0, false)).toBe(false);
+    expect(FIRST_LIGHT_EASE_S).toBeGreaterThanOrEqual(12);
+    let k = 1;
+    let t = 0;
+    while (k > 0) {
+      k = stepFirstLight(k, 0.1, firstLightHold('home', k, true));
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThanOrEqual(12);
   });
 });

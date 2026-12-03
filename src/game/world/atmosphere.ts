@@ -9,14 +9,12 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { noise3, seededRandom } from './noise';
 import { groundHeight, islet } from './island';
 import { WORLD_TIME } from './foliage';
-import { NIGHT, SEASON_UNIFORMS } from './palette';
+import { CLOUD_UNIFORMS, NIGHT, SEASON_UNIFORMS } from './palette';
 import { FULL_MOON_DIR } from './sky';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 
-export const CLOUD_UNIFORMS = {
-  uCloud: { value: new THREE.Color('#ffffff') },
-  uCloudShade: { value: new THREE.Color('#c8d6ee') },
-};
+// (b4 r2) the cloud colours live in palette.ts now (the sky's far banks read them too); re-exported for old imports
+export { CLOUD_UNIFORMS } from './palette';
 
 /**
  * (b4 light) The companion's face, so falling snow, petals, leaves, rain and motes never cross it: its centre (world
