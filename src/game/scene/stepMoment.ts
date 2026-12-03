@@ -148,21 +148,20 @@ export function lookWeight(w: number, lead: number = LOOK_LEADS[0]): number {
  * b4 r3: the Calm / reduced-motion cut at `t` seconds since its dip began: the dip's opacity (0..1) and whether the
  * close view is on (between the two cuts, each made while the dip is full).
  */
-export function cutState(t: number): { dip: number; shown: boolean; done: boolean } {
+export function cutState(t: number, out: { dip: number; shown: boolean; done: boolean } = { dip: 0, shown: false, done: false }): { dip: number; shown: boolean; done: boolean } {
   const D = CUT.dip;
   const tIn = D;
   const tOut = D + CUT.view;
   const end = tOut + D;
-  if (t <= 0) return { dip: 0, shown: false, done: false };
-  if (t >= end) return { dip: 0, shown: false, done: true };
-  const shown = t >= tIn && t < tOut;
-  let dip = 0;
-  if (t < tIn) dip = smooth(t / D);
-  else if (t < tIn + D) dip = 1 - smooth((t - tIn) / D);
-  else if (t < tOut - D) dip = 0;
-  else if (t < tOut) dip = smooth((t - (tOut - D)) / D);
-  else dip = 1 - smooth((t - tOut) / D);
-  return { dip, shown, done: false };
+  out.done = t >= end;
+  out.shown = t >= tIn && t < tOut;
+  if (t <= 0 || out.done) out.dip = 0;
+  else if (t < tIn) out.dip = smooth(t / D);
+  else if (t < tIn + D) out.dip = 1 - smooth((t - tIn) / D);
+  else if (t < tOut - D) out.dip = 0;
+  else if (t < tOut) out.dip = smooth((t - (tOut - D)) / D);
+  else out.dip = 1 - smooth((t - tOut) / D);
+  return out;
 }
 
 /**
@@ -536,6 +535,7 @@ export class StepMoment {
   cutting = false;
   private cutT = 0;
   private cutDelay = 0;
+  private readonly cutNow = { dip: 0, shown: false, done: false };
   dip = 0;
   /** (b4 r3) The camera must snap, not glide, this frame (the cut's two cuts and the still view between them). */
   get snap(): boolean {
@@ -853,7 +853,7 @@ export class StepMoment {
       return this.out;
     }
     this.cutT += dt;
-    const c = cutState(this.cutT);
+    const c = cutState(this.cutT, this.cutNow);
     this.dip = c.dip;
     this.veil.visible = c.dip > 0.002;
     this.veil.material.uniforms.uAlpha.value = c.dip;
