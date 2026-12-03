@@ -1573,7 +1573,8 @@ export class WorldDirector {
     // reduced motion: framings snap instead of gliding; the hatch's reveal glides quickly, so the card never sits on
     // the new face
     const revealGlide = this.cine.active && this.cine.revealed && (input.view === 'onboarding' || !!input.band?.card) && this.cine.t - this.cine.revealT < 1.5;
-    // b4 r2 (home): a card coming to rest on a phone's Home (or going) reframes quickly too, so it never sits on the face
+    // b4 r2 (home): a card coming to rest on a phone's Home reframes quickly too, so it never sits on the face (its
+    // leaving glides back calmly)
     const cardGlide = this.cardGlide(dt, input.view === 'home' && portrait && input.band?.card ? input.band.bottom : 0);
     // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s)
     const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));

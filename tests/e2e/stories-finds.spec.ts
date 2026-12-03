@@ -189,7 +189,10 @@ test('a cold start opens straight into the waiting story; telling it brings a fi
   const detail = page.getByRole('alertdialog', { name });
   await expect(detail).toContainText('Found on the trip to the Sunny meadow');
   await detail.getByRole('button', { name: 'Back to finds' }).click();
-  await expect(detail).toHaveCount(0);
+  // (b4 r2 home: after the page.goto above, the pinned clock's performance.now() runs ~10 s ahead of the new page's frame
+  // times, so the dialog's exit animation waits ~10 s before it plays — on the base build too, measured 10.6–11.4 s; under
+  // load that crossed the default 15 s)
+  await expect(detail).toHaveCount(0, { timeout: 30_000 });
 
   // A reload never brings that trip's find again, on Garden or back on Home.
   await page.reload();

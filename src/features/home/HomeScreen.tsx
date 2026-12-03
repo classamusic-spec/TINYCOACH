@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCompanionAsleep } from './useCompanionAsleep';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { useStageView, useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -26,7 +26,7 @@ import { ThoughtBubble } from './ThoughtBubble';
 import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
 import { WelcomeBack } from './WelcomeBack';
-import { ExpeditionCard } from './ExpeditionCard';
+import { ExpeditionCard, useReduceMotion } from './ExpeditionCard';
 import { FindMoment } from './FindMoment';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
@@ -89,7 +89,8 @@ export function HomeScreen() {
   const today = useToday();
   const worldHour = useStage((s) => s.renderedHour);
   const hour = worldHour ?? today.hour;
-  const reduce = useReducedMotion();
+  // (b4 r2: the app's motion setting as well as the OS's: the sheet moves at once under reduced motion)
+  const reduce = useReduceMotion();
   const [expanded, setExpanded] = useState(false);
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;

@@ -96,10 +96,11 @@ test('checking a habit on Home: the plant turns leafy in the moment, says so, th
   await expect.poll(async () => (await plantsDiag(page)).plants.find((p) => p.habitId === 'h-walk')!.stage, { timeout: 10_000 }).toBe('leafy');
   expect((await plantsDiag(page)).tend).toMatchObject({ tends: 0, last: { habitId: 'h-walk', walked: false, stageUp: true } });
   // Mallow says so once the step's own line has ended (the line shows in the bubble or the chip; a polite live region
-  // repeats it for screen readers)
+  // repeats it for screen readers). (b4 r2 home: on a short phone the bag's card is tall enough to take the lane's room
+  // for Mallow, and the line waits until the card is closed, so the card goes first here)
+  await closePackingIfAny(page, 12_000);
   await expect(page.getByText('“Morning walk” has five leaves now.').and(page.locator(':not([aria-live])'))).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-plants-tend.png` });
-  await closePackingIfAny(page, 12_000);
   await expect.poll(async () => (await plantsDiag(page)).tend.tends, { timeout: 40_000 }).toBe(1);
   const d = await plantsDiag(page);
   expect(d.tend.last).toEqual({ habitId: 'h-walk', walked: true, stageUp: false });
