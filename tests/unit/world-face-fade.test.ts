@@ -75,6 +75,10 @@ describe('the face fade', () => {
     expect(base.defines?.[KIT_FADE_DEFINE]).toBeUndefined();
     expect(twin.onBeforeCompile).toBe(base.onBeforeCompile);
     expect(twin.customProgramCacheKey()).toBe(`${base.customProgramCacheKey()}|fade`);
+    // a base's own defines survive (MeshStandardMaterial.copy resets them): a seasonal crown's ink tint
+    const crown = createKitMaterial({ key: 'fade-test-crown', batchKey: 'fade-test-crown' });
+    crown.defines = { ...crown.defines, TC_KIT_INK_TINT: '' };
+    expect(fadeTwin(crown).defines?.TC_KIT_INK_TINT).toBe('');
     // the base keeps its kit userData (depth material, batch key); the twin knows its base
     expect(base.userData.depthMaterial).toBeInstanceOf(THREE.MeshDepthMaterial);
     expect(twin.userData.fadeOf).toBe(base);
@@ -96,22 +100,45 @@ describe('the face fade', () => {
     // moved aside: its own material again
     prop.position.set(1.6, 0.62, 2.4);
     prop.updateMatrixWorld();
+    // (the world's props never move: a still camera and face reuse the last answer, so a test that moves one refreshes)
+    fade.refresh();
     fade.update(cam, face, 0.3);
     expect(prop.material).toBe(kitMaterial());
     // behind the face: never
     prop.position.set(0, 0.6, -0.8);
     prop.updateMatrixWorld();
+    fade.refresh();
     fade.update(cam, face, 0.3);
     expect(prop.material).toBe(kitMaterial());
     // in front again, but the fade is off (QA fade=0)
     prop.position.set(0, 0.62, 2.4);
     prop.updateMatrixWorld();
+    fade.refresh();
     fade.setEnabled(false);
     fade.update(cam, face, 0.3);
     expect(prop.material).toBe(kitMaterial());
     fade.setEnabled(true);
     fade.update(cam, face, 0.3);
     expect(prop.material).toBe(fadeTwin(kitMaterial()));
+  });
+
+  it('reuses its answer while the camera and the face hold still (no work on a still Home)', () => {
+    const scene = new THREE.Scene();
+    scene.add(box(0, 0.62, 2.4), box(0.6, 0.62, 2.4), box(-0.6, 0.62, 2.4));
+    scene.updateMatrixWorld(true);
+    const fade = new FaceFade();
+    fade.register(scene);
+    const cam = camera();
+    const face = new THREE.Vector3(0, 0.6, 0);
+    fade.update(cam, face, 0.3);
+    expect(fade.info().pieces).toBeGreaterThan(0);
+    fade.update(cam, face, 0.3);
+    expect(fade.info().pieces).toBe(0);
+    expect(fade.info().fading).toBe(1);
+    // the face moves (a stroll): tested again
+    face.x += 0.05;
+    fade.update(cam, face, 0.3);
+    expect(fade.info().pieces).toBeGreaterThan(0);
   });
 
   it('never fades what lies on the lawn (a path stone in front of the feet)', () => {
@@ -153,11 +180,13 @@ describe('the face fade', () => {
     scene.add(plank);
     scene.updateMatrixWorld(true);
     fade.register(scene);
+    fade.refresh();
     fade.update(camera(), new THREE.Vector3(0, 0.6, 0), 0.3);
     expect(plank.material).toBe(fadeTwin(kitMaterial()));
     // the same plank raised well above the face's cone: its sphere reaches the cone, its vertices don't
     plank.position.set(0, 1.6, 2.2);
     plank.updateMatrixWorld();
+    fade.refresh();
     fade.update(camera(), new THREE.Vector3(0, 0.6, 0), 0.3);
     expect(plank.material).toBe(kitMaterial());
   });

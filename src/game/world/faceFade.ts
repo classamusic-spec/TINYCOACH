@@ -39,7 +39,8 @@ export function fadeTwin(base: THREE.MeshStandardMaterial): THREE.MeshStandardMa
   const twin = base.clone();
   base.userData = ud;
   twin.userData = { ...ud, fadeOf: base };
-  twin.defines = { ...(twin.defines ?? {}), [KIT_FADE_DEFINE]: '' };
+  // (MeshStandardMaterial.copy resets defines to STANDARD: keep the base's own, e.g. a crown's seasonal ink tint)
+  twin.defines = { ...(base.defines ?? {}), [KIT_FADE_DEFINE]: '' };
   twin.onBeforeCompile = base.onBeforeCompile;
   const key = base.customProgramCacheKey();
   twin.customProgramCacheKey = () => `${key}|fade`;
@@ -68,6 +69,8 @@ function shown(o: THREE.Object3D): boolean {
 }
 
 const RESCAN_FRAMES = 30;
+/** Camera and face both moved less than this (world units, summed over axes) since the last test: nothing to redo. */
+const STILL = 0.004;
 /** A piece whose sphere reaches the cone is checked on at most this many of its vertices, each with this margin (ink, sway, bob). */
 const MAX_SAMPLES = 300;
 const SAMPLE_MARGIN = 0.06;
@@ -112,6 +115,11 @@ export class FaceFade {
   private r = 0;
   /** Just above the lawn under the companion: nothing lower can cover its face (and nothing lower fades). */
   private ground = 0;
+  // the face last tested, and whether the fade was on then
+  private fx = 0;
+  private fy = -100;
+  private fz = 0;
+  private testedEnabled = true;
   private readonly p = new THREE.Vector3();
   private readonly q = new THREE.Vector3();
   private readonly im = new THREE.Matrix4();
@@ -128,6 +136,11 @@ export class FaceFade {
   register(root: THREE.Object3D): void {
     this.root = root;
     root.traverse(this.visit);
+  }
+
+  /** Test again on the next update even if the camera and the face held still (props are static: tests move them). */
+  refresh(): void {
+    this.cx = Number.NaN;
   }
 
   /** QA `fade=0|1`: off turns every twin back and stops testing. */
@@ -154,8 +167,27 @@ export class FaceFade {
     if (o) radius = o.w;
     KIT.uKitFace.value.set(fx0, fy0, fz0, radius);
     this.frames += 1;
-    if (this.root && this.frames % RESCAN_FRAMES === 0) this.rescan();
+    const rescan = !!this.root && this.frames % RESCAN_FRAMES === 0;
+    if (rescan) this.rescan();
     const e = camera.matrixWorld.elements;
+    // a still camera and a still face (Home, a held Watch frame): last frame's answer holds until the next rescan
+    const still =
+      !rescan &&
+      this.enabled === this.testedEnabled &&
+      Math.abs(e[12]! - this.cx) + Math.abs(e[13]! - this.cy) + Math.abs(e[14]! - this.cz) < STILL &&
+      Math.abs(fx0 - this.fx) + Math.abs(fy0 - this.fy) + Math.abs(fz0 - this.fz) + Math.abs(radius - this.r) < STILL;
+    if (still) {
+      this.tested = 0;
+      for (let i = 0; i < this.list.length; i += 1) {
+        const it = this.list[i]!;
+        if (it.on && !it.dead && it.mesh.material === it.twin) sync(it.base, it.twin);
+      }
+      return;
+    }
+    this.testedEnabled = this.enabled;
+    this.fx = fx0;
+    this.fy = fy0;
+    this.fz = fz0;
     this.cx = e[12]!;
     this.cy = e[13]!;
     this.cz = e[14]!;
