@@ -414,6 +414,26 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         });
         return out;
       },
+      /**
+       * QA (b4 integrate): triangles per visible mesh inside the camera's view this frame (instances counted), and
+       * whether it casts a shadow (the shadow pass draws it again) — for the phone triangle budget.
+       */
+      triList: () => {
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const out: { name: string; tris: number; cast: boolean; inView: boolean }[] = [];
+        scene.traverseVisible((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !m.geometry) return;
+          const g = m.geometry;
+          let n = g.index ? g.index.count : (g.attributes.position?.count ?? 0);
+          if (Number.isFinite(g.drawRange.count)) n = Math.min(n, g.drawRange.count);
+          const inst = (o as THREE.InstancedMesh).isInstancedMesh ? (o as THREE.InstancedMesh).count : 1;
+          const path: string[] = [];
+          for (let p: THREE.Object3D | null = o; p && p !== scene && path.length < 3; p = p.parent) if (p.name) path.unshift(p.name);
+          out.push({ name: path.join('/') || o.type, tris: Math.floor(n / 3) * inst, cast: o.castShadow, inView: !o.frustumCulled || frustum.intersectsObject(o) });
+        });
+        return out;
+      },
       /** flavor pass (watch): Watch mode — the drift (weight, loop time, pose), the camera, naps, what it's doing. */
       get watch() {
         return { watching: isWatching(), ...director.watchInfo() };
