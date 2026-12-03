@@ -34,7 +34,6 @@ function simulate(start: string, months = 12): Month[] {
   let stage = 1;
   const postcards: string[] = [];
   let finds: FindsData = openCabinet(emptyFinds(), 0, 0);
-  const trips: TripRecord[] = [];
   const openedSets = new Set<string>();
   for (let i = 0; i < months * 31; i += 1) {
     const day = addDays(start, i);
@@ -61,9 +60,10 @@ function simulate(start: string, months = 12): Month[] {
     postcards.push(nextPostcardId(postcards, SEED, stage, { season, days: n }));
     // a trip packed on every day showed up from the second, told on the next one
     if (n >= 3) {
-      trips.push({ id: `trip-${n - 1}`, kind: 'trip', tripNumber: n - 1, toldAt: Date.parse(`${day}T18:00:00Z`) });
+      // (only the new trip: an earlier one has brought its find or never will — the rule is idempotent by trip)
+      const trip: TripRecord = { id: `trip-${n - 1}`, kind: 'trip', tripNumber: n - 1, toldAt: Date.parse(`${day}T18:00:00Z`) };
       const before = finds.found.length;
-      finds = awardFinds(finds, trips, SEED, (ms) => new Date(ms).toISOString().slice(0, 10), (d) => seasonFor(d, ZONE));
+      finds = awardFinds(finds, [trip], SEED, (ms) => new Date(ms).toISOString().slice(0, 10), (d) => seasonFor(d, ZONE));
       for (const f of finds.found.slice(before)) add(day, findById(f.id)!.season ? `${findById(f.id)!.season} find` : 'finds');
     }
     // a habit done on every day showed up: rooted at 21, in bloom at 66
