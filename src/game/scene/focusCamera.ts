@@ -48,8 +48,10 @@ const SMALL_UPS = [0, 0.28, 0.56, 0.73] as const;
 const SMALL_SHARE = { portrait: 0.3, wide: 0.34 } as const;
 /** (b4 r3) A view whose line of sight to the find runs through a rock or a prop costs this much. */
 const SIGHT_COST = 2.5;
-/** (b4 r3) Where a find is looked at for that line of sight: this far above its ground (its body's middle). */
-export const FIND_SIGHT_Y = 0.025;
+/** (b4 r3) Where a find is looked at for that line of sight: this far above its ground (about its top). */
+export const FIND_SIGHT_Y = 0.04;
+/** (b4 r3) The last stretch of that line of sight that is the find itself (world units). */
+export const FIND_SIGHT_KEEP = 0.05;
 
 /** The free band the UI leaves (normalized 0..1, y from the top), as stageStore publishes it. */
 export interface FocusBand {
@@ -437,7 +439,7 @@ export class IslandFocusCamera {
     const cam = this.proj.cam.copy(this.aim).add(this.offset);
     const gy = t.y ?? groundHeight(t.x, t.z);
     this.findAt.set(t.x, gy + FIND_SIGHT_Y, t.z);
-    return sightBlockedTo(cam, this.findAt, o.rocks ?? [], o.obstacles ?? []) ? SIGHT_COST : 0;
+    return sightBlockedTo(cam, this.findAt, o.rocks ?? [], o.obstacles ?? [], FIND_SIGHT_KEEP) ? SIGHT_COST : 0;
   }
   private readonly findAt = new THREE.Vector3();
 

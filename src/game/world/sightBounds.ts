@@ -45,8 +45,8 @@ export function sightRocks(root: THREE.Object3D): SightRock[] {
       }
       const x = (box.min.x + box.max.x) / 2;
       const z = (box.min.z + box.max.z) / 2;
-      // (the box of a turned ellipsoid is a little larger than the rock: its plan's half-extent, trimmed to the rock)
-      const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 * 0.86;
+      // (its plan's half-extent, the long way: a rim stone is half again as long as it is wide, and turned)
+      const r = Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2;
       out.push({ x, z, r, y0: box.min.y, y1: box.max.y });
     }
   });
@@ -92,9 +92,16 @@ export function insideProp(p: SightProp, gy: number, x: number, y: number, z: nu
 const HOME_CORE = 0.06;
 
 /**
+ * The whole find must show, not just its middle: a rock's top counts this much higher (about a find's own height), so a
+ * view that only grazes over a rim stone — the find half hidden behind it — is not clear. (Not wider: a find may rest
+ * against a stone's side, and is seen from its open side.)
+ */
+export const SIGHT_PAD = 0.03;
+
+/**
  * Does the segment from the camera to a point (the find, a little above its ground) pass through a rock or a prop?
- * Sampled every couple of centimetres near the find (where its neighbours stand) and more sparsely further out. The
- * last `keep` of the way (world units) is the find itself.
+ * Sampled every couple of centimetres. The last `keep` of the way (world units) is the find itself; rocks' tops count
+ * `SIGHT_PAD` higher, so a find never peeks half-hidden over a rim stone's edge.
  */
 export function sightBlockedTo(
   cam: { x: number; y: number; z: number },
@@ -117,11 +124,13 @@ export function sightBlockedTo(
     const z = cam.z + dz * s;
     for (let j = 0; j < rocks.length; j += 1) {
       const r = rocks[j]!;
-      if (y > r.y1 || y < r.y0) continue;
-      if (Math.abs(x - r.x) > r.r || Math.abs(z - r.z) > r.r) continue;
-      const hy = (r.y1 - r.y0) / 2;
-      const ey = (y - (r.y0 + hy)) / Math.max(1e-4, hy);
-      if (((x - r.x) ** 2 + (z - r.z) ** 2) / (r.r * r.r) + ey * ey < 1) return { kind: 'rock', index: j, s };
+      const rr = r.r;
+      if (y > r.y1 + SIGHT_PAD || y < r.y0) continue;
+      if (Math.abs(x - r.x) > rr || Math.abs(z - r.z) > rr) continue;
+      // (an upright ellipsoid from its foot to its top raised by the pad)
+      const hy = (r.y1 + SIGHT_PAD - r.y0) / 2;
+      const ey = (y - (r.y0 + hy)) / hy;
+      if (((x - r.x) ** 2 + (z - r.z) ** 2) / (rr * rr) + ey * ey < 1) return { kind: 'rock', index: j, s };
     }
     for (let j = 0; j < props.length; j += 1) {
       const p = props[j]!;

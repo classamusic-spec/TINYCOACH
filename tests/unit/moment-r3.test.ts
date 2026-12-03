@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ASIDE_WAIT_MAX, FIND_SIGHT_Y, IslandFocusCamera, type FocusBand, type FramePet } from '@/game/scene/focusCamera';
+import { ASIDE_WAIT_MAX, FIND_SIGHT_KEEP, FIND_SIGHT_Y, IslandFocusCamera, type FocusBand, type FramePet } from '@/game/scene/focusCamera';
 import { registerFocusResolver, setIslandFocus } from '@/game/scene/islandFocus';
 import { buildPathStones, buildPond, buildCottage } from '@/game/world/props';
 import { groundHeight } from '@/game/world/island';
@@ -109,7 +109,7 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
           expect(cam.info().sight, `${env} ${v.name} ${id}`).toBe(true);
           const c = target.clone().add(offset);
           total += 1;
-          const hit = sightBlockedTo(c, { x: sp.x, y: y + FIND_SIGHT_Y, z: sp.z }, ROCKS, m.obstacles);
+          const hit = sightBlockedTo(c, { x: sp.x, y: y + FIND_SIGHT_Y, z: sp.z }, ROCKS, m.obstacles, FIND_SIGHT_KEEP);
           if (hit) blocked.push(`${env} ${v.name} ${id}: ${hit.kind} ${hit.kind === 'rock' ? hit.index : (m.obstacles[hit.index] as { tag?: string }).tag} at ${hit.s.toFixed(2)}`);
         }
       }
@@ -130,7 +130,7 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
     // (the round-2 view looked down 52° from 3.1 away, and the sea glass sat behind a rim stone)
     expect(THREE.MathUtils.radToDeg(elev)).toBeLessThan(52);
     expect(offset.length()).toBeLessThan(3.0);
-    expect(sightBlockedTo(target.clone().add(offset), { x: SEA.x, y: y + FIND_SIGHT_Y, z: SEA.z }, ROCKS, m.obstacles)).toBeNull();
+    expect(sightBlockedTo(target.clone().add(offset), { x: SEA.x, y: y + FIND_SIGHT_Y, z: SEA.z }, ROCKS, m.obstacles, FIND_SIGHT_KEEP)).toBeNull();
   });
 });
 
