@@ -8,8 +8,8 @@
   season brings four of its own. At the start of each month a small card looks back at the month before on the
   island, never with a score and never about days away.
 - **Checking a habit is the best moment.** Mallow turns to face you, does a small glad hop, squint or wiggle, waves
-  to that habit's plant, and the plant grows while you watch, with a soft sound. If the plant is off to the side, the
-  camera glances over. It's gentler in Calm mode, and just Mallow's face with reduced motion.
+  to that habit's plant, and the camera glances over as the plant springs up with a little burst of leaves and a
+  soft sound, on phones too. It's gentler in Calm mode, and just Mallow's face with reduced motion.
 - **One celebration at a time.** Cards, notes and moments now take turns with a calm pause between them, and after
   Mallow evolves the new place gets a few quiet seconds before anything else.
 - **On phones the island fills the screen.** Today rests as one row with your next tiny step (one tap to do it);
@@ -22,10 +22,23 @@
 - **A bright first visit.** Onboarding and the hatch happen on a clear morning, whatever the time, and your first
   Home then moves gently to the real time of day.
 - **The island looks like Mallow's world.** Trees, rocks, props and places share Mallow's soft vinyl-toy shading and
-  sticker outline. Tree crowns grow in leafy clusters, the floating rocks are real rocks with grassy tops, and places
-  look more different: an old fence, cattails, a water lily, a rain barrel. Every form's outline now wraps under its
-  feet.
-- **Snow, rain and petals no longer cross Mallow's face.**
+  sticker outline. Tree crowns grow in leafy clusters with sunlit tops (their outline turns rust in autumn), the
+  floating rocks are real rocks with grassy tops, stones have moss, the pond has depth (clear ice in winter), the
+  islets have the sticker outline, and places look more different: an old fence, cattails, a water lily, a rain
+  barrel. Every form's outline now wraps under its feet.
+- **Nothing covers Mallow's face.** Cards that open on Home (stories, finds, the bag, milestones, the week card)
+  rest at the bottom of a phone's screen with Mallow in view above them, and open on the right on computers.
+  Anything on the island between you and Mallow's face fades to a light dotted ghost. "Show me where" always shows
+  the find: Mallow steps out of the way, and the camera never ends up inside a tree. On your first day Mallow stays
+  home facing you after the tour. Snow, rain and petals no longer cross its face.
+- **Skies with depth.** Day skies are blue with soft far cloud banks instead of a flat white haze; Honey bloom's sky is
+  honey-gold; the Prism isle stays pastel at dawn, dusk and in winter; the Starlight grove glows violet at dawn and
+  golden hour; the far islets are clearer. On your first day the morning stays while the tour runs, then eases into
+  the real hour, and the greeting says what the sky shows.
+- **Smaller things:** the care button steps aside while you choose a snack; the date in Today's header never breaks in
+  two; on computers Mallow waits until a message has gone before saying something; with reduced motion, cards and
+  messages fade in place; Mallow's leaves and crown no longer vanish after a hiccup in the frame clock; on a busy
+  check (a level-up, the bag, a visitor), Mallow still tells you when a plant reaches a new stage.
 - **The iPhone and Android apps (not in the stores yet).** In the app, Mallow can say hello with a real notification
   (daily, at a habit's time, or when a story is in the mailbox): only if you turn it on, with quiet hours and never
   more than two a day. Mallow is kept in storage the phone won't clear, with a daily automatic backup in the phone's

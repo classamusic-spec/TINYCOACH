@@ -67,9 +67,9 @@ distant islets (and, for Starbloom and Prism, the cottage) for its own pieces, r
 | Honey bloom garden (`env-blossom`, stage 3) | golden hour all day: a honey horizon #fbd06c over an amber haze #c8782a (on Home the haze sits behind the Blossom; `SKY_SHAPE` reach 6.5, curve 1.4 gives it full colour 9° below the horizon), warm sun held ≤34°, purple shade #6e5070 (fill ×0.72), creamy honey clouds, a rosy apricot dawn and dusk, an indigo and plum night (#1f1b4d / #6a4a72) | giant cookie blooms (#fff6dc / #f38d9a / #a47bca / #82d9f4, centres #ffd63c) on tall stalks with gold #fbc624 leaves, small blooms in the lawn, flower islets, falling petals |
 | Starlight grove (`env-starbloom`, stage 4) | navy #0a1238 → indigo #3b3f9c, stars always on, aurora (sky `uAurora`), night held at 0.62 by day (below the nap threshold) | glowing crystal spires (#d152d3 / #3986de / #37d4e0) on slate with green #52a442 leaves, a grand cluster where the cottage was, floating gold stars, crystal islets, rising star motes |
 | Prism isle (`env-prism`, stage 5) | periwinkle #a9b9ff → blush #ffdcea, mint-tinted grass, a periwinkle night (#232c6c / #7363a6) | pastel rainbow arch behind the island (dims at night), teal glitter trees (#a8ecd4 → #3f8b93) with gem fruit, amber / rose / periwinkle gems, a floating pale diamond (#fffbe8 @ 74%), gems drifting on the far side, rainbow sparkles |
-Budget (measured, Home, 2026-11-30, with strolls): phone ≤127 calls / ≤276k tris, desktop ≤152 calls / ≤291k in the
-heaviest states (woodland or Honey bloom + Blossom + winter + 3 visitors + a full week bed, crown hat included;
-limits 150 / 300k and 300 / 750k). The
+Budget: phone 150 draw calls / 300k triangles, desktop 300 / 750k, all passes (main + shadow). Measured 2026-12-03
+(`docs/status/PERF-2026-12-03.md`): the heaviest states a person can reach, about a year in, are 268–288k on a phone at
+109–123 calls. (Measured 2026-11-30, with strolls: phone ≤127 calls / ≤276k, desktop ≤152 / ≤291k.) The
 cottage is one vertex-coloured material (≈14 draws → 3), which pays for the visitors' ink hull and Prism's diamond hull.
 World blooms use a lighter `puffyFlowerGeometry` (fewer segments) than the companion's; realm bloom heads cast no
 shadows.
@@ -216,7 +216,8 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
   each form stays within ΔE00 ≈ 4 of its day colour in daylight grades; at night it dims a little and its shade side
   turns moonlit blue. Never olive.
 - **First impression:** onboarding and the hatch are a clear 9:45 morning whatever the clock says; a first run opens on
-  the day sky; day one's first Home runs the day forward to the real hour over 12 s.
+  the day sky; day one's first Home holds that morning through the tour, then eases into the real hour over 16 s, and
+  the greeting says the hour the world shows (round 2, D-140).
 - **Sunshine:** a golden shaft behind Mallow and a warm pool at its feet (one draw while it shines); nothing veils the face.
 - **Particles:** snow, rain, petals, leaves and motes keep a disc around Mallow's face clear (`FACE_CLEAR`).
 - **The world kit (`world/kit.ts`):** everything on the island shades like Mallow: the scene's lights through a soft
@@ -224,17 +225,35 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
   faint world-anchored painterly noise. Props carry ink shells matching Mallow's sticker outline: flat ink dimmed with
   the scene, a few pixels wide at any distance, batched with their props, never casting shadows, dropped when the
   camera sits inside a crown or against a prop. No ink on sky, clouds, grass, water, snow or finds (small pickups).
-- **Rocks and crowns:** chiselled kit rocks with grassy caps (`world/rocks.ts`); the floating rocks are one instanced draw;
-  crowns are leaf clusters inside the old canopy envelopes, so the walk map and snow caps still fit.
+- **Rocks and crowns:** chiselled kit rocks with grassy caps (`world/rocks.ts`), sunlit tops and moss up close (stepping
+  stones keep their sand); the floating rocks are one instanced draw; crowns are fewer, bigger leaf clusters in two
+  tones (a lit top, a shaded underside) inside the old canopy envelopes, so the walk map and snow caps still fit, and a
+  crown's ink takes the season's colour (rust in autumn). A light rim on the crowns was tried and dropped: it lit every
+  clump's edge and washed them pale (round 2, D-142).
+- **Water and islets:** the pond has a deep middle, lighter shallows, shade under the rim stones and a ripple ring that
+  brightens in place; in winter, clear ice over deep teal with frozen rings. The islets carry the island's ink, with a
+  mossy outer rock face (round 2, D-142).
+- **Skies (round 2, D-140):** by day a season tints the sky only within the zenith's blue family; below the horizon,
+  where a phone's Home camera looks, three receding rows of far cloud banks. Honey bloom's day sky is honey-gold
+  (`#d4941e` haze, `#ffd36e` horizon). The Prism isle stays pastel at every hour (periwinkle sky light and a pink sun
+  held above 24° when the sun is low; its teal crowns never go slate). The Starlight grove glows violet at dawn and
+  golden hour. Fog is for the far islets and the island's far rim only.
+- **Mallow's face is never covered (round 2, D-138, D-141):** Home's cards rest low on phones with Mallow framed alone
+  above them, and dock on the right on wide screens; any kit prop between the camera and the face dithers to a faint
+  ghost (a 4×4 screen door, up to 86 %), on every view; lawn-level pieces never fade.
 - **The outline under the feet:** hull vertices below the lawn are lifted onto it along their own view ray, so every
   form's line closes under its feet.
 - **Phone Home composition (`cameraFit.ts phoneHomeShot`, `homeLayout.ts`):** the island takes ≥ 60 % of the screen at
-  rest (measured 64–72 %). Mallow is about 42 % of the width tall, a little left of centre, at a 22° pitch, with the
+  rest (measured 64–72 %). Mallow is about 42 % of the width tall, a little left of centre, at a 28° pitch (22° until
+  round 2, D-139) with its middle halfway down the band, with the
   place's landmark (cottage, greenhouse, crystal cluster, gem shrine) in view on the right. One message lane under the
   48 px HUD; one round care button; Today rests as a one-row peek. Nothing covers the face.
 - **The tiny step:** Mallow faces the camera within ~0.2 s, one glad beat (hop, squint or leaf wiggle; never the same
-  twice in a row; no spin, no confetti), a wave and a short sparkle trail to the habit's plant, which pops at 1.45 s
-  (dip, stretch to 1.28×, settle, soft puff). Calm: half the motion, a 1.14× pop; reduced motion: the face and a fade.
+  twice in a row; no spin, no confetti), a wave and a short sparkle trail to the habit's plant. When the plant is small
+  on screen (on phones, always) the camera glances to a close shot of it, at least 12 % of the screen's height, from its
+  own side with its name tag beside it; the plant itself springs to 1.4× with a small burst of leaves while its mound
+  and tag stay put (round 2, D-135). Calm: a 1.2× pop and a few slow leaves, no camera move; reduced motion: the face
+  and a fade.
 
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,

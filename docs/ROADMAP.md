@@ -79,25 +79,36 @@ Owner request: everything on the audit's retention list, forms that take about a
 | The island gets the room on phones (D-128 … D-130) | Ready to ship | 64–72 % island, one care button, Today as a one-row peek, one message lane, landmarks in view, fewer numbers |
 | Seasonal light and a bright first visit (D-131) | Ready to ship | A grade per season and hour, true colours, a clear first morning, Sunshine by day |
 | World material kit (D-132, D-133) | Ready to ship | Mallow's shading and ink on the whole island, carved rocks, leafy crowns, the outline under the feet |
+| Nothing covers Mallow's face; skies with depth (round 2, D-135 … D-143) | Ready to ship | Cards rest low with Mallow framed above them, props fade in front of its face, "Show me where" never blocked, Mallow faces you; the plant grows up close; blue day skies with far cloud banks, a honey-gold Honey bloom, Prism pastel at every hour; crowns, pond, rocks and islets up close; phone triangles under 300k |
 | iPhone and Android apps (D-123 … D-125) | Built; iOS checked in the simulator; Android unbuilt | Real local hellos, storage the phone keeps, a daily backup in the phone's own backup |
 
 **Follow-ups:**
-- **Phone triangles:** the heaviest reachable states (a year in: all islets, 48–52 finds, 10 plants in bloom) measure
-  299–319k against the 300k guideline (draw calls 105–125 of 150). Candidates: the finds' shadows in wide views, a
-  lighter islet mesh, a phone grass density. Check on real phones first.
-- **"Show me where" under a canopy:** the close camera can sit inside a crown (desktop toadstools half covered, the
-  blossom tree's pink wall); keep it out of the kit's canopy spheres (`KIT.uKitHide`) or give those spots their own
-  view. 12 of the 16 seasonal finds use the default close-up and weren't checked one by one.
-- **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered,
-  and two notes can reach Mallow's feet; at 320 px or sideways the open care fan can pass over its feet; in Calm or
-  reduced motion the plant's growth can happen off screen (the row's chip pops instead).
-- **Winter:** snow caps sit a hair outside the new crowns' ink in close views.
+- **Phone triangles (done in round 2, D-142):** the heaviest reachable states measure 268–288k (were 299–319k). The next
+  savings, if real phones ask for them: Mallow's two ink hulls (about 28.5k triangles) built from a lower-detail body
+  (about −20k on every view), and the winter dressing's snow caps cast into the shadow map (about 8k).
+- **"Show me where" (done in round 2, D-136):** the camera keeps out of crowns (a unit test checks every find in all
+  7 places on 3 screen sizes) and Mallow steps aside. Left: grass, fence pickets and islets aren't in the walk map, so
+  the line-of-sight check can't see them; a seedling's close-up is heavy on its soil mound.
+- **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered
+  (the camera now frames Mallow above it); at 320 px or sideways the open care fan can pass over its feet; above a
+  tall card Mallow is 71–111 px tall; tall sheets (brain dump, habit details) still cover the island.
+- **Calm and reduced motion:** on phones the plant's growth happens off screen (no camera move by D-126, and the
+  one-row peek no longer shows the checked row's chip). Either a chip pop in the peek for about 2.5 s or a slow glance
+  in Calm; the owner's call.
+- **Winter:** snow caps sit a hair outside the new crowns' ink in close views, and don't fade with their crown.
+- **Honey bloom:** 25–30 % of the band is sky by day (the realm has no tall trees behind the island); a distant
+  silhouette would bring it in line.
+- **Desktop:** the Today panel and the care dock are unchanged; the face fade's 4×4 dither reads as a fine checker on
+  a 1× screen.
+- **Day one:** Mallow's face-first strolls last only the session in which the tour ends.
+- **Console:** React Three Fiber 9 still builds its clock with `THREE.Clock`; three's console hook drops that one
+  deprecation notice (`WorldCanvas.tsx`). Remove the filter when R3F moves to `THREE.Timer`.
 - **Testers' saves from the old schedule:** a form reached early shows an empty growth bar until the new number; an
   old Prism with 2+ islets may see an earlier "Next islet" in the growth details than on the Forms page.
 - **Phone apps:** build Android on a machine with Java and the Android SDK; upgrade to Capacitor 9 once Node 24 runs
   here; iOS hellos are silent banners; the share-sheet backup wasn't exercised in the simulator.
 - **Real devices:** no phone GPU numbers yet (the rim light, the ink and the triangle count on budget Android phones).
-- **First load:** 257.0 KB gz (+2.0 KB for the batch, each track within its 1.5 KB).
+- **First load:** 257.7 KB gz (+2.7 KB for the batch since 255.0).
 
 ## Week by week
 | Week | Focus | Notes |
