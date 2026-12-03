@@ -51,7 +51,9 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
       ? `All ${POSTCARD_COUNT} postcards, from every corner of ${pet}’s world and every season. What a collection.`
       : lead === 'shelf'
         ? `All ${KEEPSAKES.length} keepsakes are on the shelf. Every one came home from a trip with ${pet}.`
-        : `Every postcard from the ${(set?.name ?? 'meadow').toLowerCase()} is in your album now.`;
+        : set?.season
+          ? `Every ${set.season} postcard is in your album now.` // arc: a season's set
+          : `Every postcard from the ${(set?.name ?? 'meadow').toLowerCase()} is in your album now.`;
   return (
     <Dialog
       open={!!show}

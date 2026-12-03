@@ -148,9 +148,12 @@ export function monthRecap(i: RecapInput): MonthRecap {
   }
 
   // what changed on the island
+  // (the hatch, if it was this month, and the last form grown: two at most, so the line stays short)
   const forms = i.forms.filter((f) => inMonth(f.day));
   if (forms.length) {
-    const parts = forms.map((f) => (f.hatched ? `hatched on ${dayLabel(f.day)}` : `grew into a ${f.name} on ${dayLabel(f.day)}`));
+    const hatch = forms.find((f) => f.hatched);
+    const grew = [...forms].reverse().find((f) => !f.hatched);
+    const parts = [hatch && `hatched on ${dayLabel(hatch.day)}`, grew && `grew into a ${grew.name} on ${dayLabel(grew.day)}`].filter((x): x is string => !!x);
     out.push({ kind: 'form', text: `${pet} ${andList(parts)}.` });
   }
   const islets = i.islets.filter((x) => inMonth(x.day));

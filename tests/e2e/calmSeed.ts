@@ -36,7 +36,9 @@ export function calmSave(o: CalmSeed = {}): Record<string, string> {
   }
   if (o.evolveTo) {
     const progress = JSON.parse(save['tc.progress.v1']!) as { state: Record<string, unknown>; version: number };
-    save['tc.progress.v1'] = env({ ...progress.state, pendingEvolution: o.evolveTo }, progress.version);
+    // (arc batch: a save of this version with the evolution due; an older version would have it worked out again by
+    // the year-long schedule's numbers, progress v4)
+    save['tc.progress.v1'] = env({ ...progress.state, pendingEvolution: o.evolveTo }, 4);
   }
   return save;
 }

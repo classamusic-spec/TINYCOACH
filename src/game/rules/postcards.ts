@@ -168,7 +168,6 @@ export const POSTCARDS: readonly Postcard[] = [
   { id: 'pc-prism-note', set: 'prism', title: 'A thank-you note', emoji: '💝', stamp: 'heart', text: 'From me, to you, for every tiny step that grew us here.', tint: '#FBE3EC' },
 ];
 
-
 /**
  * The seasons' cards (arc batch): only their ids ride with the deck (this module is in the first load); their words
  * live in postcardsSeasonal.ts, their own chunk, loaded at idle soon after start (services/seasonalPostcards.ts) and

@@ -17,13 +17,16 @@ Deterministic. No paid currency. No randomness in rewards.
 | Hatch (onboarding) | 5 | 1 | `hatch:first-step`; counts as the first Sunbeam ray, with the hatch day's goal = plan + 1 |
 | Welcome back (2+ days away) | — | — | a pressed flower (16, fixed order, Garden → Keepsakes); at most once a week (`welcomedOn`); never grows with absence; no Dewdrops (D-088) |
 
-**Evolution by days showed up (since 2026-11-29, D-048):** Sprout at hatch · Budling after 2 days · Blossom 7 ·
-Starbloom 20 · Prism Guardian 45. A day counts when it holds at least one Sunbeam step (habit, mood check-in, focus or
+**Evolution by days showed up (since 2026-11-29, D-048; the year-long arc since 2026-12-02):** Sprout at hatch ·
+Budling after 3 days · Blossom 30 · Starbloom 120 · Prism Guardian 300. A day counts when it holds at least one Sunbeam step (habit, mood check-in, focus or
 the hatch); undoing that day's only step un-counts it. Days need not be in a row, and nothing is lost by missing one.
 Evolutions queue one stage at a time and never regress. XP still drives **levels** and their Dewdrops.
 
-**Pacing:** Budling on day 2, Blossom in the first week, Starbloom in about a month of ordinary use, Prism after ~2–3
-months: a long arc that rewards coming back, which XP alone could be ground out in a single long day.
+**Pacing:** for someone who shows up about five days a week: Budling in the first week, Blossom in the second month,
+Starbloom in the sixth, Prism Guardian after about fourteen months (a daily player: Blossom in a month, Prism in ten).
+Islets come at 60, 90, 155, 190, 225 and 255 days showed up at any form; each season brings nine postcards and four
+finds of its own; a monthly recap looks back. A long arc that rewards coming back, which XP alone could be ground out in
+a single long day.
 
 **Anti-farming:** awards are a set keyed by idempotency key; undo deletes the key, re-doing re-adds it, so net XP per key
 is 0 or 1×. Level and evolution Dewdrops use high-water marks so XP dips can't re-trigger them. Care actions give joy, not

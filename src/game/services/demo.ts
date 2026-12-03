@@ -47,9 +47,12 @@ export function seedDemo(): void {
   const today = todayKey();
   const created = useHabits.getState().habits;
   // 29 earlier days of history (days you showed up), 2–4 habits a day in turn. The demo companion grew into a
-  // Budling on its third day, so today's first tiny step is day 30 — and Blossom arrives.
+  // Budling on its third day, so today's first tiny step is day 30 — and Blossom arrives. Only the last six days
+  // earned XP and Dewdrops (as the six-day demo did), so the shop and the level stay where they were: the older days
+  // are history and days showed up, not a pile of Dewdrops.
   for (let d = DEMO_DAYS; d >= 1; d -= 1) {
     const day = addDays(today, -d);
+    const paid = d <= 6;
     const n = 2 + (d % 2) + (d % 5 === 0 ? 1 : 0);
     const picks = [...new Set(Array.from({ length: n }, (_, k) => (d * 3 + k * 2) % created.length))].sort((a, b) => a - b);
     for (const i of picks) {
@@ -61,10 +64,10 @@ export function seedDemo(): void {
         habitId: h.id,
         dateKey: day,
         at: new Date(Date.now() - d * 86_400_000).toISOString(),
-        xp: 10,
+        xp: paid ? 10 : 0,
         lowEnergy: false,
       });
-      useProgress.getState().award(key, { amount: 10, dew: 2, reason: 'demo', dateKey: day });
+      useProgress.getState().award(key, { amount: paid ? 10 : 0, dew: paid ? 2 : 0, reason: 'demo', dateKey: day });
       useProgress.getState().markShowedUp(day);
     }
   }

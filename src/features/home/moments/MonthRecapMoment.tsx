@@ -74,7 +74,8 @@ export function MonthRecapMoment() {
       setShown(ready.recap);
       sound.play('success_soft_chime');
     },
-    { afterMs: 2500, settleMs: 1400, gate: 'recap' }, // calm: fewer surprises waits for "Show me"
+    // (one thing at a time: a season's arrival toast — seasons begin on the 1st of a month — goes first, never over the card)
+    { afterMs: 2500, settleMs: 1400, gate: 'recap', extra: () => host().useToasts.getState().toasts.length === 0 }, // calm: fewer surprises waits for "Show me"
   );
 
   if (!ready) return null;

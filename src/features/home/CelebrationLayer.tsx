@@ -20,7 +20,8 @@ import { worldForStage } from '@/features/garden/catalog';
 import { gameEvents } from '@/game/core/events';
 import { stageDef } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, SUNBEAM_DEW } from '@/game/rules/economy';
-import { postcardById, postcardNote, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { postcardNote, postcardSet, setProgress, type Postcard } from '@/game/rules/postcards';
+import { whenPostcard } from '@/game/services/seasonalPostcards'; // arc
 import { useHabits } from '@/stores/habitStore';
 import { useExpeditions } from '@/stores/expeditionStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -426,15 +427,17 @@ function PostcardModal() {
     // so), or shows on its own classic card.
     const offFull = gameEvents.on('sunbeam:full', ({ postcardId, dateKey }) =>
       later(() => {
-        const c = postcardById(postcardId);
-        if (!c) return;
-        const d = useExpeditions.getState();
-        if (postcardRides(d, dateKey, postcardId)) {
-          const id = d.current!.id;
-          setQueue((q) => (q.some((a) => a.mode !== 'postcard' && a.tripId === id) ? q : [...q, { mode: 'ride', day: dateKey, tripId: id }]));
-          return;
-        }
-        setQueue((q) => [...q, { mode: 'postcard', day: dateKey, card: c }]);
+        // arc: a seasonal card's words load in their own chunk (services/seasonalPostcards.ts): wait for them, never skip
+        void whenPostcard(postcardId).then((c) => {
+          if (!c) return;
+          const d = useExpeditions.getState();
+          if (postcardRides(d, dateKey, postcardId)) {
+            const id = d.current!.id;
+            setQueue((q) => (q.some((a) => a.mode !== 'postcard' && a.tripId === id) ? q : [...q, { mode: 'ride', day: dateKey, tripId: id }]));
+            return;
+          }
+          setQueue((q) => [...q, { mode: 'postcard', day: dateKey, card: c }]);
+        });
       }),
     );
     return () => {
