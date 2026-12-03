@@ -70,9 +70,16 @@ export function minDistanceInBand(o: {
  * with it. To bring the landmark in, the framing first moves the companion left of centre (no further than `fxMin`),
  * then turns the camera a little to the left around it (no more than `yawMax` degrees), then steps back (no more than
  * `pullBack`). Deterministic for a given layout, so the framing never wanders; the director follows the companion on
- * top of it.
+ * top of it. (b4 r2: it looks 28° down, 6° more than in round 1, with the companion's middle halfway down the band, so
+ * the island and its trees fill the band's top instead of flat sky: sky 24–29% → 13–17% of the band by day at 390×844)
  */
-export const PHONE_HOME = { petWidth: 0.42, petBand: 0.42, petMax: 0.22, at: 0.58, landmarkX: 0.85, fxMin: 0.42, yawMax: 16, pullBack: 1.1, pitch: 22 } as const;
+export const PHONE_HOME = { petWidth: 0.42, petBand: 0.42, petMax: 0.22, at: 0.5, landmarkX: 0.85, fxMin: 0.42, yawMax: 16, pullBack: 1.1, pitch: 28 } as const;
+
+/**
+ * b4 r2 (home): the phone Home shot while a card rests under the band (`band.card`): Mallow alone, centred and bigger
+ * (about two thirds of the band's height), its middle a little below the band's middle; no landmark to keep in view.
+ */
+export const PHONE_CARD = { petWidth: 0.5, petBand: 0.64, petMax: 0.3, at: 0.55, landmarkX: 10, fxMin: 0.5, yawMax: 0, pullBack: 1 } as const;
 
 /** The phone Home shot's direction before any turn: a little steeper than the wide shot, so the island fills more of a tall screen. */
 export function phoneHomeDir(pitchDeg: number = PHONE_HOME.pitch): { x: number; y: number; z: number } {

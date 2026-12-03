@@ -63,7 +63,8 @@ function TripArt({ kit, postcard, envelope }: { kit: TripKit; postcard: boolean;
   const where = COPY.packDestination(island ? island.to : `to the ${place.name}`);
   return (
     <div
-      className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36', place.lookClass)}
+      // (b4 r2 home: a little shorter on phones up to 900 px tall, so Mallow has room above the card)
+      className={clsx('relative grid h-48 place-items-center overflow-hidden rounded-[1.05rem] [@media(max-height:700px)]:h-36 max-lg:[@media(min-height:701px)_and_(max-height:900px)]:h-40', place.lookClass)}
       style={place.look}
     >
       <StoryArt sticker="sparkles" size={30} className="absolute top-4 left-6 opacity-90" />
@@ -129,7 +130,7 @@ export function PackingCard({
 }) {
   const { StoryArt, copy: COPY } = kit;
   return (
-    <motion.div {...cardMotion(reduce)} className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
+    <motion.div {...cardMotion(reduce)} data-home-card="" className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
       <TripArt kit={kit} postcard={postcard} />
       <div className="px-2 pt-3 pb-1">
         <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{postcard ? COPY.packKicker : TRIP.packStepKicker}</p>
@@ -179,7 +180,7 @@ export function RideAlongCard({
   onClose: () => void;
 }) {
   return (
-    <motion.div {...cardMotion(reduce)} className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
+    <motion.div {...cardMotion(reduce)} data-home-card="" className="relative w-full max-w-sm rounded-[1.5rem] bg-surface p-3 shadow-[0_30px_70px_-20px_rgba(0,0,0,0.55)] ring-1 ring-line">
       <TripArt kit={kit} postcard envelope />
       <div className="px-2 pt-3 pb-1">
         <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{TRIP.rideKicker}</p>
@@ -257,6 +258,7 @@ export function PostcardCard({
 }) {
   return (
     <motion.div
+      data-home-card=""
       initial={reduce ? { opacity: 0 } : { opacity: 0, rotate: -8, y: 80, scale: 0.9 }}
       animate={reduce ? { opacity: 1 } : { opacity: 1, rotate: -2, y: 0, scale: 1 }}
       exit={reduce ? { opacity: 0 } : { opacity: 0, rotate: 6, y: 40 }}

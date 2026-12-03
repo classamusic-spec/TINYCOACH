@@ -224,6 +224,25 @@ export function Sheet({
   );
 }
 
+/**
+ * b4 r2 (home): where dialogs rest. Home says so while it is on screen (`home`): a dialog then rests low on phones, with
+ * the camera framing the companion in the band above it (features/home/cardRest.ts), and on the right on wide screens,
+ * over the Today panel; its scrim darkens only behind the card, so the companion stays lit. Elsewhere dialogs sit in
+ * the middle, as before.
+ */
+export const useDialogPlace = create<{ home: boolean; setHome: (home: boolean) => void }>((set, get) => ({
+  home: false,
+  setHome: (home) => {
+    if (get().home !== home) set({ home });
+  },
+}));
+
+/** The app's motion setting (SettingsSync writes it on <html>), else the OS. */
+function useReduce(): boolean {
+  const os = useReducedMotion();
+  return !!os || (typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced');
+}
+
 export function Dialog({
   open,
   onClose,
@@ -240,13 +259,27 @@ export function Dialog({
   const titleId = useId();
   useEscape(open, onClose);
   const ref = useFocusFirst(open);
+  // b4 r2 (home): on Home a dialog is one of its cards (useDialogPlace)
+  const home = useDialogPlace((s) => s.home);
+  const reduce = useReduce();
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
-        <ModalFrame key="dialog" className="fixed inset-0 z-[70] grid place-items-center p-5">
+        <ModalFrame
+          key="dialog"
+          className={
+            home
+              ? 'fixed inset-0 z-[70] grid items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] lg:items-center lg:justify-items-end lg:p-8 lg:pr-[4%]'
+              : 'fixed inset-0 z-[70] grid place-items-center p-5'
+          }
+        >
           <motion.div
-            className="absolute inset-0 bg-[rgba(20,32,26,0.45)]"
+            className={
+              home
+                ? 'absolute inset-0 bg-[linear-gradient(to_top,rgba(20,32,26,0.45),rgba(20,32,26,0.1)_62%,transparent)] lg:bg-[linear-gradient(to_left,rgba(20,32,26,0.4),transparent_55%)]'
+                : 'absolute inset-0 bg-[rgba(20,32,26,0.45)]'
+            }
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -258,19 +291,25 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
+            data-home-card={home ? '' : undefined}
             // never taller than the screen: a tall card (landscape, larger text) scrolls inside instead of pushing its
             // buttons out of reach
-            className="card-soft relative z-10 max-h-[calc(100dvh-2.5rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6 outline-none"
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 26 }}
+            className={clsx(
+              'card-soft relative z-10 w-full max-w-sm overflow-y-auto overscroll-contain outline-none',
+              // (on Home a little tighter, so the band above it keeps room for Mallow on a short phone)
+              home ? 'max-h-[calc(100dvh-1.5rem)] p-5' : 'max-h-[calc(100dvh-2.5rem)] p-6',
+            )}
+            // (on Home it rises from below, where it rests; reduced motion: a fade)
+            initial={reduce ? { opacity: 0 } : home ? { opacity: 0, y: 48, scale: 0.97 } : { opacity: 0, scale: 0.92, y: 12 }}
+            animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+            exit={reduce ? { opacity: 0 } : home ? { opacity: 0, y: 28, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } } : { opacity: 0, scale: 0.95 }}
+            transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 300, damping: 28 }}
           >
             <h2 id={titleId} className="text-xl font-semibold text-ink">
               {title}
             </h2>
             <div className="mt-2 text-ink-soft">{children}</div>
-            {actions && <div className="mt-6 flex flex-col gap-2">{actions}</div>}
+            {actions && <div className={clsx('flex flex-col gap-2', home ? 'mt-4' : 'mt-6')}>{actions}</div>}
           </motion.div>
         </ModalFrame>
       )}
@@ -370,11 +409,12 @@ export function ToastViewport() {
   // A narrow slot (beside Home's care dock on a phone) gets a slimmer toast: no art, smaller type, a two-line message.
   const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
 
-  // Tell the companion's thought bubble where a top stack ends, so it can sit just below it.
+  // Tell the companion's thought bubble where a top stack ends, so it can sit just below it. (b4 r2: a screen's bottom
+  // stack is measured too: Home's wide layout keeps one message at a time, so its bubble waits until a toast has gone)
   const remeasure = useRef<() => void>(() => undefined);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !top) {
+    if (!el || !slot) {
       setStackBottom(null);
       return;
     }

@@ -46,8 +46,11 @@ export interface StageState {
   renderedStage: number;
   /** Hour the world is currently rendering (real clock unless previewing). */
   renderedHour: number | null;
-  /** Free screen band (normalized 0..1, y from top) the UI leaves for the companion. */
-  band: { top: number; bottom: number; left: number; right: number } | null;
+  /**
+   * Free screen band (normalized 0..1, y from top) the UI leaves for the companion. (b4 r2 home: `card` while a card
+   * rests under it on a phone's Home: the camera frames the companion alone there, bigger, and reframes quickly.)
+   */
+  band: { top: number; bottom: number; left: number; right: number; card?: boolean } | null;
   setBand: (b: StageState['band']) => void;
   cameraHint: CameraHint | null;
   setCameraHint: (h: CameraHint | null) => void;
@@ -105,7 +108,7 @@ export const useStage = create<StageState>((set, get) => ({
   },
   setBand: (band) => {
     const b = get().band;
-    if (b && band && Math.abs(b.top - band.top) < 0.002 && Math.abs(b.bottom - band.bottom) < 0.002 && Math.abs(b.right - band.right) < 0.002 && Math.abs(b.left - band.left) < 0.002) return;
+    if (b && band && !b.card === !band.card && Math.abs(b.top - band.top) < 0.002 && Math.abs(b.bottom - band.bottom) < 0.002 && Math.abs(b.right - band.right) < 0.002 && Math.abs(b.left - band.left) < 0.002) return;
     set({ band });
   },
   setView: (view) => set({ view }),

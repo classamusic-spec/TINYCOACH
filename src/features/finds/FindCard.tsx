@@ -43,6 +43,8 @@ import { sound } from '@/sound/soundEngine';
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 // moment batch: one celebration at a time
 import { celebrationTurn } from '@/features/home/moments/sequence';
+// b4 r2 (home): where Home's cards rest (no card ever covers Mallow's face)
+import { HOME_CARD_FRAME, HOME_CARD_SCRIM } from '@/features/home/cardRest';
 
 /** Calm time on Home before the card opens (longer than the story card's 900 ms, so a waiting story goes first). */
 export const FIND_AFTER_MS = 1600;
@@ -192,10 +194,12 @@ function FindDialog({ moment, onClose }: { moment: Moment; onClose: (show?: Find
       exit={{ opacity: 0 }}
       transition={{ duration: reduce ? 0.15 : 0.25 }}
     >
-      {/* Above the toasts (z-80) and the tab bar; below the parental gate (z-90). Phones: anchored low, like the story. */}
-      <div className="relative grid min-h-full items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] sm:items-center sm:p-6">
-        <div className="absolute inset-0 bg-[rgba(20,32,26,0.38)]" aria-hidden onClick={() => finish()} />
+      {/* Above the toasts (z-80) and the tab bar; below the parental gate (z-90). Phones: anchored low, like the story.
+          b4 r2 (home): a Home card (cardRest.ts): on phones the camera frames Mallow above it; wide screens, on the right. */}
+      <div className={HOME_CARD_FRAME}>
+        <div className={HOME_CARD_SCRIM} aria-hidden onClick={() => finish()} />
         <motion.section
+          data-home-card=""
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 50, scale: 0.94 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.97 }}

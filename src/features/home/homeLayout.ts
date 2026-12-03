@@ -48,6 +48,23 @@ export function phoneBand({ vh, laneBottom, restTop }: { vh: number; laneBottom:
   return { top, bottom, left: 0, right: 1 };
 }
 
+/** b4 r2: room left between the band the camera frames Mallow in and the top of a card resting under it (px). */
+export const CARD_GAP = 12;
+/** b4 r2: a band shorter than this (share of the screen) under the lane gives the lane's room to Mallow instead. */
+export const CARD_BAND_MIN = 0.2;
+
+/**
+ * b4 r2 (UI 3: "no card ever covers Mallow's face"): the band while a card or dialog rests on a phone's Home. The camera
+ * frames Mallow alone in it, from under the lane down to just above the card (`cardTop`, px, where the card rests). A
+ * tall card on a short screen takes the lane's room too, down from under the HUD, rather than make Mallow tiny.
+ */
+export function cardBand({ vh, hudBottom, laneBottom, cardTop }: { vh: number; hudBottom: number; laneBottom: number; cardTop: number }) {
+  const bottom = Math.min(1, Math.max(0, (cardTop - CARD_GAP) / vh));
+  const lane = Math.min(0.45, Math.max(0, laneBottom / vh));
+  const top = bottom - lane >= CARD_BAND_MIN ? lane : Math.min(lane, Math.max(0, (hudBottom + LANE_GAP) / vh));
+  return { top, bottom: Math.max(top + 0.08, bottom), left: 0, right: 1, card: true as const };
+}
+
 /**
  * The care button and its fan (px). The five unfurl straight up from the button and curl a little to the left at the
  * top, like a fern frond: they stay along the screen's right edge, so they never cover Mallow (left of centre) or reach

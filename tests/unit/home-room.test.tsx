@@ -8,8 +8,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { FAN, PEEK_MAX_SHARE, PEEK_MIN, fanOffsets, laneHeight, peekRestTop, phoneBand } from '@/features/home/homeLayout';
-import { PHONE_HOME, phoneHomeDir, phoneHomeShot, phoneProject } from '@/game/scene/cameraFit';
+import { CARD_BAND_MIN, CARD_GAP, FAN, LANE_GAP, PEEK_MAX_SHARE, PEEK_MIN, cardBand, fanOffsets, laneHeight, peekRestTop, phoneBand } from '@/features/home/homeLayout';
+import { PHONE_CARD, PHONE_HOME, phoneHomeDir, phoneHomeShot, phoneProject } from '@/game/scene/cameraFit';
+import { HOME_CARD, homeCardTop, restingTop } from '@/features/home/cardRest';
+import { Dialog, useDialogPlace } from '@/design-system';
 import { HOUSE } from '@/game/world/layout';
 import { CareFan } from '@/features/home/CareFan';
 import { TodayPanel } from '@/features/home/TodayPanel';
@@ -394,6 +396,86 @@ describe('fewer numbers on Home rows', () => {
     expect(within(bar).queryByText('0')).toBeNull();
     expect(within(bar).getByText('2')).toBeInTheDocument();
     expect(within(bar).getByRole('radio', { name: 'Next part of the day: 0 to do' })).toBeInTheDocument();
+  });
+});
+
+/* ------------------------------------------------------------------ b4 r2: no card ever covers Mallow's face */
+
+describe('b4 r2: Home cards rest low and the camera frames Mallow above them', () => {
+  afterEach(() => {
+    cleanup();
+    useDialogPlace.getState().setHome(false);
+    __resetLayers();
+  });
+
+  it('the band while a card rests runs from under the lane down to just above the card', () => {
+    const b = cardBand({ vh: 844, hudBottom: 66, laneBottom: 66 + LANE_GAP + 96, cardTop: 480 });
+    expect(b).toEqual({ top: 170 / 844, bottom: (480 - CARD_GAP) / 844, left: 0, right: 1, card: true });
+  });
+
+  it('a tall card on a short phone takes the lane’s room for Mallow (from just under the HUD), never less than a sliver', () => {
+    const b = cardBand({ vh: 664, hudBottom: 66, laneBottom: 66 + LANE_GAP + 64, cardTop: 230 });
+    expect(b.top).toBeCloseTo((66 + LANE_GAP) / 664, 6);
+    expect(b.bottom).toBeCloseTo((230 - CARD_GAP) / 664, 6);
+    // with room to spare under the lane, the lane stays the lane's
+    expect(cardBand({ vh: 664, hudBottom: 66, laneBottom: 138, cardTop: 138 + CARD_GAP + CARD_BAND_MIN * 664 + 2 }).top).toBeCloseTo(138 / 664, 6);
+    // a card reaching the HUD still leaves a sliver (the camera keeps Mallow's whole body in it)
+    const tiny = cardBand({ vh: 664, hudBottom: 66, laneBottom: 138, cardTop: 60 });
+    expect(tiny.bottom - tiny.top).toBeGreaterThanOrEqual(0.08 - 1e-9);
+  });
+
+  it('the card shot puts Mallow alone, centred, bigger in the band (no landmark, no turn)', () => {
+    const band = { top: 0.2, bottom: 0.5, left: 0, right: 1 };
+    const o = { band, aspect: 390 / 844, fovDeg: 30, petH: 1, aimY: 0.46, dir: phoneHomeDir(), landmark: { x: HOUSE.x, y: 0.8, z: HOUSE.z } };
+    const card = phoneHomeShot(o, PHONE_CARD);
+    const home = phoneHomeShot(o);
+    expect(card.yawDeg).toBe(0);
+    expect(card.fx).toBeCloseTo(0.5, 6);
+    expect(card.fy).toBeCloseTo(0.2 + 0.3 * PHONE_CARD.at, 6);
+    // closer than the Home shot for the same band: Mallow fills about two thirds of it
+    expect(card.dist).toBeLessThan(home.dist);
+    const t = Math.tan((30 * Math.PI) / 360);
+    expect(1 / (2 * card.dist * t)).toBeCloseTo(Math.min(PHONE_CARD.petWidth * (390 / 844), PHONE_CARD.petBand * 0.3, PHONE_CARD.petMax), 6);
+  });
+
+  it('a card’s resting top is its layout box (a card still sliding in counts where it will stop)', () => {
+    const frame = document.createElement('div');
+    const grid = document.createElement('div');
+    const card = document.createElement('section');
+    card.setAttribute(HOME_CARD, '');
+    grid.appendChild(card);
+    frame.appendChild(grid);
+    document.body.appendChild(frame);
+    const def = (el: HTMLElement, props: Record<string, unknown>) => {
+      for (const [k, v] of Object.entries(props)) Object.defineProperty(el, k, { configurable: true, get: () => v });
+    };
+    def(card, { offsetTop: 420, offsetHeight: 300, offsetParent: grid });
+    def(grid, { offsetTop: 0, offsetParent: frame });
+    def(frame, { offsetTop: 0, offsetParent: null, scrollTop: 0 });
+    card.style.transform = 'translateY(60px)';
+    expect(restingTop(card)).toBe(420);
+    expect(homeCardTop()).toBe(420);
+    // scrolled inside its layer, it rests higher; leaving (inside an inert layer) it no longer counts
+    def(frame, { offsetTop: 0, offsetParent: null, scrollTop: 30 });
+    expect(restingTop(card)).toBe(390);
+    frame.setAttribute('inert', '');
+    expect(homeCardTop()).toBeNull();
+    frame.remove();
+  });
+
+  it('on Home a dialog is one of its cards: it rests low, marked for the camera, its scrim lighter above it', () => {
+    useDialogPlace.getState().setHome(true);
+    render(createElement(Dialog, { open: true, onClose: () => {}, title: 'Week in bloom', children: createElement('p', null, 'Hi') }));
+    const card = screen.getByRole('alertdialog', { name: 'Week in bloom' });
+    expect(card).toHaveAttribute(HOME_CARD, '');
+    expect(card.parentElement!.className).toContain('items-end');
+    cleanup();
+    __resetLayers();
+    useDialogPlace.getState().setHome(false);
+    render(createElement(Dialog, { open: true, onClose: () => {}, title: 'Elsewhere', children: createElement('p', null, 'Hi') }));
+    const plain = screen.getByRole('alertdialog', { name: 'Elsewhere' });
+    expect(plain).not.toHaveAttribute(HOME_CARD);
+    expect(plain.parentElement!.className).toContain('place-items-center');
   });
 });
 

@@ -76,9 +76,12 @@ function planWeek(): Plan | null {
 function Stat({ sticker, n, one, many }: { sticker: StorySticker; n: number; one: string; many: string }) {
   const label = n === 1 ? one : many;
   return (
-    <li className="flex min-w-0 flex-col items-center rounded-2xl bg-surface-2 px-1.5 pt-1.5 pb-2.5 text-center">
+    <li className="flex min-w-0 flex-col items-center rounded-2xl bg-surface-2 px-1.5 pt-1.5 pb-2.5 text-center max-lg:pb-2">
       <span className="sr-only">{`${n} ${label}`}</span>
-      <StoryArt sticker={sticker} size={28} />
+      {/* (b4 r2 home: phones keep the card short, so Mallow has room above it: the sticker steps aside on short screens) */}
+      <span className="contents [@media(max-height:760px)]:hidden">
+        <StoryArt sticker={sticker} size={28} />
+      </span>
       <span className="mt-1 font-display text-[1.6rem] leading-none font-semibold text-ink tabular-nums" aria-hidden>
         {n}
       </span>
@@ -171,7 +174,7 @@ export function WeekCard() {
         </ul>
       )}
 
-      <h3 className="mt-5 mb-2 flex items-center gap-1.5 font-display text-base font-semibold text-ink">
+      <h3 className="mt-5 mb-2 flex items-center gap-1.5 font-display text-base font-semibold text-ink max-lg:mt-4">
         <CalendarHeart size={18} aria-hidden /> A seed for this week
       </h3>
       {picking ? (
@@ -205,29 +208,33 @@ export function WeekCard() {
           <Button block icon={<Sprout size={18} />} onClick={() => close(WEEK_LINES.keep)}>
             Keep my plan
           </Button>
-          <Button
-            block
-            variant="secondary"
-            icon={<Leaf size={18} />}
-            onClick={() => {
-              useProfile.getState().set({ gentleUntil: addDays(plan.today, 6) });
-              toast({ icon: storyIcon('leaves'), title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
-              close(WEEK_LINES.gentle);
-            }}
-          >
-            Start gentle
-          </Button>
-          <Button
-            block
-            variant="soft"
-            icon={<Plus size={18} />}
-            onClick={() => {
-              close();
-              navigate('/habits/new');
-            }}
-          >
-            Add a habit
-          </Button>
+          {/* b4 r2 (home): on phones the two short ones share a row (one each on the narrowest), so the card stays low
+              and Mallow keeps room above it */}
+          <div className="flex flex-col gap-2 max-lg:grid max-lg:grid-cols-[repeat(auto-fit,minmax(9.25rem,1fr))]">
+            <Button
+              block
+              variant="secondary"
+              icon={<Leaf size={18} />}
+              onClick={() => {
+                useProfile.getState().set({ gentleUntil: addDays(plan.today, 6) });
+                toast({ icon: storyIcon('leaves'), title: 'Gentle week', body: 'Tiny versions first — and one step fills the Sunbeam.' });
+                close(WEEK_LINES.gentle);
+              }}
+            >
+              Start gentle
+            </Button>
+            <Button
+              block
+              variant="soft"
+              icon={<Plus size={18} />}
+              onClick={() => {
+                close();
+                navigate('/habits/new');
+              }}
+            >
+              Add a habit
+            </Button>
+          </div>
           <Button block variant="soft" icon={<Palette size={18} />} onClick={() => setPicking(true)}>
             Pick a little theme
           </Button>
