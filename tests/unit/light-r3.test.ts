@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { GEM_T } from '@/game/world/crystals';
 import { BAND_BASE } from '@/game/world/grade';
 import { groundHeight } from '@/game/world/island';
 import { inPond, ISLAND_R, pathDistance, PET_SPOT } from '@/game/world/layout';
@@ -189,7 +190,9 @@ describe('the Starlight grove across its hours and seasons (b4 r3)', () => {
     let crystalR = 0;
     grove.group.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (!m.isMesh || m.geometry.type !== 'LatheGeometry' || m.name === 'grove-season') return;
+      // (b4 r3, lead: world's `paintGem` returns the lathe as a plain painted geometry, marked by its gem attribute)
+      const crystal = m.isMesh && (m.geometry.type === 'LatheGeometry' || !!m.geometry.getAttribute(GEM_T));
+      if (!crystal || m.name === 'grove-season') return;
       const p = m.geometry.getAttribute('position');
       for (let i = 0; i < p.count; i += 1) crystalR = Math.max(crystalR, Math.hypot(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).x, v.z));
     });
