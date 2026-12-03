@@ -239,7 +239,8 @@ describe('finds on the island: the layer', () => {
         g.dispose();
       }
     }
-    expect(total).toBeLessThanOrEqual(8000);
+    // (arc batch: 52 finds — the first 36 and the seasons' 16 — in the same one merged mesh: measured 8,180)
+    expect(total).toBeLessThanOrEqual(8500);
   });
 
   it('is one merged mesh with one shadow, rebuilt only when what it shows changes', () => {

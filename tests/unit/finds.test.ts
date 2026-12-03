@@ -19,6 +19,8 @@ import {
   pendingMoment,
   type FindsData,
   type TripRecord,
+  BASE_FIND_IDS,
+  SEASONAL_FINDS,
 } from '@/game/rules/finds';
 import { tellStory } from '@/game/services/expeditions';
 import { installFinds } from '@/game/services/finds';
@@ -37,9 +39,12 @@ const opened = (since = T0, baseTrips = 0): FindsData => openCabinet(emptyFinds(
 /* ------------------------------------------------------------------ the set */
 
 describe('finds: the set', () => {
-  it('has about 36 finds, each with a name and a one-line note in the house voice', () => {
-    expect(FINDS.length).toBe(36);
-    expect(new Set(FIND_IDS).size).toBe(36);
+  // (arc batch: 36 for the first shelves, then the seasons' own, four each: 52 in all)
+  it('has 36 finds and four a season, each with a name and a one-line note in the house voice', () => {
+    expect(FINDS.length).toBe(52);
+    expect(new Set(FIND_IDS).size).toBe(52);
+    expect(BASE_FIND_IDS).toHaveLength(36);
+    expect(Object.values(SEASONAL_FINDS).map((l) => l.length)).toEqual([4, 4, 4, 4]);
     for (const f of FINDS) {
       expect(f.name.length, f.id).toBeGreaterThan(2);
       expect(f.name.length, f.id).toBeLessThanOrEqual(20);
@@ -65,12 +70,13 @@ describe('finds: the set', () => {
 
 describe('finds: a fixed order per person', () => {
   it('is every find once, the same every time for a seed, and different between people', () => {
+    // (arc: the order of the first 36 is unchanged by the seasons' finds, which come after them)
     const a = findOrder('seed-a');
-    expect([...a].sort()).toEqual([...FIND_IDS].sort());
+    expect([...a].sort()).toEqual([...BASE_FIND_IDS].sort());
     expect(findOrder('seed-a')).toEqual(a);
     const others = ['seed-b', 'seed-c', 'k3j2h1'].map(findOrder);
     expect(others.some((o) => o.join() !== a.join())).toBe(true);
-    expect(a.join()).not.toBe(FIND_IDS.join()); // not simply the catalogue
+    expect(a.join()).not.toBe(BASE_FIND_IDS.join()); // not simply the catalogue
   });
 
   it('awards finds in that order, one per told trip, oldest told first', () => {

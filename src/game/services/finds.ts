@@ -2,12 +2,15 @@
  * Daily finds — the award (rules: game/rules/finds.ts; shelves: stores/findsStore.ts).
  *
  * Listens to the expedition record: every trip whose story is told (`toldAt` goes from null to a time: read or
- * closed; "Read later" leaves it null) brings one find, once, keyed by its expedition id. Trips told in an earlier
+ * closed; "Read later" leaves it null) brings one find, once, keyed by its expedition id (after the first 36, the
+ * season's own find at most once a week: arc batch). Trips told in an earlier
  * session or another tab are caught up the next time this runs. Dreams bring none. Never writes in Little Sprouts.
  *
  * Installed by the find card (Home) and the Curiosity cabinet (Garden), which both load lazily; safe to call again.
  */
-import { awardFinds, openCabinet, FIND_IDS, findOrder, type TripRecord } from '@/game/rules/finds';
+import { allFindOrder, awardFinds, openCabinet, FIND_IDS, type TripRecord } from '@/game/rules/finds';
+// arc batch: after the first 36, the season's own finds (one a week); the season of a day on this person's island
+import { deckSeason } from '@/game/services/progression';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
 import { useExpeditions } from '@/stores/expeditionStore';
@@ -42,7 +45,7 @@ export function installFinds(options: FindsOptions = {}): () => void {
       const trips: TripRecord[] = [...ex.history, ...ex.stories];
       const seed = useProgress.getState().deckSeed;
       const opened = Math.min(now(), sessionStart);
-      useFinds.getState().apply((d) => awardFinds(openCabinet(d, opened, ex.tripsTaken), trips, seed, (ms) => todayKey(new Date(ms))));
+      useFinds.getState().apply((d) => awardFinds(openCabinet(d, opened, ex.tripsTaken), trips, seed, (ms) => todayKey(new Date(ms)), deckSeason));
     } catch (err) {
       if (import.meta.env.DEV) console.warn('[finds] award skipped', err);
     }
@@ -66,12 +69,12 @@ if (import.meta.env.DEV && typeof window !== 'undefined') {
   const give = (n: number) => {
     const at = Date.now();
     const trips = Array.from({ length: Math.max(0, Math.floor(n)) }, (_, i) => ({ id: `qa-${at}-${i}`, kind: 'trip', tripNumber: null, toldAt: at + i }));
-    useFinds.getState().apply((d) => awardFinds(openCabinet(d, at, useExpeditions.getState().tripsTaken), trips, useProgress.getState().deckSeed, (ms) => todayKey(new Date(ms))));
+    useFinds.getState().apply((d) => awardFinds(openCabinet(d, at, useExpeditions.getState().tripsTaken), trips, useProgress.getState().deckSeed, (ms) => todayKey(new Date(ms)), deckSeason));
     return pickFindsData(useFinds.getState());
   };
   (window as unknown as Record<string, unknown>).__TC_FINDS__ = {
     state: () => pickFindsData(useFinds.getState()),
-    order: () => findOrder(useProgress.getState().deckSeed),
+    order: () => allFindOrder(useProgress.getState().deckSeed),
     give,
     fill: () => give(FIND_IDS.length),
     reset: () => useFinds.getState().reset(),

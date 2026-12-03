@@ -14,7 +14,7 @@ import { FIND_AFTER_MS, FindCard } from '@/features/finds/FindCard';
 import { ExpeditionCard } from '@/features/home/ExpeditionCard';
 import { withText } from '@/game/rules/expeditionStoryText';
 import { storyById } from '@/game/rules/expeditionStories';
-import { awardFinds, emptyFinds, FIND_IDS, findById, findOrder, findWhere, openCabinet, type FindId } from '@/game/rules/finds';
+import { awardFinds, emptyFinds, FIND_IDS, findById, findOrder, findWhere, openCabinet, type FindId, BASE_FIND_IDS } from '@/game/rules/finds';
 import { useIslandFocus } from '@/game/scene/islandFocus';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { useStage } from '@/game/scene/stageStore';
@@ -180,8 +180,9 @@ describe('the find card', () => {
     expect(screen.getByRole('dialog', { name: 'Mallow found something' })).toBeInTheDocument();
   });
 
+  // (arc batch: the moment comes with the 36th find, the last of the first shelves; the seasons' finds follow)
   it('carries the “every shelf is full” moment with the last find, once', () => {
-    giveFinds(FIND_IDS.length - 1);
+    giveFinds(BASE_FIND_IDS.length - 1);
     useFinds.getState().apply((d) => ({ ...d, unseen: [] }));
     const trips = [...useExpeditions.getState().history, homeTrip(99, T0 + 999)]; // the last shelf's trip
     useExpeditions.setState({ history: trips });
@@ -190,7 +191,7 @@ describe('the find card', () => {
     settle();
     const dialog = screen.getByRole('dialog', { name: 'Mallow found something' });
     expect(dialog).toHaveTextContent('Every shelf is full');
-    expect(dialog).toHaveTextContent('Every find has a spot on the island now.');
+    expect(dialog).toHaveTextContent('The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one a week.');
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     });
@@ -281,11 +282,19 @@ describe('the Curiosity cabinet', () => {
     const { unmount } = render(createElement(CuriosityCabinet));
     expect(screen.getByText('No finds yet. When Mallow’s next trip comes home, its find gets a spot on the island.')).toBeInTheDocument();
     unmount();
-    giveFinds(FIND_IDS.length);
+    // (arc batch: the first 36 aren't "complete" any more — the seasons' finds keep coming; all 52 are)
+    giveFinds(BASE_FIND_IDS.length);
     useFinds.getState().apply((d) => ({ ...d, unseen: [] }));
+    const first = render(createElement(CuriosityCabinet));
+    expect(screen.queryByText('Complete')).toBeNull();
+    first.unmount();
+    useFinds.getState().apply((d) => ({
+      ...d,
+      found: [...d.found, ...FIND_IDS.filter((id) => !BASE_FIND_IDS.includes(id)).map((id, i) => ({ id, expeditionId: `s-${i}`, at: T0 + 5000 + i, dateKey: '2026-12-01' }))],
+    }));
     render(createElement(CuriosityCabinet));
     expect(screen.getByText('Complete')).toBeInTheDocument();
-    expect(screen.getByText(/All 36 finds are on the island · Dec 1/)).toBeInTheDocument();
+    expect(screen.getByText(/All 52 finds are on the island · Dec 1/)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /look closer/ })).toHaveLength(FIND_IDS.length);
     expect(screen.getAllByRole('button', { name: /^Show me where the / })).toHaveLength(FIND_IDS.length);
   });

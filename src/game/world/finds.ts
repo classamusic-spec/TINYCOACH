@@ -319,6 +319,105 @@ const MODELS: Record<FindId, Model> = {
     }
     p.add(ball(0.005, [0, 0.006, 0], [1, 0.7, 1], 0), '#6a3418');
   },
+  // arc batch: the seasons' finds (four a season; light models in the same merged mesh)
+  'daisy-chain': (p) => {
+    p.add(new THREE.TorusGeometry(0.021, 0.0016, 3, 10).rotateX(Math.PI / 2).translate(0, 0.003, 0), '#6fae4f');
+    // (each daisy a petal disc and an eye: a ring of seven reads as a chain at this size, and stays light)
+    for (let i = 0; i < 7; i += 1) {
+      const a = (i / 7) * Math.PI * 2;
+      const x = Math.cos(a) * 0.021;
+      const z = Math.sin(a) * 0.021;
+      p.add(new THREE.CylinderGeometry(0.0085, 0.0085, 0.0016, 5).translate(x, 0.005, z), '#fffaf0');
+      p.add(ball(0.0034, [x, 0.0062, z], [1, 0.6, 1], 0), '#ffd23f');
+    }
+  },
+  'tulip-bulb': (p) => {
+    p.add(lathe([[0.001, 0], [0.011, 0.004], [0.015, 0.012], [0.011, 0.022], [0.004, 0.03], [0.0015, 0.035]], 9), bands('#d9b488', '#c49a6c', 700, 'x'));
+    p.add(ball(0.0035, [0, 0.036, 0], [0.8, 1.6, 0.8], 0), '#8ccc5e');
+  },
+  'seed-packet': (p) => {
+    p.add(new THREE.BoxGeometry(0.03, 0.004, 0.022).rotateY(0.2).translate(0, 0.003, 0), (q) => new THREE.Color(q.y < 0.004 ? '#e8dcc0' : Math.hypot(q.x + 0.004, q.z) < 0.006 ? '#f28ab0' : q.x > 0.006 ? '#7cc35a' : '#fbf1da'));
+  },
+  'willow-twig': (p) => {
+    p.add(tube([V(-0.032, 0.003, 0.012), V(0, 0.005, 0), V(0.032, 0.004, -0.012)], 0.0018, 8, 3), '#8a6448');
+    for (let k = 0; k < 5; k += 1) {
+      const t = -0.024 + k * 0.012;
+      p.add(ball(0.0042, [t, 0.0075, -t * 0.375 + (k % 2 ? 0.003 : -0.003)], [1.5, 1, 1], 0), '#c9c4bc');
+    }
+  },
+  'paper-boat': (p) => {
+    p.add(new THREE.CylinderGeometry(0.019, 0.011, 0.011, 4).rotateY(Math.PI / 4).scale(1.6, 1, 0.65).translate(0, 0.006, 0), '#fbfbf4', { flat: true });
+    p.add(new THREE.ConeGeometry(0.011, 0.022, 3).scale(1, 1, 0.35).translate(0, 0.022, 0), (q) => new THREE.Color(q.y > 0.026 ? '#ffffff' : '#eef3f8'), { flat: true });
+  },
+  cherries: (p) => {
+    for (const s of [-1, 1]) {
+      p.add(ball(0.0085, [s * 0.009, 0.0085, s * 0.002], [1, 1, 1], 1), (q) => new THREE.Color(q.y > 0.013 && q.x * s < s * 0.009 ? '#ff7a6e' : '#d8263a'));
+      p.add(tube([V(s * 0.009, 0.016, s * 0.002), V(s * 0.005, 0.026, 0.001), V(0, 0.031, 0.003)], 0.0011, 5, 3), '#6a8a3a');
+    }
+    p.add(ball(0.006, [0.004, 0.031, 0.006], [1.4, 0.3, 0.7], 0).rotateY(0.6), '#6fae4f');
+  },
+  'sand-bucket': (p) => {
+    p.add(lathe([[0, 0], [0.011, 0], [0.0155, 0.022], [0.0138, 0.022], [0.0098, 0.002], [0, 0.002]], 10), '#5a9fe8');
+    p.add(new THREE.CylinderGeometry(0.0128, 0.0128, 0.002, 10).translate(0, 0.016, 0), '#f0d69a');
+    p.add(new THREE.TorusGeometry(0.0152, 0.001, 3, 8, Math.PI).translate(0, 0.022, 0), '#3f7fd0');
+  },
+  pinwheel: (p) => {
+    p.add(post(0.0016, 0.0014, 0.052, [0, 0, 0], 5), '#b98a5a');
+    const blade = new THREE.Shape();
+    blade.moveTo(0, 0);
+    blade.lineTo(0.016, 0.004);
+    blade.lineTo(0.004, 0.016);
+    blade.lineTo(0, 0);
+    const colours = ['#e8473a', '#ffd23f', '#5aa0ff', '#7cc35a'];
+    for (let i = 0; i < 4; i += 1) {
+      const g = new THREE.ExtrudeGeometry(blade, { depth: 0.0012, bevelEnabled: false }).rotateZ((i * Math.PI) / 2).translate(0, 0.052, 0.002);
+      p.add(g, colours[i]!, { flat: true });
+    }
+    p.add(ball(0.0028, [0, 0.052, 0.004], [1, 1, 1], 0), '#fff4dc');
+  },
+  'red-leaf': (p) => {
+    p.add(slab(starShape(5, 0.023, 0.012), 0.0016, 0.001), (q) => new THREE.Color(Math.abs(q.x) < 0.0012 ? '#a8241a' : '#e0442e'));
+    p.add(tube([V(0, 0.002, 0.008), V(0.002, 0.002, 0.018), V(0.006, 0.003, 0.026)], 0.0011, 4, 3), '#a8241a');
+  },
+  walnut: (p) => {
+    p.add(ball(0.0135, [0, 0.012, 0], [1, 0.9, 1.08], 1), speckle('#c8a070', '#9a7448', 520, 4), { jitter: 0.08 });
+    p.add(new THREE.TorusGeometry(0.0128, 0.0012, 3, 10).scale(1, 0.9, 1.08).translate(0, 0.012, 0), '#8a6440');
+  },
+  'tiny-pumpkin': (p) => {
+    p.add(ball(0.019, [0, 0.0135, 0], [1, 0.7, 1], 1), (q) => new THREE.Color(Math.sin(Math.atan2(q.z, q.x) * 6) > 0.2 ? '#e8822e' : '#f59a3c'));
+    p.add(post(0.0026, 0.0018, 0.008, [0, 0.025, 0], 5), '#6a7a3a');
+  },
+  apple: (p) => {
+    p.add(ball(0.0155, [0, 0.0145, 0], [1, 0.92, 1], 1), (q) => new THREE.Color(q.y > 0.02 && q.x < 0 ? '#ff7a64' : '#e03a32'));
+    p.add(post(0.0013, 0.0011, 0.009, [0, 0.026, 0], 4), '#7a5232');
+    p.add(ball(0.006, [0.006, 0.033, 0], [1.4, 0.3, 0.7], 0).rotateZ(-0.3), '#6fae4f');
+  },
+  mitten: (p) => {
+    const m = new THREE.Shape();
+    m.moveTo(-0.012, -0.024);
+    m.lineTo(0.012, -0.024);
+    m.quadraticCurveTo(0.016, 0.004, 0.012, 0.014);
+    m.quadraticCurveTo(0.004, 0.026, -0.006, 0.02);
+    m.quadraticCurveTo(-0.012, 0.016, -0.012, 0.006);
+    m.quadraticCurveTo(-0.022, 0.006, -0.02, -0.004);
+    m.quadraticCurveTo(-0.016, -0.008, -0.012, -0.004);
+    m.lineTo(-0.012, -0.024);
+    p.add(slab(m, 0.006, 0.002), (q) => new THREE.Color(q.z > 0.016 ? '#fff6ec' : '#d8323a'));
+  },
+  'holly-sprig': (p) => {
+    for (const [a, len] of [[0.3, 0.026], [2.4, 0.024], [4.3, 0.022]] as const) {
+      p.add(ball(len * 0.5, [len * 0.5, 0.004, 0], [1, 0.16, 0.42], 1).rotateY(a), '#2f7a45', { flat: true });
+    }
+    for (const [x, z] of [[0.003, 0.002], [-0.003, 0.003], [0, -0.003]] as const) p.add(ball(0.0042, [x, 0.009, z], [1, 1, 1], 0), '#e02e36');
+  },
+  'snow-globe': (p) => {
+    p.add(new THREE.CylinderGeometry(0.013, 0.015, 0.008, 10).translate(0, 0.004, 0), '#a8463a');
+    p.add(ball(0.015, [0, 0.021, 0], [1, 1, 1], 1), (q) => new THREE.Color(Math.sin(q.x * 900) * Math.sin(q.y * 800) * Math.sin(q.z * 1000) > 0.6 ? '#ffffff' : q.y > 0.026 ? '#eef8ff' : '#cfe8fb'), { glow: 0.25 });
+  },
+  'jingle-bell': (p) => {
+    p.add(ball(0.0105, [0, 0.0105, 0], [1, 1, 1], 1), (q) => new THREE.Color(Math.abs(q.y - 0.0105) < 0.0012 ? '#8a6420' : '#f2c94a'));
+    p.add(new THREE.TorusGeometry(0.0035, 0.001, 3, 6).translate(0, 0.0225, 0), '#c9a03a');
+  },
 };
 
 /* ------------------------------------------------------------------ one find, placed */

@@ -14,7 +14,7 @@ import { Button, Dialog } from '@/design-system';
 import { FindArt } from '@/design-system/stickers/finds';
 import { tripPlace } from '@/features/home/ExpeditionCard';
 import {
-  cabinetComplete,
+  everyFindHere,
   FIND_AREA,
   FIND_AREAS,
   FIND_COPY as COPY,
@@ -70,7 +70,8 @@ export function CuriosityCabinet({ className, heading = true }: { className?: st
   const [open, setOpen] = useState(false);
 
   const total = FIND_IDS.length;
-  const complete = cabinetComplete({ found });
+  // arc: "Complete" only once every find is here, the seasons' included (the first 36 bring their own moment)
+  const complete = everyFindHere({ found });
   // (a find whose card hasn't been shown yet is still on its way to its spot: it joins the page with the card)
   const shown = useMemo(() => found.filter((f) => !unseen.includes(f.id)), [found, unseen]);
   const groups = useMemo(() => {
