@@ -126,7 +126,7 @@ test.describe('phones: the open Today sheet makes way', () => {
         const toast = page.locator('[data-toast]').filter({ hasText: 'XP' });
         if (await toast.count()) {
           expect((await toast.boundingBox())!.y).toBeGreaterThanOrEqual(restTop - 1);
-          expect((await toast.getByRole('button', { name: 'Undo' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+          expect(await toast.getByRole('button', { name: 'Undo' }).evaluate((el) => (el as HTMLElement).offsetHeight)).toBeGreaterThanOrEqual(44); // (its layout box: the entrance's scale is passing)
         }
         // then it comes back open, the list where it was
         await expect(handle(page)).toHaveAttribute('aria-label', 'Collapse today', { timeout: 6000 });

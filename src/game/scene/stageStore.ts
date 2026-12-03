@@ -66,6 +66,11 @@ export interface StageState {
   /** Hold-to-breathe on the hatch step: 0 at rest → 1 at the top of an inhale (the seed swells with it). */
   hatchBreath: number;
   setHatchBreath: (v: number) => void;
+  /**
+   * home (b4 r3): the tiny step's moment is playing (scene/stepMoment.ts `active`, published by WorldCanvas when it
+   * changes): the open Today sheet rests at its peek until it is over.
+   */
+  stepping: boolean;
   setView: (v: StageView) => void;
   setOverride: (o: PetOverride | null) => void;
   startCinematic: (kind: 'evolve' | 'hatch', from: number, to: number) => void;
@@ -98,6 +103,7 @@ export const useStage = create<StageState>((set, get) => ({
   setSplashUp: (splashUp) => {
     if (get().splashUp !== splashUp) set({ splashUp });
   },
+  stepping: false, // (home, b4 r3)
   hatchBreath: 0,
   setHatchBreath: (v) => {
     const hatchBreath = Math.max(0, Math.min(1, v));

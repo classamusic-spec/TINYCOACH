@@ -321,6 +321,13 @@ export class StepMoment {
   private lastCheck = -Infinity;
   /** The glance: active while its weight runs; `glanceT` seconds since it started. */
   glancing = false;
+  /**
+   * home (b4 r3): the moment is playing — from a check until it is over (`t` back to −1). WorldCanvas publishes it to the
+   * stage store, and the open Today sheet rests at its peek until it ends (features/home/sheetRest.ts).
+   */
+  get active(): boolean {
+    return this.t >= 0;
+  }
   private glanceT = 0;
   private glanceDelay = 0;
   /** The plant the glance shows (its ground x, z and height), and its close shot (worked out when the glance starts). */

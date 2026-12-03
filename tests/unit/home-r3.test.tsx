@@ -6,7 +6,7 @@
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CARD_TURNS, FADE_MS, LATE_MS, NEXT_CARD_MS, SETTLE_MS, WAIT_MAX_MS, watchSheetRest, type SheetRestDeps } from '@/features/home/sheetRest';
+import { CARD_TURNS, FADE_MS, LATE_MS, NEXT_CARD_MS, SETTLE_MS, STEP_OVER_MS, WAIT_MAX_MS, watchSheetRest, type SheetRestDeps } from '@/features/home/sheetRest';
 import { TRAY_REM, placeTray } from '@/features/care/SnackTray';
 import { ASK_TTL_MS, celebrationNextIn, celebrationWaiting } from '@/features/home/moments/sequence';
 import { ToastViewport, toast, useToasts } from '@/design-system';
@@ -20,7 +20,7 @@ function rig(o: { reduce?: boolean; open?: boolean } = {}) {
   document.body.innerHTML = '<section id="sheet"><button id="check">Complete</button><button id="other">Other</button></section>';
   const sheet = document.getElementById('sheet')!;
   const checks = new Set<() => void>();
-  const state = { open: o.open ?? true, card: false, modal: false, next: false, input: 'pointer' as 'pointer' | 'keyboard' | 'none', reduce: !!o.reduce };
+  const state = { open: o.open ?? true, card: false, modal: false, next: false, stepping: false, input: 'pointer' as 'pointer' | 'keyboard' | 'none', reduce: !!o.reduce };
   const calls: { rest: boolean; fade: boolean }[] = [];
   let closed = 0;
   const deps: SheetRestDeps = {
@@ -29,6 +29,7 @@ function rig(o: { reduce?: boolean; open?: boolean } = {}) {
     modal: () => state.modal,
     next: (ids) => state.next && ids.includes('trip'),
     stepMs: STEP_MS,
+    stepping: () => state.stepping,
     events: { on: ((_type: string, fn: () => void) => (checks.add(fn), () => checks.delete(fn))) as unknown as SheetRestDeps['events']['on'] },
   };
   const ctl = watchSheetRest(
@@ -145,6 +146,28 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     expect(r.calls).toEqual([{ rest: true, fade: false }]);
     expect(r.ctl.info()).toMatchObject({ resting: false, planned: false });
     r.ctl.stop();
+  });
+
+  it('it comes back only once the moment itself is over (it may run past the step beat), STEP_OVER_MS at most', () => {
+    const r = rig();
+    r.tapCheck();
+    r.state.stepping = true; // (the moment playing: the stage store's flag)
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    vi.advanceTimersByTime(STEP_MS + 300); // (past the beat: the moment still plays)
+    expect(r.calls).toHaveLength(1);
+    r.state.stepping = false; // (its own end)
+    vi.advanceTimersByTime(200);
+    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    r.ctl.stop();
+
+    // a flag that never comes down (the world stopped drawing) never keeps it down for good
+    const s = rig();
+    s.tapCheck();
+    s.state.stepping = true;
+    vi.advanceTimersByTime(SETTLE_MS + 100 + STEP_MS + STEP_OVER_MS + 200);
+    expect(s.calls.at(-1)).toEqual({ rest: false, fade: false });
+    s.ctl.stop();
   });
 
   it('a check in the peek while it rests keeps it resting until that moment ends too', () => {

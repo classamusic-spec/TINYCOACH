@@ -4,9 +4,10 @@
  *
  * - **A check in the open sheet.** The row shows its own check first (SETTLE_MS, so nothing moves under a finger
  *   mid-tap); then the sheet eases down to its resting peek and the tiny step's moment (Mallow's glad beat, the glance,
- *   the plant's growth: scene/stepMoment.ts) plays in full view. When the moment ends (the sequencer's step beat after
- *   the last check, moments/sequence.ts STEP_BEAT_MS) the sheet comes back open, at the same scroll position (Home
- *   keeps it). Another check, a finger on the sheet or a list still scrolling restarts the wait: it moves only once
+ *   the plant's growth: scene/stepMoment.ts) plays in full view. When the moment is over — the sequencer's step beat
+ *   after the last check (moments/sequence.ts STEP_BEAT_MS) has passed and the moment itself has ended (`stepping`: the
+ *   stage store's flag WorldCanvas publishes from stepMoment.ts; STEP_OVER_MS at most past the beat) — the sheet comes
+ *   back open, at the same scroll position (Home keeps it). Another check, a finger on the sheet or a list still scrolling restarts the wait: it moves only once
  *   the person pauses. Too late in the moment to be worth it (LATE_MS before its end), it stays open.
  * - **Only taps move it.** A check made with the keyboard or a screen reader (the click's `detail` is 0, or the last
  *   input was a key), or with keyboard focus inside the sheet, leaves it where it is; the toast says what happened.
@@ -36,6 +37,8 @@ export const LATE_MS = 1400;
 export const NEXT_CARD_MS = 450;
 /** …and the sheet never waits longer than this for one, after the moment and the last card (ms). */
 export const WAIT_MAX_MS = 4000;
+/** The moment may run past the sequencer's beat (its own end, up to about 3.6 s): the sheet waits for it this long at most (ms). */
+export const STEP_OVER_MS = 2000;
 /** Reduced motion: the fade out (and the fade in) of a move Home makes (ms). */
 export const FADE_MS = 160;
 const TICK_MS = 100;
@@ -67,8 +70,10 @@ export interface SheetRestDeps {
   modal: typeof modalLayerOpen;
   /** Is the next celebration in line one of these (moments/sequence.ts)? */
   next: typeof celebrationNextIn;
-  /** How long the tiny step's moment lasts after a check (ms: moments/sequence.ts STEP_BEAT_MS). */
+  /** The sequencer's step beat after a check (ms: moments/sequence.ts STEP_BEAT_MS): the earliest the sheet comes back. */
   stepMs: number;
+  /** The tiny step's moment is still playing (the stage store's `stepping`, from scene/stepMoment.ts). */
+  stepping: () => boolean;
   /** The game's events: a habit checked (habitService emits it inside the check's click). */
   events: Pick<typeof gameEvents, 'on'>;
 }
@@ -158,6 +163,8 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
       return;
     }
     if (now < momentEnd || now - busyAt < NEXT_CARD_MS) return;
+    // (the moment itself may still be playing past the beat: its own end, never a fixed time)
+    if (momentEnd && d.stepping() && now - momentEnd < STEP_OVER_MS) return;
     if (d.next(CARD_TURNS) && now - Math.max(momentEnd, busyAt) < WAIT_MAX_MS) return;
     const stay = keyboardFocusIn(h.sheet);
     reset();

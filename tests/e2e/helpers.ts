@@ -110,21 +110,21 @@ export async function openToday(page: Page) {
 }
 
 /**
- * Let the phones' Today sheet rest again (its one-row peek). (b4 r3: right after a check in the open sheet it rests for
- * the tiny step's moment a moment later, and would come back by itself: `data-open` says the person still has it open.
- * So: let that start, then a tap on the handle opens it at once if it rests, and the next closes it, as a person would.)
+ * Let the phones' Today sheet rest again (its one-row peek): a tap on its handle. (b4 r3: right after a check in the
+ * open sheet it may instead be resting for the tiny step's moment — `data-open` says the person still has it open, and
+ * it would come back by itself — or a rest may begin just as the tap lands: then the app's own "rest the Today sheet"
+ * event (the focus batch's TODAY_REST_EVENT) closes it, as the person's pull down would.)
  */
 export async function restToday(page: Page) {
   const sheet = page.getByRole('region', { name: "Today's tiny steps" });
   const handle = page.locator('[data-sheet-handle]');
   if ((await handle.count()) === 0 || !(await handle.isVisible()) || (await sheet.getAttribute('data-open')) === null) return;
-  await page.waitForTimeout(700);
-  if ((await handle.getAttribute('aria-label')) === 'Expand today') {
+  if ((await handle.getAttribute('aria-label')) === 'Collapse today') {
     await handle.click();
-    await expect(handle).toHaveAttribute('aria-label', 'Collapse today');
+    await page.waitForTimeout(250);
   }
-  await handle.click();
-  await expect(handle).toHaveAttribute('aria-label', 'Expand today');
+  if ((await sheet.getAttribute('data-open')) !== null) await page.evaluate(() => window.dispatchEvent(new Event('tc:today-rest')));
   await expect(sheet).not.toHaveAttribute('data-open');
+  await expect(handle).toHaveAttribute('aria-label', 'Expand today');
   await page.waitForTimeout(500);
 }

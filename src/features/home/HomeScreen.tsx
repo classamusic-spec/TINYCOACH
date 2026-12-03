@@ -259,7 +259,15 @@ export function HomeScreen() {
         close: () => show(false),
       },
       // (first-load helpers, handed over so the lazy chunk imports none: sheetRest.ts says why)
-      { now: Date.now, input: lastInputModality, modal: modalLayerOpen, next: celebrationNextIn, stepMs: STEP_BEAT_MS, events: gameEvents },
+      {
+        now: Date.now,
+        input: lastInputModality,
+        modal: modalLayerOpen,
+        next: celebrationNextIn,
+        stepMs: STEP_BEAT_MS,
+        events: gameEvents,
+        stepping: () => useStage.getState().stepping,
+      },
     );
     restCtl.current = ctl;
     return () => {
