@@ -78,6 +78,7 @@ import {
   phoneHomeShot,
   tiltDown,
 } from './cameraFit';
+import { StudioFit } from '@/features/studio/studioFrame'; // (b4 r3, arc) the studio's framing
 
 export interface DirectorInput {
   view: StageView;
@@ -1430,8 +1431,32 @@ export class WorldDirector {
     });
   }
 
+  /** (b4 r3, arc) the Design studio's framing in the band its panel leaves (features/studio/studioFrame.ts) */
+  private readonly studioFit = new StudioFit();
+
   private updateCamera(dt: number, input: DirectorInput) {
     const shot = VIEW_SHOTS[input.view] ?? VIEW_SHOTS.home;
+    // ---- (b4 r3, arc) the Design studio frames the whole form in the free band its panel leaves (StudioScreen
+    // publishes it, as Home and onboarding do): the crown, a hop's room and the widest leaves stay inside it, so the
+    // panel never covers the face. A new form (or a fresh visit) is placed from the studio's own angle; a changed band
+    // is glided to from the angle the person orbited to. Worked out again only when the band, the screen or the form
+    // changes; nothing is allocated per frame. (The orbit's zoom range is 2.2 … 26: WorldCanvas.)
+    if (this.orbit && input.view === 'studio' && input.band && this.controls) {
+      const fit = this.studioFit;
+      const g = gaitFor(this.pet.stage);
+      const halfWidth = Math.max(g.body, g.crown[0] ?? 0, g.crown[1] ?? 0, g.crown[2] ?? 0, g.crown[3] ?? 0);
+      fit.update(input.band, input.aspect, shot.fov, Math.max(0.9, this.pet.height * this.stageScale()), halfWidth, 2.3, 25.5);
+      // (refitStudio clears studioStage once the orbit controls are there, so a fresh visit is placed too)
+      const fresh = this.lastView !== 'studio' || this.studioStage !== this.pet.stage;
+      this.studioStage = this.pet.stage;
+      if (fresh) this.camera.fov = shot.fov;
+      if (fit.place(fresh, dt, input.reduced, this.camera.position, this.controls.target, shot.offset, !!input.lowStim)) this.controls.update();
+      this.lastView = 'studio';
+      this.focus.lerp(this.focusV.set(fit.shot.fx, fit.shot.fy), input.reduced ? 1 : 1 - Math.exp(-dt * 3));
+      this.camera.updateProjectionMatrix();
+      this.applyLensShift();
+      return;
+    }
     if (this.orbit && input.view === 'studio') {
       // OrbitControls owns position/rotation; we place it once and keep the UI-aware lens shift.
       const portrait = input.aspect < 0.95;
