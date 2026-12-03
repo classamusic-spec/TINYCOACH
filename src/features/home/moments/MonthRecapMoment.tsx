@@ -74,8 +74,10 @@ export function MonthRecapMoment() {
       setShown(ready.recap);
       sound.play('success_soft_chime');
     },
-    // (one thing at a time: a season's arrival toast — seasons begin on the 1st of a month — goes first, never over the card)
-    { afterMs: 2500, settleMs: 1400, gate: 'recap', extra: () => host().useToasts.getState().toasts.length === 0 }, // calm: fewer surprises waits for "Show me"
+    // One celebration at a time (moment batch, moments/sequence.ts): the recap's turn comes after a season's arrival —
+    // seasons begin on the 1st of a month — whose loop starts asking after its 3.5 s settle, so at 4.5 s the season is
+    // always already waiting and goes first; then the calm gap, then this card. Calm: fewer surprises waits for "Show me".
+    { afterMs: 4500, settleMs: 1400, gate: 'recap', seq: 'recap', extra: () => host().useToasts.getState().toasts.length === 0 },
   );
 
   if (!ready) return null;
