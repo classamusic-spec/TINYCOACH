@@ -2,6 +2,7 @@
  * Now / Next / Later (focus batch): a compact segmented header over Today's list, so the day's shape is visible at
  * a glance. All is the default (the list as it always was); a segment filters the list, and each shows how many
  * tasks are still to do there. A radio group: one Tab stop, arrow keys move the choice.
+ * (b4/home, fewer numbers on Home: a zero is never shown; screen readers still hear "0 to do".)
  */
 import { useRef } from 'react';
 import clsx from 'clsx';
@@ -57,13 +58,10 @@ export function NowNextBar({ value, counts, onChange }: { value: DayFilter; coun
             )}
           >
             {s.label}
-            {n !== null && (
+            {n !== null && n > 0 && (
               <span
                 aria-hidden
-                className={clsx(
-                  'tabular grid min-w-5 place-items-center rounded-full px-1 text-[0.72rem] leading-5 font-extrabold',
-                  n > 0 ? 'bg-[#dff0c9] text-[#2f6420] dark:bg-[#2c4a33] dark:text-lime' : 'bg-transparent text-ink-soft',
-                )}
+                className="tabular grid min-w-5 place-items-center rounded-full bg-[#dff0c9] px-1 text-[0.72rem] leading-5 font-extrabold text-[#2f6420] dark:bg-[#2c4a33] dark:text-lime"
               >
                 {n}
               </span>

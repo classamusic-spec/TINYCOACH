@@ -153,8 +153,7 @@ describe('feeding: the flow', () => {
 
 /* ------------------------------------------------------------------ the dock and the tray */
 
-const dock = (props: { compact?: boolean; orientation?: 'vertical' | 'horizontal' } = {}) =>
-  render(createElement(MemoryRouter, null, createElement(CareDock, props)));
+const dock = () => render(createElement(MemoryRouter, null, createElement(CareDock)));
 
 describe('the care dock and the snack tray', () => {
   // the tray's lazy chunk, warmed once (the dock fetches the same module)
@@ -188,14 +187,13 @@ describe('the care dock and the snack tray', () => {
     expect(bar).toHaveAttribute('data-layout', 'column');
   });
 
-  it('lays out as a row in landscape and as the tidy five when folded', () => {
-    dock({ orientation: 'horizontal' });
-    expect(screen.getByRole('toolbar')).toHaveAttribute('data-layout', 'row');
-    cleanup();
-    dock({ compact: true });
+  // (b4/home: phones fan the five out of one round button, CareFan.tsx (tests/unit/home-room.test.tsx); the dock is
+  // the wide screens' column only, so its landscape row and short-phone "tidy five" are gone)
+  it('is a column (the wide screens’ dock), never the old row or tidy five', () => {
+    dock();
     const bar = screen.getByRole('toolbar');
-    expect(bar).toHaveAttribute('data-layout', 'five');
-    expect(bar.className).toContain('tc-dock-five');
+    expect(bar).toHaveAttribute('data-layout', 'column');
+    expect(bar.className).not.toContain('tc-dock-five');
   });
 
   it('Feed opens the tray: a labelled dialog with today’s three snacks and Mallow’s choice; Escape closes it', async () => {

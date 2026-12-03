@@ -79,6 +79,7 @@ describe('Today sheet', () => {
     expect(screen.getByRole('region', { name: 'Your next tiny step' })).toHaveTextContent('Low energy? Tiny version: Take one sip');
   });
 
+  // (b4/home: the row shows ticked steps as dots, the count is for screen readers; it still can't say "3 of 2")
   it('only current steps count: an edit that dropped steps can no longer read "3/2"', () => {
     const h = addHabit('Tidy', { steps: ['Clear the desk', 'Bin the trash'] });
     const day = todayKey();
@@ -91,7 +92,7 @@ describe('Today sheet', () => {
         </ul>
       </MemoryRouter>,
     );
-    expect(screen.getByText('1/2')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '1 of 2 steps done' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Tidy — show options/ }));
     fireEvent.click(screen.getByRole('button', { name: new RegExp(b!.title) }));
     expect(useHabits.getState().completions[completionKey(h.id, day)]).toBeTruthy();

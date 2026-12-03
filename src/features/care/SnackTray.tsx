@@ -1,7 +1,8 @@
 /**
  * The snack tray (care batch): tap Feed on the care dock and a small card opens beside the dock (below it when the
  * dock is a row, or when there's no room beside it) with today's three snacks and "Mallow's choice". Picking one
- * gives it (features/care/feed.ts) and closes the tray.
+ * gives it (features/care/feed.ts) and closes the tray. (b4/home: on phones Feed is in the care fan, whose button sits
+ * just above the Today sheet, so there the tray opens above that button, right-aligned with it.)
  *
  * - The same three snacks all day for this person (rules/snacks.ts `todaysSnacks`), the season's special among them
  *   once a week. A favorite already found wears a small heart; nothing is ever marked as missed or disliked.
@@ -33,10 +34,12 @@ import { useProgress } from '@/stores/progressStore';
 import { useSnackBook } from '@/stores/snackStore';
 import { feedSnack } from './feed';
 
-export type DockLayout = 'row' | 'column' | 'five';
+export type DockLayout = 'row' | 'column' | 'five' | 'fan';
 
 interface Place {
-  top: number;
+  /** From the top edge (beside or below the dock), or — the fan on phones — from the bottom edge, above its button. */
+  top?: number;
+  bottom?: number;
   right: number;
   width: number;
   maxHeight: number;
@@ -68,6 +71,11 @@ export function placeTray(dock: { top: number; bottom: number; left: number; rig
   const least = 15 * rem;
   // (a dock that isn't laid out yet: under the top bar, across the screen)
   if (dock.right <= dock.left) return { top: 96, right: EDGE, width: Math.min(want, vw - 2 * EDGE), maxHeight: Math.max(160, vh - 96 - EDGE), origin: 'top right' };
+  if (layout === 'fan') {
+    // b4/home: above the care button, right-aligned with it, growing up from it (never under the HUD's row)
+    const right = Math.max(EDGE, vw - dock.right);
+    return { bottom: vh - dock.top + GAP, right, width: Math.min(want, vw - right - EDGE), maxHeight: Math.max(160, dock.top - GAP - 72), origin: 'bottom right' };
+  }
   const besideRoom = dock.left - GAP - EDGE;
   if (layout !== 'row' && besideRoom >= Math.min(want, least)) {
     const top = Math.max(EDGE, dock.top);
@@ -168,7 +176,7 @@ export function SnackTray({
           aria-modal="false"
           aria-labelledby="tc-snack-tray-title"
           className="fixed z-[45]"
-          style={{ top: place.top, right: place.right, width: place.width, transformOrigin: place.origin }}
+          style={{ top: place.top, bottom: place.bottom, right: place.right, width: place.width, transformOrigin: place.origin }}
           initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9, x: 10 }}
           animate={{ opacity: 1, scale: 1, x: 0 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.94, x: 8 }}

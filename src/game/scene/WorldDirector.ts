@@ -24,7 +24,8 @@ import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, type Palette } from '@/game/world/palette';
-import { BUSHES, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+// (b4/home: HOUSE, where every place's landmark stands, for the phone Home framing)
+import { BUSHES, HOUSE, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
@@ -63,6 +64,8 @@ import {
   ONBOARDING_ZOOM,
   ONBOARDING_ZOOM_WIDE,
   onboardingZoom,
+  phoneHomeDir,
+  phoneHomeShot,
   tiltDown,
 } from './cameraFit';
 
@@ -130,6 +133,10 @@ export type DirectorEvent =
   | { type: 'woke' };
 
 const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
+/** b4/home: the landmark's middle (on HOUSE, about the cottage's eaves) that the phone Home framing keeps in view. */
+const HOME_LANDMARK = { x: HOUSE.x, y: 0.8, z: HOUSE.z } as const;
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const PHONE_DIR = new THREE.Vector3().copy(phoneHomeDir());
 /** The camera never looks down less than this (degrees): the island's underside must not fill the frame. */
 const MIN_PITCH = 9;
 /** Onboarding on phones looks ~6° further down so the meadow, not the island's edge, fills the free band. */
@@ -1336,7 +1343,17 @@ export class WorldDirector {
     // Focus point on screen (UI-aware): portrait keeps the pet above the sheet; wide screens leave room for the side panel.
     let fx = 0.5;
     let fy = 0.5;
-    if ((input.view === 'home' || input.view === 'focus') && input.band) {
+    if (input.view === 'home' && portrait && input.band) {
+      // ---- b4/home: the phone Home framing (cameraFit.ts phoneHomeShot). The free band now runs from under the
+      // message lane to the Today sheet's one-row peek; the companion takes a modest share of it and the place's
+      // landmark comes into view beside it (the companion a little left of centre, the camera turned a little left).
+      const h = Math.max(0.8, this.pet.height * this.stageScale());
+      const s = this.phoneHome(input.band, input.aspect, h, shot.fov);
+      offset.copy(PHONE_DIR).applyAxisAngle(Y_AXIS, THREE.MathUtils.degToRad(s.yawDeg)).setLength(THREE.MathUtils.clamp(s.dist, 3.4, 24));
+      target.y = h * 0.46;
+      fx = s.fx;
+      fy = s.fy;
+    } else if ((input.view === 'home' || input.view === 'focus') && input.band) {
       // Fit the companion inside the free band the UI leaves (between HUD and sheet/panel).
       const b = input.band;
       fx = (b.left + b.right) / 2;
@@ -1482,6 +1499,24 @@ export class WorldDirector {
     this.camera.updateProjectionMatrix();
     // Off-axis lens shift so the companion lands on the UI's chosen focus point.
     this.applyLensShift();
+  }
+
+  /** b4/home: the phone Home shot, worked out again only when the layout or the form changes (never per frame). */
+  private phoneShot = { dist: 10, yawDeg: 0, fx: 0.5, fy: 0.5 };
+  private readonly phoneShotFor = { top: -1, bottom: -1, left: -1, right: -1, aspect: -1, h: -1 };
+  private phoneHome(band: { top: number; bottom: number; left: number; right: number }, aspect: number, h: number, fov: number) {
+    const k = this.phoneShotFor;
+    if (k.top !== band.top || k.bottom !== band.bottom || k.left !== band.left || k.right !== band.right || k.aspect !== aspect || k.h !== h) {
+      Object.assign(k, { top: band.top, bottom: band.bottom, left: band.left, right: band.right, aspect, h });
+      this.phoneShot = phoneHomeShot({ band, aspect, fovDeg: fov, petH: h, aimY: h * 0.46, dir: PHONE_DIR, landmark: HOME_LANDMARK });
+    }
+    return this.phoneShot;
+  }
+
+  /** b4/home QA: the phone Home shot in use (distance, turn, where the companion sits on screen). */
+  phoneShotInfo() {
+    const s = this.phoneShot;
+    return { dist: +s.dist.toFixed(3), yawDeg: s.yawDeg, fx: +s.fx.toFixed(4), fy: +s.fy.toFixed(4) };
   }
 
   /**

@@ -295,7 +295,8 @@ describe('the short-phone lane: one thing at a time', () => {
     expect(usePetLineStore.getState().text).toBeNull();
   });
 
-  it('idle chatter skips its turn while a toast is there; taller phones keep the bubble beside a toast', () => {
+  // (b4/home, one message lane: taller phones used to show the bubble beside a toast; now every phone takes turns)
+  it('idle chatter skips its turn while a toast is there; taller phones wait for the toast too, then show the bubble', () => {
     setViewport(390, 664);
     const { unmount } = render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
     act(() => toastIn());
@@ -305,8 +306,13 @@ describe('the short-phone lane: one thing at a time', () => {
     unmount();
     setViewport(390, 844);
     render(createElement(ThoughtBubble, { hour: 10, asleep: false }));
-    act(() => usePetLineStore.getState().say('Hello.')); // (the toast is still there: a tall phone shows both)
-    expect(screen.getAllByText('Hello.').length).toBeGreaterThan(1); // the bubble and the screen-reader line
+    act(() => usePetLineStore.getState().say('Hello.')); // (the toast is still there: the line waits its turn)
+    expect(screen.getAllByText('Hello.')).toHaveLength(1); // only the screen-reader line
+    expect(usePetLineStore.getState().waiting).toBe(true);
+    act(() => toastGone());
+    expect(screen.getAllByText('Hello.').length).toBeGreaterThan(1); // the bubble, in the lane, and the screen-reader line
+    expect(document.querySelector('[data-lane-item]')).not.toBeNull();
+    expect(chip()).toBeNull(); // a bubble, not the short phones' chip
   });
 
   it('a line still waiting when Home closes is not said later', () => {
@@ -360,6 +366,8 @@ describe('the HUD’s details', () => {
 describe('Today on day one', () => {
   const panel = () => render(createElement(MemoryRouter, null, createElement(TodayPanel)));
 
+  // (b4/home, fewer numbers on Home rows: the rewards are no longer on Today at rest; a row's options say them, with
+  // Dewdrops once the wardrobe is shown)
   it('no week strip and no bonus quests until the third day; no count pills; no Dewdrops chip before the wardrobe', () => {
     day('day:1');
     for (const title of ['Drink water', 'Stretch']) {
@@ -371,11 +379,17 @@ describe('Today on day one', () => {
     expect(screen.queryByText(/^\d+\/\d+$/)).toBeNull();
     expect(screen.getByText('0 of 2 done', { selector: '.sr-only' })).toBeInTheDocument();
     expect(screen.queryByText(/Dewdrop/)).toBeNull();
+    expect(screen.queryByText(/XP/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Stretch — show options/ }));
+    expect(screen.getByText(/When it’s done/)).toHaveTextContent('+5 XP');
+    expect(screen.queryByText(/Dewdrop/)).toBeNull();
     cleanup();
     day('day:3');
     panel();
     expect(screen.getByTestId('week-strip')).toBeInTheDocument();
     expect(document.getElementById('tc-bonus-quests')).not.toBeNull();
+    expect(screen.queryByText(/XP/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Stretch — show options/ }));
     expect(screen.getAllByText(/Dewdrop/).length).toBeGreaterThan(0);
   });
 
