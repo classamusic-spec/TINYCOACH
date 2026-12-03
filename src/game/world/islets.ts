@@ -29,6 +29,7 @@ import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { ISLAND_R } from './layout';
 import { noise3, seededRandom } from './noise';
+import { kitShade } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bloomHead, bakePart, emptyGeometry, Parts, pebble, post, puff, tag, tube, vgrad } from './islandsKit';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
@@ -664,8 +665,10 @@ export function isletMaterial(): { material: THREE.MeshStandardMaterial; uniform
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.55, 0.92, vTcUp) * (1.0 - vTcGlow) * 0.8);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+    // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells: each islet stays one light draw)
+    kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'islets-v1';
+  material.customProgramCacheKey = () => 'islets-v1|kit';
   return { material, uniforms };
 }
 

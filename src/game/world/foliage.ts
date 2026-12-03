@@ -352,7 +352,7 @@ export function buildFlowers(max = 220): FlowerField {
  * Icosphere detail by lump size (world units, before the tree's scale): big lumps 6 (round silhouettes in close shots:
  * edges under 0.16), middling lumps 5, bush lumps 4.
  */
-const canopyDetail = (r: number) => (r >= 0.52 ? 6 : r >= 0.3 ? 5 : 4);
+const canopyDetail = (r: number) => (r >= 0.62 ? 7 : r >= 0.5 ? 6 : r >= 0.3 ? 5 : 4);
 /** The canopy's organic wobble: a ±4.5% radial lump at a low frequency (2.2 per unit). */
 const CANOPY_WOBBLE = 0.09;
 const CANOPY_WOBBLE_FREQ = 2.2;
@@ -361,7 +361,7 @@ const CANOPY_WOBBLE_FREQ = 2.2;
  * over each clump and dips into a crease between them — never past the lump's old sphere, so every canopy keeps its
  * old envelope (footprints, the walk map's crowns and the winter caps still fit). Crease depth, as a share of the lump.
  */
-const CLUMP_CREASE = 0.12;
+const CLUMP_CREASE = 0.14;
 
 interface Lump {
   c: THREE.Vector3;
@@ -555,16 +555,16 @@ export function canopy(seed: number, radius: number, light: string, dark: string
     tmp.copy(cd).lerp(cl, h);
     const b = clump[i]!;
     const jt = (tone[i]! - 0.5) * 2;
-    tmp.offsetHSL(jt * 0.012, jt * 0.04, jt * 0.035 + (b * b - 0.5) * 0.06);
+    tmp.offsetHSL(jt * 0.014, jt * 0.05, jt * 0.04 + (b * b - 0.5) * 0.1);
     rn.set(x - centre.x, y - centre.y, z - centre.z).normalize();
     const inward = THREE.MathUtils.clamp(-rn.y, 0, 1) * 0.18;
-    const ao = Math.max(0.55, 1 - (1 - b) * 0.26 - Math.min(0.32, occ[i]!) - inward);
+    const ao = Math.max(0.5, 1 - (1 - b) * 0.36 - Math.min(0.32, occ[i]!) - inward);
     tmp.multiplyScalar(ao);
     // (occlusion leans deep and a little cool, never grey)
     tmp.b = Math.min(1, tmp.b * (1 + (1 - ao) * 0.18));
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
     // normals: the clump's own, leaned toward the canopy's centre (one soft volume under the ramp)
-    n.fromBufferAttribute(nor, i).lerp(rn, 0.38).normalize();
+    n.fromBufferAttribute(nor, i).lerp(rn, 0.26).normalize();
     nor.setXYZ(i, n.x, n.y, n.z);
   }
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));

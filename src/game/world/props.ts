@@ -14,10 +14,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { seededRandom, noise3 } from './noise';
 import { groundHeight } from './island';
 import { HOUSE, POND, pathX } from './layout';
-import { smoothByPosition, WORLD_TIME } from './foliage';
+import { canopy, smoothByPosition, WORLD_TIME } from './foliage';
 import { NIGHT, SEASON_UNIFORMS } from './palette';
 import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, surface } from './kit';
 import { paintStone, rockGeometry } from './rocks';
 
@@ -99,7 +98,7 @@ export function buildPond() {
   // (world kit: rim stones are chiselled kit rocks with sticker ink; same places and sizes as ever)
   const kit = kitMaterial();
   const stoneGeo = paintStone(rockGeometry(31, { detail: 1, cuts: 5, depth: [0.62, 0.8], wobble: 0.08 }), { moss: 0.55, shadeBelow: -0.2, band: 0.5, seed: 31 });
-  const stones = new THREE.InstancedMesh(mergeKit([surface(stoneGeo), inkShell(stoneGeo, inkOf('#9d917e', 0.95), { width: INK.small })]), kit, 16);
+  const stones = new THREE.InstancedMesh(mergeKit([surface(stoneGeo), inkShell(stoneGeo, '#7c7262', { width: INK.small })]), kit, 16);
   stones.name = 'pond-stones';
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < 16; i += 1) {
@@ -225,14 +224,14 @@ function paintGeo(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vec
   return geo;
 }
 
-/** The stepping stones up the path: flat-topped sandstone slabs (kit rocks) with soft sticker ink. */
+/** The stepping stones up the path: flat-topped sandstone slabs (kit rocks) with a soft, warm sticker line (lighter than the props': stones sit in the path, not over it). */
 export function buildPathStones() {
   const g = new THREE.Group();
   const SAND = ['#efe2c8', '#e6d6b8', '#f3e8d2'].map((c) => new THREE.Color(c));
   const geo = paintStone(rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 }), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8 });
   geo.scale(1, 0.45, 1);
   geo.computeVertexNormals();
-  const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, inkOf('#c9b48c', 0.9), { width: INK.small * 0.9 })]), kitMaterial(), 6);
+  const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, '#a08661', { width: INK.small * 0.85 })]), kitMaterial(), 6);
   stones.name = 'path-stones';
   const rand = seededRandom(8);
   const m4 = new THREE.Matrix4();
@@ -721,6 +720,39 @@ function cottageWindow(parts: THREE.BufferGeometry[], glass: THREE.MeshStandardM
   return pane;
 }
 
+/**
+ * Behind the cottage: a banded rain barrel (staves, two iron hoops, water at the top) and a woodpile of four round logs
+ * with pale cut ends, against the back wall (local −z, opposite the door), within the doorstep's reach.
+ */
+function cottageBack(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const c = new THREE.Color();
+  const STAVE = new THREE.Color('#9a6a3f');
+  const STAVE_D = new THREE.Color('#7a5030');
+  // the barrel: a gently bellied lathe, staves by angle, hoops darker
+  const bx = 0.26;
+  const bz = -0.69;
+  const barrel = lathe([[0, 0], [0.078, 0], [0.088, 0.04], [0.094, 0.1], [0.092, 0.16], [0.084, 0.2], [0.08, 0.205], [0, 0.205]], 14);
+  out.push(
+    paint(barrel.translate(bx, 0, bz), (p) => {
+      const a = Math.atan2(p.z - bz, p.x - bx);
+      const stave = Math.floor(((a / (Math.PI * 2)) + 1) * 14) % 2;
+      const hoop = Math.abs(p.y - 0.05) < 0.012 || Math.abs(p.y - 0.165) < 0.012;
+      return hoop ? c.set('#4a3f3a') : c.copy(stave ? STAVE : STAVE_D).multiplyScalar(THREE.MathUtils.lerp(0.75, 1, THREE.MathUtils.smoothstep(p.y, 0, 0.06)));
+    }),
+  );
+  out.push(paint(new THREE.CircleGeometry(0.074, 14).rotateX(-Math.PI / 2).translate(bx, 0.198, bz), '#5f9fc4'));
+  // the woodpile: four logs, ends to the side
+  const LOG = new THREE.Color('#8a5a36');
+  const CUT = new THREE.Color('#e6c99a');
+  for (const [x, y, z, r] of [[-0.3, 0.035, -0.66, 0.035], [-0.22, 0.035, -0.68, 0.035], [-0.26, 0.095, -0.67, 0.034], [-0.38, 0.034, -0.62, 0.033]] as const) {
+    const log = new THREE.CylinderGeometry(r, r, 0.2, 9);
+    log.rotateZ(Math.PI / 2).rotateY(0.45);
+    out.push(paint(log.translate(x, y, z), (p, n) => (Math.abs(n.x * Math.cos(0.45) - n.z * Math.sin(0.45)) > 0.7 ? c.copy(CUT) : c.copy(LOG).offsetHSL(0, 0, (noise3(p.x * 30, p.y * 30, p.z * 30, 9) - 0.5) * 0.08))));
+  }
+  return out;
+}
+
 /** The cottage (`look`, `windowMat`: island decor repaints it and keeps the director's glowing window — world/decor.ts). */
 export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std('#ffe9b0', 0.4, { emissive: '#ffb84a', emissiveIntensity: 0.15 })): Cottage {
   const g = new THREE.Group();
@@ -738,6 +770,10 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, 1.42, -0.05), '#94503c');
   parts.push(chim, chimCap);
   parts.push(paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, 1.05 + ROOF_H / 2 + 0.012, 0), '#ffd23f'));
+  // behind the cottage (a trip place): a rain barrel under the eaves and a little woodpile, against the back wall and
+  // inside the cottage's footprint (the doorstep reaches further: the walk map and the finds keep their room)
+  const back = cottageBack();
+  parts.push(...back);
   // sticker ink (world kit): the walls and footing, the chimney, the door's planks, trim and step
   const ink = inkOf(look.door[1], 0.95);
   const shellOf = (list: THREE.BufferGeometry[], c: THREE.Color, w: number) => {
@@ -746,7 +782,12 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
     merged.dispose();
     return sh;
   };
-  const shells = [shellOf([wall, footing], ink, INK.big), shellOf([chim, chimCap], inkOf('#94503c'), INK.prop), shellOf(doorParts.slice(1, 6).concat(doorParts.slice(-1)), inkOf(look.door[0]), INK.small)];
+  const shells = [
+    shellOf([wall, footing], ink, INK.big),
+    shellOf([chim, chimCap], inkOf('#94503c'), INK.prop),
+    shellOf(doorParts.slice(1, 6).concat(doorParts.slice(-1)), inkOf(look.door[0]), INK.small),
+    shellOf(back, inkOf('#7a5235'), INK.small),
+  ];
   const body = new THREE.Mesh(mergeKit(parts), kit);
   body.castShadow = true;
   body.receiveShadow = true;
@@ -922,18 +963,27 @@ export function buildWateringCan() {
   return { group: g, nozzle: new THREE.Vector3(0.42, 0.18, 0) };
 }
 
-/** Glass greenhouse (Rainy Greenhouse place) — swaps in for the cottage. */
+/**
+ * Glass greenhouse (Rainy Greenhouse place) — swaps in for the cottage. World kit: a stone footing, a white-painted
+ * frame and three potted plants as kit pieces with sticker ink (the frame reads as a drawn greenhouse), the glass as
+ * before; same footprint.
+ */
 export function buildGreenhouse(): THREE.Group {
   const g = new THREE.Group();
-  const frame = std('#ffffff', 0.5);
-  const glass = new THREE.MeshStandardMaterial({ color: '#cfefff', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
-  const stone = std('#cfc6b6', 0.95, { flatShading: true });
+  const kit = kitMaterial();
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#cfefff', roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
   const W = 1.15;
   const D = 0.85;
   const H = 0.62;
-  const base = new THREE.Mesh(new THREE.BoxGeometry(W + 0.08, 0.14, D + 0.08), stone);
-  base.position.y = 0.07;
+  const c = new THREE.Color();
+  // a stone footing (kit: two tones, a darker foot)
+  const STONE_A = new THREE.Color('#cfc6b6');
+  const STONE_B = new THREE.Color('#b9ae9a');
+  const baseGeo = paint(rbox(W + 0.08, 0.14, D + 0.08, 0.025).translate(0, 0.07, 0), (p) => c.copy(STONE_A).lerp(STONE_B, 0.5 + 0.5 * noise3(p.x * 9, p.y * 9, p.z * 9, 61)).multiplyScalar(THREE.MathUtils.lerp(0.72, 1, THREE.MathUtils.smoothstep(p.y, 0, 0.1))));
+  const base = new THREE.Mesh(baseGeo, kit);
   base.castShadow = true;
+  kitShadow(base);
+  inked(base, inkOf('#8f8473', 0.9), { width: INK.small });
   g.add(base);
   const walls = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), glass);
   walls.position.y = 0.14 + H / 2;
@@ -947,34 +997,45 @@ export function buildGreenhouse(): THREE.Group {
   const roof = new THREE.Mesh(new THREE.ExtrudeGeometry(roofShape, { depth: D, bevelEnabled: false }), glass);
   roof.position.set(0, 0.14 + H, -D / 2);
   g.add(roof);
-  // white frame bars
+  // white frame bars (kit, inked)
   const bars: THREE.BufferGeometry[] = [];
   const bar = (x: number, y: number, z: number, sx: number, sy: number, sz: number) =>
-    bars.push(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z));
+    bars.push(paint(rbox(sx, sy, sz, Math.min(sx, sy, sz) * 0.35).translate(x, y, z), '#fbfaf4'));
   for (const x of [-W / 2, -W / 6, W / 6, W / 2]) {
     for (const z of [-D / 2, D / 2]) bar(x, 0.14 + H / 2, z, 0.035, H, 0.035);
   }
   for (const z of [-D / 2, D / 2]) bar(0, 0.14 + H, z, W, 0.035, 0.035);
   bar(0, 0.14 + H + 0.38, 0, 0.04, 0.04, D);
   for (const side of [-1, 1]) {
-    const rafter = new THREE.BoxGeometry(Math.hypot(W / 2, 0.38), 0.03, 0.03);
-    rafter.rotateZ(side * -Math.atan2(0.38, W / 2));
-    for (const z of [-D / 2, 0, D / 2]) bars.push(rafter.clone().translate((side * W) / 4, 0.14 + H + 0.19, z));
+    const len = Math.hypot(W / 2, 0.38);
+    const ang = side * -Math.atan2(0.38, W / 2);
+    for (const z of [-D / 2, 0, D / 2]) {
+      const rafter = rbox(len, 0.03, 0.03, 0.01);
+      rafter.rotateZ(ang).translate((side * W) / 4, 0.14 + H + 0.19, z);
+      bars.push(paint(rafter, '#fbfaf4'));
+    }
   }
-  g.add(new THREE.Mesh(mergeGeometries(bars)!, frame));
-  // potted plants inside
-  const pot = std('#d9825b', 0.85);
-  const leafy = std('#5fae4e', 0.8);
-  for (const [x, z, s] of [
-    [-0.3, -0.1, 1],
-    [0.05, 0.15, 0.8],
-    [0.32, -0.15, 1.15],
-  ] as [number, number, number][]) {
-    const pp = new THREE.Mesh(new THREE.CylinderGeometry(0.07 * s, 0.055 * s, 0.11 * s, 12), pot);
-    pp.position.set(x, 0.2 + 0.055 * s, z);
-    const plant = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1 * s, 1), leafy);
-    plant.position.set(x, 0.32 + 0.08 * s, z);
-    g.add(pp, plant);
+  const frame = new THREE.Mesh(mergeKit(bars), kit);
+  frame.name = 'greenhouse-frame';
+  inked(frame, inkOf('#9fb2b8', 0.75), { width: INK.small });
+  g.add(frame);
+  // potted plants inside (terracotta pots, leafy puffs)
+  const POT = new THREE.Color('#d9825b');
+  const POT_DEEP = new THREE.Color('#b8613f');
+  for (const [x, z, s, seed] of [
+    [-0.3, -0.1, 1, 71],
+    [0.05, 0.15, 0.8, 72],
+    [0.32, -0.15, 1.15, 73],
+  ] as [number, number, number, number][]) {
+    const potGeo = paint(new THREE.CylinderGeometry(0.07 * s, 0.055 * s, 0.11 * s, 12), (p) => c.copy(POT_DEEP).lerp(POT, THREE.MathUtils.smoothstep(p.y, -0.05 * s, 0.05 * s)));
+    const pot = new THREE.Mesh(potGeo, kit);
+    pot.position.set(x, 0.2 + 0.055 * s, z);
+    inked(pot, inkOf(POT_DEEP), { width: INK.small });
+    const leafGeo = surface(canopy(seed, 0.12 * s, '#8fd36a', '#4f9a45', 4, 3));
+    const plant = new THREE.Mesh(leafGeo, kit);
+    plant.position.set(x, 0.32 + 0.06 * s, z);
+    inked(plant, inkOf('#4f9a45'), { width: INK.small });
+    g.add(pot, plant);
   }
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
   g.rotation.y = -0.55;

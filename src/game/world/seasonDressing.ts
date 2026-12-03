@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canopy, WIND, WORLD_TIME } from './foliage';
+import { kitShade } from './kit';
 import { puffyFlowerGeometry } from '@/game/pet/geometry';
 import { groundHeight } from './island';
 import { BUSHES, inPond, pathDistance, PET_SPOT, SEASON_NOOK, SNOWMAN, TREE_A, TREE_B } from './layout';
@@ -569,8 +570,10 @@ function dressingMaterial(): THREE.MeshStandardMaterial {
         transformed.x += sin(uTime * 1.7 + tcPhase) * 0.035 * aSway * tcGust * uWind;
         transformed.z += cos(uTime * 1.3 + tcPhase) * 0.02 * aSway * tcGust * uWind;`,
       );
+    // world kit (batch 4): the season's props take the kit's toon ramp and painterly noise (no ink shells)
+    kitShade(shader, { ink: false });
   };
-  mat.customProgramCacheKey = () => 'season-dressing-sway';
+  mat.customProgramCacheKey = () => 'season-dressing-sway|kit';
   return mat;
 }
 

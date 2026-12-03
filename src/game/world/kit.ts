@@ -25,10 +25,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PET_GLOBALS } from '@/game/pet/materials';
 import { noise3 } from './noise';
 
+/** The props' ramp lean by default (QA `toon=` overrides it; `toon=auto` and `clear` restore it). */
+export const KIT_TOON_DEFAULT = 0.62;
+
 /** Shared kit uniforms (the same objects in every kit shader). */
 export const KIT = {
   /** How far the props' direct light leans from Lambert (0) to the two-tone ramp (1). */
-  uKitToon: { value: 0.62 },
+  uKitToon: { value: KIT_TOON_DEFAULT },
   /** The lawn's own lean (the ground is most of the screen: a gentler ramp keeps the light scope's balance). */
   uKitToonGround: { value: 0.28 },
   /** Painterly noise amount (0 = off). */
@@ -39,6 +42,8 @@ export const KIT = {
 
 /** The camera distance at which an ink width is measured (Home's camera stands about this far from the island). */
 export const INK_REF_DEPTH = 6;
+/** Ink shells nearer the camera than this are dropped (a camera inside a bush would otherwise see a dark wall). */
+export const INK_NEAR = 0.95;
 /** Ink widths (world units at INK_REF_DEPTH): props, big shapes (trees, the cottage), small things. */
 export const INK = { prop: 0.0135, big: 0.017, small: 0.0105 } as const;
 
@@ -103,10 +108,13 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
   shader.uniforms.uKitPaint = KIT.uKitPaint;
   shader.uniforms.uKitInkW = KIT.uKitInkW;
   shader.uniforms.uAmbient = PET_GLOBALS.uAmbient;
-  // vertex: the world position for the noise; ink shells pushed out along their (smooth) normal, wider with distance
+  // vertex: the world position for the noise; ink shells pushed out along their (smooth) normal, wider with distance.
+  // A shell right by the camera (a close "Show me where" view can stand inside a bush) is dropped: seen from inside, a
+  // shell is a dark wall. (Its vertices leave the clip volume — no discard, so early depth testing stays on.)
   shader.vertexShader = (ink ? INK_VERT_GLSL : 'varying vec3 vKitW;\n') + shader.vertexShader.replace(
     '#include <project_vertex>',
-    `{
+    `float tcKitHide = 0.0;
+    {
       #ifdef USE_INSTANCING
         vec4 tcKw = modelMatrix * instanceMatrix * vec4(transformed, 1.0);
         float tcKs = max(length(instanceMatrix[0].xyz), 1e-3);
@@ -121,9 +129,11 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
         float tcDepth = -(viewMatrix * tcKw).z;
         float tcGrow = clamp(tcDepth / ${INK_REF_DEPTH.toFixed(1)}, 0.72, 2.1);
         transformed += normalize(objectNormal) * aKitInk * uKitInkW * tcGrow / tcKs;
+        tcKitHide = step(tcDepth, ${INK_NEAR.toFixed(2)});
       }` : ''}
     }
-    #include <project_vertex>`,
+    #include <project_vertex>
+    if (tcKitHide > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);`,
   );
   let fs = shader.fragmentShader;
   if (KIT_RAMP_OK) fs = fs.replace('#include <lights_physical_pars_fragment>', RAMP_GLSL + KIT_LIGHT_CHUNK);

@@ -256,7 +256,9 @@ describe('world art (2026-11-30)', () => {
       }
       // detail 3 lumps had edges up to ~0.22 long (polygon silhouettes at 1× desktop)
       expect(longest, kind).toBeLessThan(0.16);
-      expect(idx.count / 3, kind).toBeLessThan(oldTris * 1.25);
+      // (world kit, batch 4: leaf clusters press creases into each lump, so the biggest lumps go one detail finer to
+      // keep edges short: up to 1.4× the smooth crown's cost, was 1.25×)
+      expect(idx.count / 3, kind).toBeLessThan(oldTris * 1.4);
     }
   });
 

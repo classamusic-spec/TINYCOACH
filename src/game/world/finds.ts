@@ -21,6 +21,7 @@ import { FIND_FOCUS_R, findSpotIn } from './findSpots';
 import { groundHeight } from './island';
 import { ball, bloomHead, emptyGeometry, Parts, pebble, post, puff, tube } from './islandsKit';
 import { seededRandom } from './noise';
+import { kitShade } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 
 /** What the layer shows: a find, and for a seed how far it has grown (0 = the seed itself). */
@@ -392,8 +393,10 @@ function findMaterial(): { material: THREE.MeshStandardMaterial; uniforms: FindU
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.4);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+    // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells: finds are a few centimetres)
+    kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'island-finds-v1';
+  material.customProgramCacheKey = () => 'island-finds-v1|kit';
   return { material, uniforms };
 }
 

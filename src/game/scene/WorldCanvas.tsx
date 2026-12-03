@@ -49,6 +49,8 @@ import { isSnackId, type SnackId } from '@/game/rules/snacks';
 import { createTouchBridge } from './touchBridge';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
+// world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
+import { KIT, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/world/kit';
 
 interface Quality {
   dpr: [number, number];
@@ -363,6 +365,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get watch() {
         return { watching: isWatching(), ...director.watchInfo() };
       },
+      /** world (batch 4): the material kit — the toon ramp's lean (props, lawn), the ink width, whether the ramp applied. */
+      get kit() {
+        return { toon: KIT.uKitToon.value, toonGround: KIT.uKitToonGround.value, ink: KIT.uKitInkW.value, ramp: KIT_RAMP_OK };
+      },
       /** touch: the last gesture recognized on the companion, and whether a finger holds it now (touchBridge.ts). */
       get touch() {
         return touch.info();
@@ -455,6 +461,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'nap') director.watchPotter.force(v === 'on' || v === '1' ? true : v === 'off' || v === '0' ? false : null);
           if (k === 'potterSeed') director.watchPotter.seed(Number(v) || 1);
           if (k === 'watchLine') window.dispatchEvent(new Event(WATCH_LINE_EVENT));
+          // world (batch 4): "ink=0|1" hides or shows every world outline; "toon=<0..1>" sets the props' ramp lean
+          if (k === 'ink') KIT.uKitInkW.value = v === '0' ? 0 : 1;
+          if (k === 'toon') KIT.uKitToon.value = v === 'auto' || v === undefined ? KIT_TOON_DEFAULT : Math.max(0, Math.min(1, Number(v) || 0));
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
@@ -470,6 +479,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         // flavor pass (watch)
         director.watchCam.hold(null);
         director.watchPotter.force(null);
+        // world (batch 4)
+        KIT.uKitInkW.value = 1;
+        KIT.uKitToon.value = KIT_TOON_DEFAULT;
       },
     };
     return () => {

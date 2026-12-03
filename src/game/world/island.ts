@@ -300,6 +300,50 @@ function roots(): THREE.Group {
     parts.push(surface(flat));
     parts.push(inkShell(flat, inkOf(vine ? vineDark : rootDark, 0.9), { width: INK.small }));
   }
+  // under the island (a trip place): moss tufts where roots leave the cliff, and a few pale toadstools on its side
+  const moss = new THREE.Color('#6fae4e');
+  const mossDeep = new THREE.Color('#3f7a32');
+  const tuftRand = seededRandom(78);
+  for (let i = 0; i < 9; i += 1) {
+    const a = tuftRand() * Math.PI * 2;
+    const r = ISLAND_R - 0.12 - tuftRand() * 0.18;
+    const y = -0.42 - tuftRand() * 0.28;
+    const tuft = new THREE.IcosahedronGeometry(0.06 + tuftRand() * 0.05, 1);
+    tuft.scale(1.4, 0.8, 1.4).translate(Math.cos(a) * r, y, Math.sin(a) * r);
+    const flat = tuft;
+    const pos = flat.getAttribute('position');
+    const col = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k += 1) {
+      c.copy(mossDeep).lerp(moss, THREE.MathUtils.smoothstep(pos.getY(k), y - 0.05, y + 0.05));
+      col.set([c.r, c.g, c.b], k * 3);
+    }
+    flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    flat.deleteAttribute('uv');
+    flat.computeVertexNormals();
+    parts.push(surface(flat));
+    parts.push(inkShell(flat, inkOf(mossDeep, 0.9), { width: INK.small }));
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const a = 0.4 + i * 1.23 + tuftRand() * 0.3;
+    const y = -0.75 - tuftRand() * 0.45;
+    // on the cliff's face (the lathe's radius there, a hair out)
+    const r = ISLAND_R - 0.02 - (-0.22 - y) * 0.42 + 0.03;
+    const cap = new THREE.SphereGeometry(0.035, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2);
+    cap.scale(1, 0.7, 1);
+    const stem = new THREE.CylinderGeometry(0.01, 0.013, 0.035, 6).translate(0, -0.016, 0);
+    const shroom = mergeKit([cap, stem]);
+    shroom.rotateZ(-0.5).rotateY(-a).translate(Math.cos(a) * r, y, Math.sin(a) * r);
+    const pos = shroom.getAttribute('position');
+    const col = new Float32Array(pos.count * 3);
+    for (let k = 0; k < pos.count; k += 1) {
+      const top = pos.getY(k) > y - 0.002;
+      c.set(top ? '#f3e6cf' : '#e2d2b6');
+      col.set([c.r, c.g, c.b], k * 3);
+    }
+    shroom.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    parts.push(shroom);
+    parts.push(inkShell(shroom, inkOf('#b8a27e', 0.9), { width: INK.small * 0.8 }));
+  }
   g.add(new THREE.Mesh(mergeKit(parts), kit));
   for (const p of parts) p.dispose();
   g.name = 'roots';

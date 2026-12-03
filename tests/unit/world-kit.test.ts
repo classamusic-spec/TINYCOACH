@@ -13,7 +13,9 @@ import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildRealms } from '@/game/world/realms';
 import { DecorLayer } from '@/game/world/decor';
 import { batchStatic } from '@/game/world/batch';
-import { createKitMaterial, inkOf, inkShell, KIT, KIT_LIGHT_CHUNK, KIT_RAMP_OK, kitInkMaterial, kitMaterial, kitShade } from '@/game/world/kit';
+import { createKitMaterial, inkOf, inkShell, KIT, KIT_LIGHT_CHUNK, KIT_RAMP_OK, KIT_TOON_DEFAULT, kitInkMaterial, kitMaterial, kitShade, splitInk, weldIds } from '@/game/world/kit';
+import { createOutline, PET_GLOBALS } from '@/game/pet/materials';
+import { PetRig } from '@/game/pet/PetRig';
 
 // jsdom has no 2D canvas: the lantern's glow sprite only needs a gradient-shaped stub
 const getContext = HTMLCanvasElement.prototype.getContext;
@@ -217,5 +219,61 @@ describe('world kit: trees', () => {
       expect(shell.material).toBe(kitInkMaterial());
       expect(shell.castShadow).toBe(false);
     }
+  });
+});
+
+describe('world kit: the companion’s ink under its feet (Prism’s outline gaps)', () => {
+  it('lifts outline vertices that fall below the lawn onto it, along their own view ray (same place on screen)', () => {
+    const m = createOutline('#4f5f9e', 0.04);
+    expect(m.uniforms.uGroundY).toBe(PET_GLOBALS.uGroundY);
+    const vs = m.vertexShader;
+    expect(vs).toContain('uniform float uGroundY');
+    expect(vs).toContain('uGroundY - wp.y');
+    // only the depth moves: the screen position (x, y, w) is kept
+    expect(vs).toContain('gl_Position.z = front.z / front.w * gl_Position.w');
+  });
+
+  it('the rig tells the outline where its lawn is, every frame', () => {
+    const rig = new PetRig(5);
+    rig.root.position.set(0.3, 0.071, -0.2);
+    rig.update(1 / 60);
+    expect(PET_GLOBALS.uGroundY.value).toBeCloseTo(0.071);
+  });
+});
+
+describe('world kit: helpers', () => {
+  it('welds by position with a numeric hash (seams share one vertex)', () => {
+    const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    const { count, ids } = weldIds(box.getAttribute('position'));
+    expect(count).toBe(8);
+    expect(ids.length).toBe(box.getAttribute('position').count);
+  });
+
+  it('splits a kit geometry into its surface and its ink shell', () => {
+    const box = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    box.setAttribute('color', new THREE.BufferAttribute(new Float32Array(box.getAttribute('position').count * 3).fill(1), 3));
+    box.setAttribute('aKitInk', new THREE.BufferAttribute(new Float32Array(box.getAttribute('position').count), 1));
+    const shell = inkShell(box, '#000000', { width: 0.01 });
+    const { surface, ink } = splitInk(new THREE.BufferGeometry().copy(box).setAttribute('position', box.getAttribute('position')));
+    expect(ink.getAttribute('position').count).toBe(0);
+    expect(surface.getAttribute('position').count).toBe(box.getAttribute('position').count);
+    const both = new THREE.BufferGeometry();
+    for (const name of ['position', 'normal', 'color', 'aKitInk']) {
+      const a = box.getAttribute(name);
+      const b = shell.getAttribute(name);
+      const arr = new Float32Array(a.array.length + b.array.length);
+      arr.set(a.array as Float32Array);
+      arr.set(b.array as Float32Array, a.array.length);
+      both.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+    }
+    const split = splitInk(both);
+    expect(split.ink.getAttribute('position').count).toBe(shell.getAttribute('position').count);
+    expect(split.surface.getAttribute('position').count).toBe(box.getAttribute('position').count);
+  });
+
+  it('starts every material at its default ramp and ink (QA `ink=` / `toon=` restore to these)', () => {
+    expect(KIT.uKitToon.value).toBe(KIT_TOON_DEFAULT);
+    expect(KIT.uKitInkW.value).toBe(1);
+    expect(KIT.uKitToonGround.value).toBeLessThan(KIT.uKitToon.value);
   });
 });
