@@ -34,6 +34,8 @@ import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine } fro
 import { canSurprise, showingWaiting } from '@/features/calm/momentGate';
 // moment batch: one celebration at a time
 import { celebrationTurn } from './moments/sequence';
+// b4 r2 (home): where Home's cards rest (no card ever covers Mallow's face)
+import { HOME_CARD_FRAME, HOME_CARD_SCRIM } from './cardRest';
 // plants: Mallow may say something about a plant it just tended
 import { PlantTendLines } from '@/features/plants/PlantTendLines';
 // plants: the Today row's plant chip rides in this chunk (PlantChipSlot loads it from here: a chunk of its own split
@@ -135,6 +137,7 @@ function IslandCard({
   children,
   button,
   reduce,
+  delay = 0.15,
 }: {
   labelId: string;
   onClose: () => void;
@@ -143,6 +146,8 @@ function IslandCard({
   children: ReactNode;
   button: string;
   reduce: boolean;
+  /** (b4 r2 home) When it starts to rise (s): the islet's waits until Home's camera has mostly turned to the islet. */
+  delay?: number;
 }) {
   const ok = useRef<HTMLButtonElement>(null);
   // Escape (topmost layer only) closes it; the app behind is inert while it's open.
@@ -169,13 +174,14 @@ function IslandCard({
     >
       {/* Phones: anchored to the bottom, so the island stays in view above it. Wide screens: on the right, over the
           Today panel, with the world (and the new islet) in view to its left. Scrolls on short screens. */}
-      <div className="relative grid min-h-full items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] lg:items-center lg:justify-items-end lg:p-8 lg:pr-[4%]">
-        <div className="absolute inset-0 bg-[linear-gradient(to_top,rgba(20,32,26,0.42),rgba(20,32,26,0.08)_62%,transparent)] lg:bg-[linear-gradient(to_left,rgba(20,32,26,0.38),transparent_55%)]" aria-hidden onClick={onClose} />
+      <div className={HOME_CARD_FRAME}>
+        <div className={HOME_CARD_SCRIM} aria-hidden onClick={onClose} />
         <motion.section
+          data-home-card=""
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 60, scale: 0.95 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 30, scale: 0.97 }}
-          transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 230, damping: 24, delay: 0.15 }}
+          transition={reduce ? { duration: 0.15 } : { type: 'spring', stiffness: 230, damping: 24, delay }}
           className="relative w-full max-w-sm overflow-hidden rounded-[1.75rem] bg-surface p-3 shadow-[0_30px_80px_-30px_rgba(0,0,0,0.6)] ring-1 ring-line lg:w-[400px]"
         >
           <div
@@ -267,6 +273,8 @@ function IsletReveal({ say, reduce, today: todayKey, childMode }: IslandMomentsP
           key="islet"
           labelId="islet-title"
           reduce={reduce}
+          // (b4 r2 home: it rises once the camera has turned to the islet, so it never passes over Mallow on the way)
+          delay={0.55}
           onClose={close}
           tint={dark ? DARK_SKY : SKY_TINT}
           button="Lovely!"

@@ -72,6 +72,7 @@ import {
   ONBOARDING_ZOOM,
   ONBOARDING_ZOOM_WIDE,
   onboardingZoom,
+  PHONE_CARD,
   phoneHomeDir,
   phoneHomeShot,
   tiltDown,
@@ -89,7 +90,8 @@ export interface DirectorInput {
   aspect: number;
   cinematic: null | { kind: 'evolve' | 'hatch'; from: number; to: number; startedAt: number };
   hatchProgress: number;
-  band?: { top: number; bottom: number; left: number; right: number } | null;
+  /** (b4 r2 home: `card` while a card rests under the band on a phone's Home: stageStore.band) */
+  band?: { top: number; bottom: number; left: number; right: number; card?: boolean } | null;
   /** Onboarding-only framing hint (see stageStore.CameraHint); superseded by `onboardingProgress` when set. */
   cameraHint?: 'wide' | 'medium' | 'close' | null;
   /** How far through onboarding (0 intro … 1 hatch), null outside it: the camera dollies in and the seed glows. */
@@ -1545,7 +1547,9 @@ export class WorldDirector {
       // island's underside where the card will be), and by then the hop is over. Onboarding already knows where its
       // card will rest (the band), so the hatch reframes at once (audit 2026-12-02: on short phones the reveal card
       // sat on the new Sprout's mouth for half a second).
-      const bandShot = input.view === 'onboarding' && !!input.band;
+      // (b4 r2 home: the evolution's reveal card on a phone's Home publishes its band the same way, `band.card`)
+      const cardShot = input.view === 'home' && portrait && !!input.band?.card;
+      const bandShot = (input.view === 'onboarding' && !!input.band) || cardShot;
       const revealLift = c.revealed && (bandShot || c.t - c.revealT > 0.4) ? 1 : 0;
       // frame the hop's highest point, not just the resting form (the leaves stay inside the frame); after the reveal
       // only a little room for an idle hop is kept
@@ -1558,8 +1562,8 @@ export class WorldDirector {
       const close = this.tmp3.set(Math.sin(orbitA) * 0.8, 0.85, 2.9 + h * 1.05).multiplyScalar(fit);
       let cfx = !portrait && revealLift ? 0.36 : 0.5;
       let cfy = portrait ? 0.36 - revealLift * 0.1 : 0.47;
-      if (input.view === 'onboarding' && input.band) {
-        // the hatch: fit the hop inside the free band above the onboarding card
+      if ((input.view === 'onboarding' || cardShot) && input.band) {
+        // the hatch: fit the hop inside the free band above the onboarding card (b4 r2: and the reveal above its card)
         const b = input.band;
         const f = bandFocus(b, 0.5);
         cfx = f.x;
@@ -1592,9 +1596,12 @@ export class WorldDirector {
     const desiredPos = this.tmp2.copy(target).add(offset);
     // reduced motion: framings snap instead of gliding; the hatch's reveal glides quickly, so the card never sits on
     // the new face
-    const revealGlide = this.cine.active && this.cine.revealed && input.view === 'onboarding' && this.cine.t - this.cine.revealT < 1.5;
+    const revealGlide = this.cine.active && this.cine.revealed && (input.view === 'onboarding' || !!input.band?.card) && this.cine.t - this.cine.revealT < 1.5;
+    // b4 r2 (home): a card coming to rest on a phone's Home reframes quickly too, so it never sits on the face (its
+    // leaving glides back calmly)
+    const cardGlide = this.cardGlide(dt, input.view === 'home' && portrait && input.band?.card ? input.band.bottom : 0);
     // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s)
-    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide ? 7 : this.step.glancing ? 9 : 2.2));
+    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
     this.focus.lerp(this.focusV.set(fx, fy), k);
@@ -1616,14 +1623,32 @@ export class WorldDirector {
 
   /** b4/home: the phone Home shot, worked out again only when the layout or the form changes (never per frame). */
   private phoneShot = { dist: 10, yawDeg: 0, fx: 0.5, fy: 0.5 };
-  private readonly phoneShotFor = { top: -1, bottom: -1, left: -1, right: -1, aspect: -1, h: -1 };
-  private phoneHome(band: { top: number; bottom: number; left: number; right: number }, aspect: number, h: number, fov: number) {
+  private readonly phoneShotFor = { top: -1, bottom: -1, left: -1, right: -1, aspect: -1, h: -1, card: false };
+  private phoneHome(band: { top: number; bottom: number; left: number; right: number; card?: boolean }, aspect: number, h: number, fov: number) {
     const k = this.phoneShotFor;
-    if (k.top !== band.top || k.bottom !== band.bottom || k.left !== band.left || k.right !== band.right || k.aspect !== aspect || k.h !== h) {
-      Object.assign(k, { top: band.top, bottom: band.bottom, left: band.left, right: band.right, aspect, h });
-      this.phoneShot = phoneHomeShot({ band, aspect, fovDeg: fov, petH: h, aimY: h * 0.46, dir: PHONE_DIR, landmark: HOME_LANDMARK });
+    const card = !!band.card;
+    if (k.top !== band.top || k.bottom !== band.bottom || k.left !== band.left || k.right !== band.right || k.aspect !== aspect || k.h !== h || k.card !== card) {
+      Object.assign(k, { top: band.top, bottom: band.bottom, left: band.left, right: band.right, aspect, h, card });
+      // (b4 r2: while a card rests under the band, Mallow alone, centred and bigger: cameraFit.ts PHONE_CARD)
+      this.phoneShot = phoneHomeShot({ band, aspect, fovDeg: fov, petH: h, aimY: h * 0.46, dir: PHONE_DIR, landmark: HOME_LANDMARK }, card ? PHONE_CARD : undefined);
     }
     return this.phoneShot;
+  }
+
+  /**
+   * b4 r2 (home): seconds left of a quick glide, started whenever a card comes to rest under the band on a phone's Home
+   * or its band moves (`key`: the band's bottom while a card rests, 0 without one). Leaving glides back calmly.
+   */
+  private cardGlideLeft = 0;
+  private cardGlideKey = 0;
+  private cardGlide(dt: number, key: number): boolean {
+    if (Math.abs(key - this.cardGlideKey) > 0.004) {
+      if (key > 0) this.cardGlideLeft = 0.9;
+      else this.cardGlideLeft = 0;
+      this.cardGlideKey = key;
+    }
+    this.cardGlideLeft = Math.max(0, this.cardGlideLeft - dt);
+    return this.cardGlideLeft > 0;
   }
 
   /** b4/home QA: the phone Home shot in use (distance, turn, where the companion sits on screen); null when none is. */

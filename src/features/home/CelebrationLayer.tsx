@@ -50,6 +50,8 @@ import { TRIP_COPY as TRIP } from './lines/trips';
 import { useEvolutionHeld } from '@/features/calm/gateStore';
 // moment batch: one celebration at a time
 import { celebrationTurn, celebrationWaiting, claimCelebration, whenCelebrationTurn } from './moments/sequence';
+// b4 r2 (home): where Home's cards rest (no card ever covers Mallow's face)
+import { HOME_CARD_FRAME, HOME_CARD_SCRIM } from './cardRest';
 
 /** The trip moment cards (TripCards.tsx), in their own small chunk: fetched once the app has settled or a card is due. */
 const tripCards = lazyModule(() => import('./TripCards'));
@@ -170,6 +172,8 @@ function EvolutionOverlay() {
         {!reveal && (
           <motion.div
             key="charging"
+            // (b4 r2: reduced motion fades it in place: index.css)
+            data-fade-only=""
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
@@ -198,6 +202,9 @@ function EvolutionOverlay() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="evo-title"
+            // b4 r2 (home): a Home card: on phones the camera frames the new form in the band above it (cardRest.ts)
+            data-home-card=""
+            // (reduced motion: a fade where it rests, index.css)
             initial={{ opacity: 0, y: 60, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ type: 'spring', stiffness: 220, damping: 24, delay: 0.3 }}
@@ -288,6 +295,7 @@ function LevelBanner() {
       <AnimatePresence>
         {level !== null && (
           <motion.div
+            data-fade-only="" // (b4 r2: reduced motion fades it in place: index.css)
             initial={{ opacity: 0, y: -24, scale: 0.8 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -16 }}
@@ -496,8 +504,10 @@ function PostcardModal() {
           aria-labelledby="pc-title"
           aria-describedby={shown.mode === 'postcard' ? 'pc-text pc-note' : 'pc-text'}
         >
-          <div className="relative grid min-h-full place-items-center p-6">
-            <motion.div className="absolute inset-0 bg-[rgba(30,24,10,0.45)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
+          {/* b4 r2 (home): low on phones (the camera frames Mallow above the card; centred, it covered Mallow), on the
+              right on wide screens, behind a scrim that darkens only behind the card (cardRest.ts) */}
+          <div className={HOME_CARD_FRAME}>
+            <motion.div className={HOME_CARD_SCRIM} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
             {cards && shown.mode === 'packing' ? (
               <cards.PackingCard
                 kit={kit}

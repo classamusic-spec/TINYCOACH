@@ -65,6 +65,8 @@ import { localHour } from '@/utils/time';
 import { TRIP_COPY as TRIP } from './lines/trips';
 // moment batch: one celebration at a time
 import { celebrationTurn } from './moments/sequence';
+// b4 r2 (home): where Home's cards rest (no card ever covers Mallow's face)
+import { HOME_CARD_FRAME, HOME_CARD_SCRIM } from './cardRest';
 
 /* ------------------------------------------------------------- shared looks */
 
@@ -367,10 +369,12 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
       transition={{ duration: reduce ? 0.12 : 0.25 }}
     >
       {/* Above the toasts (z-80) and tab bar; below the parental gate (z-90). Scrolls on short screens.
-          Phones: anchored to the bottom (the companion stays in view above it, and Next never moves). */}
-      <div className="relative grid min-h-full items-end justify-items-center p-3 pb-[max(12px,var(--safe-bottom))] sm:items-center sm:p-6">
-        <div className="absolute inset-0 bg-[rgba(20,32,26,0.38)]" aria-hidden />
+          Phones: anchored to the bottom (the companion stays in view above it, and Next never moves). b4 r2 (home): a
+          Home card (cardRest.ts): on phones the camera frames Mallow above it; wide screens dock it on the right. */}
+      <div className={HOME_CARD_FRAME}>
+        <div className={HOME_CARD_SCRIM} aria-hidden />
         <motion.section
+          data-home-card=""
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 60, scale: 0.95 }}
           animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 30, scale: 0.97 }}
@@ -401,7 +405,9 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
           </header>
 
           <div
-            className="relative min-h-[21rem] touch-pan-y overflow-hidden px-5 pt-3 select-none [@media(max-height:720px)]:min-h-0"
+            // (b4 r2 home: on phones up to 900 px tall the pages are a little shorter, so the card rests lower and Mallow
+            // has room above it; the tallest page still fits, so Next never moves)
+            className="relative min-h-[21rem] touch-pan-y overflow-hidden px-5 pt-3 select-none [@media(max-height:720px)]:min-h-0 midphone:min-h-[17.5rem]"
             onPointerDown={onPointerDown}
             onPointerUp={onPointerUp}
             onPointerCancel={() => (swipe.current = null)}
@@ -414,7 +420,7 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                   <>
                     <div
                       className={clsx(
-                        'relative grid h-60 place-items-center overflow-hidden rounded-[1.25rem] ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:h-36',
+                        'relative grid h-60 place-items-center overflow-hidden rounded-[1.25rem] ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:h-36 midphone:h-44',
                         LOOK_BG,
                       )}
                       style={look}
@@ -439,7 +445,7 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                   <>
                     <div
                       className={clsx(
-                        'relative grid h-60 place-items-center overflow-hidden rounded-[1.25rem] ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:h-36',
+                        'relative grid h-60 place-items-center overflow-hidden rounded-[1.25rem] ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:h-36 midphone:h-44',
                         LOOK_BG,
                       )}
                       style={look}
@@ -468,7 +474,7 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                         stamp={postcard.stamp}
                         tint={postcard.tint}
                         stampSize={72}
-                        className="h-36 rounded-[0.9rem] [@media(max-height:720px)]:h-28"
+                        className="h-36 rounded-[0.9rem] [@media(max-height:720px)]:h-28 midphone:h-28"
                         stampClassName="[@media(max-height:720px)]:scale-[0.78]"
                       >
                         <span className="absolute top-2.5 right-2.5 rotate-6 rounded-md border-2 border-dashed border-[#d9a426] bg-white/80 px-1.5 py-0.5 text-[0.6rem] font-extrabold tracking-widest text-[#a87a0a] uppercase">
@@ -489,16 +495,16 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
                     <p className="text-xs font-extrabold tracking-widest text-ink-soft uppercase">{COPY.keepsakeKicker}</p>
                     <div
                       className={clsx(
-                        'mt-2 flex flex-col items-center rounded-[1.25rem] px-4 py-7 text-center ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:py-4',
+                        'mt-2 flex flex-col items-center rounded-[1.25rem] px-4 py-7 text-center ring-1 ring-black/5 dark:ring-white/5 [@media(max-height:720px)]:py-4 midphone:py-4',
                         LOOK_BG,
                       )}
                       style={look}
                     >
                       <span
-                        className="grid size-32 place-items-center rounded-full bg-white/85 shadow-[0_14px_30px_-14px_rgba(0,0,0,0.45)] ring-4 ring-white/70 dark:bg-white/10 dark:ring-white/10 [@media(max-height:720px)]:size-24"
+                        className="grid size-32 place-items-center rounded-full bg-white/85 shadow-[0_14px_30px_-14px_rgba(0,0,0,0.45)] ring-4 ring-white/70 dark:bg-white/10 dark:ring-white/10 [@media(max-height:720px)]:size-24 midphone:size-24"
                         aria-hidden
                       >
-                        <StampArt stamp={keepsake.sticker} size={96} className="[@media(max-height:720px)]:size-[72px]" />
+                        <StampArt stamp={keepsake.sticker} size={96} className="[@media(max-height:720px)]:size-[72px] midphone:size-[72px]" />
                       </span>
                       <h3 className="mt-3 font-display text-xl font-semibold text-ink">{keepsake.name}</h3>
                       <p className="mt-0.5 font-semibold text-ink-soft">{keepsake.note}</p>
@@ -510,7 +516,7 @@ function ReturnStory({ expedition, onDone, onLater }: { expedition: Expedition; 
             </AnimatePresence>
           </div>
 
-          <div className="px-5 pt-3 pb-3">
+          <div className="px-5 pt-3 pb-3 max-lg:pt-2.5 max-lg:pb-2">
             <div className="flex items-center justify-center gap-1.5" aria-hidden>
               {steps.map((s, j) => (
                 <span

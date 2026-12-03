@@ -107,31 +107,40 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
     <div className="flex flex-col gap-3.5">
       {/* (b4/home: while the sheet rests, the header waits below the peek, out of sight under the nav; reaching it opens
           the sheet and it comes back to the top) */}
-      <header className={clsx('flex items-center justify-between gap-3', peek && 'order-last')}>
-        <div className="min-w-0">
+      {/* (b4 r2 home: on phones the greeting and the date take the header's whole width above "Today" and the buttons,
+          and the date is never split: "Wed, Dec 9" broke after "Dec" at 360 px) */}
+      <header
+        className={clsx(
+          'flex items-center justify-between gap-3 max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:gap-y-1',
+          peek && 'order-last',
+        )}
+      >
+        <div className="min-w-0 max-lg:contents">
           {/* The greeting and the date share the small top line, and the week strip sits beside "Today": the brain
               dump and "+" fit on the right without the header growing (focus batch), so the next step still rests
-              above the nav. The greeting is never cut short (a long name wraps onto a second line). Desktop shows
-              the greeting in the HUD card already. */}
-          <p className="text-[0.82rem] font-extrabold break-words text-ink-soft">
+              above the nav. The greeting is never cut short (a long name wraps onto a second line, taking the date with
+              it). Desktop shows the greeting in the HUD card already. */}
+          <p className="text-[0.82rem] font-extrabold break-words text-ink-soft max-lg:col-span-2">
             <span className="lg:hidden">
               {greetingForHour(worldHour ?? today.hour)}
               {name ? `, ${name}` : ''}
             </span>
-            <span className="lg:hidden" aria-hidden>
-              {' · '}
+            <span className="whitespace-nowrap lg:hidden">
+              <span aria-hidden>{' · '}</span>
+              {shortDay(today.day)}
             </span>
-            <span className="lg:hidden">{shortDay(today.day)}</span>
             <span className="hidden lg:inline">{prettyDayKey(today.day)}</span>
           </p>
-          {gentleUntil && gentleUntil >= today.day && (
-            <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] dark:bg-[#22392a] dark:text-[#bfe69a]">
-              <HabitIcon emoji="🍃" size={18} /> Gentle week · tiny versions first
-            </p>
-          )}
-          <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-            <h2 className="text-[1.65rem] leading-none font-semibold text-ink">Today</h2>
-            {week && <WeekStrip today={today.day} />}
+          <div className="min-w-0">
+            {gentleUntil && gentleUntil >= today.day && (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] max-lg:mt-0 dark:bg-[#22392a] dark:text-[#bfe69a]">
+                <HabitIcon emoji="🍃" size={18} /> Gentle week · tiny versions first
+              </p>
+            )}
+            <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 max-lg:mt-0.5">
+              <h2 className="text-[1.65rem] leading-none font-semibold text-ink">Today</h2>
+              {week && <WeekStrip today={today.day} />}
+            </div>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">

@@ -12,7 +12,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCompanionAsleep } from './useCompanionAsleep';
-import { motion, useReducedMotion } from 'motion/react';
+import { motion } from 'motion/react';
 import clsx from 'clsx';
 import { useStageView, useStage } from '@/game/scene/stageStore';
 import { useSettings } from '@/stores/settingsStore';
@@ -26,15 +26,16 @@ import { ThoughtBubble } from './ThoughtBubble';
 import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
 import { WelcomeBack } from './WelcomeBack';
-import { ExpeditionCard } from './ExpeditionCard';
+import { ExpeditionCard, useReduceMotion } from './ExpeditionCard';
 import { FindMoment } from './FindMoment';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
 import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
+import { useLaneTaken } from './cardRest';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
-import { lastInputModality, useToastSlot } from '@/design-system';
+import { lastInputModality, useDialogPlace, useToastSlot } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
@@ -60,6 +61,9 @@ function Moments() {
  * when the week strip is shown; the card opens by itself a moment after Home settles, by which time it's here.
  */
 const weekCard = lazyModule(() => import('./WeekCard'));
+
+/** b4 r2: where Home's open cards rest (cardWatch.ts), in its own small chunk, fetched as Home opens. */
+const cardWatch = lazyModule(() => import('./cardWatch'));
 function Week() {
   const m = weekCard.use();
   return m ? <m.WeekCard /> : null;
@@ -88,7 +92,8 @@ export function HomeScreen() {
   const today = useToday();
   const worldHour = useStage((s) => s.renderedHour);
   const hour = worldHour ?? today.hour;
-  const reduce = useReducedMotion();
+  // (b4 r2: the app's motion setting as well as the OS's: the sheet moves at once under reduced motion)
+  const reduce = useReduceMotion();
   const [expanded, setExpanded] = useState(false);
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
@@ -133,11 +138,10 @@ export function HomeScreen() {
   // ---- the one-row peek: the sheet rests so that its handle, any note and the next step sit right above the nav
   const [navTop, setNavTop] = useState(() => vh - NAV_H);
   const [peek, setPeek] = useState(PEEK_MIN + 20);
-  // (the notes waiting above the next step, if any: the camera frames Mallow as if they weren't there, so a note
-  // arriving or leaving never moves or resizes Mallow; it rests over the island's foreground for as long as it waits)
-  const [notes, setNotes] = useState(0);
   const restTop = desktop ? 16 : peekRestTop({ vh, navTop, peek });
-  const frameTop = desktop ? 16 : peekRestTop({ vh, navTop, peek: peek - notes });
+  // (b4 r2: a note waiting above the next step, such as the reminder or a calm note, is part of the peek, and the camera
+  // frames Mallow above it too: round 1 framed Mallow as if notes weren't there, and a tall note reached its face)
+  const frameTop = restTop;
   useLayoutEffect(() => {
     if (desktop) return;
     const measure = () => {
@@ -151,9 +155,6 @@ export function HomeScreen() {
       if (!sheet || !end || !scroll) return;
       const h = Math.round(end.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top + scroll.scrollTop + PEEK_PAD);
       setPeek((p) => (Math.abs(p - h) < 1 ? p : h));
-      const row = end.querySelector('[data-peek]');
-      const n = row ? Math.max(0, Math.round(row.getBoundingClientRect().top - end.getBoundingClientRect().top)) : 0;
-      setNotes((p) => (Math.abs(p - n) < 1 ? p : n));
     };
     // (the peek grows or shrinks when a note arrives or leaves or the next step changes: sizes are watched on the peek,
     // and what's in the sheet is watched for pieces coming and going)
@@ -187,17 +188,41 @@ export function HomeScreen() {
     };
   }, [desktop, expanded, experience, vh, textScale, hide]);
 
+  // ---- b4 r2: every card or dialog that opens on Home rests low (phones) or on the right (wide screens), and on phones
+  // the camera frames Mallow in the band above it (cardRest.ts), so no card ever covers its face. The watch is a small
+  // chunk fetched as Home opens; not while the sheet is up (it covers the island then) or during Watch mode.
+  useEffect(() => {
+    useDialogPlace.getState().setPlace(desktop ? 'wide' : 'phone');
+    return () => useDialogPlace.getState().setPlace(null);
+  }, [desktop]);
+  const [cardTop, setCardTop] = useState<number | null>(null);
+  const cards = cardWatch.use();
+  const watchCards = !!cards && !desktop && !expanded && !watching;
+  useEffect(() => {
+    if (!watchCards) return;
+    const stop = cards.watchHomeCards(setCardTop);
+    return () => {
+      stop();
+      setCardTop(null);
+    };
+  }, [watchCards, cards]);
+
   // ---- the free band the camera frames Mallow in: under the lane, above the resting sheet (wide screens: left of it)
   useEffect(() => {
     const measure = () => {
       const hb = Math.round(hudRef.current?.getBoundingClientRect().bottom ?? 72);
       setHudBottom(hb);
       const vw = window.innerWidth;
+      const laneBottom = hb + LANE_GAP + laneHeight(short, textScale);
+      const card = cards && cardTop !== null && cardTop < frameTop ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : null;
       setBand(
         desktop
           ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw) }
-          : phoneBand({ vh, laneBottom: hb + LANE_GAP + laneHeight(short, textScale), restTop: frameTop }),
+          : (card ?? phoneBand({ vh, laneBottom, restTop: frameTop })),
       );
+      // (a tall card on a short phone gives the lane's room to Mallow: lines wait until it goes)
+      const taken = !!card && card.top * vh < laneBottom - 1;
+      if (useLaneTaken.getState().taken !== taken) useLaneTaken.setState({ taken });
     };
     measure();
     const t = window.setTimeout(measure, 300);
@@ -205,9 +230,15 @@ export function HomeScreen() {
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('resize', measure);
-      setBand(null);
     };
-  }, [desktop, vh, frameTop, short, textScale, setBand]);
+  }, [desktop, vh, frameTop, short, textScale, setBand, cardTop, cards]);
+  useEffect(
+    () => () => {
+      setBand(null);
+      useLaneTaken.setState({ taken: false });
+    },
+    [setBand],
+  );
 
   // ---- the message lane (toasts): on phones under the HUD, full width, one at a time; while the sheet is up its
   // header is there, so toasts sit above the nav instead (D-117). Wide screens keep them in the world area above the

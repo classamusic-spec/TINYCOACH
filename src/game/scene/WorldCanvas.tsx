@@ -336,6 +336,44 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         return out;
       },
       /**
+       * b4 r2 (home) QA: how much of a screen band shows only sky — the share of a grid of points in it (0..1, y down;
+       * the camera's free band by default) whose view ray meets nothing solid. The sky dome, clouds, particles and the
+       * rest of the atmosphere are see-through; far islets, trees and the island are solid. Also the sky's share of each
+       * row, top to bottom. Slow (raycasts): QA only, never called by the app.
+       */
+      skyShare: (b?: { top: number; bottom: number; left: number; right: number }, cols = 16, rows = 32) => {
+        const band = b ?? useStage.getState().band ?? { top: 0, bottom: 1, left: 0, right: 1 };
+        const solid: THREE.Object3D[] = [];
+        scene.traverseVisible((o) => {
+          const m = o as THREE.Mesh;
+          if (!m.isMesh || !m.geometry) return;
+          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+          if ((m.geometry.boundingSphere?.radius ?? 0) > 60) return; // the sky dome
+          for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p.name === 'atmosphere') return;
+          solid.push(o);
+        });
+        const ray = new THREE.Raycaster();
+        const inv = camera.projectionMatrix.clone().invert();
+        const near = new THREE.Vector3();
+        const far = new THREE.Vector3();
+        let sky = 0;
+        const perRow: number[] = [];
+        for (let j = 0; j < rows; j += 1) {
+          let rowSky = 0;
+          for (let i = 0; i < cols; i += 1) {
+            const x = band.left + ((band.right - band.left) * (i + 0.5)) / cols;
+            const y = band.top + ((band.bottom - band.top) * (j + 0.5)) / rows;
+            near.set(x * 2 - 1, 1 - y * 2, -1).applyMatrix4(inv).applyMatrix4(camera.matrixWorld);
+            far.set(x * 2 - 1, 1 - y * 2, 1).applyMatrix4(inv).applyMatrix4(camera.matrixWorld);
+            ray.set(near, far.sub(near).normalize());
+            if (ray.intersectObjects(solid, false).length === 0) rowSky += 1;
+          }
+          sky += rowSky;
+          perRow.push(+(rowSky / cols).toFixed(2));
+        }
+        return { share: +(sky / (cols * rows)).toFixed(3), perRow };
+      },
+      /**
        * QA: a point on the companion's forehead (between the eyes and the top of the head, on the skin) projected to
        * the screen (0..1, y down) — where its body colour is sampled.
        */

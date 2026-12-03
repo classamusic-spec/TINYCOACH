@@ -8,7 +8,8 @@
  *   their names ("Water Mallow", "Tuck in Mallow", …) and hover tips, and follow it in the Tab order.
  * - Escape or a tap anywhere else closes the fan; focus goes back to the button. Choosing a care closes it too (one
  *   thing at a time). Feed closes it and opens the snack tray, which rises just above the nav (over the Today peek), so
- *   Mallow stays in view while a snack is chosen.
+ *   Mallow stays in view while a snack is chosen; the button steps aside while the tray is up (b4 r2: it sat under the
+ *   tray's corner).
  * - It opens with a small spring from the button; reduced motion fades it in and out in place.
  * - The Today sheet opening, a cinematic or Watch mode hides the button and closes the fan.
  */
@@ -157,7 +158,13 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
         aria-expanded={open}
         aria-controls="tc-care-fan"
         title="Care"
-        className="group relative grid size-full place-items-center rounded-full"
+        // b4 r2: while the snack tray is up (Feed) the button fades aside, so the tray never covers it; the tray's ×,
+        // Escape or a tap elsewhere put the tray away, and focus comes back here
+        tabIndex={c.trayOpen ? -1 : undefined}
+        className={clsx(
+          'group relative grid size-full place-items-center rounded-full transition-opacity duration-200',
+          c.trayOpen && 'pointer-events-none opacity-0',
+        )}
       >
         <span
           className={clsx(

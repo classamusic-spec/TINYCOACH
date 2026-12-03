@@ -6,6 +6,8 @@
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 @custom-variant hc (&:where([data-contrast='high'], [data-contrast='high'] *));
 @custom-variant reduced (&:where([data-motion='reduced'], [data-motion='reduced'] *));
+/* b4 r2 (home): phones 721–900 px tall, where Home's tall cards are a little shorter so Mallow has room above them */
+@custom-variant midphone (@media (max-width: 1023.98px) and (min-height: 721px) and (max-height: 900px));
 
 /*
  * Design tokens (Figma-compatible names: tc/color/*, tc/radius/*, tc/shadow/*).
@@ -182,6 +184,11 @@
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
 }
+/* b4 r2 (home): under reduced motion Home's cards, the toasts and the evolution's and level-up's banners fade in place:
+   their slides, rises and scales (motion's inline transforms) are dropped, their fades stay */
+[data-motion='reduced'] :is([data-home-card], [data-toast], [data-fade-only]) {
+  transform: none !important;
+}
 
 /* ---------- Shared surfaces ---------- */
 @utility glass {
@@ -192,6 +199,33 @@
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.5) inset,
     0 10px 30px -14px rgb(var(--tc-shadow) / 0.35);
+}
+
+/* b4 r2 (home): how a Home card rests in its full-screen layer — low and centred on phones, on the right on wide screens
+   (Mallow in view to its left) — and its scrim, darker behind the card only (cardRest.ts) */
+@utility home-card-rest {
+  display: grid;
+  align-items: end;
+  justify-items: center;
+  padding: 0.75rem 0.75rem max(12px, var(--safe-bottom));
+  @media (width >= 64rem) {
+    align-items: center;
+    justify-items: end;
+    padding: 2rem 4% 2rem 2rem;
+  }
+}
+/* (a dialog resting on Home is a little tighter, so the band above it keeps room for Mallow on a short phone) */
+.home-card-rest > .card-soft {
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1.25rem;
+}
+@utility home-card-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, #14201a6b, #14201a14 62%, #14201a00);
+  @media (width >= 64rem) {
+    background: linear-gradient(to left, #14201a61, #14201a00 55%);
+  }
 }
 
 @utility card-soft {

@@ -167,13 +167,16 @@ export function Sheet({
   const titleId = useId();
   useEscape(open, onClose);
   const ref = useFocusFirst(open);
+  // b4 r2 (home): on a phone's Home a sheet that leaves room above it is one of its cards (useDialogPlace): the camera
+  // frames the companion above it, and its scrim darkens only behind it (a tall one covers the island, as before)
+  const home = useDialogPlace((st) => st.place) === 'phone' && !tall;
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
         <ModalFrame key="sheet" className="fixed inset-0 z-[60] flex items-end justify-center">
           <motion.div
-            className="absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]"
+            className={home ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -188,6 +191,7 @@ export function Sheet({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
+            data-home-card={home ? '' : undefined}
             className={clsx(
               'relative z-10 flex w-full max-w-lg flex-col rounded-t-[2rem] bg-surface pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none',
               tall ? 'max-h-[92dvh]' : 'max-h-[85dvh]',
@@ -224,6 +228,23 @@ export function Sheet({
   );
 }
 
+/**
+ * b4 r2 (home): where dialogs rest. Home says so while it is on screen (`place`): a dialog then rests low on a phone,
+ * with the camera framing the companion in the band above it (features/home/cardRest.ts), and on the right on a wide
+ * screen, over the Today panel; its scrim darkens only behind the card, so the companion stays lit. Elsewhere (null)
+ * dialogs sit in the middle, as before.
+ */
+export const useDialogPlace = create<{ place: 'phone' | 'wide' | null; setPlace: (place: 'phone' | 'wide' | null) => void }>((set, get) => ({
+  place: null,
+  setPlace: (place) => {
+    if (get().place !== place) set({ place });
+  },
+}));
+
+/** b4 r2 (home): how a Home card rests in its full-screen layer, and its scrim (the utilities are in index.css). */
+export const HOME_CARD_REST = 'home-card-rest';
+export const HOME_CARD_SCRIM = 'home-card-scrim';
+
 export function Dialog({
   open,
   onClose,
@@ -240,13 +261,18 @@ export function Dialog({
   const titleId = useId();
   useEscape(open, onClose);
   const ref = useFocusFirst(open);
+  // b4 r2 (home): on Home a dialog is one of its cards (useDialogPlace)
+  const home = !!useDialogPlace((s) => s.place);
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
-        <ModalFrame key="dialog" className="fixed inset-0 z-[70] grid place-items-center p-5">
+        <ModalFrame
+          key="dialog"
+          className={clsx('fixed inset-0 z-[70]', home ? HOME_CARD_REST : 'grid place-items-center p-5')}
+        >
           <motion.div
-            className="absolute inset-0 bg-[rgba(20,32,26,0.45)]"
+            className={home ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.45)]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -258,12 +284,15 @@ export function Dialog({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
+            data-home-card={home ? '' : undefined}
             // never taller than the screen: a tall card (landscape, larger text) scrolls inside instead of pushing its
             // buttons out of reach
+            // (on Home a little tighter, so the band above it keeps room for Mallow on a short phone: index.css)
             className="card-soft relative z-10 max-h-[calc(100dvh-2.5rem)] w-full max-w-sm overflow-y-auto overscroll-contain p-6 outline-none"
-            initial={{ opacity: 0, scale: 0.92, y: 12 }}
+            // (on Home it rises from below, where it rests; reduced motion fades it: index.css)
+            initial={home ? { opacity: 0, y: 48, scale: 0.97 } : { opacity: 0, scale: 0.92, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95 }}
+            exit={home ? { opacity: 0, y: 28, scale: 0.98, transition: { duration: 0.18, ease: 'easeIn' } } : { opacity: 0, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 300, damping: 26 }}
           >
             <h2 id={titleId} className="text-xl font-semibold text-ink">
@@ -370,11 +399,12 @@ export function ToastViewport() {
   // A narrow slot (beside Home's care dock on a phone) gets a slimmer toast: no art, smaller type, a two-line message.
   const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
 
-  // Tell the companion's thought bubble where a top stack ends, so it can sit just below it.
+  // Tell the companion's thought bubble where a top stack ends, so it can sit just below it. (b4 r2: a screen's bottom
+  // stack is measured too: Home's wide layout keeps one message at a time, so its bubble waits until a toast has gone)
   const remeasure = useRef<() => void>(() => undefined);
   useEffect(() => {
     const el = ref.current;
-    if (!el || !top) {
+    if (!el || !slot) {
       setStackBottom(null);
       return;
     }
@@ -411,7 +441,8 @@ export function ToastViewport() {
             data-toast=""
             initial={{ opacity: 0, y: top ? -16 : 24, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            // (b4/home: a short exit, so the one message lane is free again quickly for Mallow's waiting line)
+            // (b4/home: a short exit, so the one message lane is free again quickly for Mallow's waiting line; b4 r2:
+            // under reduced motion index.css drops the slide and the scale, so it fades in and out in place)
             exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96, transition: { duration: 0.18, ease: 'easeIn' } }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className={clsx(

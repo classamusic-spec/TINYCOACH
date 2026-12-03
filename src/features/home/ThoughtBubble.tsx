@@ -27,6 +27,7 @@ import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
 import { idleLine, plainLine, skipIdleTurn, type LineContext } from './petLines';
 import { seasonIdleLine } from './lines/seasonHook';
 import { LANE_GAP } from './homeLayout';
+import { useLaneTaken } from './cardRest';
 
 /** What the companion knows right now: its form, its place, how long you've been friends, today's steps. */
 function lineContext(hour: number, greeting = false): LineContext {
@@ -132,7 +133,11 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const topLane = useToastSlot((s) => s.slot?.edge === 'top');
   // (b4/home: …and until the last toast has finished leaving, so a waiting line never cross-fades over it)
   const toastLeaving = useToastSlot((s) => s.stackBottom !== null);
-  const laneBusy = inLane && topLane && (anyToast || toastLeaving);
+  // (b4 r2: …and while a tall card on a short phone has given the lane's room to Mallow: cardRest.ts useLaneTaken)
+  const laneTaken = useLaneTaken((s) => s.taken);
+  // (b4 r2: wide screens keep one message at a time too: the bubble by Mallow's head waits while a toast is up above
+  // the nav, and steps out at once when one comes, so a toast and a line never show together)
+  const laneBusy = inLane ? (topLane && (anyToast || toastLeaving)) || laneTaken : anyToast || toastLeaving;
   const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (inLane || pos.visible);
   const hold = laneBusy && wantLine && !ambient;
   useEffect(() => {
