@@ -59,7 +59,10 @@ test('the island is sticker-inked on the kit and costs fewer draws than before',
   const wide = (page.viewportSize()?.width ?? 0) > 700;
   expect(calls).toBeLessThanOrEqual(wide ? 132 + 4 : 107 + 4);
   // the ink is really drawn: hiding it brightens the island (dark lines on every prop), well past the frame-to-frame
-  // noise of grass, motes and clouds measured between two inked frames
+  // noise of grass, motes and clouds measured between two inked frames. (Watch mode with its drift held: the
+  // interface is hidden, so a speech chip or a toast can't change the picture between frames.)
+  await qa(page, 'watch=on;watchT=10');
+  await settle(page, 4000);
   const mean = (l: number[]) => l.reduce((a, b) => a + b, 0) / l.length;
   const inked = mean((await canvasLuma(page)).luma);
   await settle(page, 600);
@@ -67,7 +70,7 @@ test('the island is sticker-inked on the kit and costs fewer draws than before',
   await qa(page, 'ink=0');
   await settle(page);
   const plain = mean((await canvasLuma(page)).luma);
-  await qa(page, 'ink=1');
+  await qa(page, 'ink=1;watch=off;watchT=play');
   const noise = Math.abs(inked2 - inked);
   expect(plain - (inked + inked2) / 2).toBeGreaterThan(Math.max(0.6, noise * 4));
   expect(errors).toEqual([]);

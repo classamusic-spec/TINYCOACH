@@ -1,8 +1,9 @@
 /**
- * Islets (3D) — after Prism Guardian, a little islet drifts close to the home island every 15 days you show up
- * (rules: game/rules/islets.ts, saved in stores/islandStore.ts). Each floats just past the island's edge with its own
- * landmark, joined to the rim by a rope-and-plank bridge, in the kit's vinyl-toy look (ART_BIBLE "World": soft PBR,
- * vertex colour, faceted rock strata like the island's cliff, puffy shapes):
+ * Islets (3D) — a little islet drifts close to the home island at 60, 90, 155, 190, 225 and 255 days you show up, at
+ * any form (b4 arc; rules: game/rules/islets.ts, saved in stores/islandStore.ts). Each floats just past the island's
+ * edge with its own landmark, joined to the rim by a rope-and-plank bridge, in the kit's vinyl-toy look (ART_BIBLE
+ * "World": vertex colour, faceted rock strata like the island's cliff, puffy shapes; world kit, b4: the toon ramp and
+ * painterly noise, no ink shells so each islet stays one light draw):
  *   Lantern rock (a tiny striped lighthouse) · Tea islet (a teapot cottage) · Wind-chime arch · Cloud orchard (puffy
  *   fruit trees, the meadow's own canopy helper) · Bell meadow (nodding bell flowers and a brass bell) · Star well.
  *
