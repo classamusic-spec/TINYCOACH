@@ -73,7 +73,9 @@ export default function StudioScreen() {
   }, [cinematic, endCinematic]);
 
   const rendered = useStage((s) => s.renderedStage);
-  const shown = rendered >= 0 ? rendered : stage;
+  // (b4 r3: from the evolution's swap on, the new form is the one on screen: the title and the forms' row say so)
+  const evolvedTo = cinematic?.kind === 'evolve' && cinematic.phase !== 'charging' ? cinematic.to : null;
+  const shown = evolvedTo ?? (rendered >= 0 ? rendered : stage);
   const def = STAGES[shown]!;
 
   // ---- the free band the camera frames Mallow in: under the header, above the panel (docked: left of it), and while
