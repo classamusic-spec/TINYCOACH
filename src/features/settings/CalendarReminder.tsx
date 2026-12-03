@@ -11,6 +11,10 @@ import { useSettings } from '@/stores/settingsStore';
 import { sound } from '@/sound/soundEngine';
 import { gameEvents } from '@/game/core/events';
 import { googleCalendarUrl, nearestSlot, nextStartDate, reminderFilePath, reminderSlots } from './reminderIcs';
+// native (b4): inside the phone app the phone itself says hello, so day one's "Want a hello tomorrow?" and the first
+// packing card's offer schedule a notification instead of a calendar file (src/native/settings/NativeHello.tsx).
+import { isNativeApp } from '@/native/platform';
+import { useNativeSlots } from '@/native/slots';
 
 /** Morning to late evening in 15-minute steps (plus the saved time if it's outside that range). */
 const PICKER_SLOTS = reminderSlots().filter((t) => t >= '05:00');
@@ -34,6 +38,12 @@ function platform() {
 }
 
 export function CalendarReminder() {
+  const NativeHello = useNativeSlots((s) => s.hello);
+  if (isNativeApp()) return NativeHello ? <NativeHello /> : null;
+  return <WebCalendarReminder />;
+}
+
+function WebCalendarReminder() {
   const saved = useSettings((s) => s.notifications.reminderTime ?? '09:00');
   const addedAt = useSettings((s) => s.notifications.calendarReminderAt);
   const setNotifications = useSettings((s) => s.setNotifications);

@@ -37,6 +37,9 @@ import { LinkRow, SectionCard, Portal } from './chrome';
 import { CalmSettings } from '@/features/calm/CalmSettings';
 // flavor pass (shell): bonus quests' switch shows with the quests (from the third day showed up)
 import { useShown } from '@/features/disclosure/unlocks';
+// native (b4): inside the phone app, Reminders are real hellos from the phone (src/native/slots.ts, filled by nativeBoot)
+import { isNativeApp } from '@/native/platform';
+import { useNativeSlots } from '@/native/slots';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
   { id: 'ui', label: 'Taps & buttons', test: 'ui_tap_confirm' },
@@ -79,6 +82,8 @@ export default function SettingsScreen() {
   const seasonsOn = useSeasons((x) => x.island);
   const quests = useShown('quests');
   const setSeasonsOn = useSeasons((x) => x.setIsland);
+  const native = isNativeApp(); // native (b4)
+  const NativeReminders = useNativeSlots((x) => x.reminders);
 
   return (
     <Page title="Settings" subtitle="Change how Tiny Coach looks, sounds and works.">
@@ -235,6 +240,10 @@ export default function SettingsScreen() {
           {quests && <QuestSettings />}
         </SectionCard>
 
+        {/* native (b4): the phone app's own Reminders section replaces the calendar one */}
+        {native ? (
+          NativeReminders && <NativeReminders />
+        ) : (
         <SectionCard
           title="Reminders"
           icon={<Bell size={18} />}
@@ -275,6 +284,7 @@ export default function SettingsScreen() {
             </div>
           </div>
         </SectionCard>
+        )}
 
         <SectionCard title="Time" icon={<Clock size={18} />} description="Your day resets at your chosen time, in your time zone.">
           <div className="space-y-3">
@@ -354,7 +364,9 @@ export default function SettingsScreen() {
             <Button
               variant="danger"
               block
-              onClick={() => {
+              onClick={async () => {
+                // native (b4): the phone app's own copies go too (storage copy, automatic backups, pending hellos)
+                await useNativeSlots.getState().erase?.().catch(() => undefined);
                 deleteAllLocalData();
                 sealAppStorage(); // nothing in memory may write back before the reload
                 window.location.assign('/welcome');
@@ -368,8 +380,9 @@ export default function SettingsScreen() {
           </>
         }
       >
-        Everything Tiny Coach keeps on this device will be erased: habits, progress, your companion, moods and chats. This
-        can’t be undone — save a backup first if you want a copy.
+        {native
+          ? 'Everything Tiny Coach keeps on this phone will be erased: habits, progress, your companion, moods, chats and the automatic backups. Hellos stop. This can’t be undone — save a backup first if you want a copy.'
+          : 'Everything Tiny Coach keeps on this device will be erased: habits, progress, your companion, moods and chats. This can’t be undone — save a backup first if you want a copy.'}
       </Dialog></Portal>
 
       <Portal><Dialog

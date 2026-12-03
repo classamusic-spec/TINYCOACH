@@ -18,6 +18,9 @@ import { checkPersistence, saveBackupFile, useInstallPath } from './platform';
 import { formatBackupDate, restoreBackup } from './restore';
 import { useSafety, useSafetyUi } from './safetyStore';
 import { StorageNotice } from './StorageNotice';
+// native (b4): inside the phone app, its automatic backups (src/native/backup) join this section
+import { isNativeApp } from '@/native/platform';
+import { useNativeSlots } from '@/native/slots';
 
 /** The browser's current answer (falls back to what we recorded after onboarding). */
 function useProtected(): boolean {
@@ -39,7 +42,10 @@ function useProtected(): boolean {
 
 export function BackupRows() {
   const lastBackupAt = useSafety((s) => s.lastBackupAt);
-  const isProtected = useProtected();
+  // native (b4): the app keeps its own copy where the phone never clears it (src/native/storage)
+  const native = isNativeApp();
+  const AutoBackupRows = useNativeSlots((s) => s.backups);
+  const isProtected = useProtected() || native;
   const path = useInstallPath();
   const petName = useProfile((s) => s.petName).trim() || 'Mallow';
   const openInstall = useSafetyUi((s) => s.openInstall);
@@ -65,8 +71,9 @@ export function BackupRows() {
         )}
       >
         {isProtected ? <ShieldCheck size={18} aria-hidden /> : <Shield size={18} aria-hidden />}
-        {isProtected ? 'Protected on this device' : 'The browser may clear this if unused'}
+        {native ? 'Kept safe on this phone' : isProtected ? 'Protected on this device' : 'The browser may clear this if unused'}
       </p>
+      {AutoBackupRows && <AutoBackupRows />}
       <LinkRow icon={<Download size={20} />} label="Save a backup" description={lastBackupLabel(lastBackupAt)} onClick={save} />
       <LinkRow
         icon={<Upload size={20} />}

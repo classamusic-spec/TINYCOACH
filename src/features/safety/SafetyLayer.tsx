@@ -9,6 +9,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
+// native (b4): the phone app's own overlay plugs in here (src/native/slots.ts, filled by src/native/nativeBoot.ts)
+import { useNativeSlots } from '@/native/slots';
 import { toast, useToasts } from '@/design-system';
 import { UiArt } from '@/design-system/stickers/ui';
 import { gameEvents } from '@/game/core/events';
@@ -25,6 +27,7 @@ import { useSafety, useSafetyUi } from './safetyStore';
 // Chromium can fire `beforeinstallprompt` before React mounts: listen from the first import.
 captureInstallPrompt();
 
+
 /** Wait this long after onboarding before asking for persistent storage (lets the welcome breathe). */
 const PERSIST_DELAY_MS = 4000;
 
@@ -37,6 +40,7 @@ export function SafetyLayer() {
   useInstallMoment(childMode);
   useWelcomeHomeToast(childMode);
   const offer = useWelcomeOffer(pathname, onboarded, childMode);
+  const NativeLayer = useNativeSlots((s) => s.layer); // native (b4): the restore offer, inside the phone app only
   // The sheet lives above every screen: leaving the screen (Back, a redirect, Little Sprouts) closes it.
   useEffect(() => useSafetyUi.getState().closeInstall(), [pathname]);
 
@@ -45,6 +49,7 @@ export function SafetyLayer() {
     <>
       <InstallSheet />
       <WelcomeBackCard open={offer.open} onClose={offer.hide} onStartFresh={offer.dismiss} />
+      {NativeLayer && <NativeLayer />}
     </>
   );
 }

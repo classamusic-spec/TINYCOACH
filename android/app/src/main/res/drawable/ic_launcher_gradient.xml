@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The adaptive icon's background: the web icon's sky-to-meadow gradient (public/icons/icon.svg). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:centerColor="#FFF3DD"
+        android:centerY="0.62"
+        android:endColor="#D8F0B8"
+        android:startColor="#BFE6FB"
+        android:type="linear" />
+</shape>

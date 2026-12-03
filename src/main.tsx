@@ -7,10 +7,16 @@ import { installExpeditions } from './game/services/expeditions';
 import { installCrossTabSync } from './stores/crossTab';
 import { installLifecycle } from './game/services/lifecycle';
 import { installChunkReload } from './app/chunkErrors';
+// native (b4): the one native module the web build carries (a few bytes, no imports)
+import { isNativeApp } from './native/platform';
 
 // A lazy chunk that fails to load (an old tab after a deploy, a dropped connection) reloads the page once; art
 // that recovers by itself is left alone, and a second failure falls to the error boundaries (app/chunkErrors.ts).
 installChunkReload();
+
+// native (b4): inside the iPhone/Android app only, its own parts start here (storage the OS won't clear, automatic
+// backups, real reminders, haptics: src/native). A browser never downloads them.
+if (isNativeApp()) void import('./native/nativeBoot').then((m) => m.bootNative());
 
 if (import.meta.env.DEV) {
   // Dev-only QA helpers (never shipped in production builds).

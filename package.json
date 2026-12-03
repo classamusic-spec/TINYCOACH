@@ -17,9 +17,20 @@
     "e2e": "playwright test",
     "inspect:canvas": "node scripts/inspect-threejs-canvas.mjs",
     "shots": "node scripts/capture-screens.mjs",
-    "validate:sounds": "vitest run tests/unit/sound"
+    "validate:sounds": "vitest run tests/unit/sound",
+    "build:native": "tsc -p tsconfig.json --noEmit && vite build --config vite.native.config.ts",
+    "cap:sync": "npm run build:native && CI=1 cap sync",
+    "native:assets": "node scripts/render-native-assets.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.6.3",
+    "@capacitor/local-notifications": "8.3.1",
+    "@capacitor/splash-screen": "8.0.2",
     "@fontsource-variable/fredoka": "5.3.0",
     "@fontsource-variable/nunito": "5.3.0",
     "@react-three/drei": "10.7.9",
@@ -36,6 +47,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.3",
     "@playwright/test": "1.65.1",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",

@@ -23,5 +23,5 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "tests/unit", "vite.config.ts"]
+  "include": ["src", "tests/unit", "vite.config.ts", "vite.native.config.ts", "capacitor.config.ts"]
 }
