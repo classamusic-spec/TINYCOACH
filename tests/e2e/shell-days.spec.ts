@@ -14,6 +14,33 @@ test.use({ timezoneId: TZ });
 const shot = (page: import('@playwright/test').Page, name: string) =>
   page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-shell-${name}.png` });
 
+test('day one ends with a reason and a way to come back: Mallow’s plan for tomorrow and a hello-tomorrow offer', async ({ page }) => {
+  // audit 2026-12-02 (retention 1): trips come on the 2nd day, so day one used to end with no promise and no offer
+  await page.clock.install({ time: ny(3, 10) });
+  await skipSplash(page);
+  await onboardFresh(page);
+  expect(await finishTour(page)).toBe(2);
+  await page.getByRole('button', { name: 'Complete Drink a glass of water' }).first().click();
+  // Mallow's own small plan, said once at a calm moment (the bubble, or the speech chip on a short phone): it waits
+  // for the cards that come first (the day's postcard; on a phone, the Home Screen note), which close as they come
+  const line = page.locator('p[aria-live="polite"]').filter({ hasText: 'Tomorrow I might pack my bag and explore.' });
+  await expect
+    .poll(
+      async () => {
+        if ((await page.getByRole('dialog').or(page.getByRole('alertdialog')).count()) > 0) await page.keyboard.press('Escape');
+        return line.count();
+      },
+      { timeout: 50_000, intervals: [1000] },
+    )
+    .toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('tc.moments.v1') ?? '{}').state?.tomorrowSaid)).toBe(true);
+  // Today's card offers a hello tomorrow through the person's own calendar
+  const card = page.getByTestId('reminder-nudge');
+  await card.scrollIntoViewIfNeeded({ timeout: 20_000 });
+  await expect(card).toContainText('Want a hello tomorrow?');
+  await shot(page, 'day1-tomorrow');
+});
+
 test('day one shows Mallow, care and Today; the next day the Island tab, Watch and trips appear with one note', async ({ page }) => {
   await page.clock.install({ time: ny(3, 10) });
   await skipSplash(page);

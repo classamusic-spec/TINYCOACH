@@ -13,6 +13,7 @@ import { useMood } from '@/stores/moodStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { sound } from '@/sound/soundEngine';
 import { VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
+import { isUnlocked } from '@/features/disclosure/unlocks';
 import { awake, useWhenCalm } from './calm';
 import { host } from './host';
 
@@ -68,13 +69,15 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
   window.setTimeout(sayWhenFree, short ? TOAST_MS + 200 : 0);
   if (awake()) h.useStage.getState().trigger('curious');
   sound.play('ambient_soft_chime');
+  // The Visitor book is on the Island tab, shown from the 2nd day: before it, the toast doesn't point there (audit
+  // 2026-12-02: on day one "Say hi" opened the hidden Island journal), like the snack and way-to-play toasts.
+  const book = isUnlocked('island');
   h.toast({
     icon: h.storyIcon(v.sticker),
     iconOnNarrow: true,
     title: copy.title,
-    body: 'In the Visitor book',
-    actionLabel: 'Say hi',
-    onAction: () => openVisitorBook(navigate),
+    body: book ? 'In the Visitor book' : undefined,
+    ...(book ? { actionLabel: 'Say hi', onAction: () => openVisitorBook(navigate) } : {}),
     durationMs: TOAST_MS,
   });
 }

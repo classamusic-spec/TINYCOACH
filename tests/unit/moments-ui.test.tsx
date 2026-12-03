@@ -14,7 +14,9 @@ import { WelcomeBack } from '@/features/home/WelcomeBack';
 import { WeekCard } from '@/features/home/WeekCard';
 import { HomeMoments } from '@/features/home/moments/HomeMoments';
 import { MOMENTS_HOST } from '@/features/home/momentsHost';
-import { MORNING_LINES } from '@/features/home/lines/moments';
+import { MORNING_LINES, TOMORROW_LINE } from '@/features/home/lines/moments';
+import { useDisclosure } from '@/features/disclosure/unlocks';
+import { emptyDisclosure } from '@/features/disclosure/rules';
 import { useToasts } from '@/design-system';
 import { gameEvents } from '@/game/core/events';
 import { POSTCARDS } from '@/game/rules/postcards';
@@ -153,10 +155,11 @@ describe('the Today reminder card', () => {
 
   it('keeps its gating and its "Not now" for good', () => {
     setup([]);
-    useProgress.setState({ showedUpDays: [todayKey()] }); // only one day so far
+    useProgress.setState({ showedUpDays: [todayKey()] }); // only one day so far: a hello tomorrow (audit 2026-12-02)
     const { unmount } = render(<ReminderNudge />);
-    expect(screen.queryByTestId('reminder-nudge')).toBeNull();
+    expect(screen.getByTestId('reminder-nudge').textContent).toMatch(/Want a hello tomorrow\?/);
     unmount();
+    useSettings.getState().reset();
     setup([]);
     render(<ReminderNudge />);
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
@@ -271,6 +274,64 @@ describe('Home’s quiet milestones', () => {
     moments();
     act(() => vi.advanceTimersByTime(10_000));
     expect(useToasts.getState().toasts).toHaveLength(0);
+  });
+
+  it('day one: the visitor toast doesn’t point at the Island journal before the Island tab is shown', () => {
+    hatch(10);
+    useDisclosure.setState({ ...emptyDisclosure(), origin: 'new' }); // a new garden's first day: no Island tab yet
+    const water = useHabits.getState().addHabit({ title: 'Water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'anytime', schedule: { kind: 'daily' } });
+    for (const d of [0, 1]) {
+      const day = addDays(todayKey(), -d);
+      useHabits.getState().setCompletion(`habit:${water.id}:${day}`, { key: `habit:${water.id}:${day}`, habitId: water.id, dateKey: day, at: `${day}T10:00:00.000Z`, xp: 5, lowEnergy: false });
+    }
+    useVisitors.setState({ firstVisits: { frog: todayKey() }, greeted: [] });
+    moments();
+    act(() => vi.advanceTimersByTime(7000));
+    const t = useToasts.getState().toasts.at(-1);
+    expect(t?.title).toBe('A frog came by');
+    expect(t?.actionLabel).toBeUndefined();
+    expect(t?.body).toBeUndefined();
+    useDisclosure.setState({ ...emptyDisclosure() });
+  });
+
+  it('day one: after the first tiny step, Mallow mentions tomorrow once (not before a step, never again)', () => {
+    hatch(0);
+    useDisclosure.setState({ ...emptyDisclosure(), origin: 'new' }); // trips aren't shown yet
+    const today = todayKey();
+    moments();
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(usePetLineStore.getState().text).not.toBe(TOMORROW_LINE); // no step yet
+    act(() => useProgress.setState({ sunbeam: { [today]: { keys: [`habit:h1:${today}`], claimed: false, goal: 3 } } }));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(usePetLineStore.getState().text).not.toBe(TOMORROW_LINE); // the step's own moment first
+    act(() => vi.advanceTimersByTime(5000));
+    expect(usePetLineStore.getState().text).toBe(TOMORROW_LINE);
+    expect(useMoments.getState().tomorrowSaid).toBe(true);
+    cleanup();
+    usePetLineStore.setState({ text: null, ambient: false });
+    moments();
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(usePetLineStore.getState().text).toBeNull();
+    useDisclosure.setState({ ...emptyDisclosure() });
+  });
+
+  it('later days, or a garden where trips are already shown, get no tomorrow line', () => {
+    hatch(3);
+    useDisclosure.setState({ ...emptyDisclosure(), origin: 'new' });
+    const today = todayKey();
+    useProgress.setState({ showedUpDays: [addDays(today, -3), today], sunbeam: { [today]: { keys: [`habit:h1:${today}`], claimed: false, goal: 3 } } });
+    moments();
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(usePetLineStore.getState().text).not.toBe(TOMORROW_LINE);
+    cleanup();
+    hatch(0);
+    useDisclosure.setState({ ...emptyDisclosure(), origin: 'new', unlocked: { trips: today } });
+    useProgress.setState({ sunbeam: { [today]: { keys: [`habit:h1:${today}`], claimed: false, goal: 3 } } });
+    moments();
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(usePetLineStore.getState().text).not.toBe(TOMORROW_LINE);
+    expect(useMoments.getState().tomorrowSaid).toBe(false);
+    useDisclosure.setState({ ...emptyDisclosure() });
   });
 
   it('a first visitor that already left passes quietly', () => {

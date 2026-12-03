@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased — A reason to come back (2026-12-02)
+- **Day one ends with tomorrow in mind.** After your first tiny step, Mallow mentions its plan for tomorrow (it might
+  pack its bag and explore), once, when nothing else is on screen. Today offers a hello tomorrow from your own
+  calendar. If you tuck Mallow in first, the bedtime card says it instead.
+- **Fixes.** Watch mode no longer leaves the bedtime note on screen. On short phones the "Meet Mallow!" card no longer
+  covers Mallow's face as it hatches. On your first day, a visitor's note no longer opens the Island tab before it
+  exists. With Today pulled up on a phone, notes appear above the tab bar instead of over the + and brain dump
+  buttons.
+
 ## Unreleased — The living island (2026-12-02)
 - **Your habits grow the island.** Every habit is a plant from its first day: a seedling, then leafy, in bud, rooted
   at 21 days and in bloom at 66. Days count in any order and tiny versions count. When you check a habit on Home,

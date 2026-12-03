@@ -17,6 +17,12 @@ export const MORNING_LINES: readonly string[] = [
   'Morning. I dreamed about the pond. The same pond.',
 ];
 
+/**
+ * Day one, once, after a tiny step (moments/tomorrow.ts): Mallow's own small plan for tomorrow — trips are shown from
+ * the 2nd day showed up. A plan, never a request (VOICE.md rule 5).
+ */
+export const TOMORROW_LINE = 'Tomorrow I might pack my bag and explore.';
+
 /** A visitor's first arrival: the companion's line (which of your days brings it), and the toast's title. */
 export const VISITOR_FIRST: Readonly<Record<VisitorId, { line: string; title: string }>> = {
   frog: { line: 'A frog! It sits by the pond on your water days.', title: 'A frog came by' },

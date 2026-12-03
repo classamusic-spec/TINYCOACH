@@ -1,6 +1,6 @@
 /**
- * Once-ever moments (`tc.moments.v1`): which collections have had their "complete" moment and which anniversaries
- * have been celebrated (rules: src/game/rules/moments.ts; cards: features/home/moments). Each list only grows, so a
+ * Once-ever moments (`tc.moments.v1`): which collections have had their "complete" moment, which anniversaries
+ * have been celebrated and whether day one's plan for tomorrow was said (rules: src/game/rules/moments.ts; cards: features/home/moments). Each list only grows, so a
  * moment never shows twice; a damaged or missing record only means a moment may show (once) again.
  *
  * On-device only, no content: collection keys and day counts.
@@ -19,12 +19,15 @@ export interface MomentsData {
   celebrated: CollectionKey[];
   /** Days-together anniversaries already celebrated (or passed while a later one showed). */
   anniversaries: number[];
+  /** Day one's plan for tomorrow was said (features/home/moments/tomorrow.ts): once ever. */
+  tomorrowSaid: boolean;
 }
 
 export interface MomentsState extends MomentsData {
   markCelebrated: (keys: readonly CollectionKey[]) => void;
   /** Celebrate `days` (and quietly every earlier anniversary, so they never stack). */
   markAnniversary: (days: number) => void;
+  markTomorrowSaid: () => void;
   reset: () => void;
 }
 
@@ -34,6 +37,7 @@ export function normalizeMoments(raw: unknown): MomentsData {
   return {
     celebrated: [...new Set(list(s.celebrated, (k) => (COLLECTION_KEYS.includes(k as CollectionKey) ? (k as CollectionKey) : null)))],
     anniversaries: [...new Set(list(s.anniversaries, (n) => (ANNIVERSARIES.includes(n as number) ? (n as number) : null)))].sort((a, b) => a - b),
+    tomorrowSaid: s.tomorrowSaid === true,
   };
 }
 
@@ -44,6 +48,7 @@ export const useMoments = create<MomentsState>()(
     (set, get) => ({
       celebrated: [],
       anniversaries: [],
+      tomorrowSaid: false,
       markCelebrated: (keys) => {
         const fresh = [...new Set(keys)].filter((k) => !get().celebrated.includes(k));
         if (fresh.length) set({ celebrated: [...get().celebrated, ...fresh] });
@@ -52,13 +57,16 @@ export const useMoments = create<MomentsState>()(
         const seen = new Set([...get().anniversaries, ...ANNIVERSARIES.filter((a) => a <= days)]);
         if (seen.size !== get().anniversaries.length) set({ anniversaries: [...seen].sort((a, b) => a - b) });
       },
-      reset: () => set({ celebrated: [], anniversaries: [] }),
+      markTomorrowSaid: () => {
+        if (!get().tomorrowSaid) set({ tomorrowSaid: true });
+      },
+      reset: () => set({ celebrated: [], anniversaries: [], tomorrowSaid: false }),
     }),
     {
       name: MOMENTS_PERSIST.name,
       version: MOMENTS_PERSIST.version,
       storage: safeJSONStorage(),
-      partialize: (s) => ({ celebrated: s.celebrated, anniversaries: s.anniversaries }),
+      partialize: (s) => ({ celebrated: s.celebrated, anniversaries: s.anniversaries, tomorrowSaid: s.tomorrowSaid }),
       migrate: (persisted, version) => MOMENTS_PERSIST.migrate(persisted, version) as MomentsState,
       merge: (persisted, current) => ({ ...current, ...normalizeMoments(persisted) }),
     },

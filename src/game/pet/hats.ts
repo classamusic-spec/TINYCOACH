@@ -218,7 +218,7 @@ function buildHatInner(id: string, stage: number): THREE.Group | null {
         gem.setAttribute('color', new THREE.BufferAttribute(col, 3));
         gems.push(gem.translate(Math.sin(a) * 0.215, 0.01, Math.cos(a) * 0.215));
       }
-      const band = mergeGeometries(gold.map((x) => x.toNonIndexed()))!;
+      const band = mergeGeometries(gold.map((x) => (x.index ? x.toNonIndexed() : x)))!;
       const jewels = mergeGeometries(gems.map((x) => (x.index ? x.toNonIndexed() : x)))!;
       for (const x of [...gold, ...gems]) x.dispose();
       g.add(inked(band, '#ffe27a', '#f0b52a', '#8a5a12'));

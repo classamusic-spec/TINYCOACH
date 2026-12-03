@@ -1414,8 +1414,11 @@ export class WorldDirector {
       const ease = k * k * (3 - 2 * k);
       const h = this.pet.height * this.stageScale();
       // The camera reframes for the reveal card only once it has slid in (the far framing above the card shows the
-      // island's underside where the card will be), and by then the hop is over.
-      const revealLift = c.revealed && c.t - c.revealT > 0.4 ? 1 : 0;
+      // island's underside where the card will be), and by then the hop is over. Onboarding already knows where its
+      // card will rest (the band), so the hatch reframes at once (audit 2026-12-02: on short phones the reveal card
+      // sat on the new Sprout's mouth for half a second).
+      const bandShot = input.view === 'onboarding' && !!input.band;
+      const revealLift = c.revealed && (bandShot || c.t - c.revealT > 0.4) ? 1 : 0;
       // frame the hop's highest point, not just the resting form (the leaves stay inside the frame); after the reveal
       // only a little room for an idle hop is kept
       const H = Math.max(0.8, h * (revealLift ? 1.2 : JUMP_ROOM));
@@ -1459,8 +1462,10 @@ export class WorldDirector {
     // (opening) the first-run establishing shot, or the returning settle, bends this framing (introCamera.ts)
     const lead = this.intro.shape(dt, input, this.pet.root.position, target, offset, this.camera);
     const desiredPos = this.tmp2.copy(target).add(offset);
-    // reduced motion: framings snap instead of gliding
-    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * 2.2);
+    // reduced motion: framings snap instead of gliding; the hatch's reveal glides quickly, so the card never sits on
+    // the new face
+    const revealGlide = this.cine.active && this.cine.revealed && input.view === 'onboarding' && this.cine.t - this.cine.revealT < 1.5;
+    const k = input.reduced ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide ? 7 : 2.2));
     this.camPos.lerp(desiredPos, k);
     this.camTarget.lerp(target, k);
     this.focus.lerp(this.focusV.set(fx, fy), k);

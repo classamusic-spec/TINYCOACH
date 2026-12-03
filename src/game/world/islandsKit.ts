@@ -131,7 +131,8 @@ export function bloomHead(r: number, petals: number, at: V3): { petals: THREE.Bu
     const a = (i / petals) * Math.PI * 2;
     parts.push(new THREE.IcosahedronGeometry(r * 0.48, 0).scale(1, 0.55, 1).translate(Math.cos(a) * r * 0.62, 0, Math.sin(a) * r * 0.62));
   }
-  const petalsGeo = mergeGeometries(parts.map((g) => g.toNonIndexed()))!;
+  // (icosahedra are already non-indexed: three warns on toNonIndexed, so only indexed parts are flattened)
+  const petalsGeo = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)))!;
   for (const g of parts) g.dispose();
   petalsGeo.translate(at[0], at[1], at[2]);
   const eye = new THREE.IcosahedronGeometry(r * 0.42, 0).scale(1, 0.6, 1).translate(at[0], at[1] + r * 0.12, at[2]);

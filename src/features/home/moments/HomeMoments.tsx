@@ -3,7 +3,8 @@
  * - MorningWake: a tucked-in companion wakes by itself in the morning;
  * - VisitorArrivals: a garden visitor's first arrival gets a line and a toast;
  * - CollectionMoment: a postcard set, the album or the keepsake shelf completed;
- * - AnniversaryMoment: 50, 100, 200 and 365 days together.
+ * - AnniversaryMoment: 50, 100, 200 and 365 days together;
+ * - TomorrowLine: on the first day, after a tiny step, Mallow's plan for tomorrow (once ever).
  * Each waits its turn (calm.ts). First-load pieces come from Home's `host` (host.ts). Nothing here runs in Little
  * Sprouts.
  *
@@ -21,6 +22,7 @@ import { CollectionCard, CollectionMoment, type CollectionShow } from './Collect
 import { setHost, type MomentsHost } from './host';
 import { MorningWake, wakeUp } from './MorningWake';
 import { greetVisitor, VisitorArrivals } from './VisitorArrivals';
+import { TomorrowLine } from './TomorrowLine';
 // flavor pass (shell): the quiet note when parts of the app appear, the "what moved" note (features/disclosure), and
 // the first-run tour with its "Show me" spotlights (not part of every first load any more)
 import { IntroNotes } from '@/features/disclosure/IntroNotes';
@@ -70,6 +72,7 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
       <VisitorArrivals />
       <CollectionMoment />
       <AnniversaryMoment />
+      <TomorrowLine />
       <IntroNotes />
       <CoachMarks />
       <CollectionCard show={preview.collection} onClose={() => setPreview((p) => ({ ...p, collection: null }))} />

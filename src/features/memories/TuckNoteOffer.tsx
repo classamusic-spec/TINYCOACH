@@ -2,8 +2,11 @@
  * After tucking the companion in: "One tiny line about today?" — a small, non-modal card above the nav.
  * The tuck has already happened (this never stands in its way), it's offered at most once a day, and Skip
  * (or Escape) simply lets it go. The line stays on this device, in the Memory Jar.
+ * Watch mode hides the interface, so the card steps aside while the island is watched and comes back after (audit
+ * 2026-12-02: it stayed on screen over Watch). On the first day it also carries Mallow's plan for tomorrow, if Mallow
+ * hasn't said it yet (moments/tomorrow.ts).
  */
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
@@ -14,22 +17,32 @@ import { todayKey } from '@/game/services/progression';
 import { sound } from '@/sound/soundEngine';
 import { useMemories } from '@/stores/memoryStore';
 import { useProfile } from '@/stores/profileStore';
+import { useWatch } from '@/features/watch/watchStore';
+import { tomorrowDue, markTomorrowSaid } from '@/features/home/moments/tomorrow';
 import { NoteComposer } from './NoteComposer';
 
 export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
   const petName = useProfile((s) => s.petName) || 'Mallow';
   const reduce = useReducedMotion();
+  const watching = useWatch((s) => s.watching);
+  const shown = open && !watching;
+  // Day one: tucked in before Mallow mentioned tomorrow, so the card says it (decided once, as the card opens)
+  const [tomorrow, setTomorrow] = useState(false);
 
   // Showing it is the day's one offer, whatever happens next. (Its thank-you toast draws the jar: warm that art now.)
   useEffect(() => {
     if (!open) return;
     useMemories.getState().markNoteOffered(todayKey());
     preloadStoryStickers();
+    if (tomorrowDue(todayKey())) {
+      markTomorrowSaid();
+      setTomorrow(true);
+    }
   }, [open]);
 
   // A small card, not a modal: the app stays usable, but Escape reaches it only when it's the topmost layer.
-  useLayer(open, { onEscape: onClose, modal: false });
+  useLayer(shown, { onEscape: onClose, modal: false });
 
   const keep = (text: string) => {
     const note = useMemories.getState().addNote(todayKey(), text);
@@ -49,7 +62,7 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
-      {open && (
+      {shown && (
         <motion.section
           key="tuck-note"
           aria-label="A tiny note about today"
@@ -66,6 +79,7 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
               </span>
               <p className="text-sm font-bold text-ink-soft">{petName} is snuggled in.</p>
             </div>
+            {tomorrow && <p className="mb-2 text-sm text-ink-soft">Tomorrow, {petName} might pack its bag and explore.</p>}
             <NoteComposer label="One tiny line about today?" hint="Only if you like. It stays on this device, in your Memory Jar." onSave={keep} onSkip={onClose} />
           </div>
         </motion.section>

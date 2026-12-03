@@ -25,7 +25,7 @@ import {
 } from '@/features/home/petLines';
 import { FAVORITE_AGAIN_LINES, FAVORITE_FOUND_LINE, SNACK_LINES } from '@/features/home/lines/care';
 import { FOCUS_LINES } from '@/features/home/lines/focus';
-import { ANNIVERSARY_COPY, collectionLine, MORNING_LINES, VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
+import { ANNIVERSARY_COPY, collectionLine, MORNING_LINES, TOMORROW_LINE, VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
 import { ARRIVALS, FULL_MOON_LINE, SEASON_AMBIENT, seedMoment, SOLSTICE_LINE } from '@/features/home/lines/seasons';
 import { QUEST_LINES } from '@/features/home/lines/tasks';
 import { TOUCH_LINES } from '@/features/home/lines/touch';
@@ -120,6 +120,7 @@ export function voicePools(): VoicePool[] {
     pool('care.FAVORITE', `${LINES}care.ts`, 'spoken', [FAVORITE_FOUND_LINE, ...FAVORITE_AGAIN_LINES]),
     ...entries(FOCUS_LINES).map(([k, v]) => pool(`focus.${k}`, `${LINES}focus.ts`, 'spoken', v)),
     pool('moments.MORNING_LINES', `${LINES}moments.ts`, 'spoken', MORNING_LINES),
+    pool('moments.TOMORROW_LINE', `${LINES}moments.ts`, 'spoken', [TOMORROW_LINE]),
     pool('moments.VISITOR_FIRST', `${LINES}moments.ts`, 'spoken', Object.values(VISITOR_FIRST).map((v) => v.line)),
     ...entries(VISITOR_AGAIN).map(([k, v]) => pool(`moments.VISITOR_AGAIN.${k}`, `${LINES}moments.ts`, 'spoken', v)),
     pool('moments.collectionLine', `${LINES}moments.ts`, 'spoken', [

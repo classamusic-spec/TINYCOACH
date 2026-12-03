@@ -169,14 +169,20 @@ describe('one-time reminder nudge on Home', () => {
     });
   };
 
-  it('waits for a second day and a step today', () => {
-    setup([addDays(todayKey(), -1)], true);
+  it('waits for a step today; on the first day it offers a hello tomorrow', () => {
+    setup([], false);
     const { unmount } = render(<ReminderNudge />);
     expect(screen.queryByTestId('reminder-nudge')).toBeNull();
     unmount();
     setup([addDays(todayKey(), -1), todayKey()], false);
-    render(<ReminderNudge />);
+    const second = render(<ReminderNudge />);
     expect(screen.queryByTestId('reminder-nudge')).toBeNull();
+    second.unmount();
+    // day one, after the first step (audit 2026-12-02: day one had no way back)
+    setup([todayKey()], true);
+    const first = render(<ReminderNudge />);
+    expect(screen.getByTestId('reminder-nudge').textContent).toMatch(/Want a hello tomorrow\? Mallow can say hi from your calendar/);
+    first.unmount();
   });
 
   it('shows after a win, opens the reminder card, and "Not now" is forever', () => {

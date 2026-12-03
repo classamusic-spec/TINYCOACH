@@ -1,7 +1,8 @@
 /**
  * An after-a-win offer of a daily calendar reminder (D-050), in the Today sheet (TodayPanel and SimplifiedToday).
- * Shown only once the person has shown up on 2+ days and already taken a step today, never during the first-run
- * tour or a cinematic, and never again after "Not now" or once a reminder was added. It shows on at most three
+ * Shown once the person has taken a step today, from the first day on (audit 2026-12-02: day one ended with no
+ * reason or way to come back; on the first day it offers "a hello tomorrow"), never during the first-run tour or a
+ * cinematic, and never again after "Not now" or once a reminder was added. It shows on at most three
  * different days in all (`notifications.calendarNudgeDays`, a day counts once the card is actually on screen);
  * after that it lives only in Settings, which always has it.
  */
@@ -18,7 +19,6 @@ import { CalendarReminder } from '@/features/settings/CalendarReminder';
 
 export function useReminderNudgeVisible(): boolean {
   const tutorialDone = useProfile((s) => s.tutorialDone);
-  const days = useProgress((s) => s.showedUpDays.length);
   const today = todayKey();
   const stepsToday = useProgress((s) => s.sunbeam[today]?.keys.length ?? 0);
   const added = useSettings((s) => !!s.notifications.calendarReminderAt);
@@ -26,7 +26,7 @@ export function useReminderNudgeVisible(): boolean {
   const shown = useSettings((s) => s.notifications.calendarNudgeDays);
   const cinematic = useStage((s) => s.cinematic);
   const capped = !!shown && shown.length >= CALENDAR_NUDGE_DAYS && !shown.includes(today);
-  return tutorialDone && days >= 2 && stepsToday > 0 && !added && !dismissed && !cinematic && !capped;
+  return tutorialDone && stepsToday > 0 && !added && !dismissed && !cinematic && !capped;
 }
 
 /** Once the card is at least half on screen: today becomes one of its days (settings), and the showing is counted. */
@@ -57,6 +57,8 @@ export function ReminderNudge() {
   const added = useSettings((s) => !!s.notifications.calendarReminderAt);
   const [open, setOpen] = useState(false);
   const ref = useCountShowing(visible);
+  // The first day (no earlier day with a step): the offer is about tomorrow.
+  const firstDay = useProgress((s) => s.showedUpDays.every((d) => d === todayKey()));
 
   // Keep the dialog up after adding (so the "Added" line shows) even though the card itself is gone.
   if (!visible && !open) return null;
@@ -68,7 +70,9 @@ export function ReminderNudge() {
           <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#e8f3ff] text-[#3b6fb6] dark:bg-[#22324a] dark:text-[#a9c8f5]">
             <CalendarHeart size={20} aria-hidden />
           </span>
-          <p className="min-w-0 flex-1 text-sm font-semibold text-ink">A gentle daily nudge? {petName} can say hi from your calendar.</p>
+          <p className="min-w-0 flex-1 text-sm font-semibold text-ink">
+            {firstDay ? 'Want a hello tomorrow?' : 'A gentle daily nudge?'} {petName} can say hi from your calendar.
+          </p>
           <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
             Set it up
           </Button>

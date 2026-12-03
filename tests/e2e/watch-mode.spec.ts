@@ -157,6 +157,21 @@ test('the camera drifts slowly; under reduced motion it holds still', async ({ p
   }
 });
 
+test('the tuck-in note steps aside while watching and comes back when Watch mode ends', async ({ page }) => {
+  // audit 2026-12-02: "One tiny line about today?" stayed on screen over Watch mode
+  await openSeeded(page, NOW, watchSave());
+  await expect(watchButton(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Tuck in' }).click();
+  const note = page.getByRole('region', { name: 'A tiny note about today' });
+  await expect(note).toBeVisible({ timeout: 15_000 });
+  await enter(page);
+  await page.waitForTimeout(800);
+  await expect(note).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(layer(page)).toHaveCount(0);
+  await expect(note).toBeVisible({ timeout: 10_000 });
+});
+
 test('no moment appears while watching: a visitor’s first arrival waits until Watch mode ends', async ({ page }) => {
   // the frog qualifies today (water on two days) and hasn't been greeted: its hello comes ~6 s after Home settles
   await openSeeded(page, NOW, watchSave({ done: { 0: ['h-water'], 1: ['h-water'] }, visitors: { firstVisits: { snail: 10 }, greeted: ['snail'] } }));

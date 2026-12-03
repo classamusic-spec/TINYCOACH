@@ -154,7 +154,14 @@ export function HomeScreen() {
         setToastSlot({ edge: 'bottom', offset: Math.round(vh - navTop + 12), left: 16, right: WORLD_PANEL_W + 16, single: true });
         return;
       }
-      const dockLeft = expanded ? vw : (document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? vw - 76);
+      if (expanded) {
+        // the sheet is up: its header (+, the brain dump) sits where the top stack would, so toasts take the usual
+        // place above the nav (audit 2026-12-02: a toast covered the expanded sheet's buttons)
+        const navTop = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect().top ?? vh - 94;
+        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navTop + 12), left: 16, right: 16, single: true });
+        return;
+      }
+      const dockLeft = document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? vw - 76;
       setToastSlot({ edge: 'top', offset: hudBottom + 8, left: 16, right: Math.max(16, Math.round(vw - dockLeft + 8)), single: true });
     };
     publish();
