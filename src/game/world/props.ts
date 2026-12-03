@@ -18,6 +18,8 @@ import { smoothByPosition, WORLD_TIME } from './foliage';
 import { NIGHT, SEASON_UNIFORMS } from './palette';
 import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, surface } from './kit';
+import { paintStone, rockGeometry } from './rocks';
 
 const std = (color: string, roughness = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -94,8 +96,11 @@ export function buildPond() {
   water.renderOrder = 2;
   g.add(water);
   const rand = seededRandom(31);
-  const stoneMat = std('#c9bfae', 0.95, { flatShading: true });
-  const stones = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), stoneMat, 16);
+  // (world kit: rim stones are chiselled kit rocks with sticker ink; same places and sizes as ever)
+  const kit = kitMaterial();
+  const stoneGeo = paintStone(rockGeometry(31, { detail: 1, cuts: 5, depth: [0.62, 0.8], wobble: 0.08 }), { moss: 0.55, shadeBelow: -0.2, band: 0.5, seed: 31 });
+  const stones = new THREE.InstancedMesh(mergeKit([surface(stoneGeo), inkShell(stoneGeo, inkOf('#9d917e', 0.95), { width: INK.small })]), kit, 16);
+  stones.name = 'pond-stones';
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2 + rand() * 0.2;
@@ -111,38 +116,90 @@ export function buildPond() {
   }
   stones.instanceMatrix.needsUpdate = true;
   stones.castShadow = true;
+  kitShadow(stones);
   g.add(stones);
-  const padMat = std('#5fb04a', 0.7);
+  // lily pads: a deep rim and a fresh middle (kit vertex colour); the reeds' place in the trip list
+  const padLight = new THREE.Color('#86cc5e');
+  const padDeep = new THREE.Color('#4a9440');
+  const pc = new THREE.Color();
   for (let i = 0; i < 4; i += 1) {
-    const pad = new THREE.Mesh(new THREE.CircleGeometry(0.11 + rand() * 0.05, 20, 0.3, Math.PI * 2 - 0.6), padMat);
+    const r = 0.11 + rand() * 0.05;
+    const padGeo = new THREE.CircleGeometry(r, 20, 0.3, Math.PI * 2 - 0.6);
+    paintGeo(padGeo, (p) => pc.copy(padLight).lerp(padDeep, THREE.MathUtils.smoothstep(Math.hypot(p.x, p.y), r * 0.35, r)));
+    surface(padGeo);
+    const pad = new THREE.Mesh(padGeo, kit);
+    pad.name = 'lily-pad';
     pad.rotation.x = -Math.PI / 2;
     pad.rotation.z = rand() * 6;
     pad.position.set(POND.x + (rand() - 0.5) * 0.9, -0.025, POND.z + (rand() - 0.5) * 0.55);
     g.add(pad);
     if (i === 1) {
+      // a pink water lily: six petals, white at the tips, round a gold heart (one kit mesh with its ink)
       const lotus = new THREE.Group();
-      const petalMat = std('#ffb3cc', 0.5, { emissive: '#3a1020' });
+      lotus.name = 'lotus';
+      const petals: THREE.BufferGeometry[] = [];
+      const pink = new THREE.Color('#ff9fc0');
+      const tipC = new THREE.Color('#fff2f6');
       for (let k = 0; k < 6; k += 1) {
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), petalMat);
-        p.scale.set(0.6, 1.2, 0.4);
         const a = (k / 6) * Math.PI * 2;
-        p.position.set(Math.cos(a) * 0.03, 0.03, Math.sin(a) * 0.03);
-        p.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-        lotus.add(p);
+        const pg = new THREE.SphereGeometry(0.035, 10, 8);
+        pg.deleteAttribute('uv');
+        pg.scale(0.6, 1.2, 0.4);
+        paintGeo(pg, (p) => pc.copy(pink).lerp(tipC, THREE.MathUtils.smoothstep(p.y, 0.0, 0.04)));
+        pg.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(Math.cos(a) * 0.03, 0.03, Math.sin(a) * 0.03), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5)), new THREE.Vector3(1, 1, 1)));
+        petals.push(surface(pg.toNonIndexed()));
+        pg.dispose();
       }
+      const heart = new THREE.SphereGeometry(0.018, 8, 6).translate(0, 0.03, 0);
+      heart.deleteAttribute('uv');
+      paintGeo(heart, () => pc.set('#ffd23f'));
+      petals.push(surface(heart.toNonIndexed()));
+      const merged = mergeKit(petals);
+      lotus.add(new THREE.Mesh(mergeKit([merged, inkShell(merged, inkOf('#e0608c', 0.85), { width: INK.small * 0.8 })]), kit));
       lotus.position.copy(pad.position).add(new THREE.Vector3(0, 0.01, 0));
       g.add(lotus);
     }
   }
-  const reedMat = std('#4f8f3c', 0.9);
-  const tipMat = std('#7a4e2c', 0.9);
+  // reeds: cattails (a brown head with a pale spike) on a stalk with two blades; each a group of two kit meshes
+  const reedLight = new THREE.Color('#7fbf54');
+  const reedDeep = new THREE.Color('#3f7a32');
+  const head = new THREE.Color('#7a4e2c');
+  const headDeep = new THREE.Color('#5b3720');
+  const extra = seededRandom(131);
   for (let i = 0; i < 4; i += 1) {
     const reed = new THREE.Group();
     const h = 0.35 + rand() * 0.2;
-    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, h, 5), reedMat);
-    stalk.position.y = h / 2;
-    const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.08, 4, 8), tipMat);
+    const stalkParts: THREE.BufferGeometry[] = [];
+    const sg = new THREE.CylinderGeometry(0.008, 0.012, h, 5).translate(0, h / 2, 0);
+    sg.deleteAttribute('uv');
+    stalkParts.push(sg.toNonIndexed());
+    sg.dispose();
+    // two long blades leaning out from the foot
+    for (const side of [-1, 1]) {
+      const bl = h * (0.55 + extra() * 0.3);
+      const blade = new THREE.BufferGeometry();
+      const lean = side * (0.05 + extra() * 0.05);
+      blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.012, 0, 0, 0.012, 0, 0, lean, bl, 0.004, -0.012, 0, 0, lean, bl, 0.004, 0.012, 0, 0], 3));
+      blade.rotateY(side * 0.9 + extra());
+      blade.computeVertexNormals();
+      stalkParts.push(blade);
+    }
+    const stalkGeo = mergeKit(stalkParts.map((x) => { for (const n of Object.keys(x.attributes)) if (n !== 'position' && n !== 'normal') x.deleteAttribute(n); return x; }));
+    paintGeo(stalkGeo, (p) => pc.copy(reedDeep).lerp(reedLight, THREE.MathUtils.smoothstep(p.y, 0, h * 0.8)));
+    surface(stalkGeo);
+    const stalk = new THREE.Mesh(stalkGeo, kit);
+    stalk.name = 'reed';
+    const tipGeo = new THREE.CapsuleGeometry(0.022, 0.08, 4, 8);
+    tipGeo.deleteAttribute('uv');
+    const spike = new THREE.CylinderGeometry(0.002, 0.004, 0.05, 4).translate(0, 0.085, 0);
+    spike.deleteAttribute('uv');
+    const tg = mergeKit([tipGeo.toNonIndexed(), spike.toNonIndexed()]);
+    paintGeo(tg, (p) => pc.copy(headDeep).lerp(head, THREE.MathUtils.smoothstep(p.y, -0.05, 0.04)).lerp(new THREE.Color('#d8c9a0'), THREE.MathUtils.smoothstep(p.y, 0.06, 0.07)));
+    surface(tg);
+    const tip = new THREE.Mesh(tg, kit);
+    tip.name = 'cattail';
     tip.position.y = h - 0.02;
+    inked(tip, inkOf(headDeep), { width: INK.small });
     reed.add(stalk, tip);
     const a = Math.PI * 0.9 + i * 0.22;
     reed.position.set(POND.x + Math.cos(a) * POND.rx * 0.95, -0.04, POND.z + Math.sin(a) * POND.rz * 0.95);
@@ -152,20 +209,31 @@ export function buildPond() {
   return g;
 }
 
+/** Vertex-colour any geometry by position (and normal): kit paint without the props' attribute reset. */
+function paintGeo(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Color): THREE.BufferGeometry {
+  if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const out = new Float32Array(pos.count * 3);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    const c = fn(p.fromBufferAttribute(pos, i), n.fromBufferAttribute(nor, i));
+    out.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return geo;
+}
+
+/** The stepping stones up the path: flat-topped sandstone slabs (kit rocks) with soft sticker ink. */
 export function buildPathStones() {
   const g = new THREE.Group();
-  const geo = new THREE.IcosahedronGeometry(1, 2);
-  const pos = geo.getAttribute('position');
-  for (let i = 0; i < pos.count; i += 1) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const k = 1 + Math.sin(x * 5.1 + z * 3.7) * 0.06 + Math.cos(z * 4.3 - x * 2.1) * 0.05;
-    pos.setXYZ(i, x * k, Math.max(-0.2, y) * 0.32 * k, z * k);
-  }
+  const SAND = ['#efe2c8', '#e6d6b8', '#f3e8d2'].map((c) => new THREE.Color(c));
+  const geo = paintStone(rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 }), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8 });
+  geo.scale(1, 0.45, 1);
   geo.computeVertexNormals();
-  const mat = std('#efe2c8', 0.92);
-  const stones = new THREE.InstancedMesh(geo, mat, 6);
+  const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, inkOf('#c9b48c', 0.9), { width: INK.small * 0.9 })]), kitMaterial(), 6);
+  stones.name = 'path-stones';
   const rand = seededRandom(8);
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < 6; i += 1) {
@@ -251,8 +319,12 @@ export function buildLantern(x: number, z: number): Lantern {
   const dish = lathe([[0, 0.509], [0.014, 0.511], [0.032, 0.518], [0.047, 0.528], [0.056, 0.539], [0.057, 0.547], [0.048, 0.554], [0, 0.554]], 12);
   parts.push(paint(dish.translate(hx, 0, 0), LANTERN_IRON));
   parts.push(paint(new THREE.SphereGeometry(0.012, 8, 5).translate(hx, 0.5, 0), KIT_GOLD));
-  const kit = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
+  // sticker ink (world kit): one shell over the post, crook, roof, cage and dish
+  const lanternInk = inkShell(mergeKit(parts.map((x) => x.clone())), inkOf(LANTERN_IRON, 0.8), { width: INK.small });
+  const kit = new THREE.Mesh(mergeKit([...parts, lanternInk]), kitMaterial());
+  lanternInk.dispose();
   kit.castShadow = true;
+  kitShadow(kit);
   kit.name = 'lantern';
   // the glowing glass: a little barrel
   const pane = std('#ffe9b8', 0.35, { emissive: '#ffbe5c', emissiveIntensity: 0.4 });
@@ -266,9 +338,14 @@ export function buildLantern(x: number, z: number): Lantern {
   return { group: g, glow, pane };
 }
 
+/**
+ * The old fence on the right rim (a trip place: "the old fence"): nine weathered pickets, each a little askew, one
+ * snapped short, silver-brown wood with lichen spots and moss at the foot, on two sagging rails. Same pickets in the
+ * same places as the picket fence it replaces (9 at r 3.05 from −0.15 rad, 0.105 apart: the plants, finds and bridges
+ * keep clear of exactly these), one kit mesh with sticker ink.
+ */
 export function buildFence() {
   const g = new THREE.Group();
-  const mat = std('#fff6e6', 0.8);
   const shape = new THREE.Shape();
   shape.moveTo(-0.035, 0);
   shape.lineTo(0.035, 0);
@@ -276,37 +353,95 @@ export function buildFence() {
   shape.lineTo(0, 0.35);
   shape.lineTo(-0.035, 0.3);
   shape.closePath();
-  const picket = new THREE.ExtrudeGeometry(shape, { depth: 0.025, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 1 });
+  const snapped = new THREE.Shape();
+  snapped.moveTo(-0.035, 0);
+  snapped.lineTo(0.035, 0);
+  snapped.lineTo(0.035, 0.19);
+  snapped.lineTo(0.012, 0.215);
+  snapped.lineTo(0.0, 0.2);
+  snapped.lineTo(-0.016, 0.228);
+  snapped.lineTo(-0.035, 0.205);
+  snapped.closePath();
+  const WOOD = ['#a8957b', '#9a8770', '#b3a186'].map((c) => new THREE.Color(c));
+  const GREY = new THREE.Color('#8b8478');
+  const MOSS = new THREE.Color('#7da552');
+  const LICHEN = new THREE.Color('#c9cf8a');
+  const c = new THREE.Color();
+  const rand = seededRandom(23);
   const n = 9;
   const arcStart = -0.15;
-  const pickets = new THREE.InstancedMesh(picket, mat, n);
-  const m4 = new THREE.Matrix4();
+  const parts: THREE.BufferGeometry[] = [];
+  const woodPaint = (k: number) => (p: THREE.Vector3) => {
+    c.copy(WOOD[k % WOOD.length]!).lerp(GREY, 0.25 + 0.35 * noise3(p.x * 9, p.y * 7, p.z * 9, 23 + k));
+    // grain streaks up the board, lichen spots, moss climbing the foot
+    c.multiplyScalar(0.92 + 0.12 * noise3(p.x * 40, p.y * 3, p.z * 40, 5 + k));
+    c.lerp(LICHEN, THREE.MathUtils.smoothstep(noise3(p.x * 22, p.y * 22, p.z * 22, 9 + k), 0.7, 0.78) * 0.7);
+    c.lerp(MOSS, (1 - THREE.MathUtils.smoothstep(p.y, 0.0, 0.07 + 0.04 * noise3(p.x * 30, 0, p.z * 30, 3))) * 0.85);
+    return c;
+  };
   for (let i = 0; i < n; i += 1) {
     const a = arcStart + i * 0.105;
     const r = 3.05;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    m4.compose(
+    const board = new THREE.ExtrudeGeometry(i === 6 ? snapped : shape, { depth: 0.025, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.006, bevelSegments: 1 });
+    board.deleteAttribute('uv');
+    // each picket a little askew (one leaning more), turned to the rim as before
+    const lean = (rand() - 0.5) * 0.09 + (i === 3 ? 0.1 : 0);
+    const m = new THREE.Matrix4().compose(
       new THREE.Vector3(x, groundHeight(x, z) - 0.02, z),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a + Math.PI / 2, 0)),
-      new THREE.Vector3(1, 1, 1),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler((rand() - 0.5) * 0.06, -a + Math.PI / 2, lean, 'YXZ')),
+      new THREE.Vector3(1, 0.96 + rand() * 0.08, 1),
     );
-    pickets.setMatrixAt(i, m4);
+    const local = board.toNonIndexed();
+    board.dispose();
+    local.computeVertexNormals();
+    // paint in the board's own space (moss at its foot), then place it
+    paintGeoLocal(local, woodPaint(i));
+    local.applyMatrix4(m);
+    parts.push(surface(local));
   }
-  pickets.instanceMatrix.needsUpdate = true;
-  pickets.castShadow = true;
-  g.add(pickets);
+  // two rails, sagging a touch between the pickets
   for (const y of [0.12, 0.24]) {
-    const pts: THREE.Vector3[] = [];
-    for (let i = 0; i < n; i += 1) {
-      const a = arcStart + i * 0.105;
-      const x = Math.cos(a) * 3.02;
-      const z = Math.sin(a) * 3.02;
-      pts.push(new THREE.Vector3(x, groundHeight(x, z) + y, z));
+    for (let i = 0; i < n - 1; i += 1) {
+      const a0 = arcStart + i * 0.105;
+      const a1 = a0 + 0.105;
+      const p0 = new THREE.Vector3(Math.cos(a0) * 3.02, 0, Math.sin(a0) * 3.02);
+      const p1 = new THREE.Vector3(Math.cos(a1) * 3.02, 0, Math.sin(a1) * 3.02);
+      p0.y = groundHeight(p0.x, p0.z) + y;
+      p1.y = groundHeight(p1.x, p1.z) + y;
+      const mid = p0.clone().lerp(p1, 0.5);
+      mid.y -= 0.006 + rand() * 0.006;
+      const rail = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(p0, mid, p1), 4, 0.014, 5);
+      rail.deleteAttribute('uv');
+      const flat = rail.toNonIndexed();
+      rail.dispose();
+      paintGeoLocal(flat, (p) => c.copy(WOOD[(i + 1) % WOOD.length]!).lerp(GREY, 0.35 + 0.3 * noise3(p.x * 12, p.y * 12, p.z * 12, 31 + i)));
+      parts.push(surface(flat));
     }
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.015, 5), mat));
   }
+  const merged = mergeKit(parts);
+  for (const p of parts) p.dispose();
+  const mesh = new THREE.Mesh(merged, kitMaterial());
+  mesh.name = 'old-fence';
+  mesh.castShadow = true;
+  kitShadow(mesh);
+  inked(mesh, inkOf('#6f604f', 0.9), { width: INK.small });
+  g.add(mesh);
   return g;
+}
+
+/** Vertex-colour a geometry by position in its own space (non-indexed parts). */
+function paintGeoLocal(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3) => THREE.Color): THREE.BufferGeometry {
+  const pos = geo.getAttribute('position');
+  const out = new Float32Array(pos.count * 3);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    const col = fn(p.fromBufferAttribute(pos, i));
+    out.set([col.r, col.g, col.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return geo;
 }
 
 export interface Cottage {
@@ -317,8 +452,11 @@ export interface Cottage {
 
 // ------------------------------------------------------------------ vertex-coloured kit pieces
 
-/** Kit material look (vertex colours, roughness 0.9): the same look as the bushes, so batching merges them. */
-const kitMaterial = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+/**
+ * The kit material: the world kit's one shared material (world/kit.ts: vertex colour, the toon ramp, painterly noise,
+ * sticker ink in the same draw), so static batching folds every still kit piece into one draw.
+ */
+const kitMaterial = () => worldKitMaterial();
 
 type Painter = (p: THREE.Vector3, n: THREE.Vector3) => THREE.Color;
 
@@ -338,7 +476,7 @@ function paint(geo: THREE.BufferGeometry, color: THREE.ColorRepresentation | Pai
     out.set([c.r, c.g, c.b], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(out, 3));
-  return g;
+  return surface(g);
 }
 
 /** Rounded box, one corner segment (smooth normals round it off; 108 triangles). */
@@ -390,8 +528,12 @@ function cottageWall(look: CottagePaint = CLASSIC_PAINT): THREE.BufferGeometry {
   const plaster = new THREE.Color(look.plaster);
   const warm = new THREE.Color(look.warm);
   const c = new THREE.Color();
+  // (world kit: the eaves' shade under the roof and the lawn's at the foot are baked in, never the sun)
   return paint(new THREE.LatheGeometry(pts, 40), (p) =>
-    c.copy(plaster).lerp(warm, (noise3(p.x * 6, p.y * 6, p.z * 6, 41) - 0.35) * 0.5 + THREE.MathUtils.smoothstep(0.32, 0.12, p.y) * 0.25),
+    c
+      .copy(plaster)
+      .lerp(warm, (noise3(p.x * 6, p.y * 6, p.z * 6, 41) - 0.35) * 0.5 + THREE.MathUtils.smoothstep(0.32, 0.12, p.y) * 0.25)
+      .multiplyScalar(1 - 0.24 * THREE.MathUtils.smoothstep(p.y, 0.5, 0.78) - 0.12 * THREE.MathUtils.smoothstep(p.y, 0.14, 0.0)),
   );
 }
 
@@ -583,22 +725,45 @@ function cottageWindow(parts: THREE.BufferGeometry[], glass: THREE.MeshStandardM
 export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std('#ffe9b0', 0.4, { emissive: '#ffb84a', emissiveIntensity: 0.15 })): Cottage {
   const g = new THREE.Group();
   const kit = kitMaterial();
-  const parts: THREE.BufferGeometry[] = [cottageWall(look), cottageFooting()];
+  const wall = cottageWall(look);
+  const footing = cottageFooting();
+  const parts: THREE.BufferGeometry[] = [wall, footing];
   cottageDoor(parts, look);
+  const doorParts = parts.slice(2);
   const pane = cottageWindow(parts, windowMat);
   // brick chimney with a darker cap, and a little finial on the roof's tip
   const chimney = new THREE.CylinderGeometry(0.07, 0.08, 0.35, 12, 6);
   const brick = [new THREE.Color('#cf8061'), new THREE.Color('#bb6c4f')];
-  parts.push(paint(chimney.translate(-0.28, 1.25, -0.05), (p) => brick[Math.floor((p.y - 1.075) / 0.058) % 2 === 0 ? 0 : 1]!));
-  parts.push(paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, 1.42, -0.05), '#94503c'));
+  const chim = paint(chimney.translate(-0.28, 1.25, -0.05), (p) => brick[Math.floor((p.y - 1.075) / 0.058) % 2 === 0 ? 0 : 1]!);
+  const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, 1.42, -0.05), '#94503c');
+  parts.push(chim, chimCap);
   parts.push(paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, 1.05 + ROOF_H / 2 + 0.012, 0), '#ffd23f'));
-  const body = new THREE.Mesh(mergeGeometries(parts)!, kit);
+  // sticker ink (world kit): the walls and footing, the chimney, the door's planks, trim and step
+  const ink = inkOf(look.door[1], 0.95);
+  const shellOf = (list: THREE.BufferGeometry[], c: THREE.Color, w: number) => {
+    const merged = mergeKit(list.map((x) => x.clone()));
+    const sh = inkShell(merged, c, { width: w });
+    merged.dispose();
+    return sh;
+  };
+  const shells = [shellOf([wall, footing], ink, INK.big), shellOf([chim, chimCap], inkOf('#94503c'), INK.prop), shellOf(doorParts.slice(1, 6).concat(doorParts.slice(-1)), inkOf(look.door[0]), INK.small)];
+  const body = new THREE.Mesh(mergeKit(parts), kit);
   body.castShadow = true;
   body.receiveShadow = true;
-  const roof = new THREE.Mesh(cottageRoof(look), kit);
+  kitShadow(body);
+  // (the shells ride in the kit's non-casting ink batch)
+  const bodyInk = new THREE.Mesh(mergeKit(shells), kitInkMaterial());
+  for (const sh of shells) sh.dispose();
+  bodyInk.name = 'cottage-ink';
+  bodyInk.userData.kitInk = true;
+  body.add(bodyInk);
+  const roof = new THREE.Mesh(surface(cottageRoof(look)), kit);
   roof.position.y = 1.05;
   roof.castShadow = true;
   roof.receiveShadow = true;
+  kitShadow(roof);
+  // (the roof's shell is its own mesh: the winter dressing finds the roof as a ConeGeometry)
+  inked(roof, inkOf(look.underside, 1.1), { width: INK.big });
   g.add(body, roof, pane);
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
   g.rotation.y = -0.55;
@@ -676,9 +841,13 @@ export function buildMailbox(x: number, z: number, { flag = true }: { flag?: boo
   const side = w + bevel;
   const P = MAILBOX_FLAG_PIVOT;
   parts.push(paint(new THREE.SphereGeometry(0.017, 10, 6).scale(1, 1, 0.55).translate(P.x, P.y, side + 0.006), '#c9a53a'));
+  // sticker ink (world kit): the post and its foot, the bracket, the coral body and its door
+  const boxInk = inkShell(mergeKit(parts.slice(0, 5).map((x) => x.clone())), inkOf('#b84a3e', 0.9), { width: INK.small });
   if (flag) parts.push(buildMailboxFlag().translate(P.x, P.y, P.z));
-  const mesh = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
+  const mesh = new THREE.Mesh(mergeKit([...parts, boxInk]), kitMaterial());
+  boxInk.dispose();
   mesh.castShadow = true;
+  kitShadow(mesh);
   mesh.position.set(x, groundHeight(x, z), z);
   mesh.rotation.y = -0.4;
   mesh.name = 'mailbox';
@@ -696,7 +865,8 @@ export function buildMailboxFlag(): THREE.BufferGeometry {
   const pennant = softExtrude(roundRect(0.068, 0.04, 0.013), 0.003, 0.004, 0.003, 2, 3);
   pennant.translate(0.031, 0.082, 0.003);
   parts.push(paint(pennant, KIT_GOLD));
-  const geo = mergeGeometries(parts)!;
+  parts.push(inkShell(mergeKit(parts.map((x) => x.clone())), inkOf('#c9a53a', 0.8), { width: INK.small * 0.8 }));
+  const geo = mergeKit(parts);
   for (const g of parts) g.dispose();
   return geo;
 }
@@ -718,8 +888,11 @@ export function buildBench(x: number, z: number, rotY: number) {
     parts.push(paint(rbox(0.045, 0.44, 0.045, 0.014).translate(0, 0.22, 0).rotateX(-0.14).translate(sx, 0, -0.098), dark));
   }
   parts.push(paint(rbox(0.56, 0.026, 0.026, 0.01).translate(0, 0.07, -0.016), dark));
-  const mesh = new THREE.Mesh(mergeGeometries(parts)!, kitMaterial());
+  // sticker ink (world kit)
+  parts.push(inkShell(mergeKit(parts.map((x) => x.clone())), inkOf(dark), { width: INK.small }));
+  const mesh = new THREE.Mesh(mergeKit(parts), kitMaterial());
   mesh.castShadow = true;
+  kitShadow(mesh);
   mesh.name = 'bench';
   const g = new THREE.Group();
   g.add(mesh);

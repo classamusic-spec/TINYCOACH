@@ -239,7 +239,8 @@ describe('world art (2026-11-30)', () => {
   it('rounds the tree crowns: fine lumps with short edges, buried triangles dropped, about the old cost', () => {
     for (const [kind, seed, oldTris] of [['puff', 4, 2240], ['blossom', 9, 2560]] as const) {
       const tree = buildTree(kind, seed, 1);
-      const crown = tree.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshStandardMaterial).vertexColors) as THREE.Mesh;
+      // (world kit, batch 4: trunks are vertex-coloured kit too, so the crown is found by name, as the director does)
+      const crown = tree.children.find((c) => c.name === 'crown') as THREE.Mesh;
       const g = crown.geometry;
       const pos = g.getAttribute('position');
       const idx = g.index!;
@@ -272,9 +273,10 @@ describe('world art (2026-11-30)', () => {
     for (const [tree, x, z, oldReach] of trees) {
       expect(footprint(tree, x, z).reach).toBeLessThanOrEqual(oldReach + 1e-3);
       const trunk = tree.children[0] as THREE.Mesh;
-      // never mistaken for a pine tier (cones) or a crown (vertex colours) by the winter dressing
+      // never mistaken for a pine tier (cones) or a crown by the winter dressing (world kit, batch 4: crowns are found
+      // by name now that trunks are vertex-coloured kit too)
       expect(trunk.geometry.type).not.toBe('ConeGeometry');
-      expect((trunk.material as THREE.MeshStandardMaterial).vertexColors).toBe(false);
+      expect(trunk.name).not.toBe('crown');
       // the foot flares well past the shaft
       const pos = trunk.geometry.getAttribute('position');
       let foot = 0;

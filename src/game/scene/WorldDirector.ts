@@ -432,7 +432,8 @@ export class WorldDirector {
     const crowns: THREE.Mesh[] = [];
     this.meadowTrees.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && (m.material as THREE.MeshStandardMaterial).vertexColors) crowns.push(m);
+      // world (batch 4): kit trunks and ink shells are vertex-coloured too, so the crowns are found by name
+      if (m.isMesh && m.name === 'crown') crowns.push(m);
     });
     const pineTiers: THREE.Mesh[] = [];
     woodland.traverse((o) => {

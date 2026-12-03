@@ -49,6 +49,7 @@ import {
   type Lantern,
 } from './props';
 import { cottageShown, type DecorSpot, type Obstacle } from './walkMap';
+import { createKitMaterial, INK, inkOf, inkShell, kitShadow, splitInk, withKitAttributes } from './kit';
 
 // ------------------------------------------------------------------ spots and looks
 
@@ -815,32 +816,55 @@ function framedSet(id: string): THREE.BufferGeometry[] {
 const SWAY = { value: 1 };
 
 function decorMaterial(): THREE.MeshStandardMaterial {
-  const mat = kitMaterial();
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uTime = WORLD_TIME;
-    shader.uniforms.uWind = WIND;
-    shader.uniforms.uSway = SWAY;
-    shader.uniforms.uNight = NIGHT;
-    shader.vertexShader =
-      'attribute vec2 aSway;\nattribute float aGlow;\nvarying float vTcGlow;\nuniform float uTime;\nuniform float uWind;\nuniform float uSway;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-         vTcGlow = aGlow;
-         float tcGust = 0.6 + 0.4 * sin(uTime * 0.6 + aSway.y * 0.3);
-         float tcAmp = aSway.x * tcGust * uWind * uSway;
-         transformed.x += sin(uTime * 1.7 + aSway.y) * tcAmp;
-         transformed.z += cos(uTime * 1.3 + aSway.y) * tcAmp * 0.6;`,
+  // (world kit: its own kit material — the toon ramp, painterly noise, ink — with the decor's sway and night glow)
+  return createKitMaterial({
+    key: 'decor-sway',
+    batchKey: 'decor-sway',
+    extra: (shader) => {
+      shader.uniforms.uTime = WORLD_TIME;
+      shader.uniforms.uWind = WIND;
+      shader.uniforms.uSway = SWAY;
+      shader.uniforms.uNight = NIGHT;
+      shader.vertexShader =
+        'attribute vec2 aSway;\nattribute float aGlow;\nvarying float vTcGlow;\nuniform float uTime;\nuniform float uWind;\nuniform float uSway;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+           vTcGlow = aGlow;
+           float tcGust = 0.6 + 0.4 * sin(uTime * 0.6 + aSway.y * 0.3);
+           float tcAmp = aSway.x * tcGust * uWind * uSway;
+           transformed.x += sin(uTime * 1.7 + aSway.y) * tcAmp;
+           transformed.z += cos(uTime * 1.3 + aSway.y) * tcAmp * 0.6;`,
+        );
+      // (marked parts keep a soft glow of their own colour once the lanterns light up)
+      shader.fragmentShader = 'varying float vTcGlow;\nuniform float uNight;\n' + shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         totalEmissiveRadiance += vColor.rgb * vTcGlow * smoothstep(0.15, 0.7, uNight) * 0.55;`,
       );
-    // (marked parts keep a soft glow of their own colour once the lanterns light up)
-    shader.fragmentShader = 'varying float vTcGlow;\nuniform float uNight;\n' + shader.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      `#include <emissivemap_fragment>
-       totalEmissiveRadiance += vColor.rgb * vTcGlow * smoothstep(0.15, 0.7, uNight) * 0.55;`,
-    );
-  };
-  mat.customProgramCacheKey = () => 'decor-sway';
-  return mat;
+    },
+  });
+}
+
+/** Extras too small and thin for a line of their own (they hang from the inked eaves). */
+const UNINKED = new Set(['decor-bunting', 'decor-chime']);
+
+/**
+ * Sticker ink for one decor piece (world kit): a shell over the piece's own surface triangles (parts that already carry
+ * ink — the classic bench and lantern from the props kit — keep theirs), in a deep tone of the piece's average colour,
+ * swaying with it.
+ */
+function inkPiece(parts: THREE.BufferGeometry[], width: number = INK.small): THREE.BufferGeometry[] {
+  if (parts.some((g) => g.getAttribute('aKitInk') && (g.getAttribute('aKitInk').array as Float32Array).some((v) => v > 0))) return parts;
+  const flat = parts.map((g) => onlyKitAttributes(g.index ? g.toNonIndexed() : g));
+  const merged = mergeGeometries(flat.map((g) => g.clone()));
+  if (!merged) return parts;
+  const col = merged.getAttribute('color');
+  const avg = new THREE.Color(0, 0, 0);
+  for (let i = 0; i < col.count; i += 1) avg.r += col.getX(i) / col.count, avg.g += col.getY(i) / col.count, avg.b += col.getZ(i) / col.count;
+  const shell = inkShell(merged, inkOf(avg, 0.9), { width, keep: ['aSway'] });
+  merged.dispose();
+  return [...flat, shell];
 }
 
 // ------------------------------------------------------------------ walk map, framing, grass
@@ -944,6 +968,8 @@ export class DecorLayer {
   /** The lantern slot's glowing part and its glow (the director's night glow drives them). */
   readonly lamp: Lantern;
   private mesh: THREE.Mesh;
+  /** The pieces' sticker ink (world kit): the same material, its own mesh so the shadow pass never draws it. */
+  private ink: THREE.Mesh;
   private glass: THREE.Mesh;
   private pane: THREE.MeshStandardMaterial;
   private glow: THREE.Sprite;
@@ -957,6 +983,7 @@ export class DecorLayer {
   /** What is standing right now (diagnostics). */
   private shown: string[] = [];
   private tris = 0;
+  private inkTris = 0;
 
   constructor(
     private cottage: THREE.Group,
@@ -968,8 +995,13 @@ export class DecorLayer {
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
     this.mesh.name = 'decor-kit';
     this.mesh.castShadow = true;
+    kitShadow(this.mesh);
     this.mesh.receiveShadow = true;
     this.mesh.matrixAutoUpdate = false;
+    this.ink = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
+    this.ink.name = 'decor-ink';
+    this.ink.castShadow = false;
+    this.ink.matrixAutoUpdate = false;
     this.pane = new THREE.MeshStandardMaterial({ color: '#ffe9b8', roughness: 0.35, emissive: '#ffbe5c', emissiveIntensity: 0.4 });
     this.glass = new THREE.Mesh(new THREE.BufferGeometry(), this.pane);
     this.glass.name = 'decor-lamp';
@@ -978,7 +1010,7 @@ export class DecorLayer {
       new THREE.SpriteMaterial({ map: glowTexture(), color: '#ffd68c', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }),
     );
     this.glow.name = 'decor-lamp-glow';
-    this.group.add(this.mesh, this.glass, this.glow);
+    this.group.add(this.mesh, this.ink, this.glass, this.glow);
     this.lamp = { group: this.group, glow: this.glow, pane: this.pane };
   }
 
@@ -1013,16 +1045,23 @@ export class DecorLayer {
 
   private rebuild(bench: string, lantern: string, bed: string | null, extras: string[]) {
     const parts: THREE.BufferGeometry[] = [];
-    parts.push(...placed((BENCHES[bench] ?? classicBench)(), placeAt(BENCH.x, BENCH.z, BENCH.rot)));
+    // (world kit: each piece with its own sticker ink, built before it is placed)
+    parts.push(...placed(inkPiece((BENCHES[bench] ?? classicBench)()), placeAt(BENCH.x, BENCH.z, BENCH.rot)));
     const lampAt = placeAt(LANTERN.x, LANTERN.z, Math.PI);
     const lamp = (LAMPS[lantern] ?? classicLamp)();
-    parts.push(...placed(lamp.kit, lampAt));
-    if (bed && BEDS[bed]) parts.push(...placed(BEDS[bed](), placeAt(DECOR_SPOTS.bed.x, DECOR_SPOTS.bed.z, DECOR_SPOTS.bed.yaw)));
-    for (const id of extras) parts.push(...EXTRAS[id]!());
-    const merged = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)).map(onlyKitAttributes))!;
+    parts.push(...placed(inkPiece(lamp.kit), lampAt));
+    if (bed && BEDS[bed]) parts.push(...placed(inkPiece(BEDS[bed]()), placeAt(DECOR_SPOTS.bed.x, DECOR_SPOTS.bed.z, DECOR_SPOTS.bed.yaw)));
+    // (the bunting and the chime hang from the inked eaves: tiny, so they go without a line of their own)
+    for (const id of extras) parts.push(...(UNINKED.has(id) ? EXTRAS[id]!() : inkPiece(EXTRAS[id]!())));
+    const all = mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)).map(onlyKitAttributes))!;
     for (const g of parts) g.dispose();
+    // (world kit: the shells go to their own mesh — same draw material, never in the shadow pass)
+    const { surface: merged, ink } = splitInk(all);
+    all.dispose();
     this.mesh.geometry.dispose();
     this.mesh.geometry = merged;
+    this.ink.geometry.dispose();
+    this.ink.geometry = ink;
     // the lantern's glass and glow
     this.glass.geometry.dispose();
     this.glass.geometry = lamp.glass.applyMatrix4(lampAt);
@@ -1032,6 +1071,7 @@ export class DecorLayer {
     this.glow.position.set(...lamp.glow).applyMatrix4(lampAt);
     this.glow.scale.setScalar(lamp.glowSize);
     this.tris = (merged.getAttribute('position').count + this.glass.geometry.getAttribute('position').count) / 3;
+    this.inkTris = ink.getAttribute('position').count / 3;
     this.hideGrass([...(bed ? [bed] : []), ...extras]);
   }
 
@@ -1040,7 +1080,7 @@ export class DecorLayer {
     const look = COTTAGE_PAINTS[paintId] ?? CLASSIC_PAINT;
     const fresh = buildCottage(look, this.windowMat);
     if (frames.length) {
-      const art = new THREE.Mesh(mergeGeometries(frames.flatMap(framedSet).map((g) => (g.index ? g.toNonIndexed() : g)))!, kitMaterial());
+      const art = new THREE.Mesh(mergeGeometries(frames.flatMap(framedSet).map((g) => withKitAttributes(g.index ? g.toNonIndexed() : g)))!, kitMaterial());
       art.castShadow = false;
       art.receiveShadow = true;
       fresh.group.add(art);
@@ -1100,6 +1140,8 @@ export class DecorLayer {
       placed: [...(this.lastPlaced ?? NOTHING)],
       shown: [...this.shown],
       tris: Math.round(this.tris),
+      /** The pieces' sticker ink (world kit: its own mesh, no shadow). */
+      inkTris: Math.round(this.inkTris),
       lamp: this.glass.geometry.getAttribute('position')?.count ?? 0,
       /** Flowers, flags and chimes sway (0 under reduced motion). */
       sway: SWAY.value,
@@ -1107,11 +1149,12 @@ export class DecorLayer {
   }
 }
 
-/** The merged mesh keeps position, normal, colour, sway and the night-glow mark only. */
+/** The merged mesh keeps position, normal, colour, sway, the night-glow mark and the kit's ink width only. */
 function onlyKitAttributes(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'aSway' && name !== 'aGlow') g.deleteAttribute(name);
+  for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color' && name !== 'aSway' && name !== 'aGlow' && name !== 'aKitInk') g.deleteAttribute(name);
   if (!g.getAttribute('aSway')) swayed(g);
   if (!g.getAttribute('aGlow')) g.setAttribute('aGlow', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
+  if (!g.getAttribute('aKitInk')) g.setAttribute('aKitInk', new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count), 1));
   return g;
 }
 

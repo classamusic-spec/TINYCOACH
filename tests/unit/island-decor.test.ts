@@ -360,21 +360,25 @@ describe('island decor in 3D', () => {
       });
       return n;
     };
+    // (world kit, batch 4: the pieces' sticker ink is a fourth drawable — the same material, no shadow)
     layer.set([], 'env-meadow', false);
-    expect(drawables()).toBe(3);
+    expect(drawables()).toBe(4);
     expect(layer.info().shown).toEqual(['bench-classic', 'lantern-classic', 'paint-classic']);
     layer.set(ALL_PLACED, 'env-meadow', false);
-    expect(drawables()).toBe(3);
+    expect(drawables()).toBe(4);
     expect(layer.info().shown).toEqual(expect.arrayContaining(ALL_PLACED));
-    // no more than ~12k triangles for everything at once (shadows draw them again)
+    // no more than ~12k triangles for everything at once (shadows draw them again); the ink is drawn once, ≤ 9k
     expect(layer.info().tris).toBeLessThan(12000);
-    // the cottage: one kit draw (walls, roof, frames) + the director's glowing window, still the same material
+    expect(layer.info().inkTris).toBeLessThan(9000);
+    // the cottage: one kit draw (walls, roof, frames), its ink (world kit: one non-casting draw) + the director's glowing
+    // window, still the same material
     const meshes: THREE.Mesh[] = [];
     cottage.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
-    expect(meshes).toHaveLength(2);
+    expect(meshes).toHaveLength(3);
     expect(meshes.filter((x) => x.material === windowMat)).toHaveLength(1);
+    expect(meshes.filter((x) => !x.castShadow && x.material !== windowMat)).toHaveLength(1);
     // grass never pokes through the blanket or the herb planter; the clearing keeps its blades
     const scaleOf = (i: number) => {
       grass.getMatrixAt(i, m);
