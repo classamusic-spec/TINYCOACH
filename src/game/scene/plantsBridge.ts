@@ -211,7 +211,9 @@ export function pollPlants(director: WorldDirector): void {
   if (t.phase === 'wait') {
     if (t.undone) return abort(director, false, 'undone');
     if (now - t.since > WAIT_S) return abort(director, true, 'waited');
-    if (now - t.since < AFTER_CHECK_S || director.pet.busy || modalLayerOpen()) return;
+    // (b4 r4, lead) and not while the tiny-step moment still plays: a check from the open Today sheet holds it until the
+    // sheet has made way (stageStore STEP_HOLD_MS, 1.5 s at most), so it can end after AFTER_CHECK_S
+    if (now - t.since < AFTER_CHECK_S || director.step.active || director.pet.busy || modalLayerOpen()) return;
     if (!canWalk(director)) return abort(director, true, 'no-stroll');
     const plant = director.islands.plants.where(t.habitId);
     const spot = plant ? tendSpot(director.wander.walkMap, plant, f) : null;

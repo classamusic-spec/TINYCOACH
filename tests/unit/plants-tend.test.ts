@@ -98,7 +98,7 @@ async function setup(o: { want?: WanderWant; reduced?: boolean; days?: number[] 
     useHabits.getState().setCompletion(key, null);
     gameEvents.emit('habit:undone', { habitId: h.id, key });
   };
-  return { bridge, layer, brain, frame, check, undo, counts, useStage, setWatching, useTended, want, habits, pet };
+  return { bridge, layer, brain, frame, check, undo, counts, useStage, setWatching, useTended, want, habits, pet, director };
 }
 
 beforeEach(() => {
@@ -138,6 +138,31 @@ describe('Mallow tends a checked habit’s plant', () => {
     expect(Math.max(peak, ...s.layer.info().map((p) => p.wiggle))).toBeGreaterThan(0);
     expect(s.counts.burst).toBeGreaterThan(0);
     expect(s.useTended.getState().last).toMatchObject({ habitId: s.habits[0]!.id, walked: true, species: 'birch' });
+  });
+
+  it('(b4 r4, lead) a moment held for the open Today sheet ends later than usual: the walk waits until it has', async () => {
+    const s = await setup();
+    // the sheet starts making way as the check lands: the reaction and the moment's clock wait (stageStore STEP_HOLD_MS)
+    s.useStage.setState({ stepHold: Date.now() });
+    s.director.step.beat(s.director, { reduced: false, lowStim: false, view: 'home', watching: false, cinematic: false });
+    s.check(0);
+    // 4.4 s on: past AFTER_CHECK_S (4.2 s), but the moment (held 1.5 s, then its 3.0 s) still plays: no walk yet
+    for (let i = 0; i < 30 * 4.4; i += 1) s.frame();
+    expect(s.director.step.active).toBe(true);
+    expect(s.bridge.plantsDiagnostics()).toMatchObject({ phase: 'wait', tends: 0 });
+    // once it has ended, Mallow sets off as before
+    let walked = false;
+    let activeOnWalk = false;
+    for (let i = 0; i < 30 * 25 && !s.bridge.plantsDiagnostics().tends; i += 1) {
+      const f = s.frame();
+      if (f.spot === 'tend' && f.state === 'walk' && !walked) {
+        walked = true;
+        activeOnWalk = s.director.step.active;
+      }
+    }
+    expect(walked).toBe(true);
+    expect(activeOnWalk).toBe(false);
+    expect(s.bridge.plantsDiagnostics()).toMatchObject({ tends: 1, last: { walked: true } });
   });
 
   it('a reaction on the way that makes it decide afresh (closing the packing card waves) doesn’t lose the tend', async () => {
