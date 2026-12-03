@@ -205,8 +205,10 @@ describe('world art (2026-11-30)', () => {
     expect(noon.skyHorizon.r).toBeGreaterThan(noon.skyHorizon.b + 0.3);
     expect(noon.skyBelow.r).toBeGreaterThan(noon.skyBelow.b + 0.2);
     // winter frosts the garden, but the realm keeps its own sky
+    // (b4 r3: a pale honey-cream horizon in winter now — warm, not white — over the same honey haze)
     const snowy = paletteAt(12, 'env-blossom', createPalette(), 1);
-    expect(sat(snowy.skyHorizon)).toBeGreaterThanOrEqual(0.3);
+    expect(sat(snowy.skyHorizon)).toBeGreaterThanOrEqual(0.12);
+    expect(snowy.skyHorizon.r).toBeGreaterThan(snowy.skyHorizon.b + 0.15);
     expect(contrast(ear, snowy.skyBelow)).toBeGreaterThanOrEqual(1.6);
     // the haze takes over sooner there; every other place keeps the old sky shape
     expect(SKY_SHAPE.uBelowReach.value).toBeGreaterThan(5);
