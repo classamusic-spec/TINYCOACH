@@ -22,7 +22,8 @@ const VISITORS = ['frog', 'owl', 'hedgehog', 'songbird', 'bunny', 'ladybug', 'sn
 
 /** A Sprout's garden, with every once-ever moment (visitors' hellos, the season's arrival) already behind it. */
 function garden(stage = 1): Record<string, string> {
-  const e = seedEntries({ days: 3, stage, env: 'env-meadow' });
+  // (b4 integrate: 2 days, so a Sprout's garden has no evolution due — Budling comes on the 3rd day showed up, D-118)
+  const e = seedEntries({ days: 2, stage, env: 'env-meadow' });
   e['tc.visitors.v1'] = JSON.stringify({ state: { firstVisits: Object.fromEntries(VISITORS.map((v) => [v, '2026-11-20'])), greeted: VISITORS }, version: 2 });
   e['tc.seasons.v1'] = JSON.stringify({ state: { island: true, arrivals: ['2026-autumn', '2026-winter'], solstices: ['2026-12'], fullMoons: [], trees: [] }, version: 1 });
   return e;
