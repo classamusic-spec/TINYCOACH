@@ -1,4 +1,4 @@
-# Build status — 2026-12-02 (v0.1.0, local-first preview)
+# Build status — 2026-12-03 (v0.1.0, local-first preview; phone apps run in the iOS simulator)
 
 Statuses: NOT_STARTED · IN_PROGRESS · IMPLEMENTED_UNTESTED · TESTED · MOCK_ONLY · BLOCKED · OWNER_REVIEW_REQUIRED.
 Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
@@ -29,7 +29,7 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Keep Mallow safe: backups, restore (file or transfer code), persistent storage, install moment, Bring Mallow home | retention QW | TESTED (unit + e2e; iOS emulated) | `src/features/safety/*`, `dataTools.ts` | tests/unit/backup.test.ts, tests/e2e/backup.spec.ts |
 | 54 postcards in 6 sets + album; ~200 context-aware companion lines | retention QW | TESTED (unit) | `postcards.ts`, `petLines.ts`, Garden → Keepsakes | tests/unit/postcards.test.ts, petLines.test.ts |
 | On-device loop-health ledger (Studio → Health) | retention QW | TESTED (unit) | `metricsStore.ts`, `loopMetrics.ts`, `LoopHealthPanel.tsx` | tests/unit/loopMetrics.test.ts |
-| Forms grow by days showed up (2/7/20/45), progress v3 migration, demo starts on day 6 (D-048) | roadmap | TESTED (unit + e2e) | `evolution.ts`, `progressStore.ts`, `progression.ts`, `demo.ts`, `HomeHud.tsx` | rules/progression/loopMetrics tests; core-loop e2e (demo → Blossom) |
+| Forms grow by days showed up over about a year: Budling 3 · Blossom 30 · Starbloom 120 · Prism Guardian 300 (D-118; were 2/7/20/45, D-048); reached forms never regress; progress v4 works out a queued evolution again; the demo starts on day 29 | roadmap, come-back batch | TESTED (unit + e2e) | `evolution.ts`, `progressStore.ts`, `progression.ts`, `demo.ts`, `HomeHud.tsx` | rules/progression/loopMetrics, arc-schedule, arc-plan, saved-shapes tests; core-loop e2e (demo → Blossom), arc-forms spec |
 | Calendar reminders: static .ics per 15-minute slot + Google Calendar link; one-time Today nudge (D-050) | roadmap | TESTED (unit + Chromium); the iPhone calendar sheet not yet tried on a real device | `reminderIcs.ts`, `CalendarReminder.tsx`, `ReminderNudge.tsx`, `vite.config.ts`, `vercel.json` | tests/unit/calendar-reminder.test.tsx |
 | Little expeditions: packing card, trips/dreams, return story → postcard → keepsake every 3rd trip, keepsake shelf (D-051) | roadmap | TESTED (unit + e2e + browser, light/dark, 375–390 px) | `game/services/expeditions.ts`, `rules/expeditionStories.ts`, `expeditionStore.ts`, `ExpeditionCard.tsx`, `KeepsakeShelf.tsx`, `CelebrationLayer.tsx` | tests/unit/expeditions.test.ts (54); core-loop e2e (packing dialog) |
 | Bond moments: milestones, favorite reaction, 5 trick clips (D-052) | roadmap | TESTED (unit + visual) | `rules/bond.ts`, `services/bond.ts`, `bondStore.ts`, `PetRig.ts` ACTIONS, `BondCard.tsx` | tests/unit/bond-memories.test.ts |
@@ -62,6 +62,16 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Four seasons, arrival lines, seasonal hats, the Seasons setting; solstice lanterns, a seed for the year, full moons (D-092, D-093) | retention audit | TESTED (unit + e2e + renders) | `world/seasons.ts`, `world/seasonDressing.ts`, `world/datedMoments.ts`, `features/home/SeasonMoment.tsx` | seasons.test.ts, seasons-moments.spec.ts |
 | Islets after Prism, the HUD's next goal; rooted habits (D-094, D-095) | retention audit | TESTED (unit + e2e + renders) | `rules/islets.ts`, `rules/rooted.ts`, `world/islets.ts`, `world/rooted.ts`, `features/home/IslandMoments.tsx` | islands-*.test.ts(x), islands-islets.spec.ts, islands-rooted.spec.ts |
 | Island decor: 18 pieces in five slots, framed sets (D-096) | retention audit | TESTED (unit + e2e + renders) | `rules/decor.ts`, `world/decor.ts`, `features/garden/IslandShelf.tsx` | island-decor.test.ts, island-shelf.test.tsx, decor-island.spec.ts |
+| Islets by days showed up at any form: 60 · 90 · 155 · 190 · 225 · 255; the HUD keeps the next form until Prism (D-119) | come-back batch | TESTED (unit + e2e) | `rules/islets.ts`, `HomeHud.tsx`, the journal's Forms page | arc-schedule, arc-plan tests; arc-forms spec |
+| Seasonal postcard sets: four seasons × nine cards, four newly drawn scenes, words in a lazy chunk (D-120) | come-back batch | TESTED (unit) | `rules/postcardsSeasonal.ts`, `services/seasonalPostcards.ts` | arc-postcards test |
+| The monthly recap: one calm card on a new month's first open, 3–5 plain lines from the device (D-121) | come-back batch | TESTED (unit + e2e) | `features/memories/monthRecap.ts`, `moments/MonthRecapMoment.tsx`, `MonthRecapCard.tsx` | arc-recap test and spec |
+| Finds keep coming: 16 seasonal finds after the first 36, each with a drawn sticker and a model in the merged mesh (D-122) | come-back batch | TESTED (unit + renders) | `rules/finds.ts`, `world/finds.ts`, `world/findSpots.ts` | arc-finds test |
+| The tiny-step moment: Mallow faces you, a glad beat, the habit's plant grows in view; smaller in Calm, fades under reduced motion (D-126) | come-back batch | TESTED (unit + e2e + frame strips) | `scene/stepMoment.ts`, `pet/stepClips.ts`, `scene/plantsBridge.ts`, `world/rooted.ts` | moment-step test and spec |
+| One celebration at a time: one order, a calm gap, the step's beat first (D-127; the monthly recap joins it, D-134) | come-back batch | TESTED (unit + e2e) | `features/home/moments/sequence.ts` | moment-sequence test and spec |
+| Home on phones gives the island the room: a one-row HUD, one message lane, one care button that fans out, a one-row Today peek (D-128); the phone camera keeps the landmark in view (D-129); fewer numbers on rows (D-130) | come-back batch | TESTED (unit + e2e + phone shots) | `homeLayout.ts`, `CareFan.tsx`, `TodayPeek.tsx`, `HomeHud.tsx`, `ThoughtBubble.tsx`, `cameraFit.ts` | home-room test and spec |
+| A seasonal lighting model: five bands a day and a designed grade for every season in each; day one's first morning holds through the tour (D-131) | come-back batch | TESTED (unit + e2e + realm × season × band sweeps) | `world/grade.ts`, `palette.ts`, `sky.ts` | light-grade, light-particles tests; light-first-impression spec |
+| A world material kit with sticker ink; rocks that are rocks, leafy crowns, the companion's ink under its feet (D-132, D-133) | come-back batch | TESTED (unit + e2e + renders) | `world/kit.ts`, `world/rocks.ts`, `foliage.ts`, `pet/materials.ts` | world-kit test and spec |
+| The swinging parts survive a frame with no time in it (leaves, ears, crystals never go NaN) (D-134) | come-back batch | TESTED (unit) | `pet/PetRig.ts` | pet-rig-springs test |
 | Onboarding v3: persistent card, band-fit camera, sleeping seed, three breaths, faced reveal, Terms sheet, Back after reload (D-062) | audit | TESTED (unit + e2e + visual 390/375/1280, light/dark/reduced) | `src/features/onboarding/*`, `CoachMarks.tsx`, `WorldDirector.ts`, `cameraFit.ts` | onboarding/habitPicks/companion-camera tests; first-run + core-loop e2e |
 | Art polish: companion fidelity, night, cinematics, NaN-safe shaders; world kit, lawn, path, realms, visitors, winter (D-064) | audit | TESTED (unit + visual) | `src/game/pet/*`, `src/game/world/*`, `VfxSystem.ts`, `WorldDirector.ts` | companion-camera + world-art tests; before/after boards in the session scratchpad |
 | Sticker art: wardrobe, places, achievements, 50 postcard stamps, 6 scenes (D-064) | audit | TESTED (visual, light/dark, 32–128 px) | `src/design-system/stickers/*`, `GardenScreen.tsx`, `KeepsakeShelf.tsx`, `MemoryBook.tsx`, postcard surfaces | contact sheets |
@@ -104,8 +114,10 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Studio design-review route | §6 | TESTED | `src/features/studio/*` | shots |
 | PWA (manifest, icons, SW, offline precache) | §4 | TESTED | `vite.config.ts`, `public/icons/*` | `offline.spec.ts` (prod preview, network off) |
 | Backend (Express, Supabase, RLS, API) | §20–22 | NOT_STARTED | `docs/architecture/BACKEND_CONTRACT.md` | owner deferred |
-| Auth, billing, email, admin, notifications delivery, analytics | §23–29 | NOT_STARTED | — | owner deferred |
-| Capacitor native shells | §4 | NOT_STARTED | — | — |
+| Auth, billing, email, admin, a push relay (server-sent notifications), analytics | §23–29 | NOT_STARTED | — | owner deferred; local notifications ship in the phone apps (D-124) |
+| Phone apps (Capacitor 8.6.3): iOS (Swift Package Manager) and Android shells around the same web app; native code loads only inside the apps (D-123) | §4 | TESTED on iOS (simulator: `xcodebuild` BUILD SUCCEEDED, 5 XCUITest phases) · IMPLEMENTED_UNTESTED on Android (no Java or Android SDK on the build machine) | `capacitor.config.ts` (id `app.tinycoach.mobile` and name are placeholders), `vite.native.config.ts`, `ios/`, `android/`, `src/native/*` | native-shell test and spec; simulator screenshots in the session scratchpad |
+| Real reminders in the phone apps: opt-in local notifications (a daily hello, habit hellos at each habit's time, the mailbox), never guilt (D-124) | come-back batch | TESTED (unit; iOS simulator) | `src/native/reminders/*`, `lines/notifications.ts` | native-reminders test |
+| Never lose Mallow in the phone apps: saves mirrored where the OS keeps them, automatic backups offered back on a new phone (D-125) | come-back batch | TESTED (unit; iOS simulator: storage deleted, new phone) · Android unverified | `src/native/storage/*`, `src/native/backup/*` | native-storage, native-backup tests |
 
 ## Visual quality (independent fresh-eyes reviews, rubric: threejs-aaa-graphics-builder visual-scorecard)
 Round 1: 1.9 → round 2: 2.0 → round 3: **2.1** (hero 3, all other categories 2; premium bar = 2.3). Fixes applied after
@@ -114,10 +126,15 @@ round 3 are self-verified only. Full evidence: `artifacts/final-report.md` (audi
 ## Owner review needed
 1. ~~Faces added to Starbloom/Prism~~ — owner asked for the Sprout's face on Budling, Starbloom and Prism (D-037).
 2. Seedling Pod design (original; not in the reference sheet).
-3. Legal drafts; COPPA/Families review before any child-facing launch.
+3. Legal drafts (14): remove the children's sections left from Little Sprouts; counsel review before a store launch.
 4. Audio: procedural dev fallback is not final brand audio; approve the ElevenLabs batch when a key is available.
 5. Optional: generated hero meshes (Tripo) once credentials exist — current models are procedural.
-6. The app's name (D-108 moved the coach out of the tab bar; "Tiny Coach" now reads narrower than the app).
+6. The app's name (D-108 moved the coach out of the tab bar; "Tiny Coach" now reads narrower than the app). The phone
+   apps' id `app.tinycoach.mobile` and display name are placeholders until it is decided.
 7. Living island batch trade-offs: "Ways to play" (the gestures' button alternative) is reachable from the 2nd day,
    when the Island tab appears; the bond names "Cozy buddies" and "Kindred spirits" are generic; a library task is
    titled "Take a 2-minute stim break" (interface copy, kept).
+8. Remove the scripted "Talk it through" chat (recommended; keep the crisis resources on a plain Help page).
+9. Measuring retention: store analytics (App Store Connect, Play Console; no SDK) or a TestFlight cohort.
+10. Shipping the phone apps: an Apple Developer account, a Google Play account, and real-device testing (older iPhones,
+    a budget Android phone).
