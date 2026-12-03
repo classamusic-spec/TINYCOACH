@@ -41,7 +41,8 @@ function garden({ days, steps = [], stage = 1, all = false }: { days: number[]; 
     'tc.profile.v1': env({ onboarded: true, demo: false, displayName: 'Sam', petName: 'Mallow', goals: ['selfcare'], wantsLittleSprouts: false, tutorialDone: true, createdAt: ny(days[0]!, 9).toISOString(), consents: [], lastActiveDay: last, welcomedOn: null, gentleUntil: null }, 1),
     'tc.progress.v1': env({ hatched: true, stage, xpTotal: 5 + 5 * steps.length, dew: 1 + steps.length, awards, claimedLevel: 1, pendingEvolution: null, evolutionHistory: Array.from({ length: stage }, (_, i) => ({ stage: i + 1, at: ny(days[0]!, 9 + i).toISOString(), xp: 0 })), sunbeam: {}, postcards: [], history: [], deckSeed: 'home-room', showedUpDays: showed }, 3),
     'tc.habits.v1': env({ habits: habits.map((h, i) => ({ ...h, schedule: { kind: 'daily' }, archived: false, createdAt: ny(days[0]!, 9).toISOString(), order: i })), completions, stepChecks: {}, restDays: [] }, 1),
-    'tc.memories.v1': env({ notes: [], themes: [], weekCardWeek: all ? '2026-12-21' : null }, 1),
+    // (recapMonth: after the arc merge a monthly recap card would greet a save last seen in an earlier month; base ignores it)
+    'tc.memories.v1': env({ notes: [], themes: [], weekCardWeek: all ? '2026-12-21' : null, recapMonth: '9999-12' }, 1),
     'tc.seasons.v1': env({ island: true, arrivals: ['2026-winter'], solstices: [2026], fullMoons: [], trees: [] }, 1),
     'tc.visitors.v1': env({ firstVisits: { snail: first, frog: first, bunny: first, owl: first, songbird: first, hedgehog: first, ladybug: first }, greeted: ['snail', 'frog', 'bunny', 'owl', 'songbird', 'hedgehog', 'ladybug'] }, 2),
     'tc.moments.v1': env({ celebrated: [], anniversaries: [50, 100, 200, 365], tomorrowSaid: true }, 1),

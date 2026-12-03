@@ -1513,10 +1513,10 @@ export class WorldDirector {
     return this.phoneShot;
   }
 
-  /** b4/home QA: the phone Home shot in use (distance, turn, where the companion sits on screen). */
+  /** b4/home QA: the phone Home shot in use (distance, turn, where the companion sits on screen); null when none is. */
   phoneShotInfo() {
     const s = this.phoneShot;
-    return { dist: +s.dist.toFixed(3), yawDeg: s.yawDeg, fx: +s.fx.toFixed(4), fy: +s.fy.toFixed(4) };
+    return this.phoneShotFor.h < 0 ? null : { dist: +s.dist.toFixed(3), yawDeg: s.yawDeg, fx: +s.fx.toFixed(4), fy: +s.fy.toFixed(4) };
   }
 
   /**

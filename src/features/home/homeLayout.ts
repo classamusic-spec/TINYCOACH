@@ -63,7 +63,13 @@ export const FAN_PATH: readonly { x: number; y: number }[] = [
   { x: -60, y: -255 },
 ];
 
-/** Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl). */
-export function fanOffsets(n: number): { x: number; y: number }[] {
-  return Array.from({ length: n }, (_, i) => FAN_PATH[i] ?? { x: -60 - 30 * (i - 4), y: -255 - 40 * (i - 4) });
+/**
+ * Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl). Where there isn't room
+ * above the button for the frond (a phone held sideways, a very small phone: its top would reach the HUD), it unfurls to
+ * the left instead, curling up at its end: the same path turned a quarter.
+ */
+export function fanOffsets(n: number, room = Infinity): { x: number; y: number }[] {
+  const up = Array.from({ length: n }, (_, i) => FAN_PATH[i] ?? { x: -60 - 30 * (i - 4), y: -255 - 40 * (i - 4) });
+  const reach = Math.max(...up.map((o) => -o.y)) + FAN.item / 2;
+  return reach <= room ? up : up.map((o) => ({ x: o.y, y: o.x }));
 }

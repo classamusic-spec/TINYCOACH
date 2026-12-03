@@ -42,7 +42,9 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const reduce = reducedMotion();
-  const offsets = fanOffsets(CARE_ITEMS.length);
+  // room above the button for the frond: from its centre up to just under the HUD (held sideways: it unfurls left)
+  const [room, setRoom] = useState(Infinity);
+  const offsets = fanOffsets(CARE_ITEMS.length, room);
   const now = Date.now();
 
   const close = (refocus: boolean) => {
@@ -83,6 +85,9 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
       return;
     }
     c.setWantTray(true);
+    const box = wrapRef.current?.getBoundingClientRect();
+    const hud = document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 72;
+    if (box) setRoom(box.top + box.height / 2 - hud - 8);
     setOpen((v) => !v);
   };
 

@@ -75,6 +75,18 @@ describe('homeLayout: the phone composition', () => {
       expect(offs[i]!.x).toBeLessThanOrEqual(offs[i - 1]!.x);
     }
   });
+
+  it('without room above (a phone held sideways, a tiny phone), the fan unfurls to the left instead', () => {
+    expect(fanOffsets(5, 400)).toEqual(fanOffsets(5));
+    const side = fanOffsets(5, 180);
+    for (const o of side) {
+      expect(o.x).toBeLessThan(-FAN.trigger / 2);
+      expect(-o.y + FAN.item / 2).toBeLessThanOrEqual(180);
+    }
+    for (let i = 1; i < side.length; i += 1) {
+      expect(Math.hypot(side[i]!.x - side[i - 1]!.x, side[i]!.y - side[i - 1]!.y)).toBeGreaterThanOrEqual(FAN.item + 4);
+    }
+  });
 });
 
 /* ------------------------------------------------------------------ the phone camera */
