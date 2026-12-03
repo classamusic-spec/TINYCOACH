@@ -47,6 +47,8 @@ import { gaitFor, HOP, SKIP, type GaitKind } from './gait';
 import type { Activity } from '@/game/world/walkMap';
 // touch (gestures on the companion): its reaction clips, the held pose and the ease-over between reactions
 import { createTouchRig, TOUCH_ACTIONS, touchCarry, touchHold, type TouchRig } from './touchClips';
+// moment batch: the tiny-step moment's glad beats (stepClips.ts)
+import { STEP_ACTIONS } from './stepClips';
 import { isTouchClip } from '@/game/rules/touch';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
@@ -119,7 +121,7 @@ function hop(hk: number, height: number): { y: number; sy: number; air: number }
   return { y: 0, sy: 1 - 0.16 * Math.sin(g * Math.PI), air: 0 };
 }
 
-type CoreClip = Exclude<PetAction, 'sleep' | 'focus' | 'evolve'>;
+type CoreClip = Exclude<PetAction, 'sleep' | 'focus' | 'evolve' | 'step'>;
 
 const ACTIONS: Record<CoreClip, ActionDef> = {
   happy: {
@@ -338,6 +340,9 @@ const ACTIONS: Record<CoreClip, ActionDef> = {
   // ---- touch (gestures on the companion, game/pet/touchClips.ts): spin-left, spin-right, jump, squish, dizzy, giggle,
   // hug, boop, content, boing; sleepy (it plays while asleep), wobble (the seed); nod, slow-blink, lean (gentle).
   ...TOUCH_ACTIONS,
+
+  // ---- moment batch: the tiny-step moment's glad beats (stepClips.ts): glad-hop, leaf-wiggle, squint, send, step-turn
+  ...STEP_ACTIONS,
 
   // ---- Bond tricks (src/game/rules/bond.ts): unlocked by care milestones, played by name through the
   // stage queue. Same pose vocabulary as above, so every form performs them in its own shape.

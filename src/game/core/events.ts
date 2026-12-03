@@ -8,6 +8,7 @@
 import type { CareAction } from '@/game/rules/care';
 import type { BondTrick } from '@/game/rules/bond';
 import type { TouchClip } from '@/game/rules/touch';
+import type { StepClip } from '@/game/pet/stepClips';
 
 export type PetAction =
   | 'happy'
@@ -33,7 +34,11 @@ export type PetAction =
   // Care (feed): a snack from the tray. 'eat' catches it, chews with puffed cheeks, swallows and wiggles; 'nibble' is
   // the calm version (reduced motion or low stimulation): the snack fades in and Mallow gives a small nod.
   | 'eat'
-  | 'nibble';
+  | 'nibble'
+  // moment batch: the tiny-step moment. 'step' is a checked habit (scene/stepMoment.ts: Mallow faces you for a glad
+  // beat and the habit's plant grows); its clips (game/pet/stepClips.ts) play through the same queue.
+  | 'step'
+  | StepClip;
 
 /**
  * A moment the person saw, for the on-device loop-health ledger (facts only: which kind, never its content).

@@ -174,6 +174,11 @@ export const WANDER = {
 const HOME_ACTS: readonly Activity[] = ['stretch', 'sit', 'look'];
 /** Floaters brake over this last stretch of a walk (world units). */
 const FLOAT_BRAKE = 0.2;
+/**
+ * moment batch: the tiny-step moment's quick turn (seconds), the same for every gait. It happens off the ground: the
+ * moment's clip lifts the body as it starts (game/pet/stepClips.ts), so the feet never slide.
+ */
+export const FAST_TURN_S = 0.22;
 
 type Then = 'walk' | 'arrive' | 'activity' | 'rest' | 'linger';
 
@@ -187,6 +192,8 @@ interface Turn {
   t: number;
   /** A quick reaction turn (tap/care): a faster cadence and bigger steps. */
   quick: boolean;
+  /** moment batch: the tiny-step moment's turn: eased over FAST_TURN_S, off the ground (no steps). */
+  fast: boolean;
   then: Then;
 }
 
@@ -209,7 +216,7 @@ export class WanderBrain {
   private segPhi1 = 1;
   private segS = 0;
   private segT = 0;
-  private turn: Turn = { from: 0, delta: 0, phi0: 0, phi1: 1, dur: 0, t: 0, quick: false, then: 'rest' };
+  private turn: Turn = { from: 0, delta: 0, phi0: 0, phi1: 1, dur: 0, t: 0, quick: false, fast: false, then: 'rest' };
   private dest: Spot | null = null;
   private resume: Spot | null = null;
   private homeAsap = false;
@@ -297,14 +304,17 @@ export class WanderBrain {
     else if (this.state !== 'linger' && !this.dest) this.goHome();
   }
 
-  /** A tap, care or any reaction: stop, turn to the viewer, linger, then carry on. */
-  interrupt(): void {
+  /**
+   * A tap, care or any reaction: stop, turn to the viewer, linger, then carry on. moment batch: `fast` is the
+   * tiny-step moment's quick turn (FAST_TURN_S, off the ground), so it faces you within a third of a second.
+   */
+  interrupt(fast = false): void {
     if (this.state === 'glide') return;
     if (this.state === 'rest' || (this.state === 'turn' && this.turn.then === 'rest')) {
       this.restLeft = Math.max(this.restLeft, 6);
       this.homeActAt = -1;
       this.homeActLeft = 0;
-      this.faceViewer('rest', true);
+      this.turnTo(this.faceHeading, 'rest', true, fast);
       return;
     }
     // on the way somewhere: carry on there afterwards; elsewhere decide again after lingering
@@ -312,7 +322,21 @@ export class WanderBrain {
     this.resume = walking ? this.dest : null;
     this.lingerLeft = this.range(WANDER.linger);
     this.greetAt = -1;
-    this.faceViewer('linger', true);
+    this.turnTo(this.faceHeading, 'linger', true, fast);
+  }
+
+  /**
+   * moment batch: turn (quickly, off the ground) to `heading` where it stands — toward a habit's plant in the
+   * tiny-step moment — and keep resting or lingering there. Only after a reaction has stopped it (rest, linger).
+   */
+  faceToward(heading: number): void {
+    const then: Then | null = this.state === 'rest' || this.state === 'linger' ? this.state : this.state === 'turn' && (this.turn.then === 'rest' || this.turn.then === 'linger') ? this.turn.then : null;
+    if (then) this.turnTo(heading, then, true, true);
+  }
+
+  /** moment batch: back to facing the viewer, quickly (after turning toward a plant). */
+  faceViewerQuick(): void {
+    this.faceToward(this.faceHeading);
   }
 
   /** QA: walk to a named spot now (`pond`, `door`, `greet-bunny`, `home`…; a prefix matches too). */
@@ -674,8 +698,11 @@ export class WanderBrain {
     this.turnTo(this.faceHeading, then, quick);
   }
 
-  /** Turn on the spot to `target`, then carry on with `then` (stepped for stepping forms, eased for floaters). */
-  private turnTo(target: number, then: Then, quick: boolean) {
+  /**
+   * Turn on the spot to `target`, then carry on with `then` (stepped for stepping forms, eased for floaters).
+   * moment batch: `fast` eases every gait over FAST_TURN_S, off the ground (a planted foot first, no steps).
+   */
+  private turnTo(target: number, then: Then, quick: boolean, fast = false) {
     const delta = wrapAngle(target - this.heading);
     const g = this.gait;
     if (Math.abs(delta) < 0.04 || g.kind === 'still') {
@@ -688,9 +715,16 @@ export class WanderBrain {
     t.delta = delta;
     t.then = then;
     t.quick = quick;
+    t.fast = fast;
     t.t = 0;
+    if (fast) {
+      this.phi = Math.ceil(this.phi - 1e-6);
+      this.pace = 0;
+      t.dur = FAST_TURN_S;
+    }
     t.phi0 = this.phi;
-    if (isStepping(g.kind)) t.phi1 = this.endPhase(Math.max(1, Math.ceil(Math.abs(delta) / (g.turnStep * (quick ? 2 : 1)))));
+    if (fast) t.phi1 = this.phi;
+    else if (isStepping(g.kind)) t.phi1 = this.endPhase(Math.max(1, Math.ceil(Math.abs(delta) / (g.turnStep * (quick ? 2 : 1)))));
     else t.dur = Math.max(0.35, Math.abs(delta) / (g.turnStep * (quick ? 2.2 : 1)));
     this.state = 'turn';
   }
@@ -699,7 +733,12 @@ export class WanderBrain {
     const t = this.turn;
     const g = this.gait;
     let k: number;
-    if (isStepping(g.kind)) {
+    if (t.fast) {
+      // moment batch: the quick turn: eased in time, no steps (the clip's little lift carries it)
+      t.t += dt;
+      const u = Math.min(1, t.t / t.dur);
+      k = u * u * (3 - 2 * u);
+    } else if (isStepping(g.kind)) {
       this.phi = Math.min(t.phi1, this.phi + g.cadence * (t.quick ? 1.6 : 1) * dt);
       const p0 = stepProgress(g.kind, t.phi0);
       k = (stepProgress(g.kind, this.phi) - p0) / Math.max(1e-6, stepProgress(g.kind, t.phi1) - p0);
@@ -788,8 +827,10 @@ export class WanderBrain {
     f.heading = this.heading;
     f.phase = this.phi;
     f.moving = s === 'walk';
-    f.stepping = (s === 'walk' || s === 'turn') && this.gait.kind !== 'still';
-    f.turnRate = s === 'walk' || s === 'turn' ? this.lastTurnRate : 0;
+    // (moment batch: the quick turn takes no steps and doesn't bank)
+    const fastTurn = s === 'turn' && this.turn.fast;
+    f.stepping = (s === 'walk' || s === 'turn') && !fastTurn && this.gait.kind !== 'still';
+    f.turnRate = (s === 'walk' || s === 'turn') && !fastTurn ? this.lastTurnRate : 0;
     f.pace = s === 'walk' ? this.pace : 0;
     f.atHome = this.atHome() && s !== 'glide';
     f.state = s;
