@@ -66,7 +66,10 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
         <motion.section
           key="tuck-note"
           aria-label="A tiny note about today"
-          className="fixed inset-x-3 bottom-[calc(var(--nav-h)+var(--safe-bottom)+12px)] z-[45] mx-auto max-w-sm lg:right-[486px] lg:bottom-8 lg:left-auto lg:w-96"
+          // (b4 r4, home) a Home card: on phones the camera frames Mallow in the band above it (D-138); wide screens dock
+          // it in the right-hand column like Home's cards, clear of Mallow, the care dock and the nav (it sat over them)
+          data-home-card=""
+          className="fixed inset-x-3 bottom-[calc(var(--nav-h)+var(--safe-bottom)+12px)] z-[45] mx-auto max-w-sm lg:right-[4%] lg:bottom-8 lg:left-auto lg:mx-0 lg:w-96"
           initial={reduce ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.97 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}

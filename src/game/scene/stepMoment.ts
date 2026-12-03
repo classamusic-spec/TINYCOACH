@@ -32,6 +32,8 @@
  * grows, and a second dip cuts back (`CUT`): two short fades and no motion at all.
  * Asleep: Mallow keeps sleeping (a sleepy stir) and the plant still grows, quietly. Not in Watch mode, a cinematic or
  * off Home (nothing to see there). No per-frame allocation: reused vectors.
+ * (b4 r4, home) A check from the open Today sheet is held until the sheet has made way (the stage store's `stepHold`,
+ * 1.5 s at most): the clock, the glance's or cut's start and Mallow's reaction wait, then everything above plays.
  */
 import * as THREE from 'three';
 import { GLAD_CLIPS, STEP_STYLE, type StepClip } from '@/game/pet/stepClips';
@@ -40,7 +42,7 @@ import { groundHeight } from '@/game/world/island';
 import type { Obstacle } from '@/game/world/walkMap';
 import { plantTagAz } from '@/game/world/rooted';
 import { gameEvents } from '@/game/core/events';
-import { useStage } from './stageStore';
+import { stepHeld, useStage } from './stageStore';
 import { sound } from '@/sound/soundEngine';
 import { ShotProjector, type FocusBand } from './focusCamera';
 import type { WorldDirector } from './WorldDirector';
@@ -533,6 +535,11 @@ export class StepMoment {
   get active(): boolean {
     return this.t >= 0;
   }
+  /**
+   * (b4 r4, home) Held: a check from the open Today sheet waits for the sheet to make way (the stage store's `stepHold`,
+   * STEP_HOLD_MS at most). The moment's clock and the glance's or cut's start wait; Mallow's reaction plays once it has.
+   */
+  private holding = false;
   private glanceT = 0;
   private glanceDelay = 0;
   /**
@@ -613,6 +620,18 @@ export class StepMoment {
     this.trailUntil = -1;
     this.plantId = null;
     this.stats.beats += 1;
+    this.stats.last = { clip: null, mode: this.mode, habitId: null, glance: false, cut: false };
+    // (b4 r4, home) the open Today sheet is making way: Mallow's reaction waits for it (update() plays it once it has)
+    if (stepHeld()) {
+      this.holding = true;
+      this.clip = null;
+      return;
+    }
+    this.react(d);
+  }
+
+  /** The beat's reaction: Mallow stops, faces you and has its glad beat (asleep: a sleepy stir). */
+  private react(d: WorldDirector): void {
     if (!this.glancing && !this.cutting) this.homeCam.copy(this.camera.position);
     if (this.mode === 'asleep') {
       // it keeps sleeping: a sleepy stir (touch's clip that plays while asleep)
@@ -627,7 +646,7 @@ export class StepMoment {
       d.pet.play(this.clip);
       if (this.clip === 'leaf-wiggle') sound.play('pet_leaf_rustle');
     }
-    this.stats.last = { clip: this.clip, mode: this.mode, habitId: null, glance: false, cut: false };
+    if (this.stats.last) this.stats.last.clip = this.clip;
   }
 
   /**
@@ -702,8 +721,15 @@ export class StepMoment {
       for (const pop of this.pops) this.popNow(d, pop, o, false);
       this.pops.length = 0;
       this.t = -1;
+      this.holding = false;
       this.endShots();
       return;
+    }
+    // (b4 r4, home) held while the open Today sheet makes way: the clock waits; once it has rested, the reaction plays
+    if (this.holding) {
+      if (stepHeld()) return;
+      this.holding = false;
+      this.react(d);
     }
     this.t += dt;
     const moves = this.mode === 'full';
@@ -840,7 +866,7 @@ export class StepMoment {
     if (this.cutting) return this.shapeCut(dt, o, target, offset);
     if (!this.glancing) return this.out;
     if (this.glanceDelay > 0) {
-      this.glanceDelay -= dt;
+      if (!this.holding) this.glanceDelay -= dt; // (b4 r4, home: its start waits while the moment is held)
       return this.out;
     }
     this.glanceT += dt;
@@ -868,7 +894,7 @@ export class StepMoment {
   /** b4 r3: the Calm / reduced cut — the dip, then the still close view, then the dip back (no camera motion). */
   private shapeCut(dt: number, o: StepCameraInput, target: THREE.Vector3, offset: THREE.Vector3): { x: number; y: number } {
     if (this.cutDelay > 0) {
-      this.cutDelay -= dt;
+      if (!this.holding) this.cutDelay -= dt; // (b4 r4, home: its start waits while the moment is held)
       return this.out;
     }
     this.cutT += dt;
@@ -926,6 +952,7 @@ export class StepMoment {
   info() {
     return {
       t: +this.t.toFixed(3),
+      held: this.holding, // (b4 r4, home)
       clip: this.clip,
       mode: this.mode,
       plant: this.plantId,

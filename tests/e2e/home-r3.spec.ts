@@ -5,7 +5,7 @@
  *   it — and comes back open where the list was;
  * - a rooted card that comes while the sheet is open rests the sheet at its peek under the card, Mallow's box and the
  *   card apart (round 2's measure), and the sheet comes back open after the card;
- * - with the keyboard the sheet never moves and focus stays where it is;
+ * - with the keyboard (b4 r4: it makes way too, about half the screen, and focus stays where it is);
  * - the open sheet's "Today" header stays in view while its list scrolls (three phone sizes, larger text).
  * Seeded saves, pinned clocks.
  */
@@ -218,7 +218,8 @@ test.describe('phones: the open Today sheet makes way', () => {
         const w = window as unknown as { __t1: number; __t2: number };
         return [w.__t1, w.__t2];
       });
-      expect(t1).toBeGreaterThan(0);
+      // (b4 r4: the moment waits while the sheet makes way; a tap that opens it lets the moment start at once)
+      expect(t1).toBeGreaterThanOrEqual(0);
       expect(t2 > t1 || t1 >= 2.3, `the moment's clock ${t1} → ${t2}`).toBe(true);
       expect(Math.abs((await scrollTop(page)) - before)).toBeLessThanOrEqual(2);
       // and it stays open when the moment ends (the person opened it)
@@ -230,9 +231,15 @@ test.describe('phones: the open Today sheet makes way', () => {
   test.describe('390×664, the keyboard', () => {
     test.use({ viewport: { width: 390, height: 664 }, timezoneId: 'UTC' });
 
-    test('a check made with the keyboard never moves the sheet, and focus stays on it', async ({ page }) => {
+    // b4 r4 (was: "a check made with the keyboard never moves the sheet"): the keyboard makes way too, so the moment shows
+    test('a check made with the keyboard makes way for the moment (about half the screen), and focus stays on it, in view', async ({ page }) => {
       await openIslands(page, plantsSeed({ days: 30, stage: 3, env: 'env-meadow', habits: [WALK, WATER, READ] }));
       await ready(page);
+      // the day's first step from the peek packs the bag: its card out of the way first (it waits its turn)
+      await page.getByRole('region', { name: 'Your next tiny step' }).getByRole('button', { name: /^Complete / }).click();
+      await closePackingIfAny(page, 30_000);
+      await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toHaveCount(0, { timeout: 15_000 });
+      await page.waitForTimeout(3500);
       await handle(page).focus();
       await page.keyboard.press('Enter');
       await expect(handle(page)).toHaveAttribute('aria-label', 'Collapse today');
@@ -241,13 +248,16 @@ test.describe('phones: the open Today sheet makes way', () => {
       const row = page.getByRole('region', { name: 'Anytime routine' }).getByRole('button', { name: 'Complete Read 5 pages' });
       await row.focus();
       await page.keyboard.press('Space');
-      for (let i = 0; i < 14; i += 1) {
-        await page.waitForTimeout(250);
-        expect(Math.round((await sheet(page).boundingBox())!.y)).toBe(Math.round(top));
-        expect(await handle(page).getAttribute('aria-label')).toBe('Collapse today');
-      }
-      // focus is where it was (the same button, now "Uncheck")
-      await expect(page.getByRole('button', { name: 'Uncheck Read 5 pages' })).toBeFocused();
+      await expect(sheet(page)).toHaveAttribute('data-rest', 'way', { timeout: 2000 });
+      await expect.poll(async () => Math.round((await sheet(page).boundingBox())!.y)).toBeGreaterThan(top + 100);
+      expect((await sheet(page).boundingBox())!.y).toBeLessThan(664 * 0.6);
+      const done = page.getByRole('button', { name: 'Uncheck Read 5 pages' });
+      await expect(done).toBeFocused();
+      await expect(done).toBeInViewport();
+      // then it comes back open, and focus is still where it was
+      await expect(handle(page)).toHaveAttribute('aria-label', 'Collapse today', { timeout: 30_000 });
+      await expect(done).toBeFocused();
+      await expect(done).toBeInViewport();
     });
   });
 

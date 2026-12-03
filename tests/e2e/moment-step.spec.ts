@@ -168,16 +168,13 @@ test('reduced motion: the face alone, no turn and no camera glide, and the plant
 test('three quick checks never queue three long moments: each beat starts at its check, every plant grows on time', async ({ page }) => {
   test.setTimeout(240_000);
   await openHome(page, { habits: [WALK, WATER, READ] });
-  // (phones: the Today sheet up, so all three rows are in reach; wide screens show them all)
-  const expand = page.getByRole('button', { name: 'Expand today' });
-  if (await expand.isVisible()) {
-    await expand.click();
-    await page.waitForTimeout(600);
-  }
+  // (home, b4 r4: the next tiny step each time — the phones' Today peek, one tap, or wide screens' suggestion card: a
+  // check in the open list now holds its moment until the sheet has made way, so its beat no longer starts at the check)
+  const next = page.getByRole('region', { name: 'Your next tiny step' }).getByRole('button', { name: /^Complete / });
   await sample(page);
   // the suggestion card always offers the next step still to do: three checks in a row, about half a second apart
   for (let i = 0; i < 3; i += 1) {
-    await page.getByRole('button', { name: /^Complete / }).first().click();
+    await next.click();
     await page.waitForTimeout(450);
   }
   await page.waitForTimeout(2600);

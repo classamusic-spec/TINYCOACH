@@ -78,6 +78,8 @@ function EvolutionOverlay() {
   const completeEvolution = useProgress((s) => s.completeEvolution);
   // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
   const petScreen = useStage((s) => s.petScreen);
+  // (b4 r4, home) where the Design studio frames Mallow: its band starts just under the studio's header
+  const band = useStage((s) => s.band);
   const reduce = useReduceMotion();
   const lowStim = useSettings((s) => s.calm?.lowStim ?? false); // calm: low stimulation never flashes
   const { pathname } = useLocation();
@@ -176,10 +178,13 @@ function EvolutionOverlay() {
             key="charging"
             // (b4 r2: reduced motion fades it in place: index.css)
             data-fade-only=""
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: preview ? 0 : -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             className="absolute inset-x-0 top-[calc(var(--safe-top)+28px)] flex justify-center"
+            // (b4 r4, home) a preview in the Design studio: under its header (the top of the band it frames Mallow in),
+            // centred over that band, fading in where it rests: never on the studio's title
+            style={preview && band ? { top: Math.round(band.top * innerHeight), left: `${band.left * 100}%`, right: `${(1 - band.right) * 100}%` } : undefined}
           >
             <p role="status" className="flex items-center gap-2 rounded-full bg-black/25 px-5 py-2 font-display text-lg font-semibold text-white backdrop-blur-md">
               <Sparkles size={18} aria-hidden /> {petName} is growing…
@@ -399,6 +404,9 @@ function PostcardModal() {
   const eligible = !!arrival && !stale && !cinematic && placeOk && !!cards;
   // One card at a time: an eligible arrival waits for any open dialog (the week card, a story, welcome back…).
   const [turn, setTurn] = useState(false);
+  // (b4 r4, home) where focus was as the card took its turn (a row in the open Today sheet, say): it goes back there
+  // when the card closes, as the story and the island's cards do, so a keyboard person keeps their place
+  const focusBefore = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!eligible) {
       setTurn(false);
@@ -408,6 +416,8 @@ function PostcardModal() {
     const check = () => {
       // moment batch: one celebration at a time — after the step's own beat and toast, and its turn in the order
       if (modalLayerOpen() || !celebrationTurn('trip')) return false;
+      const el = document.activeElement;
+      focusBefore.current = el instanceof HTMLElement && el !== document.body ? el : null; // (b4 r4, home)
       setTurn(true);
       return true;
     };
@@ -419,6 +429,10 @@ function PostcardModal() {
   const close = () => {
     setTurn(false);
     setQueue((q) => q.slice(1));
+    // (b4 r4, home) back where it was, once the app behind is live again
+    const back = focusBefore.current;
+    focusBefore.current = null;
+    if (back) window.setTimeout(() => back.isConnected && focusQuietly(back, { preventScroll: true }), 0);
   };
   useLayer(!!shown, { onEscape: close });
   const day = arrival?.day ?? '';

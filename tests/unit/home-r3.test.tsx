@@ -1,59 +1,20 @@
 /**
  * b4 r3 (home): the open Today sheet makes way on phones (features/home/sheetRest.ts: a tap's check rests it at its
- * peek for the tiny step's moment, a Home card over it rests it, it comes back as it was, the keyboard never moves it),
- * the snack tray's place on wide screens (care/SnackTray.tsx placeTray: clear of Mallow's crown), the sequencer's
- * "next in line" (moments/sequence.ts celebrationNextIn), and toasts as stickers (design-system/feedback.tsx).
+ * peek for the tiny step's moment, a Home card over it rests it, it comes back as it was), the snack tray's place on
+ * wide screens (care/SnackTray.tsx placeTray: clear of Mallow's crown), the sequencer's "next in line"
+ * (moments/sequence.ts celebrationNextIn), and toasts as stickers (design-system/feedback.tsx).
+ * (b4 r4: the controller's tests updated for round 4 — the keyboard makes way too, the moment waits for the sheet to
+ * rest (`rested`), and it stays down while the queue moves: tests/unit/home-r4.test.tsx has the new rules.)
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CARD_TURNS, FADE_MS, LATE_MS, NEXT_CARD_MS, SETTLE_MS, STEP_OVER_MS, WAIT_MAX_MS, watchSheetRest, type SheetRestDeps } from '@/features/home/sheetRest';
+import { CARD_TURNS, FADE_MS, HOLD_MAX_MS, LATE_MS, QUEUE_GAP_MS, QUEUE_MAX_MS, QUEUE_TURNS, SETTLE_MS, STEP_OVER_MS } from '@/features/home/sheetRest';
 import { TRAY_REM, placeTray } from '@/features/care/SnackTray';
 import { ASK_TTL_MS, celebrationNextIn, celebrationWaiting } from '@/features/home/moments/sequence';
 import { ToastViewport, toast, useToasts } from '@/design-system';
+import { STEP_MS, rig } from './sheetRestRig';
 
 /* ------------------------------------------------------------------ the open sheet makes way */
-
-const STEP_MS = 2600;
-
-/** A sheet with one check button inside, and fakes for what sheetRest reads from the app. */
-function rig(o: { reduce?: boolean; open?: boolean } = {}) {
-  document.body.innerHTML = '<section id="sheet"><button id="check">Complete</button><button id="other">Other</button></section>';
-  const sheet = document.getElementById('sheet')!;
-  const checks = new Set<() => void>();
-  const state = { open: o.open ?? true, card: false, modal: false, next: false, stepping: false, input: 'pointer' as 'pointer' | 'keyboard' | 'none', reduce: !!o.reduce };
-  const calls: { rest: boolean; fade: boolean }[] = [];
-  let closed = 0;
-  const deps: SheetRestDeps = {
-    now: () => Date.now(),
-    input: () => state.input,
-    modal: () => state.modal,
-    next: (ids) => state.next && ids.includes('trip'),
-    stepMs: STEP_MS,
-    stepping: () => state.stepping,
-    events: { on: ((_type: string, fn: () => void) => (checks.add(fn), () => checks.delete(fn))) as unknown as SheetRestDeps['events']['on'] },
-  };
-  const ctl = watchSheetRest(
-    { sheet, open: () => state.open, card: () => state.card, reduce: () => state.reduce, set: (rest, fade) => calls.push({ rest, fade }), close: () => (closed += 1) },
-    deps,
-  );
-  /** A tap's check: a pointer press, then the click (detail 1) whose handler checks the habit. */
-  const tapCheck = (id = 'check') => {
-    const el = document.getElementById(id)!;
-    el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-    window.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-    const onClick = () => checks.forEach((f) => f());
-    el.addEventListener('click', onClick, { once: true });
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-  };
-  /** A keyboard's check: Enter on the button (a click with detail 0). */
-  const keyCheck = () => {
-    const el = document.getElementById('check')!;
-    state.input = 'keyboard';
-    el.addEventListener('click', () => checks.forEach((f) => f()), { once: true });
-    el.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-  };
-  return { ctl, state, calls, tapCheck, keyCheck, closed: () => closed, sheet };
-}
 
 describe('sheetRest: the open sheet makes way for the tiny step’s moment', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-12-09T15:00:00Z') }));
@@ -62,18 +23,20 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     document.body.innerHTML = '';
   });
 
-  it('a tap’s check shows its own mark first, then rests the sheet at its peek; it comes back when the moment ends', () => {
+  it('a tap’s check shows its own mark first, then rests the sheet at its peek; it comes back once the moment is over', () => {
     const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS - 100);
     expect(r.calls).toEqual([]); // (nothing moves under the finger mid-tap)
     vi.advanceTimersByTime(200);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    r.ctl.rested(); // (Home: its move has ended; b4 r4: the moment starts now)
     expect(r.ctl.info().resting).toBe(true);
-    vi.advanceTimersByTime(STEP_MS - SETTLE_MS - 300);
+    vi.advanceTimersByTime(STEP_MS - 100);
     expect(r.calls).toHaveLength(1); // the moment plays in full view
-    vi.advanceTimersByTime(300);
-    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    // (b4 r4: a celebration may still ask to join the queue for QUEUE_GAP_MS after it)
+    vi.advanceTimersByTime(QUEUE_GAP_MS + 300);
+    expect(r.last()).toBe(null);
     expect(r.ctl.info().resting).toBe(false);
     r.ctl.stop();
   });
@@ -86,64 +49,66 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     vi.advanceTimersByTime(300);
     expect(r.calls).toEqual([]);
     vi.advanceTimersByTime(200);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
     r.ctl.stop();
 
     // a finger held on the sheet (a scroll by hand) holds the move until it lifts and a pause follows
     const s = rig();
     s.tapCheck();
-    s.sheet.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    s.finger();
     vi.advanceTimersByTime(700);
     expect(s.calls).toEqual([]);
-    const end = new Event('touchend', { bubbles: true }) as Event & { touches: unknown[] };
-    Object.defineProperty(end, 'touches', { value: [] });
-    window.dispatchEvent(end);
+    s.lift();
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(s.calls).toEqual([{ rest: true, fade: false }]);
+    expect(s.calls).toEqual([{ rest: 'peek', fade: false }]);
     s.ctl.stop();
   });
 
-  it('too late in the moment to be worth it (a finger held a long while), the sheet stays open', () => {
+  it('b4 r4: a finger held past HOLD_MAX_MS lets the moment start; then too late in it to be worth it, the sheet stays open', () => {
     const r = rig();
     r.tapCheck();
-    r.sheet.dispatchEvent(new Event('touchstart', { bubbles: true }));
-    vi.advanceTimersByTime(STEP_MS - LATE_MS + 200);
-    const end = new Event('touchend', { bubbles: true }) as Event & { touches: unknown[] };
-    Object.defineProperty(end, 'touches', { value: [] });
-    window.dispatchEvent(end);
+    r.finger();
+    vi.advanceTimersByTime(HOLD_MAX_MS + 100);
+    expect(r.holds).toEqual([true, false]); // (the moment never waits longer for the sheet)
+    vi.advanceTimersByTime(STEP_MS - LATE_MS - 100); // (the finger still down…)
+    r.lift();
     vi.advanceTimersByTime(3000);
     expect(r.calls).toEqual([]);
     r.ctl.stop();
   });
 
-  it('the keyboard never moves it: a check made with Enter (no tap), or with the last input a key', () => {
+  it('b4 r4 (was: "the keyboard never moves it"): a check with Space or Enter (detail 0), or with the last input a key, makes way too', () => {
     const r = rig();
     r.keyCheck();
-    vi.advanceTimersByTime(4000);
-    expect(r.calls).toEqual([]);
-    // a tap's click, but the keyboard came in before the sheet moved
-    r.state.input = 'pointer';
-    r.tapCheck();
-    r.state.input = 'keyboard';
-    vi.advanceTimersByTime(4000);
-    expect(r.calls).toEqual([]);
+    expect(r.holds).toEqual([true]);
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    expect(r.calls).toEqual([{ rest: 'way', fade: false }]);
     r.ctl.stop();
+    // a tap's click, but the keyboard came in before the sheet moved: it makes way rather than rest at the peek
+    const s = rig();
+    s.tapCheck();
+    s.state.input = 'keyboard';
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    expect(s.calls).toEqual([{ rest: 'way', fade: false }]);
+    s.ctl.stop();
   });
 
-  it('a closed sheet (the peek) is never moved by a check; the person moving it ends the rest at once', () => {
+  it('a closed sheet (the peek) is never moved by a check, and holds nothing; the person moving it ends the rest at once', () => {
     const closed = rig({ open: false });
     closed.tapCheck();
     vi.advanceTimersByTime(4000);
     expect(closed.calls).toEqual([]);
+    expect(closed.holds).toEqual([]);
     closed.ctl.stop();
 
     const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
+    r.ctl.rested();
     expect(r.ctl.info().resting).toBe(true);
-    r.ctl.cancel(); // (a tap on the handle or the peek: Home opens it itself)
-    vi.advanceTimersByTime(4000);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    r.ctl.cancel(true); // (a tap on the handle or the peek: Home opens it itself)
+    vi.advanceTimersByTime(8000);
+    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
     expect(r.ctl.info()).toMatchObject({ resting: false, planned: false });
     r.ctl.stop();
   });
@@ -153,50 +118,59 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.tapCheck();
     r.state.stepping = true; // (the moment playing: the stage store's flag)
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    r.ctl.rested();
     vi.advanceTimersByTime(STEP_MS + 300); // (past the beat: the moment still plays)
     expect(r.calls).toHaveLength(1);
     r.state.stepping = false; // (its own end)
-    vi.advanceTimersByTime(200);
-    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(QUEUE_GAP_MS + 200);
+    expect(r.last()).toBe(null);
     r.ctl.stop();
 
     // a flag that never comes down (the world stopped drawing) never keeps it down for good
     const s = rig();
     s.tapCheck();
     s.state.stepping = true;
-    vi.advanceTimersByTime(SETTLE_MS + 100 + STEP_MS + STEP_OVER_MS + 200);
-    expect(s.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    s.ctl.rested();
+    vi.advanceTimersByTime(STEP_MS + STEP_OVER_MS + QUEUE_GAP_MS + 300);
+    expect(s.last()).toBe(null);
     s.ctl.stop();
   });
 
-  it('a check in the peek while it rests keeps it resting until that moment ends too', () => {
+  it('a check in the peek while it rests keeps it resting until that moment ends too (and holds nothing: it has made way)', () => {
     const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
+    r.ctl.rested();
     vi.advanceTimersByTime(1500);
     r.tapCheck(); // (the peek's own check, during the rest)
+    expect(r.holds).toEqual([true, false]);
     vi.advanceTimersByTime(STEP_MS - 200);
     expect(r.calls).toHaveLength(1);
-    vi.advanceTimersByTime(400);
-    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(QUEUE_GAP_MS + 400);
+    expect(r.last()).toBe(null);
     r.ctl.stop();
   });
 
-  it('reduced motion: it fades out where it is, then moves and fades in (no slide)', () => {
+  it('reduced motion: it fades out where it is, then moves and fades in (no slide); the moment waits for the fade in', () => {
     const r = rig({ reduce: true });
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: false, fade: true }]);
+    expect(r.calls).toEqual([{ rest: null, fade: true }]);
+    r.ctl.rested(); // (the fade out ending: not where it was sent yet)
+    expect(r.holds).toEqual([true]);
     vi.advanceTimersByTime(FADE_MS);
     expect(r.calls).toEqual([
-      { rest: false, fade: true },
-      { rest: true, fade: false },
+      { rest: null, fade: true },
+      { rest: 'peek', fade: false },
     ]);
-    vi.advanceTimersByTime(STEP_MS);
+    r.ctl.rested();
+    expect(r.holds).toEqual([true, false]);
+    vi.advanceTimersByTime(STEP_MS + QUEUE_GAP_MS + FADE_MS + 300);
     expect(r.calls.slice(2)).toEqual([
-      { rest: true, fade: true },
-      { rest: false, fade: false },
+      { rest: 'peek', fade: true },
+      { rest: null, fade: false },
     ]);
     r.ctl.stop();
   });
@@ -206,25 +180,27 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.state.card = true;
     r.state.modal = true;
     r.ctl.card(true);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    r.ctl.rested();
     vi.advanceTimersByTime(5000);
     expect(r.calls).toHaveLength(1); // (as long as the card is up)
     r.state.card = false;
     r.state.modal = false;
     r.ctl.card(false);
-    vi.advanceTimersByTime(NEXT_CARD_MS - 150);
+    vi.advanceTimersByTime(QUEUE_GAP_MS - 200);
     expect(r.calls).toHaveLength(1); // (a card next in line gets a moment to say so)
-    vi.advanceTimersByTime(300);
-    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(400);
+    expect(r.last()).toBe(null);
     r.ctl.stop();
   });
 
-  it('a card next in line keeps it resting after the moment (no rise and fall between them), never past WAIT_MAX_MS', () => {
+  it('a card next in line keeps it resting after the moment (no rise and fall between them), QUEUE_MAX_MS with nothing showing at most', () => {
     const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
+    r.ctl.rested();
     r.state.next = true; // (the day's bag is waiting for its turn)
-    vi.advanceTimersByTime(STEP_MS + 1000);
+    vi.advanceTimersByTime(STEP_MS + 3000);
     expect(r.calls).toHaveLength(1);
     // its card comes and goes
     r.state.card = true;
@@ -233,40 +209,42 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     vi.advanceTimersByTime(2000);
     r.state.card = false;
     r.ctl.card(false);
-    vi.advanceTimersByTime(NEXT_CARD_MS + 200);
-    expect(r.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(QUEUE_GAP_MS + 200);
+    expect(r.last()).toBe(null);
     expect(r.calls).toHaveLength(2);
     r.ctl.stop();
 
     // a stale "next in line" never holds it for good
     const s = rig();
     s.tapCheck();
+    vi.advanceTimersByTime(SETTLE_MS + 100);
+    s.ctl.rested();
     s.state.next = true;
-    vi.advanceTimersByTime(SETTLE_MS + 100 + STEP_MS + WAIT_MAX_MS + 200);
-    expect(s.calls.at(-1)).toEqual({ rest: false, fade: false });
+    vi.advanceTimersByTime(QUEUE_MAX_MS + 300);
+    expect(s.last()).toBe(null);
     s.ctl.stop();
   });
 
-  it('keyboard focus inside the sheet when it would come back keeps it where it is (closed), focus untouched', () => {
+  it('b4 r4 (was: "keyboard focus inside keeps it closed"): with keyboard focus inside, it comes back open and focus stays put', () => {
     const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
+    r.ctl.rested();
     const b = document.getElementById('other')!;
     b.focus();
-    const matches = b.matches.bind(b);
-    vi.spyOn(b, 'matches').mockImplementation((sel: string) => (sel === ':focus-visible' ? true : matches(sel)));
-    vi.advanceTimersByTime(STEP_MS);
-    expect(r.closed()).toBe(1);
-    expect(r.calls).toEqual([{ rest: true, fade: false }]);
+    vi.advanceTimersByTime(STEP_MS + QUEUE_GAP_MS + 300);
+    expect(r.last()).toBe(null); // (Home keeps the focused row in view as it comes back)
     expect(document.activeElement).toBe(b);
     r.ctl.stop();
   });
 
-  it('the cards it waits for are the ones that come as cards (not a toast or a line)', () => {
+  it('the cards it waits for are the ones that come as cards (not a toast or a line); b4 r4: the queue counts the toasts between them', () => {
     expect(CARD_TURNS).toEqual(expect.arrayContaining(['trip', 'rooted', 'islet', 'find', 'week', 'evolution']));
     expect(CARD_TURNS).not.toContain('level');
     expect(CARD_TURNS).not.toContain('season');
     expect(CARD_TURNS).not.toContain('tomorrow');
+    expect(QUEUE_TURNS).toEqual(expect.arrayContaining([...CARD_TURNS, 'level', 'place']));
+    for (const line of ['season', 'visitor', 'tomorrow', 'intro', 'install', 'reminder'] as const) expect(QUEUE_TURNS).not.toContain(line);
   });
 });
 

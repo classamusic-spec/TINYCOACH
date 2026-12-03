@@ -54,7 +54,7 @@ import { useEffect, useState } from 'react';
 import { modalLayerOpen } from '@/design-system/layers';
 import { useToasts } from '@/design-system/feedback';
 import { gameEvents } from '@/game/core/events';
-import { useStage } from '@/game/scene/stageStore';
+import { stepHeld, useStage } from '@/game/scene/stageStore';
 
 export const ORDER = [
   'evolution',
@@ -87,6 +87,12 @@ export const BREATH_MS = 7000;
  * (b4 r3, lead) 3000: the moment now runs to 3.0 s (stepMoment STEP_TIMES.end), the camera's way back included, so a
  * card never lands while the close-up glides home. */
 export const STEP_BEAT_MS = 3000;
+/**
+ * (b4 r4, home) The moment may start late (held up to 1.5 s while the open Today sheet makes way) and run a little past
+ * its beat: celebrations wait while it is held or playing (the stage store's `stepHold` / `stepping`), up to this long
+ * after its check (ms), so a moment the world never finishes can't hold them up for good.
+ */
+export const STEP_LONGEST_MS = STEP_BEAT_MS + 3000;
 /** An evolution follows the step that brought it this soon after the step's own beat (ms). */
 export const EVOLUTION_AFTER_STEP_MS = 700;
 /** A turn holds the stage this long while its card or toast appears (ms). */
@@ -107,6 +113,8 @@ let holdUntil = 0;
 /** The hold is a turn's bridge until its card appears (it ends once a card or cinematic is on screen), not a claim. */
 let holdIsTurn = false;
 let stepUntil = 0;
+/** (b4 r4, home) When the last check came (STEP_LONGEST_MS counts from it). */
+let stepAt = 0;
 let breathUntil = 0;
 /** (QA) the turns given, newest last: [id, Date.now()]. */
 const log: [CelebrationId, number][] = [];
@@ -135,6 +143,7 @@ function forget(): void {
   holdUntil = 0;
   holdIsTurn = false;
   stepUntil = 0;
+  stepAt = 0; // (b4 r4, home)
   breathUntil = 0;
 }
 
@@ -144,6 +153,9 @@ function observe(now: number): void {
   if (modalLayerOpen()) seen.modal = now;
   if (useToasts.getState().toasts.length > 0) seen.toast = now;
   if (useStage.getState().cinematic) seen.cinematic = now;
+  // (b4 r4, home) the tiny step's moment, held for the open Today sheet or playing past its beat: the step's wait (and
+  // the gap after it) counts from its real end
+  if ((useStage.getState().stepping || stepHeld(now)) && now - stepAt < STEP_LONGEST_MS) stepUntil = Math.max(stepUntil, now + TICK_MS);
   // the turn's card (or cinematic) is on screen now: it holds the stage itself
   if (holdIsTurn && holdUntil > now && (seen.modal === now || seen.cinematic === now)) {
     holdUntil = now;
@@ -289,6 +301,7 @@ function startTicking(): void {
 export function noteStep(now = Date.now()): void {
   sane(now);
   stepUntil = now + STEP_BEAT_MS;
+  stepAt = now; // (b4 r4, home)
   startTicking();
 }
 
