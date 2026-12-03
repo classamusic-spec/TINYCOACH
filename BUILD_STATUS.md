@@ -147,8 +147,37 @@ Area detail: `docs/status/little-sprouts.md`, `docs/status/adult-features.md`.
 | Never lose Mallow in the phone apps: saves mirrored where the OS keeps them, automatic backups offered back on a new phone (D-125) | come-back batch | TESTED (unit; iOS simulator: storage deleted, new phone) · Android unverified | `src/native/storage/*`, `src/native/backup/*` | native-storage, native-backup tests |
 
 ## Visual quality (independent fresh-eyes reviews, rubric: threejs-aaa-graphics-builder visual-scorecard)
-Round 1: 1.9 → round 2: 2.0 → round 3: **2.1** (hero 3, all other categories 2; premium bar = 2.3). Fixes applied after
-round 3 are self-verified only. Full evidence: `artifacts/final-report.md` (audit script passes).
+Earlier batches: round 1: 1.9 → round 2: 2.0 → round 3: 2.1 (hero 3, all other categories 2). Evidence:
+`artifacts/final-report.md` (audit script passes).
+
+**Come-back batch (2026-12-03): 2.40, the premium bar met** (every category at least 2, an average of at least 2.3, no
+automatic failures). Each round had an independent reviewer who captured and measured the build itself, plus a blind
+second reviewer; scores are reconciled by the lower score per category unless measured evidence overturns it. Round 2
+(2.45) and round 3 (2.40) each had two automatic failures (UI over the play path); round 4, the build that ships
+(`3706620`), cleared both and added none.
+
+| Category | Live before the batch | Round 4, reviewer | Round 4, blind | Reconciled |
+|---|---|---|---|---|
+| Art direction | 2 | 2.5 | 2.5 | 2.5 |
+| Hero (Mallow) | 2.5 | 2.5 | 2.5 | 2.5 |
+| Care props and interactables | 2 | 2.5 | 2 | 2 |
+| Rewards | 2 | 2.5 | 2.5 | 2.5 |
+| World | 2 | 2.5 | 2.5 | 2.5 |
+| Materials | 2 | 2 | 2.5 | 2 |
+| Lighting | 1.5 | 2.5 | 2.5 | 2.5 |
+| VFX | 2 | 2.5 | 2.5 | 2.5 |
+| UI / HUD | 2 | 2.5 | 2 | 2 |
+| Performance | 1.5 | 3 | 2.5 | 3 |
+| **Average** | **1.95** | **2.50** | **2.40** | **2.40** |
+
+- **Performance:** the blind reviewer's 2.5 was overturned to 3, since its package held no round-4 measurements. Measured
+  on round 4: year-in saves at most 268.1k triangles on a phone (114 calls) and 271.0k on a short phone, the same as
+  round 3; 62.5 fps with the CPU 4× slower; first load 258.2 KB gz; no console errors or warnings in 126 runs. Without
+  this overturn the average is 2.35.
+- **Round 4's other automatic-failure claims** from the blind reviewer were checked frame by frame and overturned as
+  transitions: a card arriving in a 900×800 window covers Mallow's face for at most 0.3 s before the camera reframes it
+  above the card; reduced motion's list fade lasts one or two frames; a pale frame is the world fading in on load.
+- **Next pass** (none blocks the bar): see ROADMAP, "The independent review's next pass".
 
 ## Owner review needed
 1. ~~Faces added to Starbloom/Prism~~ — owner asked for the Sprout's face on Budling, Starbloom and Prism (D-037).

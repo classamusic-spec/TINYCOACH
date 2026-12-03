@@ -155,6 +155,12 @@ Owner request: everything on the audit's retention list, forms that take about a
   crystals' look and the triangle count on budget Android phones).
 - **Phones' modal cards and sheets (round 4):** they still rest over the bottom nav, which is inert behind them;
   lifting them above it would take about 76 px from Mallow's band.
+- **The independent review's next pass (round 4; none blocks the premium bar):** the plant close-up's soil, and the
+  habit's sign at the frame's edge (Materials 2 → 2.5); care props larger on phones, and a prop for tuck-in (care props
+  2 → 2.5); on a keyboard check the XP toast covers part of the focused row (reduced motion, 390×844); cards could
+  reframe Mallow before they slide in (up to 0.3 s over its face in a 900×800 window); at 1280×800 and 1440×900 the
+  docked growth details overlap the care dock; on phones the brain dump opens over the expanded Today sheet; reduced
+  motion's list cross-fade passes through ghosted text.
 - **First load:** 258.2 KB gz (+3.2 KB for the batch since 255.0; round 3 +0.2, round 4 +0.5). Round 3's 3D work is in
   the lazy 3D chunk (159.6 KB gz at round 3), and round 4's sheet logic in the card watch's lazy chunk.
 
