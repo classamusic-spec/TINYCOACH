@@ -34,17 +34,21 @@
   cattails, a water lily, a rain barrel. The Prism isle's gems and the Starlight grove's crystals are deeper in colour
   at the base and lighter at the tip, catch the light along their edges and hold a faint band of light inside. Every
   form's outline now wraps under its feet.
-- **Nothing covers Mallow's face.** Cards that open on Home (stories, finds, the bag, milestones, the week card) rest at
-  the bottom of a phone's screen with Mallow in view above them, and open on the right on computers. On phones, checking
-  a step in the open Today list now shows Mallow's moment and the plant growing: the list steps down for it and comes
-  back where you were (with the keyboard, it stays put), and a card that opens over the list moves it out of the way
-  too. The Design studio's panel sits on the right on wide screens and at the bottom on phones, and your companion
-  stands clear of it, whole, at every form and during "Evolve preview". On computers the snack tray opens clear of
-  Mallow, above the care buttons, and the camera's move to a plant no longer passes Mallow's face behind the top-left
-  card. Anything on the island between you and Mallow's face fades to a light dotted ghost. "Show me where" always shows
-  the find itself, from a lower, closer view: Mallow steps out of the way, and the camera never ends up inside a tree or
-  behind a stone. On your first day Mallow stays home facing you after the tour. Snow, rain and petals no longer cross
-  its face.
+- **Nothing covers Mallow's face.** Cards that open on Home (stories, finds, the bag, milestones, the week card) rest
+  at the bottom of a phone's screen with Mallow in view above them, and open on the right on computers. On phones,
+  checking a step in the open Today list now shows Mallow's moment and the plant growing, whether you tap, click or
+  use the keyboard: the list steps down for it (with the keyboard about halfway, your row staying in view and keeping
+  focus), the moment waits until it has, and the list comes back exactly where you were. When cards follow a step, the
+  list stays down until they're done instead of going up and down between them, and a card that opens over the list
+  moves it out of the way too. The bedtime note and the quick timer leave room for Mallow above them on phones; on
+  computers the bedtime note, growth details and the brain dump open on the right, beside Mallow. The Design studio's
+  panel sits on the right on wide screens and at the bottom on phones, and your companion stands clear of it, whole,
+  at every form and during "Evolve preview", where "Mallow is growing…" now sits under the studio's title instead of
+  on it. On computers the snack tray opens clear of Mallow, above the care buttons, and the camera's move to a plant
+  no longer passes Mallow's face behind the top-left card. Anything on the island between you and Mallow's face fades
+  to a light dotted ghost. "Show me where" always shows the find itself, from a lower, closer view: Mallow steps out
+  of the way, and the camera never ends up inside a tree or behind a stone. On your first day Mallow stays home facing
+  you after the tour. Snow, rain and petals no longer cross its face.
 - **Skies with depth.** Day skies are blue with soft far cloud banks instead of a flat white haze, and the far islets
   are clearer. Honey bloom's daytime sky is a layered honey cloudscape, with far billows rising out of the clouds behind
   the island, and it follows the season: rosier in spring, bright gold in summer, amber in autumn, pale honey-cream in
@@ -58,12 +62,13 @@
   stickers, like Home's cards, in light and dark, and a new level shows a gold star with its number.
 - **Smaller things:** the care button steps aside while you choose a snack; the date in Today's header never breaks in
   two; on computers Mallow waits until a message has gone before saying something; with reduced motion, cards and
-  messages fade in place; Mallow's leaves and crown no longer vanish after a hiccup in the frame clock; on a busy check
-  (a level-up, the bag, a visitor), Mallow still tells you when a plant reaches a new stage; switches in Settings and
-  Habits are easier to tap, each with a 44-pixel tall touch area; all four Design studio sections fit on a phone at any
-  text size; "Evolve preview" in the Design studio no longer promises a gift or a new place, since a preview gives
-  nothing; on most phones the evolution card is shorter, so the new form has room above it; Mallow's outline, the
-  meadow's flowers and winter's shadows take less for a phone to draw, with nothing you can see lost.
+  messages fade in place; Mallow's leaves and crown no longer vanish after a hiccup in the frame clock; on a busy
+  check (a level-up, the bag, a visitor), Mallow still tells you when a plant reaches a new stage; switches in
+  Settings and Habits are easier to tap, each with a 44-pixel tall touch area; after a card closes, keyboard focus
+  goes back to where it was; all four Design studio sections fit on a phone at any text size; "Evolve preview" in the
+  Design studio no longer promises a gift or a new place, since a preview gives nothing; on most phones the evolution
+  card is shorter, so the new form has room above it; Mallow's outline, the meadow's flowers and winter's shadows take
+  less for a phone to draw, with nothing you can see lost.
 - **The iPhone and Android apps (not in the stores yet).** In the app, Mallow can say hello with a real notification
   (daily, at a habit's time, or when a story is in the mailbox): only if you turn it on, with quiet hours and never
   more than two a day. Mallow is kept in storage the phone won't clear, with a daily automatic backup in the phone's

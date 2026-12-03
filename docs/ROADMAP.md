@@ -81,6 +81,7 @@ Owner request: everything on the audit's retention list, forms that take about a
 | World material kit (D-132, D-133) | Ready to ship | Mallow's shading and ink on the whole island, carved rocks, leafy crowns, the outline under the feet |
 | Nothing covers Mallow's face; skies with depth (round 2, D-135 … D-143) | Ready to ship | Cards rest low with Mallow framed above them, props fade in front of its face, "Show me where" never blocked, Mallow faces you; the plant grows up close; blue day skies with far cloud banks, a honey-gold Honey bloom, Prism pastel at every hour; crowns, pond, rocks and islets up close; phone triangles under 300k |
 | The moment in full view, materials up close (round 3, D-144 … D-161) | Ready to ship | The tiny step holds on its plant, on a finished plot, and Calm and reduced motion see it through a soft cut; "Show me where" sees past the stones; the open Today sheet steps down for the moment and for cards; the Design studio never covers Mallow; sticker toasts and a level star; 44 px switches; smooth, mossy stones and crystals with depth; Honey bloom's honey cloudscape by season; the Starlight grove by hour and season; a side-lit noon; every reachable phone state at most 271.0k triangles |
+| Mallow in view for every input; notes and sheets beside Mallow (round 4, D-162 … D-166) | Ready to ship | A check from the open Today sheet shows its moment with a tap, a click or the keyboard (the checked row keeps focus, in view); the list never jumps and stays down while cards follow; cards give focus back; the bedtime note and the quick timer rest below Mallow on phones; on computers the bedtime note, growth details and the brain dump open on the right; the studio's "growing…" sits under its title |
 | iPhone and Android apps (D-123 … D-125) | Built; iOS checked in the simulator; Android unbuilt | Real local hellos, storage the phone keeps, a daily backup in the phone's own backup |
 
 **Follow-ups:**
@@ -100,11 +101,14 @@ Owner request: everything on the audit's retention list, forms that take about a
   pebbles, small leaves at the edge) instead of a flat mound, and the seedling's leaves have a curl and a midrib.
 - **The open Today sheet on a check (done in round 3, D-147):** on phones a check in the open sheet rests it at its peek
   while the tiny step's moment plays, and a card over the open sheet rests it under the card; then it comes back open at
-  the same scroll.
+  the same scroll. Round 4 (D-162, D-163): the keyboard gets it too (the sheet lowers about halfway, the checked row in
+  view with its focus), the moment waits until the sheet has rested, and the list never jumps. After a check the sheet
+  stays down while cards follow: about 20 s for a level-up, the bag and a rooted plant. The handle brings it back at
+  once.
 - **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered (the
   camera now frames Mallow above it); at 320 px or sideways the open care fan can pass over its feet; above a tall card
   Mallow is 71–111 px tall; the brain dump and habit details are tall sheets and still cover the island while they're
-  open.
+  open (on computers they open on the right since round 4, D-164).
 - **Calm and reduced motion (done in round 3, D-145):** a soft dip cuts to a still close view of the plant for about
   1.9 s while it grows, and back, with no camera movement; at night the dip is a dimmed grey, not a flash of blue
   (D-161).
@@ -122,12 +126,15 @@ Owner request: everything on the audit's retention list, forms that take about a
   changes only its material; moving it changes the form's silhouette and height. The owner's call.
 - **The tiny step's glance:** when the plant stands in front of Mallow, the look down to it briefly carries Mallow's
   face up under the top bar (0.1–0.5 s on phones, where the bar spans the whole top; on desktop at most 0.4 s, at 2 of
-  10 plant spots). Accept it, or ask for a different glance next round.
+  10 plant spots). On the keyboard's "make way" at 390×664 (round 4), the glance's exit carries Mallow's head under
+  the bar for one or two frames (0.1–0.2 s), after its reaction has been seen. Accept it, or ask for a different
+  glance next round.
 - **The Design studio:** on the shortest phones Mallow stands smaller above the taller panel (24 % of a 390×664 screen;
   it was 36 %, but under the panel); with a phone held sideways during "Evolve preview", Mallow is framed in a narrow
   space beside the card (no automated test covers sideways phones).
 - **Screen readers:** a screen reader that sends a real tap for its double-tap counts as a tap, so the open Today sheet
-  rests at its peek for the moment (2–3 s) with focus left on the checked row, out of view until the sheet comes back.
+  rests at its peek for the moment (about 4 s, longer while cards follow) with focus left on the checked row, out of
+  view until the sheet comes back.
   Check with VoiceOver and TalkBack on real phones.
 - **Art, next:** noon's new shape is modest (+5 to +14 contrast points; contact shadows or occlusion in the materials
   would do more); beyond a close-up's mown patch the meadow flowers are full size, and up close their petals are a touch
@@ -146,8 +153,10 @@ Owner request: everything on the audit's retention list, forms that take about a
   here; iOS hellos are silent banners; the share-sheet backup wasn't exercised in the simulator.
 - **Real devices:** no phone GPU numbers yet (the rim light, the ink, the face fade's dither, the stone grain, the
   crystals' look and the triangle count on budget Android phones).
-- **First load:** 257.7 KB gz (+2.7 KB for the batch since 255.0, round 3 +0.2; round 3's 3D work is in the lazy 3D
-  chunk, now 159.6 KB gz).
+- **Phones' modal cards and sheets (round 4):** they still rest over the bottom nav, which is inert behind them;
+  lifting them above it would take about 76 px from Mallow's band.
+- **First load:** 258.2 KB gz (+3.2 KB for the batch since 255.0; round 3 +0.2, round 4 +0.5). Round 3's 3D work is in
+  the lazy 3D chunk (159.6 KB gz at round 3), and round 4's sheet logic in the card watch's lazy chunk.
 
 ## Week by week
 | Week | Focus | Notes |
