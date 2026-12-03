@@ -38,7 +38,38 @@ export const KIT = {
   uKitPaint: { value: 1 },
   /** Ink width multiplier (QA: `ink=0` hides every world outline). */
   uKitInkW: { value: 1 },
+  /** Canopies a camera can stand inside (world centre xyz, radius w; w = 0 unused): `registerInkHiders`. */
+  uKitHide: { value: Array.from({ length: 16 }, () => new THREE.Vector4(0, 0, 0, 0)) as THREE.Vector4[] },
 };
+
+/** How many canopies can hide their ink from a camera inside them. */
+export const INK_HIDERS = 16;
+
+/** Mesh names whose bounding sphere a close camera may enter (tree crowns, bushes, gem-tree crowns, pine tiers). */
+const HIDER_NAMES = new Set(['crown', 'bush', 'gem-crown', 'pine-tier']);
+
+/**
+ * Register the canopies under `root` (in place, before batching merges them) as spheres a camera may stand inside:
+ * while it does, that canopy's ink shell is dropped (from inside, a shell is a dark wall). Up to INK_HIDERS, crowns and
+ * bushes first. Returns how many were registered. Build time only.
+ */
+export function registerInkHiders(root: THREE.Object3D): number {
+  root.updateMatrixWorld(true);
+  const found: { c: THREE.Vector3; r: number; rank: number }[] = [];
+  const sphere = new THREE.Sphere();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || !HIDER_NAMES.has(m.name)) return;
+    if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+    sphere.copy(m.geometry.boundingSphere!).applyMatrix4(m.matrixWorld);
+    found.push({ c: sphere.center.clone(), r: sphere.radius, rank: m.name === 'crown' || m.name === 'bush' ? 0 : 1 });
+  });
+  found.sort((a, b) => a.rank - b.rank || b.r - a.r);
+  const slots = KIT.uKitHide.value;
+  for (const v of slots) v.set(0, 0, 0, 0);
+  found.slice(0, INK_HIDERS).forEach((f, i) => slots[i]!.set(f.c.x, f.c.y, f.c.z, f.r));
+  return Math.min(found.length, INK_HIDERS);
+}
 
 /** The camera distance at which an ink width is measured (Home's camera stands about this far from the island). */
 export const INK_REF_DEPTH = 6;
@@ -84,6 +115,7 @@ uniform vec3 uAmbient;
 const INK_VERT_GLSL = /* glsl */ `
 attribute float aKitInk;
 uniform float uKitInkW;
+uniform vec4 uKitHide[${INK_HIDERS}];
 varying float vKitInk;
 varying vec3 vKitW;
 `;
@@ -107,6 +139,7 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
   shader.uniforms.uKitToon = o.toon ?? KIT.uKitToon;
   shader.uniforms.uKitPaint = KIT.uKitPaint;
   shader.uniforms.uKitInkW = KIT.uKitInkW;
+  shader.uniforms.uKitHide = KIT.uKitHide;
   shader.uniforms.uAmbient = PET_GLOBALS.uAmbient;
   // vertex: the world position for the noise; ink shells pushed out along their (smooth) normal, wider with distance.
   // A shell right by the camera (a close "Show me where" view can stand inside a bush) is dropped: seen from inside, a
@@ -130,6 +163,12 @@ export function kitShade(shader: THREE.WebGLProgramParametersWithUniforms, o: Ki
         float tcGrow = clamp(tcDepth / ${INK_REF_DEPTH.toFixed(1)}, 0.72, 2.1);
         transformed += normalize(objectNormal) * aKitInk * uKitInkW * tcGrow / tcKs;
         tcKitHide = step(tcDepth, ${INK_NEAR.toFixed(2)});
+        // a camera inside a canopy (a close "Show me where" view under a crown) would see that canopy's shell from
+        // inside as a dark wall: while it is inside one, that canopy's ink is dropped
+        for (int i = 0; i < ${INK_HIDERS}; i++) {
+          vec4 tcH = uKitHide[i];
+          if (tcH.w > 0.0 && distance(cameraPosition, tcH.xyz) < tcH.w && distance(tcKw.xyz, tcH.xyz) < tcH.w * 1.35) tcKitHide = 1.0;
+        }
       }` : ''}
     }
     #include <project_vertex>

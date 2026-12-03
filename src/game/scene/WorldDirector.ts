@@ -30,6 +30,8 @@ import { BUSHES, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
+// world (batch 4): the world material kit's canopy ink hiders
+import { registerInkHiders } from '@/game/world/kit';
 import { buildRealms, type Realm } from '@/game/world/realms';
 import { buildWeeklyBed, inBedFootprint, type WeeklyBed } from '@/game/world/weeklyBed';
 import { buildVisitors, visitorPlaces, type VisitorLayer } from '@/game/world/visitors';
@@ -472,6 +474,8 @@ export class WorldDirector {
     const cottagePiece = measurePiece(this.cottage, 'cottage');
     this.cottagePieces = cottagePiece ? [cottagePiece] : [];
 
+    // world (batch 4): canopies a close camera may stand inside drop their ink while it does (world/kit.ts)
+    registerInkHiders(this.root);
     // Static batching: one draw per material look for all non-moving scenery.
     const dynamicMats = new Set<THREE.Material>([...this.lanterns.map((l) => l.pane), this.cottageWindow, ...this.glowShrooms, ...realmGlow]);
     for (const g of Object.values(this.envGroups)) g.userData.dynamic = true;

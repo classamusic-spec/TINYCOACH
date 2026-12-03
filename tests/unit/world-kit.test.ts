@@ -13,7 +13,7 @@ import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildRealms } from '@/game/world/realms';
 import { DecorLayer } from '@/game/world/decor';
 import { batchStatic } from '@/game/world/batch';
-import { createKitMaterial, inkOf, inkShell, KIT, KIT_LIGHT_CHUNK, KIT_RAMP_OK, KIT_TOON_DEFAULT, kitInkMaterial, kitMaterial, kitShade, splitInk, weldIds } from '@/game/world/kit';
+import { createKitMaterial, INK_HIDERS, inkOf, inkShell, KIT, KIT_LIGHT_CHUNK, KIT_RAMP_OK, KIT_TOON_DEFAULT, kitInkMaterial, kitMaterial, kitShade, registerInkHiders, splitInk, weldIds } from '@/game/world/kit';
 import { createOutline, PET_GLOBALS } from '@/game/pet/materials';
 import { PetRig } from '@/game/pet/PetRig';
 
@@ -275,5 +275,29 @@ describe('world kit: helpers', () => {
     expect(KIT.uKitToon.value).toBe(KIT_TOON_DEFAULT);
     expect(KIT.uKitInkW.value).toBe(1);
     expect(KIT.uKitToonGround.value).toBeLessThan(KIT.uKitToon.value);
+  });
+});
+
+describe('world kit: a camera inside a canopy', () => {
+  it('registers the crowns, bushes, gem crowns and pine tiers as spheres (crowns and bushes first)', () => {
+    const g = new THREE.Group();
+    g.add(...buildMeadowTrees(), buildBush(30), buildBush(31));
+    const n = registerInkHiders(g);
+    expect(n).toBe(4);
+    const used = KIT.uKitHide.value.filter((v) => v.w > 0);
+    expect(used).toHaveLength(4);
+    // every sphere sits up in the canopy, with a real radius
+    for (const v of used) expect(v.w).toBeGreaterThan(0.2);
+    // the shader drops a canopy's shell while the camera is inside that canopy's sphere
+    const shader = { uniforms: {} as Record<string, THREE.IUniform>, vertexShader: THREE.ShaderLib.physical.vertexShader, fragmentShader: THREE.ShaderLib.physical.fragmentShader } as unknown as THREE.WebGLProgramParametersWithUniforms;
+    kitShade(shader);
+    expect(shader.vertexShader).toContain(`uniform vec4 uKitHide[${INK_HIDERS}]`);
+    expect(shader.vertexShader).toContain('distance(cameraPosition, tcH.xyz) < tcH.w');
+    expect(shader.uniforms.uKitHide).toBe(KIT.uKitHide);
+    // the whole woodland and realms register too, capped
+    const all = new THREE.Group();
+    for (const grp of Object.values(buildPlaces().groups)) all.add(grp);
+    for (const r of buildRealms()) all.add(r.group);
+    expect(registerInkHiders(all)).toBeLessThanOrEqual(INK_HIDERS);
   });
 });
