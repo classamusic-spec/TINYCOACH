@@ -19,6 +19,10 @@
  *
  * It rides in Home's moments chunk (moments/HomeMoments.tsx renders it), so the tour most people see once is not part
  * of every first load; like the moments, it takes what Home's first load has from the moments host (moments/host.ts).
+ *
+ * b4/home: on phones the Today sheet rests as a one-row peek and care is one round button (CareFan.tsx). A tip whose
+ * target lives further down the sheet (the Sunbeam, the week strip, bonus quests) opens the sheet first and lets it rest
+ * again when the walk ends; the care tip says what the round button does.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -32,6 +36,8 @@ import { useWatch } from '@/features/watch/watchStore';
 import { shownNow } from '@/features/disclosure/store';
 import { findTarget, showable, showSpotlight, useSpotlight } from '@/features/disclosure/spotlight';
 import { host } from './moments/host';
+import { TODAY_OPEN_EVENT } from './homeLayout';
+import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 
 interface Mark {
   target: string;
@@ -69,9 +75,19 @@ const MARKS: Mark[] = [
   {
     target: 'tc-care-dock',
     title: 'Care, whenever you like',
-    body: (pet) => `Water, sunshine, snacks, play and naps make ${pet} glow. It’s always optional — ${pet} never gets sad if you’re busy.`,
+    // (phones: one round button that opens the five; wide screens: the dock's five buttons)
+    body: (pet) =>
+      document.getElementById('tc-care-dock')?.dataset.layout === 'fan'
+        ? `This button opens care: water, sunshine, a snack, play and a nap. It’s always optional — ${pet} never gets sad if you’re busy.`
+        : `Water, sunshine, snacks, play and naps make ${pet} glow. It’s always optional — ${pet} never gets sad if you’re busy.`,
   },
 ];
+
+/** b4/home: inside the Today sheet but past its resting peek (phones), so the sheet must open to show it. */
+function pastThePeek(target: string): boolean {
+  const el = findTarget(target);
+  return !!el?.closest('#tc-today-scroll') && !el.closest('[data-peek-region]') && window.innerWidth < 1024;
+}
 
 /** The Sunbeam and the bag: only once trips are shown (a new garden meets it in the trips introduction, day 2). */
 const SUNBEAM_MARK: Mark = {
@@ -107,7 +123,8 @@ function companionBox(pet: { x: number; y: number; visible: boolean }, band: { t
   if (!pet.visible) return null;
   const bandH = band ? (band.bottom - band.top) * vh : vh * 0.4;
   const bandW = band ? (band.right - band.left) * vw : vw;
-  const r = Math.max(64, Math.min(170, bandH * 0.36, bandW * 0.32));
+  // (b4/home: the phone band is much taller now that the sheet rests as one row, so the cut-out is sized more tightly)
+  const r = Math.max(64, Math.min(170, bandH * 0.26, bandW * 0.32));
   const cx = pet.x * vw;
   const cy = pet.y * vh;
   return { x: cx - r, y: cy - r * 1.1, w: r * 2, h: r * 2.2 };
@@ -195,8 +212,14 @@ export function CoachMarks() {
   const mark = marks?.[i] ?? null;
   const open = !!run && !!mark && !paused && (run.kind === 'spot' || touring);
 
+  // b4/home: the walk opened the resting sheet to light something inside it: it rests again when the walk ends
+  const openedSheet = useRef(false);
   const close = () => {
     document.getElementById('tc-today-scroll')?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    if (openedSheet.current) {
+      openedSheet.current = false;
+      window.dispatchEvent(new Event(TODAY_REST_EVENT));
+    }
     if (run?.kind === 'spot') {
       const req = useSpotlight.getState().request;
       setRun(null);
@@ -216,12 +239,17 @@ export function CoachMarks() {
   // Escape closes the tour, and the app behind it is inert while it's up (one layer at a time).
   useLayer(open, { onEscape: close });
 
-  // Bring the target into view (the Sunbeam lives further down the sheet on phones).
+  // Bring the target into view (the Sunbeam lives further down the sheet on phones; b4/home: past the resting peek,
+  // the sheet opens first).
   useEffect(() => {
     if (!open || !mark) return;
     setTipTop(null);
     setClip(null);
     tried.current = null;
+    if (pastThePeek(mark.target)) {
+      openedSheet.current = true;
+      window.dispatchEvent(new Event(TODAY_OPEN_EVENT));
+    }
     findTarget(mark.target)?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }, [open, mark, reduce]);
   // Focus "Next" once the tip has found its place (a hidden tip can't take focus).

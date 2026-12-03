@@ -3,9 +3,13 @@
  * A tap on the badge opens the details sheet (HudDetails.tsx) with days showed up, the next form, the next
  * islet, the level and, once the wardrobe is shown, Dewdrops. Watch mode's button keeps the row's right end. A step's
  * Dewdrop orb has no target on Home any more (flyOrb skips it); the XP orbs still fly to the growth bar.
+ *
+ * b4/home: on phones the HUD is one slim row (`slim`), as tall as the Watch button: a smaller badge, name · form, and
+ * the growth bar with the joy hearts under it, in a pill. Nothing in it is gone; it just leaves the island more sky.
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import clsx from 'clsx';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { usePet } from '@/stores/petStore';
@@ -18,8 +22,15 @@ import { sound } from '@/sound/soundEngine';
 import { greetingForHour } from '@/utils/time';
 import { StageBadge } from './StageBadge';
 import { WatchButton } from '@/features/watch/WatchButton';
-// (with the app: a separate chunk would split the shared stores it reads into extra first-load files)
-import { HudDetails } from './HudDetails';
+// b4/home: the details sheet rides in its own small chunk, fetched as the badge is reached for (or tapped); the stores it
+// reads stay in the first load with the HUD, so no extra first-load file appears (measured)
+import { lazyModule } from '@/design-system/stickers/lazyModule';
+
+const hudDetails = lazyModule(() => import('./HudDetails'));
+function LazyHudDetails(props: { open: boolean; onClose: () => void }) {
+  const mod = hudDetails.use();
+  return mod ? <mod.HudDetails {...props} /> : null;
+}
 
 function usePulse(id: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -54,7 +65,7 @@ export function DewPill() {
   );
 }
 
-export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreeting?: boolean }) {
+export function HomeHud({ hour, showGreeting = true, slim = false }: { hour: number; showGreeting?: boolean; slim?: boolean }) {
   const stage = useProgress((s) => s.stage);
   const petName = useProfile((s) => s.petName) || 'Your sprout';
   const name = useProfile((s) => s.displayName);
@@ -84,42 +95,51 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
           </p>
         </div>
       )}
-      <div className="flex items-start gap-2">
-        <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-3 rounded-[1.35rem] p-2 pr-3.5 sm:max-w-[22rem] sm:flex-none">
+      <div className={clsx('flex gap-2', slim ? 'items-center' : 'items-start')}>
+        <div
+          data-hud-part=""
+          className={clsx(
+            'glass pointer-events-auto flex min-w-0 flex-1 items-center sm:max-w-[22rem] sm:flex-none',
+            slim ? 'min-h-12 gap-2 rounded-full py-0.5 pr-4 pl-0.5' : 'gap-3 rounded-[1.35rem] p-2 pr-3.5',
+          )}
+        >
           <button
             type="button"
             aria-label="Show growth details"
             aria-haspopup="dialog"
+            onPointerEnter={() => void hudDetails.load()}
+            onPointerDown={() => void hudDetails.load()}
+            onFocus={() => void hudDetails.load()}
             onClick={() => {
               sound.play('ui_tap_soft');
               setAsked(true);
               setOpen(true);
             }}
-            className="shrink-0 rounded-full transition active:scale-95"
+            className={clsx('shrink-0 rounded-full transition active:scale-95', slim && 'grid size-11 place-items-center')}
           >
-            <StageBadge stage={stage} ratio={growth} size={52} />
+            <StageBadge stage={stage} ratio={growth} size={slim ? 42 : 52} />
           </button>
           <div className="min-w-0 flex-1 sm:w-56">
             {/* Name and form share one line (the joy hearts sit beside the growth bar, which made the room), so a
                 phone-width card never strands "Mallow ·" on a line of its own. With larger text the form moves down
                 as a whole rather than cutting the name short; only a name too long for the card is truncated. */}
-            <p className="flex min-w-0 flex-wrap items-baseline gap-x-1 font-display text-[1rem] leading-tight font-semibold text-ink">
+            <p className={clsx('flex min-w-0 flex-wrap items-baseline gap-x-1 font-display leading-tight font-semibold text-ink', slim ? 'text-[0.94rem]' : 'text-[1rem]')}>
               <span className="min-w-0 truncate">{petName}</span>
               <span className="text-[0.8rem] font-bold whitespace-nowrap">· {def.name}</span>
             </p>
             {/* (on a very narrow card, e.g. 320 px with larger text, the hearts drop below the bar) */}
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <div className={clsx('flex flex-wrap items-center gap-x-2 gap-y-1', slim ? 'mt-1' : 'mt-1.5')}>
               <div id="tc-xp-target" className="min-w-16 flex-1">
                 <ProgressBar
                   value={growth}
                   label={islet ? isletGoalLabel(islet) : evo.next ? `Growth: ${evo.days} of ${evo.daysNeeded} days showed up toward ${evo.next.name}` : 'Fully grown'}
-                  height={8}
+                  height={slim ? 7 : 8}
                   fill="linear-gradient(90deg,#b8ec7c,#6fc04a)"
                 />
               </div>
               <div className="flex shrink-0 items-center gap-0.5" role="img" aria-label={`Joy ${Math.round(joy)} of 5`}>
                 {Array.from({ length: 5 }, (_, i) => (
-                  <HeartJoyIcon key={i} size={12} filled={i < Math.round(joy)} />
+                  <HeartJoyIcon key={i} size={slim ? 11 : 12} filled={i < Math.round(joy)} />
                 ))}
               </div>
             </div>
@@ -128,7 +148,7 @@ export function HomeHud({ hour, showGreeting = true }: { hour: number; showGreet
         {/* flavor pass (watch): Watch mode's button, at the row's right end */}
         <WatchButton />
       </div>
-      {asked && <HudDetails open={open} onClose={() => setOpen(false)} />}
+      {asked && <LazyHudDetails open={open} onClose={() => setOpen(false)} />}
     </div>
   );
 }

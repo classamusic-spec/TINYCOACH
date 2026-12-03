@@ -340,6 +340,10 @@ describe('bond service', () => {
 // ------------------------------------------------------------------ memory jar
 
 describe('memory jar', () => {
+  // (b4/home: the tuck-in note's chunk, warmed once, as the care buttons fetch it once Home has settled)
+  beforeAll(async () => {
+    await import('@/features/memories/TuckNoteOffer');
+  }, 20_000);
   beforeEach(() => {
     resetAll();
     // A fixed afternoon: the companion is awake (the tests failed every evening once bedtime came round).
@@ -384,13 +388,19 @@ describe('memory jar', () => {
   });
 
   const dock = () => render(createElement(MemoryRouter, null, createElement(CareDock)));
+  // (b4/home: the note rides in its own chunk, fetched with the snack tray once Home has settled, or as the offer comes:
+  // the offer's moment lets that import land before the card is looked for)
+  const landed = async () => {
+    for (let i = 0; i < 6; i += 1) await act(async () => void (await Promise.resolve()));
+  };
 
-  it('tucking in happens first; then one tiny line is offered, kept, and not offered again today', () => {
+  it('tucking in happens first; then one tiny line is offered, kept, and not offered again today', async () => {
     dock();
     fireEvent.click(screen.getByRole('button', { name: 'Tuck in Mallow' }));
     expect(usePet.getState().asleep).toBe(true); // the tuck is never held up
     expect(screen.queryByLabelText('One tiny line about today?')).toBeNull();
     act(() => vi.advanceTimersByTime(2000));
+    await landed();
     const input = screen.getByLabelText('One tiny line about today?');
     expect(useMemories.getState().noteOfferedOn).toBe(todayKey());
     fireEvent.change(input, { target: { value: 'We watched the rain together.' } });
@@ -408,10 +418,11 @@ describe('memory jar', () => {
     expect(screen.queryByLabelText('One tiny line about today?')).toBeNull();
   });
 
-  it('Skip lets it go for the day without keeping anything', () => {
+  it('Skip lets it go for the day without keeping anything', async () => {
     dock();
     fireEvent.click(screen.getByRole('button', { name: 'Tuck in Mallow' }));
     act(() => vi.advanceTimersByTime(2000));
+    await landed();
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
     expect(useMemories.getState().notes).toEqual([]);
     expect(tuckNoteDue(useMemories.getState(), todayKey())).toBe(false);

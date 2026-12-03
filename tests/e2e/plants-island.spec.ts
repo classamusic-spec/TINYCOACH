@@ -6,7 +6,7 @@
  * soft pulse where it stands.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { finishTour, skipIntro, skipSplash } from './helpers';
+import { finishTour, openToday, restToday, skipIntro, skipSplash } from './helpers';
 import { openSeeded } from './islands-seed';
 import { closePackingIfAny, plantsDiag, plantsSeed } from './plantsSeed';
 
@@ -41,11 +41,15 @@ async function toHabitsStep(page: Page) {
 }
 
 async function checkWalk(page: Page) {
+  // (b4/home: on phones the walk's row is in the open Today sheet; it rests again after, so Mallow's line can show)
+  await expect(page.getByRole('button', { name: 'Complete Morning walk' }).last()).toBeAttached({ timeout: 30_000 });
+  await openToday(page);
   const check = page.getByRole('button', { name: 'Complete Morning walk' }).last();
   await expect(check).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await check.click();
   await expect(page.getByText('Undo').first()).toBeVisible();
+  await restToday(page);
 }
 
 test('a fresh onboarding plants a seedling for each habit on the island', async ({ page }) => {

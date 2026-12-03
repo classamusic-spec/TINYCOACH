@@ -172,6 +172,8 @@ test('Now / Next / Later: All by default; a segment shows that part of the day',
 
 test('Simplified mode keeps its one card, with Up next, steps or a timer, and a pick', async ({ page }) => {
   await openFocusSeeded(page, focusEntries({ experience: 'simplified' }));
+  // (b4/home: on phones the sheet rests as one row; the card with Up next and Not now is on the open sheet)
+  await expandToday(page);
   const card = page.getByRole('region', { name: 'Current tiny step' });
   await expect(card).toContainText('Drink a glass of water');
   await expect(page.getByText('Up next:')).toContainText('Make the bed');
@@ -187,6 +189,8 @@ test('Simplified mode keeps its one card, with Up next, steps or a timer, and a 
   const tool = page.getByRole('dialog');
   await expect(tool).toBeVisible();
   await tool.getByRole('button', { name: /^Close/ }).first().click();
+  // (b4/home: a helper's sheet lets the Today sheet rest, so on phones it is opened again to reach the card)
+  await expandToday(page);
   await expect(page.getByRole('region', { name: 'Current tiny step' })).toContainText(picked);
   // Done! completes it
   await page.getByRole('button', { name: 'Done!' }).click();

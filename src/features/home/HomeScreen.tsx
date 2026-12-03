@@ -2,8 +2,15 @@
  * Home — the companion's living island on top, today's tiny steps below
  * (a side panel on wide screens). The 3D world shows through everywhere
  * the UI is transparent; taps on the companion reach the canvas.
+ *
+ * b4/home (retention 4, "give the island room on phones"): on phones the island is the hero. From the top: a slim
+ * one-row HUD; one message lane under it (a toast or Mallow's speech, one at a time); the island, with the place's
+ * landmark in view beside Mallow; one round care button just above the sheet at the right edge (its five actions fan
+ * out around it); and the Today sheet's one-row peek (its handle, any note waiting, the next tiny step, still one tap
+ * to complete) right above the nav. Pull it up, tap it or reach it with the keyboard to see everything. The numbers
+ * live in homeLayout.ts; wide screens keep the side panel and the dock.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCompanionAsleep } from './useCompanionAsleep';
 import { motion, useReducedMotion } from 'motion/react';
 import clsx from 'clsx';
@@ -14,19 +21,20 @@ import { useProgress } from '@/stores/progressStore';
 import { stageDef } from '@/game/rules/evolution';
 import { HomeHud } from './HomeHud';
 import { CareDock } from './CareDock';
+import { CareFan } from './CareFan';
 import { ThoughtBubble } from './ThoughtBubble';
 import { TodayPanel } from './TodayPanel';
 import { SimplifiedToday } from './SimplifiedToday';
 import { WelcomeBack } from './WelcomeBack';
 import { ExpeditionCard } from './ExpeditionCard';
 import { FindMoment } from './FindMoment';
-import { WeekCard } from './WeekCard';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
-import { useIsDesktop, useMediaQuery } from '@/accessibility/useMediaQuery';
+import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
+import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
-import { useToastSlot } from '@/design-system';
+import { lastInputModality, useToastSlot } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
@@ -47,8 +55,28 @@ function Moments() {
   return m ? <m.HomeMoments host={MOMENTS_HOST} /> : null;
 }
 
+/**
+ * b4/home: Week in bloom's Monday card (from the third day showed up, once a week) rides in its own chunk, fetched
+ * when the week strip is shown; the card opens by itself a moment after Home settles, by which time it's here.
+ */
+const weekCard = lazyModule(() => import('./WeekCard'));
+function Week() {
+  const m = weekCard.use();
+  return m ? <m.WeekCard /> : null;
+}
+
 /** Width of the Today panel on wide screens (the world area is everything left of it). */
 const WORLD_PANEL_W = 470;
+/** The docked nav's height before it is measured (its CSS height, 76 px, without a safe area). */
+const NAV_H = 76;
+/** How far a pull on the sheet must travel before it opens or closes. */
+const PULL = 24;
+
+/** The docked nav's top edge (px), or null while it is away (a cinematic or Watch mode slides it off the screen). */
+function navTopNow(vh: number): number | null {
+  const r = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect();
+  return r && r.height > 0 && r.top < vh - 20 ? Math.round(r.top) : null;
+}
 
 export function HomeScreen() {
   useStageView('home');
@@ -62,19 +90,29 @@ export function HomeScreen() {
   const hour = worldHour ?? today.hour;
   const reduce = useReducedMotion();
   const [expanded, setExpanded] = useState(false);
-  // Collapsing the sheet returns its list to the top, so the greeting, "+" and suggestion are what peeks out.
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+  // Collapsing the sheet returns its list to the top, so what peeks out is the next step (and any note).
   useEffect(() => {
     if (!expanded) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
   }, [expanded]);
-  // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside.
+  // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside;
+  // b4/home: the tour and "Show me" ask it to open, to light something inside it
   useEffect(() => {
     const rest = () => setExpanded(false);
+    const open = () => setExpanded(true);
     window.addEventListener(TODAY_REST_EVENT, rest);
-    return () => window.removeEventListener(TODAY_REST_EVENT, rest);
+    window.addEventListener(TODAY_OPEN_EVENT, open);
+    return () => {
+      window.removeEventListener(TODAY_REST_EVENT, rest);
+      window.removeEventListener(TODAY_OPEN_EVENT, open);
+    };
   }, []);
-  const [hudBottom, setHudBottom] = useState(96);
+  const [hudBottom, setHudBottom] = useState(72);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
+  const lastScroll = useRef(0);
   const hudRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
   const setBand = useStage((s) => s.setBand);
   const hatched = useProgress((s) => s.hatched);
   const endCinematic = useStage((s) => s.endCinematic);
@@ -89,43 +127,76 @@ export function HomeScreen() {
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
   const textScale = useSettings((s) => s.textScale);
-  // Landscape phones have no height for a column of care buttons: they sit in one row under the HUD instead.
-  const landscape = useMediaQuery('(orientation: landscape) and (max-height: 520px)') && !desktop;
-  // Rest the sheet so the next tiny step is visible above the nav, even on short phones (the sheet's content grows
-  // with larger text, so does the room it gets)…
-  const baseTop = Math.round(
-    experience === 'simplified' ? Math.max(vh * 0.42, vh - 430 * textScale) : Math.max(vh * 0.44, vh - 372 * textScale),
-  );
-  // …but never over a care button: with larger text or in landscape the dock used to end up under the sheet.
-  const [dockBottom, setDockBottom] = useState(0);
-  const restTop = desktop ? baseTop : Math.max(baseTop, dockBottom ? dockBottom + 8 : 0);
-  // Larger text makes the care dock taller; if it would run under the sheet, fold it into a 2×2 grid.
-  const [dockCompact, setDockCompact] = useState(false);
-  useEffect(() => setDockCompact(false), [vh, textScale, experience]);
-  useEffect(() => {
-    if (desktop || dockCompact || landscape) return;
-    const t = window.setTimeout(() => {
-      const bottom = document.getElementById('tc-care-dock')?.getBoundingClientRect().bottom ?? 0;
-      if (bottom > baseTop - 6) setDockCompact(true);
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [desktop, dockCompact, landscape, baseTop, vh, textScale]);
-  useEffect(() => {
+  // (short phones say Mallow's lines as a chip; taller ones as a bubble: both in the lane, which is as tall as they are)
+  const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && vh < 720) || vh < 500);
+
+  // ---- the one-row peek: the sheet rests so that its handle, any note and the next step sit right above the nav
+  const [navTop, setNavTop] = useState(() => vh - NAV_H);
+  const [peek, setPeek] = useState(PEEK_MIN + 20);
+  // (the notes waiting above the next step, if any: the camera frames Mallow as if they weren't there, so a note
+  // arriving or leaving never moves or resizes Mallow; it rests over the island's foreground for as long as it waits)
+  const [notes, setNotes] = useState(0);
+  const restTop = desktop ? 16 : peekRestTop({ vh, navTop, peek });
+  const frameTop = desktop ? 16 : peekRestTop({ vh, navTop, peek: peek - notes });
+  useLayoutEffect(() => {
     if (desktop) return;
-    const t = window.setTimeout(() => {
-      setDockBottom(Math.round(document.getElementById('tc-care-dock')?.getBoundingClientRect().bottom ?? 0));
-    }, 220);
-    return () => window.clearTimeout(t);
-  }, [desktop, dockCompact, landscape, hudBottom, vh, textScale, experience]);
+    const measure = () => {
+      const nav = navTopNow(window.innerHeight);
+      if (nav !== null) setNavTop((p) => (Math.abs(p - nav) < 1 ? p : nav));
+      // (the open sheet shows its header too: the resting peek is measured while it rests)
+      if (expandedRef.current) return;
+      const sheet = sheetRef.current;
+      const end = sheet?.querySelector('[data-peek-region]');
+      const scroll = document.getElementById('tc-today-scroll');
+      if (!sheet || !end || !scroll) return;
+      const h = Math.round(end.getBoundingClientRect().bottom - sheet.getBoundingClientRect().top + scroll.scrollTop + PEEK_PAD);
+      setPeek((p) => (Math.abs(p - h) < 1 ? p : h));
+      const row = end.querySelector('[data-peek]');
+      const n = row ? Math.max(0, Math.round(row.getBoundingClientRect().top - end.getBoundingClientRect().top)) : 0;
+      setNotes((p) => (Math.abs(p - n) < 1 ? p : n));
+    };
+    // (the peek grows or shrinks when a note arrives or leaves or the next step changes: sizes are watched on the peek,
+    // and what's in the sheet is watched for pieces coming and going)
+    let observed: Element | null = null;
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    const watch = () => {
+      const region = sheetRef.current?.querySelector('[data-peek-region]') ?? null;
+      if (region !== observed) {
+        if (observed) ro?.unobserve(observed);
+        if (region) ro?.observe(region);
+        observed = region;
+      }
+      measure();
+    };
+    let frame = 0;
+    const mo = typeof MutationObserver === 'undefined' ? null : new MutationObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(watch);
+    });
+    const content = document.getElementById('tc-today-scroll');
+    if (content) mo?.observe(content, { childList: true, subtree: true });
+    watch();
+    const t = window.setTimeout(watch, 350);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro?.disconnect();
+      mo?.disconnect();
+      cancelAnimationFrame(frame);
+      window.clearTimeout(t);
+      window.removeEventListener('resize', measure);
+    };
+  }, [desktop, expanded, experience, vh, textScale, hide]);
+
+  // ---- the free band the camera frames Mallow in: under the lane, above the resting sheet (wide screens: left of it)
   useEffect(() => {
     const measure = () => {
-      const hudBottom = hudRef.current?.getBoundingClientRect().bottom ?? 120;
-      setHudBottom(Math.round(hudBottom));
+      const hb = Math.round(hudRef.current?.getBoundingClientRect().bottom ?? 72);
+      setHudBottom(hb);
       const vw = window.innerWidth;
       setBand(
         desktop
-          ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - 470) / vw) }
-          : { top: Math.min(0.4, (hudBottom + 6) / vh), bottom: restTop / vh, left: 0, right: 1 },
+          ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw) }
+          : phoneBand({ vh, laneBottom: hb + LANE_GAP + laneHeight(short, textScale), restTop: frameTop }),
       );
     };
     measure();
@@ -136,44 +207,56 @@ export function HomeScreen() {
       window.removeEventListener('resize', measure);
       setBand(null);
     };
-  }, [desktop, vh, restTop, setBand]);
-  // Toasts (a step's "+XP · Undo") stay off the HUD, the care dock, the companion's face and the next-step card:
-  // phones stack them just under the HUD, left of the dock (full width while the sheet is up and the dock hidden);
-  // wide screens keep them in the world area above the nav, clear of the Today panel (D-067). A landscape phone's
-  // world strip is all companion, so there they keep the usual place above the nav.
+  }, [desktop, vh, frameTop, short, textScale, setBand]);
+
+  // ---- the message lane (toasts): on phones under the HUD, full width, one at a time; while the sheet is up its
+  // header is there, so toasts sit above the nav instead (D-117). Wide screens keep them in the world area above the
+  // nav, clear of the Today panel (D-067).
   const setToastSlot = useToastSlot((s) => s.setSlot);
   useEffect(() => {
     const publish = () => {
-      const vw = window.innerWidth;
-      if (landscape) {
-        setToastSlot(null);
-        return;
-      }
+      const navEdge = navTopNow(vh) ?? vh - 94;
       if (desktop) {
-        const navTop = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect().top ?? vh - 94;
-        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navTop + 12), left: 16, right: WORLD_PANEL_W + 16, single: true });
+        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navEdge + 12), left: 16, right: WORLD_PANEL_W + 16, single: true });
         return;
       }
       if (expanded) {
-        // the sheet is up: its header (+, the brain dump) sits where the top stack would, so toasts take the usual
-        // place above the nav (audit 2026-12-02: a toast covered the expanded sheet's buttons)
-        const navTop = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect().top ?? vh - 94;
-        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navTop + 12), left: 16, right: 16, single: true });
+        setToastSlot({ edge: 'bottom', offset: Math.round(vh - navEdge + 12), left: 16, right: 16, single: true });
         return;
       }
-      const dockLeft = document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? vw - 76;
-      setToastSlot({ edge: 'top', offset: hudBottom + 8, left: 16, right: Math.max(16, Math.round(vw - dockLeft + 8)), single: true });
+      setToastSlot({ edge: 'top', offset: hudBottom + LANE_GAP, left: 16, right: 16, single: true });
     };
     publish();
-    // again once the dock has settled (it may fold into a 2×2 grid, and larger text widens it)
     const t = window.setTimeout(publish, 400);
     window.addEventListener('resize', publish);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('resize', publish);
     };
-  }, [desktop, landscape, expanded, hudBottom, vh, dockCompact, textScale, setToastSlot]);
+  }, [desktop, expanded, hudBottom, vh, textScale, setToastSlot]);
   useEffect(() => () => setToastSlot(null), [setToastSlot]);
+
+  // Pulling the sheet (its handle, or anywhere on the resting peek that isn't a button) opens or closes it.
+  const pull = {
+    onPointerDown: (e: React.PointerEvent) => {
+      if (desktop || (expanded && !(e.target as HTMLElement).closest('[data-sheet-handle]'))) return;
+      if (!(e.target as HTMLElement).closest('[data-sheet-handle]') && (e.target as HTMLElement).closest('button, a, input, textarea, select, [role="radio"]')) return;
+      drag.current = { y: e.clientY, moved: false };
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (!drag.current) return;
+      const dy = e.clientY - drag.current.y;
+      if (Math.abs(dy) > PULL) {
+        drag.current.moved = true;
+        setExpanded(dy < 0);
+      }
+    },
+    onPointerUp: () => {
+      window.setTimeout(() => (drag.current = null), 0);
+    },
+  };
+
+  const fanTop = restTop - FAN.gap - FAN.trigger;
 
   return (
     <main className="pointer-events-none fixed inset-0 z-10" aria-label="Home">
@@ -188,28 +271,31 @@ export function HomeScreen() {
         animate={{ opacity: hide ? 0 : 1, y: hide ? -30 : 0 }}
         transition={{ duration: 0.5 }}
       >
-        <HomeHud hour={hour} showGreeting={desktop} />
-        {/* focus batch: a running timer's pill (part of the HUD, so the dock, toasts and lines stay below it; it asks
+        <HomeHud hour={hour} showGreeting={desktop} slim={!desktop} />
+        {/* focus batch: a running timer's pill (part of the HUD, so the lane and the band stay below it; it asks
             for the HUD to be measured again as it comes and goes) */}
         <TimerPillSlot />
       </motion.div>
 
-      <motion.div
-        id="tc-care-dock"
-        className={clsx(
-          'absolute top-[calc(var(--safe-top)+104px)] right-3 lg:top-[30%] lg:right-[486px]',
-          expanded && 'max-lg:opacity-0',
-        )}
-        // phones: start just under the HUD card, which grows with larger text
-        style={desktop ? undefined : { top: Math.max(hudBottom + 8, 104) }}
-        animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
-      >
-        <CareDock compact={dockCompact} orientation={landscape ? 'horizontal' : 'vertical'} />
-      </motion.div>
+      {desktop ? (
+        <motion.div id="tc-care-dock" className="absolute lg:top-[30%] lg:right-[486px]" animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}>
+          <CareDock />
+        </motion.div>
+      ) : (
+        // phones: one care button just above the resting sheet, at the right edge (it moves with the peek's height)
+        <motion.div
+          className="absolute right-[calc(var(--safe-right,0px)+16px)] transition-[top] duration-300 ease-out"
+          style={{ top: fanTop }}
+          animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
+        >
+          <CareFan hidden={expanded || hide} />
+        </motion.div>
+      )}
 
       <ThoughtBubble hour={hour} asleep={asleep} hidden={expanded} />
 
       <motion.section
+        ref={sheetRef}
         aria-label="Today's tiny steps"
         className={clsx(
           'pointer-events-auto absolute inset-x-0 bottom-0 flex flex-col rounded-t-[2rem] bg-surface/95 shadow-[0_-18px_50px_-24px_rgba(20,40,30,0.45)] ring-1 ring-line backdrop-blur-xl',
@@ -222,39 +308,46 @@ export function HomeScreen() {
         }}
         style={{ top: desktop ? 16 : restTop }}
         transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 30 }}
+        {...pull}
+        // b4/home: reaching something past the peek with the keyboard opens the sheet, so it is never hidden
+        onFocus={(e) => {
+          if (desktop || expandedRef.current || lastInputModality() !== 'keyboard') return;
+          const t = e.target as HTMLElement;
+          if (!t.closest('[data-peek-region], [data-sheet-handle]')) setExpanded(true);
+        }}
       >
         <button
           type="button"
+          data-sheet-handle=""
           className="mx-auto -my-2 flex h-11 w-28 shrink-0 cursor-grab touch-none items-center justify-center lg:hidden"
           aria-label={expanded ? 'Collapse today' : 'Expand today'}
           aria-expanded={expanded}
+          aria-controls="tc-today-scroll"
           onClick={() => {
             if (!drag.current?.moved) setExpanded((v) => !v);
           }}
-          onPointerDown={(e) => {
-            drag.current = { y: e.clientY, moved: false };
-            (e.target as HTMLElement).setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (!drag.current) return;
-            const dy = e.clientY - drag.current.y;
-            if (Math.abs(dy) > 24) {
-              drag.current.moved = true;
-              setExpanded(dy < 0);
-            }
-          }}
-          onPointerUp={() => {
-            window.setTimeout(() => (drag.current = null), 0);
-          }}
+          onPointerDown={(e) => (e.target as HTMLElement).setPointerCapture?.(e.pointerId)}
         >
           <span className="h-1.5 w-11 rounded-full bg-ink-faint/45" />
         </button>
         <motion.div
           id="tc-today-scroll"
           layoutScroll
-          className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]"
+          // b4/home: the resting peek doesn't scroll by hand; if something scrolls it to show what's further down (the
+          // keyboard, a screen reader, a script), the sheet opens instead of showing it through the peek's window
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const last = lastScroll.current;
+            lastScroll.current = el.scrollTop;
+            if (!desktop && !expandedRef.current && el.scrollTop > last && el.scrollTop > 4) setExpanded(true);
+          }}
+          className={clsx(
+            'no-scrollbar min-h-0 flex-1 overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]',
+            // the resting peek doesn't scroll (a pull opens the sheet instead); the open sheet and the panel do
+            !desktop && !expanded ? 'touch-none overflow-hidden' : 'overflow-y-auto',
+          )}
         >
-          {experience === 'simplified' ? <SimplifiedToday /> : <TodayPanel />}
+          {experience === 'simplified' ? <SimplifiedToday peek={!desktop && !expanded} /> : <TodayPanel peek={!desktop && !expanded} />}
         </motion.div>
         {/* Short soft edge where the list tucks under the docked nav (the nav itself is opaque). */}
         <div
@@ -269,7 +362,7 @@ export function HomeScreen() {
       <ExpeditionCard />
       <FindMoment />
       {/* flavor pass (shell): the week card from the third day showed up */}
-      {week && <WeekCard />}
+      {week && <Week />}
       <QuietBoundary name="moments">
         <Moments />
       </QuietBoundary>

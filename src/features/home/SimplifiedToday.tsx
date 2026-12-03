@@ -3,6 +3,9 @@
  * "not now" without penalty, and a one-tap focus timer. Focus batch: its steps or a 2-minute timer under the card,
  * an "Up next" preview line, "Pick one for me" (the pick shows in the card's place) and the brain dump.
  * An interface preference — not a diagnosis or treatment.
+ *
+ * b4/home: `peek` (phones, the sheet at rest) shows the one thing as one row (its sticker, title and a check, as on the
+ * standard Today); Done!, Tiny version and Not now are on the card once the sheet opens. Rewards show once it's done.
  */
 import { useState } from 'react';
 import { sunbeamGoalToday } from '@/game/services/progression';
@@ -12,10 +15,11 @@ import { BatteryLow, ListChecks, SkipForward, Timer } from 'lucide-react';
 import { Button, buttonClassName, haptic } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
-import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
 import { useToday } from './useToday';
 import { useCompleteHabit } from './HabitRow';
-import { RewardChips, SunbeamTrail } from './TodayBits';
+import { SunbeamTrail } from './TodayBits';
+import { PeekNote, PeekStep } from './TodayPeek';
+import clsx from 'clsx';
 import { StorageNotice } from '@/features/safety/StorageNotice';
 import { ReminderNudge } from './ReminderNudge';
 import { useProfile } from '@/stores/profileStore';
@@ -27,7 +31,7 @@ import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 // flavor pass (shell): bonus quests appear from the third day showed up (features/disclosure)
 import { useShown } from '@/features/disclosure/unlocks';
 
-export function SimplifiedToday() {
+export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
   const today = useToday();
   const complete = useCompleteHabit();
   const sunbeam = useProgress((s) => s.sunbeam[today.day]);
@@ -47,7 +51,7 @@ export function SimplifiedToday() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
+      <header className={clsx('flex items-center justify-between gap-3', peek && 'order-last')}>
         <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
         <span className="flex shrink-0 items-center gap-2">
           {/* calm by design: the count is for screen readers, not a score on screen */}
@@ -56,67 +60,77 @@ export function SimplifiedToday() {
           <BrainDumpButton className="-mt-1 -mb-3 size-11" />
         </span>
       </header>
-      {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
-      <StorageNotice />
-      <div id="tc-today-notice" className="empty:hidden" />
-      <AnimatePresence mode="wait">
-        {picking ? (
-          <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <Extra name="SimplifiedPick" props={{}} h={208} />
-          </motion.div>
-        ) : current ? (
-          <motion.section
-            key={current.id}
-            // (reduced motion: fades only)
-            initial={reduce ? { opacity: 0 } : { opacity: 0, x: 40 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -40 }}
-            className="rounded-[1.8rem] bg-[linear-gradient(160deg,#eef9df,#d8f0bd)] p-4 text-center ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#243a2b,#1d3124)] dark:ring-[#2f4a37]"
-            id="tc-next-step"
-            aria-label="Current tiny step"
-          >
-            <div className="flex items-center justify-center gap-3">
-              <HabitIcon emoji={current.emoji} size={60} />
-              <span className="text-left">
-                <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
-                <RewardChips className="mt-1.5" xp={HABIT_XP[current.size]} dew={HABIT_DEW[current.size]} />
-              </span>
-            </div>
-            <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget)}>
-              Done!
-            </Button>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              {current.lowEnergy ? (
-                <Button variant="secondary" size="md" className="max-[420px]:px-3" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
-                  Tiny version
-                </Button>
-              ) : (
-                <span />
-              )}
-              <Button
-                variant="secondary"
-                size="md"
-                icon={<SkipForward size={18} />}
-                onClick={() => {
-                  setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]);
-                  if (front === current.id) useTodayTools.setState({ front: null });
-                }}
-              >
-                Not now
-              </Button>
-            </div>
-            {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Tiny version: {current.lowEnergy}</p>}
-          </motion.section>
+      {/* b4/home: what the resting sheet's peek holds (phones): notes and the one thing, measured at its bottom */}
+      <div data-peek-region="" className={clsx('flex flex-col', peek ? 'gap-2.5' : 'gap-4')}>
+        {/* in-flow slot for one-time notes (WelcomeBack's gift card), as in TodayPanel */}
+        <StorageNotice />
+        <div id="tc-today-notice" className="empty:hidden" />
+        {peek && !picking ? (
+          current ? (
+            <PeekStep id={current.id} emoji={current.emoji} title={current.title} held={false} onDone={(el) => complete(current, el)} />
+          ) : (
+            <PeekNote stage={stage} title={today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'} sub="Rest counts too." />
+          )
         ) : (
-          <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">
-            <HabitIcon emoji="🌸" size={64} className="mx-auto block" />
-            <p className="mt-2 font-display text-xl font-semibold text-ink">
-              {today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'}
-            </p>
-            <p className="mt-1 text-ink-soft">Rest counts too.</p>
-          </motion.section>
+          <AnimatePresence mode="wait">
+            {picking ? (
+              <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <Extra name="SimplifiedPick" props={{}} h={208} />
+              </motion.div>
+            ) : current ? (
+              <motion.section
+                key={current.id}
+                // (reduced motion: fades only)
+                initial={reduce ? { opacity: 0 } : { opacity: 0, x: 40 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, x: -40 }}
+                className="rounded-[1.8rem] bg-[linear-gradient(160deg,#eef9df,#d8f0bd)] p-4 text-center ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#243a2b,#1d3124)] dark:ring-[#2f4a37]"
+                id="tc-next-step"
+                aria-label="Current tiny step"
+              >
+                <div className="flex items-center justify-center gap-3">
+                  <HabitIcon emoji={current.emoji} size={60} />
+                  <span className="text-left">
+                    <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
+                  </span>
+                </div>
+                <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget)}>
+                  Done!
+                </Button>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  {current.lowEnergy ? (
+                    <Button variant="secondary" size="md" className="max-[420px]:px-3" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
+                      Tiny version
+                    </Button>
+                  ) : (
+                    <span />
+                  )}
+                  <Button
+                    variant="secondary"
+                    size="md"
+                    icon={<SkipForward size={18} />}
+                    onClick={() => {
+                      setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]);
+                      if (front === current.id) useTodayTools.setState({ front: null });
+                    }}
+                  >
+                    Not now
+                  </Button>
+                </div>
+                {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Tiny version: {current.lowEnergy}</p>}
+              </motion.section>
+            ) : (
+              <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">
+                <HabitIcon emoji="🌸" size={64} className="mx-auto block" />
+                <p className="mt-2 font-display text-xl font-semibold text-ink">
+                  {today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'}
+                </p>
+                <p className="mt-1 text-ink-soft">Rest counts too.</p>
+              </motion.section>
+            )}
+          </AnimatePresence>
         )}
-      </AnimatePresence>
+      </div>
       {/* Focus batch: start it step by step or with a timer; what's after it; let the companion pick. */}
       {current && !picking && <Extra name="SimplifiedExtras" props={{ current, upNext, open: open.length, stage }} h={44} />}
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}

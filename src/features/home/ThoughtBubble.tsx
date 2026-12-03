@@ -7,6 +7,12 @@
  * One at a time in that lane (flavor pass, shell): a toast and the chip together covered Mallow's face at 390×664.
  * While a toast shows there, a line waits (its time paused) and then shows for its full time; idle chatter just
  * skips its turn. Screen readers hear the line at once, as before. Taller screens keep the bubble by the head.
+ *
+ * b4/home (one message lane): on every phone the line lives in the same lane as the toasts, under the HUD, one at a
+ * time — the chip on short phones, the bubble (its tail toward Mallow) on tall ones — centred over Mallow where the
+ * screen allows. HomeScreen keeps the camera's band below the lane, so a line never reaches Mallow's face, and the
+ * lane is never over the HUD or the open sheet's header (lines hide while the sheet is up). Wide screens keep the
+ * bubble by the head.
  */
 import { useEffect, type CSSProperties } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
@@ -20,6 +26,7 @@ import { useSettings } from '@/stores/settingsStore';
 import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
 import { idleLine, plainLine, skipIdleTurn, type LineContext } from './petLines';
 import { seasonIdleLine } from './lines/seasonHook';
+import { LANE_GAP } from './homeLayout';
 
 /** What the companion knows right now: its form, its place, how long you've been friends, today's steps. */
 function lineContext(hour: number, greeting = false): LineContext {
@@ -116,15 +123,17 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // No room for a bubble on short phones, portrait or landscape (in landscape it covered the HUD's line): the line
   // shows as a compact speech chip under the HUD instead (one line; a long one may take a second rather than lose its end).
   const short = typeof window !== 'undefined' && ((window.innerWidth < 640 && window.innerHeight < 720) || window.innerHeight < 500);
-  const band = useStage((s) => s.band);
-  // A toast showing in Home's top slot (under the HUD) pushes the bubble down below it.
-  const toastBottom = useToastSlot((s) => s.stackBottom);
-  // The short-phone lane holds one thing at a time: while a toast is there, a reply waits and idle chatter skips.
+  // b4/home: every phone has the one lane under the HUD (the bubble on tall phones sits in it too)
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+  const inLane = short || narrow;
+  // The lane holds one thing at a time: while a toast is there, a reply waits and idle chatter skips.
   // (read from the toasts themselves: the stack's measured bottom can lag behind a toast's exit)
   const anyToast = useToasts((s) => s.toasts.length > 0);
   const topLane = useToastSlot((s) => s.slot?.edge === 'top');
-  const laneBusy = short && anyToast && topLane;
-  const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (short || pos.visible);
+  // (b4/home: …and until the last toast has finished leaving, so a waiting line never cross-fades over it)
+  const toastLeaving = useToastSlot((s) => s.stackBottom !== null);
+  const laneBusy = inLane && topLane && (anyToast || toastLeaving);
+  const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (inLane || pos.visible);
   const hold = laneBusy && wantLine && !ambient;
   useEffect(() => {
     if (hold) usePetLineStore.getState().wait();
@@ -140,27 +149,18 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const show = wantLine && !laneBusy;
   // Reduced motion (Settings, or the OS on "System", as SettingsSync resolves it on <html>): fades only.
   const reduce = document.documentElement.dataset.motion === 'reduced';
-  const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
-  // Phones: centered in the free gap between the HUD and the companion's head.
-  const topAnchored = narrow && !!band;
-  const x = narrow ? Math.min(0.7, Math.max(0.3, pos.x - 0.06)) : Math.max(0.2, pos.x - 0.15);
-  const y = topAnchored ? band!.top + 0.005 : Math.max(0.24, pos.y - 0.2);
-  const top = topAnchored && toastBottom !== null ? `max(${(y * 100).toFixed(2)}%, ${toastBottom + 8}px)` : `${y * 100}%`;
-  // Phones: keep the bubble in the open space left of the care dock (larger text widens the dock).
-  const dockLeft =
-    topAnchored && typeof document !== 'undefined'
-      ? (document.getElementById('tc-care-dock')?.getBoundingClientRect().left ?? window.innerWidth * 0.8)
-      : 0;
-  const phoneBox = topAnchored ? { left: 16, maxWidth: Math.max(150, Math.min(260, dockLeft - 28)) } : null;
+  const x = Math.max(0.2, pos.x - 0.15);
+  const y = Math.max(0.24, pos.y - 0.2);
   let box: CSSProperties | undefined;
-  if (short && show) {
-    // The speech chip: under the HUD in the toasts' own lane (D-072; it waits while a toast is there), left of the care
-    // dock when it sits beside it; a landscape phone also keeps it left of the companion's face.
+  if (inLane && show) {
+    // The lane: under the HUD (D-072's toast lane), centred over the companion where the screen allows (the widest a
+    // line can be stays inside the screen's 16 px edges); a landscape phone keeps it left of the companion's face.
     const vw = window.innerWidth;
-    const chipTop = Math.round(document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 90) + 8;
-    const dock = document.getElementById('tc-care-dock')?.getBoundingClientRect();
-    const right = dock && dock.top < chipTop + 48 && dock.bottom > chipTop ? dock.left - 8 : vw - 16;
-    box = { left: 16, top: chipTop, maxWidth: Math.max(160, Math.min(right, vw > window.innerHeight ? vw * 0.44 : vw) - 16) };
+    const top = Math.round(document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 90) + LANE_GAP;
+    const landscape = vw > window.innerHeight;
+    const maxWidth = landscape ? Math.max(160, vw * 0.44 - 16) : Math.min(short ? 300 : 280, vw - 32);
+    const centre = landscape ? 16 + maxWidth / 2 : Math.min(vw - 16 - maxWidth / 2, Math.max(16 + maxWidth / 2, pos.x * vw));
+    box = { left: centre, top, maxWidth };
   }
   return (
     <div className="pointer-events-none fixed inset-0 z-20">
@@ -168,7 +168,8 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       <p className="sr-only" aria-live="polite">
         {text && !ambient ? text : ''}
       </p>
-      <AnimatePresence>
+      {/* (b4/home: a toast taking the lane makes the line step out at once, so the two never cross-fade over each other) */}
+      <AnimatePresence custom={laneBusy}>
         {show && (
           <motion.div
             key={id}
@@ -176,15 +177,15 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
             data-chip={short || undefined}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 }}
+            exit="out"
+            variants={{
+              out: (quick: boolean) =>
+                quick ? { opacity: 0, transition: { duration: 0.06 } } : reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 },
+            }}
             transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 24 }}
-            className={short || topAnchored ? 'absolute transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
-            style={
-              box ??
-              (phoneBox
-                ? { ...phoneBox, left: Math.max(16, Math.min(x * window.innerWidth - phoneBox.maxWidth / 2, dockLeft - 12 - phoneBox.maxWidth)), top }
-                : { left: `${x * 100}%`, top: `${y * 100}%` })
-            }
+            data-lane-item={inLane || undefined}
+            className={inLane ? 'absolute w-max -translate-x-1/2 transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
+            style={box ?? { left: `${x * 100}%`, top: `${y * 100}%` }}
           >
             <div
               className={`relative rounded-[1.25rem] bg-white/92 font-semibold text-[#2b3a30] shadow-[0_10px_28px_-12px_rgba(30,50,40,0.5)] ring-1 ring-black/5 dark:bg-[#22352a]/95 dark:text-cream hc:bg-surface hc:text-ink hc:ring-2 hc:ring-ink ${short ? 'line-clamp-2 px-3 py-1.5 text-[0.84rem] leading-snug' : 'px-4 py-2.5 text-[0.95rem]'}`}

@@ -51,6 +51,17 @@ export function useCompleteHabit() {
   };
 }
 
+/** Steps ticked so far, as small dots (a picture, not a count); screen readers hear the count. */
+function StepDots({ done, total }: { done: number; total: number }) {
+  return (
+    <span className="flex items-center gap-1" role="img" aria-label={`${done} of ${total} steps done`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={clsx('size-2 rounded-full', i < done ? 'bg-[#4f9a3c] dark:bg-lime hc:bg-ink' : 'bg-ink-faint/35 ring-1 ring-ink-faint/30')} />
+      ))}
+    </span>
+  );
+}
+
 export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; day: string }) {
   const complete = useCompleteHabit();
   const [open, setOpen] = useState(false);
@@ -111,13 +122,11 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
           >
             {habit.title}
           </p>
-          <span className="mt-1 flex items-center gap-1.5">
-            <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} done={done} />
-            {habit.steps.length > 0 && (
-              <span className="tabular text-[0.76rem] font-bold whitespace-nowrap text-ink-soft">
-                {checked.length}/{habit.steps.length}
-              </span>
-            )}
+          {/* b4/home: fewer numbers on Home rows — what a step gives shows once it's done (its options say it before);
+              steps show as dots only once one is ticked (never "0/3") */}
+          <span className="mt-1 flex min-h-5 items-center gap-1.5">
+            {done && <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} done />}
+            {!done && checked.length > 0 && <StepDots done={checked.length} total={habit.steps.length} />}
             {!done && habit.lowEnergy && <BatteryLow size={15} className="shrink-0 text-ink-faint" aria-hidden />}
             {expandable && <ChevronDown size={16} className={clsx('shrink-0 text-ink-faint transition', open && 'rotate-180')} aria-hidden />}
           </span>
@@ -170,6 +179,12 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
                   );
                 })}
               </ul>
+            )}
+            {/* b4/home: what it gives, here rather than on the row at rest */}
+            {!done && (
+              <p className="flex flex-wrap items-center gap-1.5 px-4 pb-2 text-[0.8rem] font-bold text-ink-soft">
+                When it’s done: <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} />
+              </p>
             )}
             {/* focus batch: break it down (its steps) and a quick timer */}
             {!done && <Extra name="RowTools" props={{ habit }} h={106} />}

@@ -314,6 +314,25 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /** The companion's silhouette on screen (0..1, y down) and the free band the UI leaves (QA: band fit). */
       petBox: () => ({ ...director.petBox(), band: useStage.getState().band }),
+      // ---- b4/home (hook): the phone Home shot in use (cameraFit.ts phoneHomeShot) — distance, turn, companion's spot;
+      // and the draw sources inside the camera's view right now (name, kind, shadow caster), for draw-call budgets
+      get homeShot() {
+        return director.phoneShotInfo();
+      },
+      inView: () => {
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+        const out: { name: string; kind: string; cast: boolean }[] = [];
+        scene.traverseVisible((o) => {
+          const m = o as THREE.Mesh;
+          if (!(m.isMesh || (o as THREE.Points).isPoints)) return;
+          if (m.frustumCulled && !frustum.intersectsObject(m)) return;
+          let named: THREE.Object3D | null = o;
+          while (named && !named.name) named = named.parent;
+          const wp = o.getWorldPosition(new THREE.Vector3());
+          out.push({ name: named?.name || `${(m.material as THREE.Material | undefined)?.type ?? o.type}@${wp.x.toFixed(1)},${wp.y.toFixed(1)},${wp.z.toFixed(1)}`, kind: o.type, cast: o.castShadow });
+        });
+        return out;
+      },
       /**
        * QA: a point on the companion's forehead (between the eyes and the top of the head, on the skin) projected to
        * the screen (0..1, y down) — where its body colour is sampled.

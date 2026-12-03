@@ -5,7 +5,7 @@
  * - Care actions raise joy (and never lower it).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { skipIntro, skipSplash, skipTour } from './helpers';
+import { care, openToday, skipIntro, skipSplash, skipTour } from './helpers';
 
 async function startDemo(page: Page) {
   await skipSplash(page);
@@ -64,16 +64,17 @@ test('garden: buy + equip with Dewdrops, unaffordable never charges', async ({ p
 test('care: watering and sunshine raise joy without ever lowering it', async ({ page }) => {
   await startDemo(page);
   const start = await joy(page);
-  await page.getByRole('button', { name: /^Water / }).click();
+  // (b4/home: phones open the one care button's fan each time; wide screens tap the dock)
+  await care(page, 'water');
   await page.waitForTimeout(900);
   const afterWater = await joy(page);
   expect(afterWater).toBeGreaterThanOrEqual(start);
-  await page.getByRole('button', { name: /^Sunshine / }).click();
+  await care(page, 'sunshine');
   await page.waitForTimeout(900);
   const afterSun = await joy(page);
   expect(afterSun).toBeGreaterThan(start);
   // Repeating inside the cooldown still animates but can't farm joy upward forever or lower it.
-  await page.getByRole('button', { name: /^Water / }).click();
+  await care(page, 'water');
   await page.waitForTimeout(600);
   expect(await joy(page)).toBe(afterSun);
 });
@@ -87,6 +88,8 @@ test('simplified mode: one step at a time, Done completes it, Not now never pena
     localStorage.setItem('tc.settings.v1', JSON.stringify(s));
   });
   await page.reload();
+  // (b4/home: on phones the sheet rests as one row; Done!, Tiny version and Not now are on the open sheet's card)
+  await openToday(page);
   await expect(page.getByRole('heading', { name: 'One thing at a time' })).toBeVisible();
   // Saved XP total (the HUD shows days showed up since D-048).
   const xp = () =>

@@ -8,6 +8,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { buildSave, nyAt, openSeeded, saved, TZ, type SeedOptions } from './momentsSeed';
+import { care } from './helpers';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
@@ -161,7 +162,7 @@ test('the tuck-in note steps aside while watching and comes back when Watch mode
   // audit 2026-12-02: "One tiny line about today?" stayed on screen over Watch mode
   await openSeeded(page, NOW, watchSave());
   await expect(watchButton(page)).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'Tuck in' }).click();
+  await care(page, 'tuck');
   const note = page.getByRole('region', { name: 'A tiny note about today' });
   await expect(note).toBeVisible({ timeout: 15_000 });
   await enter(page);

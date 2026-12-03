@@ -411,7 +411,8 @@ export function ToastViewport() {
             data-toast=""
             initial={{ opacity: 0, y: top ? -16 : 24, scale: 0.94 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96 }}
+            // (b4/home: a short exit, so the one message lane is free again quickly for Mallow's waiting line)
+            exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96, transition: { duration: 0.18, ease: 'easeIn' } }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
             className={clsx(
               'pointer-events-auto flex w-full max-w-md items-center rounded-[1.4rem] bg-forest text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]',

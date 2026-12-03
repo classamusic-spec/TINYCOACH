@@ -68,3 +68,52 @@ export async function finishTour(page: Page, { night = 'later' }: { night?: 'tuc
  * add it to a seeded save when a spec isn't about the first days.
  */
 export const SHOW_EVERYTHING = { 'tc.disclosure.v1': '{"state":{"all":true},"version":1}' } as const;
+
+/**
+ * b4/home (give the island room on phones): care through the real buttons on any screen. Phones have one round care
+ * button that fans out the five (CareFan.tsx: "Care for <name>", aria-expanded); wide screens keep the dock's five.
+ * `care(page, 'water')` opens the fan when there is one and it's closed, then taps the care.
+ */
+export type CareName = 'water' | 'sunshine' | 'feed' | 'play' | 'tuck' | 'wake';
+const CARE_LABEL: Record<CareName, RegExp> = { water: /^Water /, sunshine: /^Sunshine /, feed: /^Feed /, play: /^Play /, tuck: /^Tuck in /, wake: /^Wake / };
+
+/** Open the phones' care fan (a no-op on wide screens, or when it's open already). */
+export async function openCare(page: Page) {
+  const trigger = page.getByRole('button', { name: /^Care for / });
+  if ((await trigger.count()) === 0) return;
+  if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** One care action through the real buttons (phones: the fan; wide screens: the dock). */
+export async function care(page: Page, name: CareName) {
+  await openCare(page);
+  await page.getByRole('button', { name: CARE_LABEL[name] }).click();
+}
+
+/** A care button by name, made reachable first (phones open the fan): for checks on the button itself. */
+export async function careButton(page: Page, name: CareName) {
+  await openCare(page);
+  return page.getByRole('button', { name: CARE_LABEL[name] });
+}
+
+/**
+ * b4/home: on phones the Today sheet rests as a one-row peek (its handle, any note, the next step). Open it to reach
+ * the rest (the list, the Sunbeam, the header's "+" and brain dump…); wide screens show everything already.
+ */
+export async function openToday(page: Page) {
+  const handle = page.getByRole('button', { name: 'Expand today' });
+  if ((await handle.count()) === 0 || !(await handle.isVisible())) return;
+  await handle.click();
+  await expect(page.getByRole('button', { name: 'Collapse today' })).toHaveAttribute('aria-expanded', 'true');
+  await page.waitForTimeout(500); // (the sheet's spring)
+}
+
+/** Let the phones' Today sheet rest again (its one-row peek). */
+export async function restToday(page: Page) {
+  const handle = page.getByRole('button', { name: 'Collapse today' });
+  if ((await handle.count()) === 0 || !(await handle.isVisible())) return;
+  await handle.click();
+  await expect(page.getByRole('button', { name: 'Expand today' })).toHaveAttribute('aria-expanded', 'false');
+  await page.waitForTimeout(500);
+}
