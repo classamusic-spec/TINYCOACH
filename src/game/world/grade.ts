@@ -73,7 +73,9 @@ export function mainBand(w: BandWeights): Band {
  * - `fill`/`fillK`: the fill leans from the hour's sky light toward this colour by fillK — cool against a warm key,
  *   so shaded sides fall blue-violet instead of grey; `fillI` its intensity.
  * - `rim`/`rimI`: a light from behind the island (tops of crowns, roofs and props catch it; separation from the sky).
- * - `fog`: near and far distances (world units; the island sits ~6–12 units from the camera, the clouds beyond).
+ * - `fog`: near and far distances (world units; the island sits ~6–12 units from the camera, the far islets 20–38).
+ *   (b4 r2) Farther than in round one: only the far islets and the island's far rim take fog (the clouds and the sky
+ *   have none), and the islets read pale in winter and dusk haze.
  * - `sat`, `bloom`: the post grade (HueSaturation's saturation, the bloom's intensity; threshold 0.9 keeps bloom on
  *   emissive things and sparkles).
  * - `heroTint`: how much of the hour's tint Mallow's own key and fill take (the rest is neutral white: its sticker
@@ -96,11 +98,11 @@ export interface BandBase {
 }
 
 export const BAND_BASE: Readonly<Record<Band, BandBase>> = {
-  dawn: { fill: '#b2a6f0', fillK: 0.45, fillI: 0.5, rim: '#ffd0b4', rimI: 0.32, fog: [12, 42], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8c8', heroRimI: 0.2, lamps: 0.2 },
-  day: { fill: '#cfe2ff', fillK: 0.25, fillI: 0.45, rim: '#fff4e2', rimI: 0.22, fog: [16, 52], sat: 0.06, bloom: 0.52, heroTint: 0.12, heroRim: '#ffffff', heroRimI: 0.1, lamps: 0 },
-  golden: { fill: '#a6b2f2', fillK: 0.5, fillI: 0.48, rim: '#ffc98a', rimI: 0.45, fog: [14, 48], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8a4', heroRimI: 0.26, lamps: 0.12 },
-  dusk: { fill: '#8274e0', fillK: 0.6, fillI: 0.55, rim: '#ff9f7a', rimI: 0.5, fog: [13, 44], sat: 0.1, bloom: 0.58, heroTint: 0.18, heroRim: '#ffb08c', heroRimI: 0.3, lamps: 0.75 },
-  night: { fill: '#6474d0', fillK: 0.5, fillI: 0.42, rim: '#9cb4ff', rimI: 0.34, fog: [14, 46], sat: 0.05, bloom: 0.62, heroTint: 0.3, heroRim: '#a2b6ff', heroRimI: 0.24, lamps: 1 },
+  dawn: { fill: '#b2a6f0', fillK: 0.45, fillI: 0.5, rim: '#ffd0b4', rimI: 0.32, fog: [18, 64], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8c8', heroRimI: 0.2, lamps: 0.2 },
+  day: { fill: '#cfe2ff', fillK: 0.25, fillI: 0.45, rim: '#fff4e2', rimI: 0.22, fog: [22, 80], sat: 0.06, bloom: 0.52, heroTint: 0.12, heroRim: '#ffffff', heroRimI: 0.1, lamps: 0 },
+  golden: { fill: '#a6b2f2', fillK: 0.5, fillI: 0.48, rim: '#ffc98a', rimI: 0.45, fog: [20, 72], sat: 0.08, bloom: 0.55, heroTint: 0.18, heroRim: '#ffd8a4', heroRimI: 0.26, lamps: 0.12 },
+  dusk: { fill: '#8274e0', fillK: 0.6, fillI: 0.55, rim: '#ff9f7a', rimI: 0.5, fog: [18, 64], sat: 0.1, bloom: 0.58, heroTint: 0.18, heroRim: '#ffb08c', heroRimI: 0.3, lamps: 0.75 },
+  night: { fill: '#6474d0', fillK: 0.5, fillI: 0.42, rim: '#9cb4ff', rimI: 0.34, fog: [16, 60], sat: 0.05, bloom: 0.62, heroTint: 0.3, heroRim: '#a2b6ff', heroRimI: 0.24, lamps: 1 },
 };
 
 /**
@@ -117,8 +119,11 @@ export const LOW_STIM_BLOOM = 0.62;
 
 /** The clear, bright morning onboarding and the hatch always use, whatever the clock says (hours). */
 export const FIRST_MORNING_HOUR = 9.75;
-/** Seconds day one's first Home takes to ease from the first morning into the real hour. */
-export const FIRST_LIGHT_EASE_S = 12;
+/**
+ * Seconds day one's first Home takes to ease from the first morning into the real hour, once the Home tour is over.
+ * (b4 r2: 12 s started under the tour and read as a jump across it; the tour now holds the morning.)
+ */
+export const FIRST_LIGHT_EASE_S = 16;
 
 /**
  * The hour to show while easing out of the first morning: k = 1 is the first morning, 0 the real hour. In between the
@@ -136,10 +141,19 @@ export function firstLightHour(realHour: number, k: number): number {
 }
 
 /**
- * The first morning's weight this frame: 1 on the onboarding view (and the hatch, which plays on it); after it, it
- * eases to 0 over FIRST_LIGHT_EASE_S (day one's first Home), and stays 0 for everyone else.
+ * The first morning's weight this frame: 1 while `hold` (see `firstLightHold`); after it, it eases to 0 over
+ * FIRST_LIGHT_EASE_S (day one's first Home), and stays 0 for everyone else.
  */
-export function stepFirstLight(k: number, dt: number, onboarding: boolean): number {
-  if (onboarding) return 1;
+export function stepFirstLight(k: number, dt: number, hold: boolean): number {
+  if (hold) return 1;
   return k <= 0 ? 0 : Math.max(0, k - dt / FIRST_LIGHT_EASE_S);
+}
+
+/**
+ * Whether the first morning holds: on the onboarding view (and the hatch, which plays on it), and (b4 r2) on day
+ * one's first Home for as long as the Home tour runs — only when the morning is already showing, so a returning
+ * person who left the tour unfinished opens on the real hour.
+ */
+export function firstLightHold(view: string, k: number, tourDone: boolean): boolean {
+  return view === 'onboarding' || (k > 0 && !tourDone);
 }

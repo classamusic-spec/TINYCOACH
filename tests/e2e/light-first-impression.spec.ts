@@ -33,6 +33,16 @@ const grade = async (page: Page): Promise<Grade> => {
   return page.evaluate(() => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.grade);
 };
 const qa = (page: Page, spec: string) => page.evaluate((s) => (window as unknown as QaWindow).__THREE_GAME_TEST_HOOKS__!.setState(s), spec);
+/** The time-of-day greeting on Home (the Today header on phones, the HUD card on desktop: both follow the world). */
+const greeting = (page: Page) =>
+  page.evaluate(() => {
+    const re = /^(Good morning|Good afternoon|Good evening|Early start|Hello, night owl)/;
+    for (const el of document.querySelectorAll('p, span')) {
+      const t = (el.textContent ?? '').trim();
+      if (re.test(t)) return re.exec(t)![1]!;
+    }
+    return null;
+  });
 
 test('a first December evening opens on a bright first morning, and day one’s Home eases into the evening', async ({ page }) => {
   test.slow();
@@ -74,15 +84,25 @@ test('a first December evening opens on a bright first morning, and day one’s 
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-light-reveal.png` });
   await page.getByRole('button', { name: 'Let’s grow together' }).click();
   await expect(page).toHaveURL(/\/$/);
-  // day one's first Home: the first morning eases away (the day runs on to 18:30) …
-  await expect.poll(async () => (await grade(page)).firstLight, { timeout: 10_000 }).toBeLessThan(1);
+  // (b4 r2) day one's first Home: the first morning holds while the tour runs, and the greeting matches it
+  await expect(page.getByRole('dialog')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(2500);
+  g = await grade(page);
+  expect(g.firstLight).toBe(1);
+  expect(g.band).toBe('day');
+  await expect.poll(() => greeting(page)).toBe('Good morning');
+  await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-light-day1-tour.png` });
   await finishTour(page);
-  await expect.poll(async () => (await grade(page)).firstLight, { timeout: 25_000 }).toBe(0);
-  // … and Home shows the real hour: dusk, with the lantern lit
+  // … then the day runs on to 18:30 over at least 12 s (never a jump), the greeting following the sky …
+  const eased = Date.now();
+  await expect.poll(async () => (await grade(page)).firstLight, { timeout: 30_000 }).toBe(0);
+  expect(Date.now() - eased).toBeGreaterThan(10_000);
+  // … and Home shows the real hour: dusk, with the lantern lit, and "Good evening"
   await expect.poll(async () => (await grade(page)).band, { timeout: 10_000 }).toBe('dusk');
   g = await grade(page);
   expect(Math.abs(g.hour - 18.5)).toBeLessThan(0.5);
   expect(g.lamps).toBeGreaterThan(0.7);
+  await expect.poll(() => greeting(page)).toBe('Good evening');
 });
 
 test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap, snow keeps clear of the face', async ({ page }) => {
@@ -95,6 +115,8 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
   await expect.poll(async () => (await grade(page)).band).toBe('dusk');
   await page.waitForTimeout(2500);
   const plain = await grade(page);
+  // (b4 r2) outside the first morning the greeting follows the clock's hour exactly
+  await expect.poll(() => greeting(page)).toBe('Good evening');
   await qa(page, 'season=winter');
   await page.waitForTimeout(2500);
   const winter = await grade(page);
@@ -111,6 +133,7 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
   // Sunshine, by day: a tap on the care dock's sun lights the beam for a moment
   await qa(page, 'hour=12');
   await page.waitForTimeout(1500);
+  await expect.poll(() => greeting(page)).toBe('Good afternoon');
   // (the care dock's sun today; home's batch folds the dock into one button that fans out, so after that merge the
   // same care action is played through the QA hook if the button isn't on screen)
   const sun = page.getByRole('button', { name: 'Sunshine Mallow' });
