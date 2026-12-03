@@ -114,7 +114,8 @@ const GROVE_HOURS: Record<'night' | 'rose' | 'day' | 'violet', GroveHour> = {
     k: 0.82, kLight: 0.4, sun: 1.08, hemi: 1.1,
   },
   day: {
-    sky: { skyTop: C('#22338e'), skyHorizon: C('#a2acff'), skyBelow: C('#5a68d2'), fog: C('#6a76d8'), cloud: C('#d4d4ff'), cloudShade: C('#6c6ecc') },
+    // (periwinkle-lavender clouds, not white: a blue hour in a place that is always almost night)
+    sky: { skyTop: C('#22338e'), skyHorizon: C('#a2acff'), skyBelow: C('#5a68d2'), fog: C('#6a76d8'), cloud: C('#b4b6f0'), cloudShade: C('#6264c2') },
     light: { hemiSky: C('#a8b0ff'), hemiGround: C('#34468a'), sun: C('#e2e6ff') },
     k: 0.85, kLight: 0.75, sun: 1.2, hemi: 1.3,
   },
