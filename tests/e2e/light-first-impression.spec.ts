@@ -86,7 +86,9 @@ test('a first December evening opens on a bright first morning, and day one’s 
 });
 
 test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap, snow keeps clear of the face', async ({ page }) => {
-  await openSeeded(page, NOW, calmSave({ stage: 1 }));
+  // (b4 integrate: a Budling's save, so no evolution is due on open under the year-long forms (D-118); the QA hook
+  // shows the Sprout, whose colours this checks)
+  await openSeeded(page, NOW, calmSave({ stage: 2 }));
   await grade(page);
   await page.waitForTimeout(2500);
   await qa(page, 'stage=1;season=off;hour=18.5;wander=off;visitors=none;moment=none;asleep=0');
@@ -121,7 +123,7 @@ test('seasonal grades: winter’s dusk keeps its colour, Sunshine shows on a tap
 });
 
 test('Calm’s low stimulation stays softer than any grade', async ({ page }) => {
-  await openSeeded(page, NOW, calmSave({ stage: 1, calm: { lowStim: true } }));
+  await openSeeded(page, NOW, calmSave({ stage: 2, calm: { lowStim: true } }));
   await grade(page);
   await qa(page, 'stage=1;season=winter;hour=18.5;wander=off;visitors=none;moment=none');
   await page.waitForTimeout(3000);
