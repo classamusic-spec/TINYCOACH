@@ -14,10 +14,11 @@ import type { Season } from '@/game/world/seasons';
  *   it opened always counts.
  * - Nothing expires and nothing is tied to a missed day. Once the first 36 have arrived (a small moment, once), finds
  *   keep coming (arc batch, 2026-12-02): each season has four finds of its own (`SEASONAL_FINDS`), and after the first
- *   36 a told trip brings the season's next one, at most one a calendar week (Monday to Sunday, the person's own
- *   days), in a fixed per-person order. A season's finds left over (someone wasn't around) come in a later season,
- *   after that season's own; a season with none left brings nothing new until the next. Never more than one a week,
- *   however long someone was away (no reward grows with time away).
+ *   36 a told trip brings the season's next one when the last seasonal find came at least three weeks before
+ *   (`SEASONAL_FIND_GAP_DAYS`, the person's own days), in a fixed per-person order — so a season's four spread over
+ *   the season and most months bring one. A season's finds left over (someone wasn't around) come in a later season,
+ *   after that season's own; a season with none left brings nothing new until the next. Never more than one at a
+ *   time, however long someone was away (no reward grows with time away).
  * - Seeds (`SEED_FINDS`) sprout where they lie, a step after each day you showed up, counted from past days only, so
  *   nothing ever un-sprouts or wilts.
  * - Little Sprouts: none of this (services/finds.ts never writes there).
@@ -284,22 +285,23 @@ export function everyFindHere(d: Pick<FindsData, 'found'>): boolean {
   return FIND_IDS.every((id) => have.has(id));
 }
 
-/** Monday of the week a day (`YYYY-MM-DD`) falls in (the same week as Week in bloom, rules/week.ts). */
-function mondayOf(day: string): string {
-  const d = new Date(`${day}T12:00:00Z`);
-  if (!Number.isFinite(d.getTime())) return day;
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
+/** arc: days between seasonal finds (three weeks: a season's four spread over its thirteen weeks). */
+export const SEASONAL_FIND_GAP_DAYS = 21;
+
+/** Whole days from `a` to `b` (`YYYY-MM-DD`, the person's logical days). */
+function daysBetween(a: string, b: string): number {
+  const ms = Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`);
+  return Number.isFinite(ms) ? Math.round(ms / 86_400_000) : 0;
 }
 
 /**
  * arc: the seasonal find a trip told on `day` brings, or null: this season's next one, then one left over from a
- * season that has already started, in each season's fixed order; never two in one calendar week.
+ * season that has already started, in each season's fixed order; never sooner than three weeks after the last one.
  */
 export function nextSeasonalFind(found: readonly Pick<FoundItem, 'id' | 'dateKey'>[], seed: string, day: string, season: Season): FindId | null {
-  const week = mondayOf(day);
   const seasonal = found.filter((f) => !!findById(f.id)?.season);
-  if (seasonal.some((f) => mondayOf(f.dateKey) === week)) return null;
+  const last = seasonal.reduce((a, f) => (f.dateKey > a ? f.dateKey : a), '');
+  if (last && daysBetween(last, day) < SEASONAL_FIND_GAP_DAYS) return null;
   const have = new Set(found.map((f) => f.id));
   const own = seasonalFindOrder(seed, season).find((id) => !have.has(id));
   if (own) return own;
@@ -313,7 +315,7 @@ export function nextSeasonalFind(found: readonly Pick<FoundItem, 'id' | 'dateKey
 
 /**
  * One find for each told trip that hasn't brought one yet (oldest told first): the next of the first 36 in this
- * user's order; once those are all here, the season's next one at most once a calendar week (arc; `seasonOf` turns a
+ * user's order; once those are all here, the season's next one at most every three weeks (arc; `seasonOf` turns a
  * day into its season on this person's island — without it, no seasonal finds). Idempotent by expedition id. Returns
  * `d` unchanged when nothing new arrived. `dayOf` turns a time into the user's logical day.
  */
@@ -507,8 +509,8 @@ export const FIND_COPY = {
   showMe: 'Show me where',
   close: 'Close',
   completeTitle: 'Every shelf is full',
-  /** arc: the first 36 are here; the seasons' finds come next, one a week (said plainly, no countdown). */
-  completeBody: (name: string) => `The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one a week. ${name} says thank you for every trip.`,
+  /** arc: the first 36 are here; the seasons' finds come next, one every three weeks (said plainly, no countdown). */
+  completeBody: (name: string) => `The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one every three weeks. ${name} says thank you for every trip.`,
   cabinetTitle: 'Finds',
   cabinetCount: (owned: number) => (owned === 1 ? '1 find' : `${owned} finds`),
   cabinetCountLabel: (owned: number) => (owned === 1 ? '1 find on the island' : `${owned} finds on the island`),

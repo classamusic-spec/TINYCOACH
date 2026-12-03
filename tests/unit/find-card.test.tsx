@@ -191,7 +191,7 @@ describe('the find card', () => {
     settle();
     const dialog = screen.getByRole('dialog', { name: 'Mallow found something' });
     expect(dialog).toHaveTextContent('Every shelf is full');
-    expect(dialog).toHaveTextContent('The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one a week.');
+    expect(dialog).toHaveTextContent('The first 36 finds have a spot on the island now. From now on, each season brings four finds of its own, one every three weeks.');
     act(() => {
       fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     });

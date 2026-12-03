@@ -3,13 +3,13 @@
  *
  * Listens to the expedition record: every trip whose story is told (`toldAt` goes from null to a time: read or
  * closed; "Read later" leaves it null) brings one find, once, keyed by its expedition id (after the first 36, the
- * season's own find at most once a week: arc batch). Trips told in an earlier
+ * season's own find at most every three weeks: arc batch). Trips told in an earlier
  * session or another tab are caught up the next time this runs. Dreams bring none. Never writes in Little Sprouts.
  *
  * Installed by the find card (Home) and the Curiosity cabinet (Garden), which both load lazily; safe to call again.
  */
 import { allFindOrder, awardFinds, openCabinet, FIND_IDS, type TripRecord } from '@/game/rules/finds';
-// arc batch: after the first 36, the season's own finds (one a week); the season of a day on this person's island
+// arc batch: after the first 36, the season's own finds (one every three weeks); the season of a day on this island
 import { deckSeason } from '@/game/services/progression';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { todayKey } from '@/game/services/progression';
