@@ -81,7 +81,8 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
     }
   });
 
-  it('every find, every place, phones and wide screens: the segment from the chosen camera to the find misses rocks and props', () => {
+  // (one test per place: each well inside the unit limit when the whole suite shares the machine)
+  for (const env of ENVS) it(`every find in ${env}, phones and wide screens: the segment from the chosen camera to the find misses rocks and props`, () => {
     const views = [
       { name: '390×664', portrait: true, aspect: 390 / 664, band: SHORT },
       { name: '390×844', portrait: true, aspect: 390 / 844, band: PHONE },
@@ -89,7 +90,7 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
     ];
     const blocked: string[] = [];
     let total = 0;
-    for (const env of ENVS) {
+    {
       const pieces = [...(isRealm(env) ? [] : TREES), ...(cottageShown(env) ? [COTTAGE] : []), ...(PIECES[env] ?? [])];
       const m = buildWalkMap({ env, pieces, body: g.body, crown: g.crown });
       for (const v of views) {
@@ -115,7 +116,7 @@ describe('"Show me where" always shows the find (focusCamera.ts, world/sightBoun
       }
     }
     expect(blocked, blocked.join('\n')).toEqual([]);
-    expect(total).toBe(ENVS.length * 3 * FIND_IDS.length);
+    expect(total).toBe(3 * FIND_IDS.length);
   });
 
   it('frames a find lower than before (≈ 35° down, the find and its neighbours fill the shot), steeper only where something stands in the way', () => {

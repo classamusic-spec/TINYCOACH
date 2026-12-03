@@ -194,16 +194,19 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
     expect(cam.leading).toBe(false);
   });
 
-  it('every find in every place: the camera never stands inside a crown or a prop (phones and wide screens)', () => {
-    const PIECES: Record<string, Piece[]> = {};
-    for (const [id, gr] of Object.entries(buildPlaces().groups)) PIECES[id] = measurePieces(gr, id);
-    for (const r of buildRealms()) PIECES[r.id] = measurePieces(r.group, r.id);
+  // (b4 r3: one test per place — the view search tries more views now, and seven places in one test ran past the unit
+  // limit when the whole suite shares the machine)
+  const SWEEP_PIECES: Record<string, Piece[]> = {};
+  for (const [id, gr] of Object.entries(buildPlaces().groups)) SWEEP_PIECES[id] = measurePieces(gr, id);
+  for (const r of buildRealms()) SWEEP_PIECES[r.id] = measurePieces(r.group, r.id);
+  for (const env of ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) it(`every find in ${env}: the camera never stands inside a crown or a prop (phones and wide screens)`, () => {
+    const PIECES = SWEEP_PIECES;
     const views = [
       { name: '390×664', portrait: true, aspect: 390 / 664, band: { top: 0.202, bottom: 0.718, left: 0, right: 1 } },
       { name: '390×844', portrait: true, aspect: 390 / 844, band: PHONE },
       { name: 'desktop', portrait: false, aspect: 1.6, band: WIDE },
     ];
-    for (const env of ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) {
+    {
       const pieces = [...(isRealm(env) ? [] : TREES), ...(cottageShown(env) ? [COTTAGE] : []), ...(PIECES[env] ?? [])];
       const m = buildWalkMap({ env, pieces, body: g.body, crown: g.crown });
       for (const v of views) {
