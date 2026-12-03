@@ -10,6 +10,8 @@ import { blocked, ISLAND_R, TREE_A, TREE_B } from './layout';
 import { groundHeight } from './island';
 import { glslColor, NIGHT, SEASON_UNIFORMS } from './palette';
 import { createKitMaterial, INK, inked, inkOf, KIT, kitMaterial, kitShadow, leafMaterial, surface, weldGeometry } from './kit';
+// (b4 r3, moment) the lawn makes room for plots and close-ups (lawnClear.ts)
+import { LAWN_CLEAR, LAWN_CLEAR_PARS, LAWN_CLEAR_VERTEX, LAWN_THIN_VERTEX } from './lawnClear';
 
 export const WORLD_TIME = { value: 0 };
 export const WIND = { value: 1 };
@@ -155,9 +157,10 @@ export function buildGrass(count = 2400): THREE.InstancedMesh {
   const geo = bladeGeometry();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   windify(mat, 'grass-up', 0.1, {
-    uniforms: { uFrost: SEASON_UNIFORMS.uFrost, uSpring: SEASON_UNIFORMS.uSpring, uSummer: SEASON_UNIFORMS.uSummer, uAutumn: SEASON_UNIFORMS.uAutumn },
-    vertexPars: 'varying float vTcTip;\n',
-    vertex: 'vTcTip = clamp(position.y / 0.15, 0.0, 1.0);',
+    // (b4 r3, moment: no blades on a plant's plot, and close-ups mow the blades between the lens and the thing — lawnClear.ts)
+    uniforms: { uFrost: SEASON_UNIFORMS.uFrost, uSpring: SEASON_UNIFORMS.uSpring, uSummer: SEASON_UNIFORMS.uSummer, uAutumn: SEASON_UNIFORMS.uAutumn, ...LAWN_CLEAR },
+    vertexPars: 'varying float vTcTip;\n' + LAWN_CLEAR_PARS,
+    vertex: 'vTcTip = clamp(position.y / 0.15, 0.0, 1.0);' + LAWN_CLEAR_VERTEX + LAWN_THIN_VERTEX,
     fragment: (fs) =>
       'uniform float uFrost;\nuniform float uSpring;\nuniform float uSummer;\nuniform float uAutumn;\nvarying float vTcTip;\n' +
       fs.replace('#include <normal_fragment_begin>', NORMAL_NO_FLIP).replace(
@@ -266,14 +269,15 @@ export function buildFlowers(max = 220): FlowerField {
   // Winter: most of the meadow rests (shrinks into the lawn as the season fades in) — see flowerRests.
   const shown = { value: 0 };
   const rest: ShaderHooks = {
-    uniforms: { uWinter: SEASON_UNIFORMS.uWinter, uShown: shown },
-    vertexPars: 'uniform float uWinter;\nuniform float uShown;\n',
+    // (b4 r3, moment: like the grass, no meadow flower on a plant's plot nor between a close-up's lens and its thing)
+    uniforms: { uWinter: SEASON_UNIFORMS.uWinter, uShown: shown, ...LAWN_CLEAR },
+    vertexPars: 'uniform float uWinter;\nuniform float uShown;\n' + LAWN_CLEAR_PARS,
     vertex: `#ifdef USE_INSTANCING
         float tcId = float(gl_InstanceID);
         float tcH = fract(tcId * 0.618034 + 0.137);
         float tcRest = clamp((${(WINTER_REST + 0.02).toFixed(2)} * uWinter - tcH) / 0.05, 0.0, 1.0) * step(tcId, uShown - ${WINTER_KEEP}.5);
         transformed *= 1.0 - tcRest;
-      #endif`,
+      #endif` + LAWN_CLEAR_VERTEX,
   };
   windify(petalMat, 'flower-petal-w', 0.12, rest);
   windify(centerMat, 'flower-center-w', 0.12, rest);

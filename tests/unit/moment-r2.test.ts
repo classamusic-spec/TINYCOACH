@@ -25,6 +25,7 @@ import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
 import { buildWalkMap, cottageShown, HOME, inView, isRealm, walkable, type Piece, type Sight, type WalkMap } from '@/game/world/walkMap';
 import { ASIDE_PACE, FACE_FIRST, WanderBrain, WELCOME_REST, wrapAngle } from '@/game/pet/wander';
 import { gaitFor } from '@/game/pet/gait';
+import { insideProp } from '@/game/world/sightBounds';
 
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
@@ -213,15 +214,12 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
           setIslandFocus(null);
           const cam = new IslandFocusCamera();
           setIslandFocus({ kind: 'find', id });
-          const target = new THREE.Vector3(0, 0.6, 0);
-          const offset = new THREE.Vector3(0, 5, 12);
-          cam.frame(1 / 30, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles }, target, offset, 0.42, 0.53);
+          // (b4 r3: the framing it holds after any wait while Mallow steps aside; crowns as measured per height band and
+          // side — world/sightBounds.ts `insideProp` — since finds are framed lower and may stand under a crown's edge)
+          const { target, offset } = run(cam, ASIDE_WAIT_MAX + 0.3, { view: 'home', portrait: v.portrait, band: v.band, fov: 30, cinematic: false, tour: false, aspect: v.aspect, pet: petAt(0, 0), from: from(), obstacles: m.obstacles });
           const c = target.clone().add(offset);
           for (const ob of m.obstacles) {
-            const above = c.y - groundHeight(ob.x, ob.z);
-            if (above >= ob.top) continue;
-            const r = above < 0.75 || ob.rTop <= 0 ? ob.r : ob.rTop;
-            expect(Math.hypot(c.x - ob.x, c.z - ob.z), `${env} ${v.name} ${id}: the camera in ${ob.tag}`).toBeGreaterThanOrEqual(r);
+            expect(insideProp(ob, groundHeight(ob.x, ob.z), c.x, c.y, c.z), `${env} ${v.name} ${id}: the camera in ${ob.tag}`).toBe(false);
           }
         }
       }

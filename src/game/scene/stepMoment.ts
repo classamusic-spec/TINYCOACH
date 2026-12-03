@@ -7,25 +7,29 @@
  * | 0 – 0.22 s | Mallow stops where it is and turns to face you, quickly and off the ground (wander.ts `interrupt(true)`) |
  * | 0 – 1.0 s | a short glad beat, never the same twice in a row: a small hop, a pleased squint, a leaf wiggle (stepClips.ts) |
  * | 0.95 s | it turns a little toward the habit's plant (a three-quarter view at most) and waves; a short trail of sparkles crosses to it |
- * | 1.45 s | the plant grows: a growth pop to 1.4× and a small burst of leaves (world/rooted.ts `grow`), or its new stage pops up; a soft growth sound |
- * | 1.85 s | it turns back to you |
- * | 2.5 s | over; Mallow lingers a moment, then carries on (it may stroll over to the plant later: plantsBridge.ts) |
+ * | 1.55 s | the plant grows: a growth pop to 1.4× and a small burst of leaves (world/rooted.ts `grow`), or its new stage pops up; a soft growth sound |
+ * | 2.4 s | it turns back to you |
+ * | 3.0 s | over; Mallow lingers a moment, then carries on (it may stroll over to the plant later: plantsBridge.ts) |
  *
  * The camera glances at the plant whenever it is small on screen or off the free band — on phones it always is (the
- * island is the hero there, the plant a few pixels): from 0.75 s it glides in close, so the plant stands about a seventh
+ * island is the hero there, the plant a few pixels): from 0.6 s it glides in close, so the plant stands about a sixth
  * of the screen's height (at least MIN_PLANT_SHARE, before the pop's stretch), seen from its own side of the island and
- * left of the care buttons; it holds through the pop and glides back by 2.25 s (1.5 s in all), the look leading both
- * ways (nothing between the plant and Mallow sweeps across the lens). The shot is chosen once,
+ * left of the care buttons; b4 r3: it holds there 1.4 s — the plant still for a moment, the pop, the settle — and glides
+ * back by 2.95 s (≥ 12 % of the screen's height for about 1.4 s), the look leading both ways. The shot is chosen once,
  * when the glance starts (`plantShot`): a turn and a look-down angle whose line of sight is clear of props and of
- * Mallow, preferring one where Mallow (in the background) doesn't stand behind the plant.
- * The Today row's plant chip grows in time with the pop too (features/plants/PlantChip.tsx): the growth stays in view
- * where its row is on screen, also in Calm mode and under reduced motion, which never move the camera.
+ * Mallow, preferring one where Mallow (in the background) doesn't stand behind the plant, and (b4 r3) one whose glide
+ * there and back never runs Mallow's face under the HUD.
+ * The Today row's plant chip grows in time with the pop too (features/plants/PlantChip.tsx).
+ *
+ * b4 r3 (Materials): while the close-up shows the plant, the lawn's blades and meadow flowers between the lens and the
+ * plant are mown short (world/lawnClear.ts), so the plant is framed by its plot, not by giant blades.
  *
  * Never blocking the next tap: a check during a moment starts a new beat at once (the next clip), the earlier plant
  * still pops on time, and only one glance runs (a quick series doesn't swing the camera about). Low stimulation (Calm
- * mode): the same beat at half the motion, no wave or sparkle trail, no camera glance, a gentler pop (1.2×) and a few
- * leaves.
- * Reduced motion: the face alone (happy eyes, a blush), no turn, no camera move, and the plant fades in a soft pulse.
+ * mode): the same beat at half the motion, no wave or sparkle trail, a gentler pop (1.2×) and a few leaves.
+ * Reduced motion: the face alone (happy eyes, a blush), no turn, and the plant glows softly as it grows (no pop).
+ * b4 r3: in both, the camera never moves — a soft dip cuts to a still close view of the plant for about 1.9 s while it
+ * grows, and a second dip cuts back (`CUT`): two short fades and no motion at all.
  * Asleep: Mallow keeps sleeping (a sleepy stir) and the plant still grows, quietly. Not in Watch mode, a cinematic or
  * off Home (nothing to see there). No per-frame allocation: reused vectors.
  */
@@ -38,21 +42,42 @@ import { plantTagAz } from '@/game/world/rooted';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from './stageStore';
 import { sound } from '@/sound/soundEngine';
-import type { FocusBand } from './focusCamera';
+import { ShotProjector, type FocusBand } from './focusCamera';
 import type { WorldDirector } from './WorldDirector';
 
-/** The moment's timeline (seconds after the check). */
-export const STEP_TIMES = { send: 0.95, trail: 1.13, pop: 1.45, back: 1.85, end: 2.5 } as const;
-/** The camera glance (seconds): starts, eases in, holds through the pop, eases back: 1.5 s in all. */
-export const GLANCE = { start: 0.75, in: 0.45, hold: 0.63, out: 0.42 } as const;
+/** The moment's timeline (seconds after the check). b4 r3: the pop at 1.55 s, the turn back at 2.4 s, over at 3 s. */
+export const STEP_TIMES = { send: 0.95, trail: 1.13, pop: 1.55, back: 2.4, end: 3.0 } as const;
+/**
+ * The camera glance (seconds): starts, eases in, holds through the pop, eases back. b4 r3: 0.6 → 2.95 s, holding 1.4 s
+ * (the plant still for a moment, its pop and its settle), so it stands ≥ 12 % of the screen's height for about 1.4 s.
+ */
+export const GLANCE = { start: 0.6, in: 0.5, hold: 1.4, out: 0.45 } as const;
 const GLANCE_LEN = GLANCE.in + GLANCE.hold + GLANCE.out;
+/**
+ * b4 r3: Calm mode and reduced motion — a soft dip (to the scene's own haze) cuts to a still close view of the plant
+ * and back, with no camera motion: the dip starts at `start`, each fade takes `dip`, and the close view stays `view`
+ * seconds between the two cuts (fully clear for view − dip, about 1.7 s, while the plant grows).
+ */
+export const CUT = { start: 0.45, dip: 0.28, view: 1.96 } as const;
+/** The director's glide pace while the glance runs (1/s; WorldDirector.updateCamera). */
+const GLIDE_K = 9;
+/**
+ * How far the look leads the glide: look = 1 − (1 − w)^lead (above 1 the turn toward the plant comes first; 1 turns and
+ * travels together; below 1 the camera travels first). The leading turn is preferred (nothing between the plant and
+ * Mallow sweeps across the lens); b4 r3: a glance whose leading turn would run Mallow's face under the HUD (wide
+ * screens: the turn down toward a plant in front of it sends it up past the top-left card) takes one of the others,
+ * at a small cost each (`LEAD_COST`).
+ */
+export const LOOK_LEADS = [2.4, 1.0, 0.55] as const;
+const LEAD_COST = [0, 0.35, 0.7] as const;
 /** Turning toward the plant stops at a three-quarter view (radians from facing you). */
 const MAX_TOWARD = 0.85;
 /**
  * b4 r2 (Rewards 3): the glance is a close shot of the plant. It stands about this share of the screen's height at rest
  * (the pop stretches it 1.4×); a plant shorter than MIN_PLANT_SHARE on screen, or off the free band, gets the glance.
+ * (b4 r3: a touch larger, so the pop's dip never takes it under MIN_PLANT_SHARE while the camera settles.)
  */
-export const PLANT_SHARE = { portrait: 0.155, wide: 0.15 } as const;
+export const PLANT_SHARE = { portrait: 0.165, wide: 0.158 } as const;
 export const MIN_PLANT_SHARE = 0.12;
 /** The shot's distance limits (world units). */
 const SHOT_NEAR = 1.2;
@@ -68,8 +93,21 @@ const SWING_K = 0.55;
 const SWING_MAX = 0.65;
 /** Where the plant lands across the free band: phones keep it clear of the care button, wide screens of the care dock. */
 const SHOT_X = { portrait: 0.47, wide: 0.42 } as const;
+/**
+ * (b4 r3) Wide screens' other places across the band for the plant (still clear of the care dock), each a little
+ * dearer: taken when the usual one's glide would run Mallow's face under the HUD's card.
+ */
+const SHOT_X_WIDE = [SHOT_X.wide, 0.56, 0.7] as const;
+const SHOT_X_COST = [0, 0.3, 0.6] as const;
 const SHOT_Y = 0.56;
 const NO_BAND: FocusBand = { top: 0.08, bottom: 0.92, left: 0, right: 1 };
+/**
+ * b4 r3: the HUD on wide screens (the greeting and Mallow's card, top left; a share of the screen, with a little air).
+ * Phones: the HUD and the message lane span the top, down to the band's top.
+ */
+export const HUD_WIDE = { right: 0.32, bottom: 0.2 } as const;
+/** A view whose glide runs Mallow's face under the HUD costs this much per second it does. */
+const HUD_COST = 6;
 /** A check within this long of the last one is part of a quick series: no new glance (seconds). */
 const SERIES_S = 1.2;
 const TRAIL_S = 0.3;
@@ -90,13 +128,41 @@ export function nextGladClip(last: StepClip | null, mode: StepMode): StepClip {
   return GLAD_CLIPS[(i + 1) % GLAD_CLIPS.length]!;
 }
 
+const smooth = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+
 /** The glance's weight at `t` seconds since it started (0 → 1 → 0, smooth). */
 export function glanceWeight(t: number): number {
   if (t <= 0 || t >= GLANCE_LEN) return 0;
-  const s = (x: number) => x * x * (3 - 2 * x);
-  if (t < GLANCE.in) return s(t / GLANCE.in);
+  if (t < GLANCE.in) return smooth(t / GLANCE.in);
   if (t < GLANCE.in + GLANCE.hold) return 1;
-  return 1 - s((t - GLANCE.in - GLANCE.hold) / GLANCE.out);
+  return 1 - smooth((t - GLANCE.in - GLANCE.hold) / GLANCE.out);
+}
+
+/** The look's share of the way to the plant at glance weight `w` (the glance's `lead`: LOOK_LEADS). */
+export function lookWeight(w: number, lead: number = LOOK_LEADS[0]): number {
+  const x = Math.max(0, Math.min(1, w));
+  return lead >= 1 ? 1 - Math.pow(1 - x, lead) : Math.pow(x, 1 / lead);
+}
+
+/**
+ * b4 r3: the Calm / reduced-motion cut at `t` seconds since its dip began: the dip's opacity (0..1) and whether the
+ * close view is on (between the two cuts, each made while the dip is full).
+ */
+export function cutState(t: number): { dip: number; shown: boolean; done: boolean } {
+  const D = CUT.dip;
+  const tIn = D;
+  const tOut = D + CUT.view;
+  const end = tOut + D;
+  if (t <= 0) return { dip: 0, shown: false, done: false };
+  if (t >= end) return { dip: 0, shown: false, done: true };
+  const shown = t >= tIn && t < tOut;
+  let dip = 0;
+  if (t < tIn) dip = smooth(t / D);
+  else if (t < tIn + D) dip = 1 - smooth((t - tIn) / D);
+  else if (t < tOut - D) dip = 0;
+  else if (t < tOut) dip = smooth((t - (tOut - D)) / D);
+  else dip = 1 - smooth((t - tOut) / D);
+  return { dip, shown, done: false };
 }
 
 /**
@@ -123,6 +189,8 @@ export interface StepCameraInput {
   petRadius: number;
   /** What stands on the island (the walk map's obstacles: props, trees, the cottage, the plants), for a clear view. */
   obstacles: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top'>[];
+  /** (b4 r3) The camera now, in the follow's frame (its position, its aim, its screen focus): the glide's start. */
+  from?: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } } | null;
 }
 
 /** What `plantShot` needs: the plant, the view's direction, the screen, Mallow and what stands on the island. */
@@ -137,6 +205,11 @@ export interface PlantShotInput {
   /** Mallow: ground position, height and body reach. */
   pet: { x: number; y: number; z: number; h: number; r: number };
   obstacles: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top'>[];
+  /**
+   * (b4 r3) The camera now (world: position, aim and screen focus), so a view whose glide there or back would run
+   * Mallow's face under the HUD costs more (`hudTime`). Without it, no glide is judged.
+   */
+  from?: { pos: { x: number; y: number; z: number }; aim: { x: number; y: number; z: number }; focus: { x: number; y: number } } | null;
 }
 
 /** The close shot of a plant: aim (the plant's middle), the camera's offset from it, the plant's spot on screen. */
@@ -149,6 +222,10 @@ export interface PlantShot {
   clear: boolean;
   /** Mallow stands behind the plant on screen in this shot. */
   petBehind: boolean;
+  /** (b4 r3) Seconds Mallow's face spends under the HUD on this shot's glide there and back (0 when not judged). */
+  hud?: number;
+  /** (b4 r3) How far the look leads this glance's glide (LOOK_LEADS). */
+  lead?: number;
 }
 
 const sp = { x: 0, y: 0, depth: 0 };
@@ -157,6 +234,7 @@ const fwdV = new THREE.Vector3();
 const rightV = new THREE.Vector3();
 const upV = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
+const offV = new THREE.Vector3();
 
 /** Where a world point lands (0..1, y down) for a camera at `cam` looking at `aim`, the aim lens-shifted to (fx, fy). */
 function shotProject(px: number, py: number, pz: number, cam: THREE.Vector3, fx: number, fy: number, tanV: number, aspect: number): typeof sp {
@@ -218,68 +296,176 @@ function sightBlocked(cam: THREE.Vector3, aim: THREE.Vector3, o: PlantShotInput)
   return false;
 }
 
+/** The HUD's rectangle on screen (0..1, y down): phones the strip above the free band, wide screens the top-left card. */
+export function hudRect(band: FocusBand | null, portrait: boolean, out: FocusBand): FocusBand {
+  out.left = 0;
+  out.top = 0;
+  out.right = portrait ? 1 : HUD_WIDE.right;
+  out.bottom = portrait ? Math.max(0.08, (band ?? NO_BAND).top) : HUD_WIDE.bottom;
+  return out;
+}
+
+const hudProj = new ShotProjector();
+const hudBox: FocusBand = { top: 0, bottom: 0, left: 0, right: 0 };
+const simCam = new THREE.Vector3();
+const simAim = new THREE.Vector3();
+const simDesired = new THREE.Vector3();
+const simTarget = new THREE.Vector3();
+const simFocus = { x: 0.5, y: 0.5 };
+
+/**
+ * b4 r3: how long (seconds) Mallow's face sits under the HUD — on screen and overlapping it — as the glance glides from
+ * the camera now (`o.from`) to this shot and back, the way the director runs it: the desired camera blends by the
+ * glance's weight, the look leading (`lookWeight`), the camera and its aim following at GLIDE_K. Sampled at 30 Hz, once
+ * per candidate view (never per frame).
+ */
+export function hudTime(o: PlantShotInput, aim: THREE.Vector3, offset: THREE.Vector3, fx: number, fy: number, lead: number = LOOK_LEADS[0]): number {
+  const f = o.from;
+  if (!f) return 0;
+  const hud = hudRect(o.band, o.portrait, hudBox);
+  const P = o.pet;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
+  const dt = 1 / 30;
+  const k = 1 - Math.exp(-GLIDE_K * dt);
+  const faceY = P.y + P.h * 0.72;
+  const ox = f.pos.x - f.aim.x;
+  const oy = f.pos.y - f.aim.y;
+  const oz = f.pos.z - f.aim.z;
+  let under = 0;
+  // there (the in phase and the camera's settle), then back (the out phase from the shot, and the settle home)
+  for (let leg = 0; leg < 2; leg += 1) {
+    const len = (leg === 0 ? GLANCE.in : GLANCE.out) + 0.35;
+    if (leg === 0) {
+      simCam.set(f.pos.x, f.pos.y, f.pos.z);
+      simAim.set(f.aim.x, f.aim.y, f.aim.z);
+      simFocus.x = f.focus.x;
+      simFocus.y = f.focus.y;
+    } else {
+      simCam.copy(aim).add(offset);
+      simAim.copy(aim);
+      simFocus.x = fx;
+      simFocus.y = fy;
+    }
+    for (let t = dt; t <= len + 1e-6; t += dt) {
+      const w = leg === 0 ? smooth(t / GLANCE.in) : 1 - smooth(t / GLANCE.out);
+      const look = lookWeight(w, lead);
+      simTarget.set(f.aim.x + (aim.x - f.aim.x) * look, f.aim.y + (aim.y - f.aim.y) * look, f.aim.z + (aim.z - f.aim.z) * look);
+      simDesired.set(ox + (offset.x - ox) * w, oy + (offset.y - oy) * w, oz + (offset.z - oz) * w).add(simTarget);
+      simCam.lerp(simDesired, k);
+      simAim.lerp(simTarget, k);
+      simFocus.x += (f.focus.x + (fx - f.focus.x) * look - simFocus.x) * k;
+      simFocus.y += (f.focus.y + (fy - f.focus.y) * look - simFocus.y) * k;
+      const p = hudProj.look(simCam, simAim, simFocus.x, simFocus.y, o.fov, o.aspect).project(P.x, faceY, P.z);
+      if (p.depth < 0.15) continue;
+      const ry = (P.r * 0.8) / (p.depth * tanV) / 2;
+      const rx = ry / o.aspect;
+      const onScreen = p.x + rx > 0 && p.x - rx < 1 && p.y + ry > 0 && p.y - ry < 1;
+      if (onScreen && p.x - rx < hud.right && p.x + rx > hud.left && p.y - ry < hud.bottom && p.y + ry > hud.top) under += dt;
+    }
+  }
+  return under;
+}
+
 /**
  * b4 r2: the close shot of a plant for the tiny-step moment's glance (pure apart from its reused scratch vectors). The
  * camera turns from the view's direction part of the way toward the plant's own side of the island (so the island,
  * and often Mallow, stand behind it), comes close enough that the plant stands PLANT_SHARE of the screen's height, and
  * tries a few turns and look-down angles (gentlest first) for a line of sight clear of props and of Mallow, preferring
- * one where Mallow doesn't stand right behind the plant on screen. Writes `out` and returns it.
+ * one where Mallow doesn't stand right behind the plant on screen — and (b4 r3) one whose glide there and back never
+ * runs Mallow's face under the HUD (`hudTime`, when `o.from` is given). Writes `out` and returns it.
  */
 export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
   const gy = groundHeight(o.plant.x, o.plant.z);
   const h = Math.max(0.12, o.plant.top);
   out.aim.set(o.plant.x, gy + h * 0.5, o.plant.z);
   const b = o.band ?? NO_BAND;
-  out.fx = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X.wide);
-  out.fy = b.top + (b.bottom - b.top) * SHOT_Y;
+  const fy = b.top + (b.bottom - b.top) * SHOT_Y;
+  out.fy = fy;
   const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
   const share = o.portrait ? PLANT_SHARE.portrait : PLANT_SHARE.wide;
   const azOut = Math.atan2(o.plant.x, o.plant.z);
   const base = o.viewAz + Math.max(-SWING_MAX, Math.min(SWING_MAX, wrapAngle(azOut - o.viewAz) * SWING_K));
   const tagAz = plantTagAz(o.plant.x, o.plant.z);
   let best = Infinity;
+  out.fx = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X.wide);
   out.clear = false;
   out.petBehind = false;
-  for (let e = 0; e < SHOT_ELEVS.length; e += 1) {
-    const elev = SHOT_ELEVS[e]!;
-    // (a plant seen from above is foreshortened: come closer the steeper the look)
-    const dist = Math.max(SHOT_NEAR, Math.min(SHOT_FAR, (h * Math.cos(elev)) / (2 * share * tanV)));
-    for (let k = 0; k < SHOT_TURNS.length; k += 1) {
-      const turn = SHOT_TURNS[k]!;
-      const az = base + turn;
-      // (its name tag beside it, not standing in front of it nor seen from behind)
-      const tag = Math.abs(wrapAngle(az - tagAz));
-      const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]);
-      const cheap = e * 1.5 + Math.abs(turn) * 1.2 + tagCost;
-      // (no better than the view already found, whatever its line of sight: skip the costly part)
-      if (cheap >= best) continue;
-      camV.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev)).multiplyScalar(dist).add(out.aim);
-      if (sightBlocked(camV, out.aim, o)) continue;
-      // is Mallow right behind the plant on screen? (its box against the plant's, the pop's stretch included)
-      fwdV.copy(out.aim).sub(camV).normalize();
-      rightV.crossVectors(fwdV, UP).normalize();
-      upV.crossVectors(rightV, fwdV);
-      const P = o.pet;
-      let behind = false;
-      const pb = shotProject(o.plant.x, gy, o.plant.z, camV, out.fx, out.fy, tanV, o.aspect);
-      const plantBottom = pb.y;
-      const plantTop = shotProject(o.plant.x, gy + h * 1.45, o.plant.z, camV, out.fx, out.fy, tanV, o.aspect).y;
-      const half = (plantBottom - plantTop) * 0.6 + 0.02;
-      const pp = shotProject(P.x, P.y + P.h * 0.5, P.z, camV, out.fx, out.fy, tanV, o.aspect);
-      if (pp.depth > 0.1) {
-        const petHalfH = (P.h * 0.5) / (pp.depth * tanV) / 2;
-        const petHalfW = P.r / (pp.depth * tanV * o.aspect) / 2;
-        behind = Math.abs(pp.x - out.fx) < petHalfW + half / o.aspect && pp.y + petHalfH > plantTop && pp.y - petHalfH < plantBottom;
+  out.hud = 0;
+  out.lead = LOOK_LEADS[0];
+  const off = offV;
+  // (b4 r3) wide screens may set the plant a little further right in the band (still clear of the care dock), which
+  // moves Mallow's way out of the frame right of the HUD's card; only judged when there is a glide to judge
+  const xs = o.portrait || !o.from ? 1 : SHOT_X_WIDE.length;
+  for (let xi = 0; xi < xs; xi += 1) {
+    const fx = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X_WIDE[xi]!);
+    const xCost = o.portrait ? 0 : SHOT_X_COST[xi]!;
+    if (xCost >= best) break;
+    for (let e = 0; e < SHOT_ELEVS.length; e += 1) {
+      const elev = SHOT_ELEVS[e]!;
+      // (a plant seen from above is foreshortened: come closer the steeper the look)
+      const dist = Math.max(SHOT_NEAR, Math.min(SHOT_FAR, (h * Math.cos(elev)) / (2 * share * tanV)));
+      let found = false;
+      for (let k = 0; k < SHOT_TURNS.length; k += 1) {
+        const turn = SHOT_TURNS[k]!;
+        const az = base + turn;
+        // (its name tag beside it, not standing in front of it nor seen from behind)
+        const tag = Math.abs(wrapAngle(az - tagAz));
+        const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]);
+        const cheap = xCost + e * 1.5 + Math.abs(turn) * 1.2 + tagCost;
+        // (no better than the view already found, whatever its line of sight: skip the costly part)
+        if (cheap >= best) continue;
+        camV.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev)).multiplyScalar(dist).add(out.aim);
+        if (sightBlocked(camV, out.aim, o)) continue;
+        // is Mallow right behind the plant on screen? (its box against the plant's, the pop's stretch included)
+        fwdV.copy(out.aim).sub(camV).normalize();
+        rightV.crossVectors(fwdV, UP).normalize();
+        upV.crossVectors(rightV, fwdV);
+        const P = o.pet;
+        let behind = false;
+        const pb = shotProject(o.plant.x, gy, o.plant.z, camV, fx, fy, tanV, o.aspect);
+        const plantBottom = pb.y;
+        const plantTop = shotProject(o.plant.x, gy + h * 1.45, o.plant.z, camV, fx, fy, tanV, o.aspect).y;
+        const half = (plantBottom - plantTop) * 0.6 + 0.02;
+        const pp = shotProject(P.x, P.y + P.h * 0.5, P.z, camV, fx, fy, tanV, o.aspect);
+        if (pp.depth > 0.1) {
+          const petHalfH = (P.h * 0.5) / (pp.depth * tanV) / 2;
+          const petHalfW = P.r / (pp.depth * tanV * o.aspect) / 2;
+          behind = Math.abs(pp.x - fx) < petHalfW + half / o.aspect && pp.y + petHalfH > plantTop && pp.y - petHalfH < plantBottom;
+        }
+        let score = cheap + (behind ? 1 : 0);
+        // (b4 r3) the glide there and back keeps Mallow's face out from under the HUD: the leading look first, then
+        // the others (each a little dearer) when it doesn't
+        let hud = 0;
+        let lead: number = LOOK_LEADS[0];
+        if (o.from && score < best) {
+          off.copy(camV).sub(out.aim);
+          let bestLead = Infinity;
+          for (let l = 0; l < LOOK_LEADS.length; l += 1) {
+            if (LEAD_COST[l]! >= bestLead) break;
+            const ht = hudTime(o, out.aim, off, fx, fy, LOOK_LEADS[l]!);
+            const c = ht * HUD_COST + LEAD_COST[l]!;
+            if (c < bestLead) {
+              bestLead = c;
+              hud = ht;
+              lead = LOOK_LEADS[l]!;
+            }
+            if (ht === 0) break;
+          }
+          score += bestLead;
+        }
+        if (score < best) {
+          best = score;
+          out.offset.copy(camV).sub(out.aim);
+          out.fx = fx;
+          out.clear = true;
+          out.petBehind = behind;
+          out.hud = hud;
+          out.lead = lead;
+          found = true;
+        }
       }
-      const score = cheap + (behind ? 1 : 0);
-      if (score < best) {
-        best = score;
-        out.offset.copy(camV).sub(out.aim);
-        out.clear = true;
-        out.petBehind = behind;
-      }
+      if (found && !out.petBehind && !out.hud && out.lead === LOOK_LEADS[0] && best < xCost + (e + 1) * 1.5) break;
     }
-    if (out.clear && !out.petBehind && best < (e + 1) * 1.5) break;
   }
   if (!out.clear) {
     // nowhere clear: from right above it, the steepest look down
@@ -304,6 +490,26 @@ export interface StepMomentHooks {
   grew: (habitId: string, stageUp: boolean) => void;
 }
 
+/** b4 r3: the dip's full-screen veil (a clip-space quad, drawn last; one draw only while it shows). */
+function dipVeil(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color('#dfe9ef') }, uAlpha: { value: 0 } },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }',
+    fragmentShader: 'uniform vec3 uColor; uniform float uAlpha;\nvoid main() {\n  gl_FragColor = vec4(uColor, uAlpha);\n  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}',
+    transparent: true,
+    depthTest: false,
+    depthWrite: false,
+    fog: false,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+  mesh.name = 'step-dip';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 10000;
+  mesh.visible = false;
+  mesh.raycast = () => undefined;
+  return mesh;
+}
+
 export class StepMoment {
   /** Seconds since the last check's beat (−1: idle). */
   private t = -1;
@@ -323,9 +529,25 @@ export class StepMoment {
   glancing = false;
   private glanceT = 0;
   private glanceDelay = 0;
+  /**
+   * b4 r3: the Calm / reduced-motion cut: active while it runs (`cutT` seconds since its dip began); the camera snaps
+   * while it does (`snap`), and `dip` is the veil's opacity now.
+   */
+  cutting = false;
+  private cutT = 0;
+  private cutDelay = 0;
+  dip = 0;
+  /** (b4 r3) The camera must snap, not glide, this frame (the cut's two cuts and the still view between them). */
+  get snap(): boolean {
+    return this.cutting;
+  }
+  /** (b4 r3) The veil the dip draws (WorldDirector adds it to the scene). */
+  readonly veil = dipVeil();
+  /** (b4 r3) The lawn's close-up clearing for this moment (world/lawnClear.ts): the plant's middle, strength `w`. */
+  readonly lawn = { x: 0, y: 0, z: 0, w: 0 };
   /** The plant the glance shows (its ground x, z and height), and its close shot (worked out when the glance starts). */
   private readonly glancePlant = { x: 0, z: 0, top: 0.3 };
-  private readonly shot: PlantShot = { aim: new THREE.Vector3(), offset: new THREE.Vector3(), fx: 0.5, fy: 0.5, clear: true, petBehind: false };
+  private readonly shot: PlantShot = { aim: new THREE.Vector3(), offset: new THREE.Vector3(), fx: 0.5, fy: 0.5, clear: true, petBehind: false, hud: 0 };
   private shotReady = false;
   private readonly shotIn: PlantShotInput = {
     plant: { x: 0, z: 0, top: 0.3 },
@@ -336,7 +558,10 @@ export class StepMoment {
     aspect: 1,
     pet: { x: 0, y: 0, z: 0, h: 1, r: 0.4 },
     obstacles: [],
+    from: null,
   };
+  /** (b4 r3) The camera now in world space, for the glide check (reused). */
+  private readonly fromW = { pos: new THREE.Vector3(), aim: new THREE.Vector3(), focus: { x: 0.5, y: 0.5 } };
   /** The plant last shown in a moment (QA: its size on screen). */
   private lastPlant: string | null = null;
   /** Where the Home camera stood when the check came (the glance moves the real one away). */
@@ -346,7 +571,7 @@ export class StepMoment {
   private readonly v2 = new THREE.Vector3();
   private readonly v3 = new THREE.Vector3();
   /** (QA) what happened last. */
-  private stats = { beats: 0, pops: 0, glances: 0, last: null as null | { clip: StepClip | null; mode: StepMode; habitId: string | null; glance: boolean } };
+  private stats = { beats: 0, pops: 0, glances: 0, cuts: 0, last: null as null | { clip: StepClip | null; mode: StepMode; habitId: string | null; glance: boolean; cut: boolean } };
 
   /** An Undo before the plant's pop: it doesn't grow after all. */
   private readonly offUndo: () => void;
@@ -362,6 +587,8 @@ export class StepMoment {
 
   dispose(): void {
     this.offUndo();
+    this.veil.geometry.dispose();
+    this.veil.material.dispose();
   }
 
   /** The check's beat (`pet:react` 'step'): Mallow stops, faces you and has a glad beat. Home only. */
@@ -379,7 +606,7 @@ export class StepMoment {
     this.trailUntil = -1;
     this.plantId = null;
     this.stats.beats += 1;
-    if (!this.glancing) this.homeCam.copy(this.camera.position);
+    if (!this.glancing && !this.cutting) this.homeCam.copy(this.camera.position);
     if (this.mode === 'asleep') {
       // it keeps sleeping: a sleepy stir (touch's clip that plays while asleep)
       d.pet.play('sleepy');
@@ -393,13 +620,13 @@ export class StepMoment {
       d.pet.play(this.clip);
       if (this.clip === 'leaf-wiggle') sound.play('pet_leaf_rustle');
     }
-    this.stats.last = { clip: this.clip, mode: this.mode, habitId: null, glance: false };
+    this.stats.last = { clip: this.clip, mode: this.mode, habitId: null, glance: false, cut: false };
   }
 
   /**
    * The check's plant (plantsBridge, the frame after the check): it grows at STEP_TIMES.pop; this beat waves to it,
-   * and the camera glances at it when it isn't comfortably on screen. Without a beat (none on its way) it still grows,
-   * quietly. Returns false when the habit has no plant on the island here.
+   * and the camera glances at it (Calm and reduced motion: cuts to it) when it isn't comfortably on screen. Without a
+   * beat (none on its way) it still grows, quietly. Returns false when the habit has no plant on the island here.
    */
   plant(d: WorldDirector, habitId: string, stageUp: boolean, o: { band: FocusBand | null; portrait: boolean; tour: boolean; reduced: boolean; lowStim: boolean }): boolean {
     const p = d.islands.plants.where(habitId);
@@ -420,18 +647,27 @@ export class StepMoment {
     this.plantId = habitId;
     this.lastPlant = habitId;
     if (this.stats.last) this.stats.last.habitId = habitId;
-    // the glance: whenever the plant is small on screen (b4 r2: phones always) or off the free band, the motion allows
-    // it, and no glance (or quick series) is under way
-    if (this.mode === 'full' && !o.tour && !this.glancing && !series && !this.planted(p, o.band, o.portrait)) {
+    // the glance (or, b4 r3, Calm and reduced motion's cut): whenever the plant is small on screen (b4 r2: phones always)
+    // or off the free band, and no glance or cut (or quick series) is under way
+    const shows = this.mode === 'full' || this.mode === 'calm' || this.mode === 'still';
+    if (shows && !o.tour && !this.glancing && !this.cutting && !series && !this.planted(p, o.band, o.portrait)) {
       this.glancePlant.x = p.x;
       this.glancePlant.z = p.z;
       this.glancePlant.top = p.top;
-      this.glancing = true;
       this.shotReady = false;
-      this.glanceT = 0;
-      this.glanceDelay = Math.max(0, GLANCE.start - this.t);
-      this.stats.glances += 1;
-      if (this.stats.last) this.stats.last.glance = true;
+      if (this.mode === 'full') {
+        this.glancing = true;
+        this.glanceT = 0;
+        this.glanceDelay = Math.max(0, GLANCE.start - this.t);
+        this.stats.glances += 1;
+        if (this.stats.last) this.stats.last.glance = true;
+      } else {
+        this.cutting = true;
+        this.cutT = 0;
+        this.cutDelay = Math.max(0, CUT.start - this.t);
+        this.stats.cuts += 1;
+        if (this.stats.last) this.stats.last.cut = true;
+      }
     }
     return true;
   }
@@ -459,7 +695,7 @@ export class StepMoment {
       for (const pop of this.pops) this.popNow(d, pop, o, false);
       this.pops.length = 0;
       this.t = -1;
-      this.glancing = false;
+      this.endShots();
       return;
     }
     this.t += dt;
@@ -495,11 +731,27 @@ export class StepMoment {
         d.pet.play('step-turn');
       }
     }
-    // over (the glance ended by now too: 0.85 + 1.5 s; and when no camera drives it, it simply stops here)
-    if (this.t >= STEP_TIMES.end && this.pops.length === 0) {
-      this.t = -1;
-      this.glancing = false;
+    // (b4 r3) the dip's veil takes the scene's own haze (its fog), so the cut softens into the place it is in
+    if (this.cutting) {
+      const fog = (d.root?.parent as THREE.Scene | null | undefined)?.fog;
+      if (fog) this.veil.material.uniforms.uColor.value.copy(fog.color);
     }
+    // over (the glance and the cut have ended by now too — a frame late at most; when no camera drives them, they
+    // simply stop here)
+    if (this.t >= STEP_TIMES.end && this.pops.length === 0 && ((!this.glancing && !this.cutting) || this.t >= STEP_TIMES.end + 0.6)) {
+      this.t = -1;
+      this.endShots();
+    }
+  }
+
+  /** The glance and the cut let go (the veil hides, the lawn grows back). */
+  private endShots(): void {
+    this.glancing = false;
+    this.cutting = false;
+    this.dip = 0;
+    this.veil.visible = false;
+    this.veil.material.uniforms.uAlpha.value = 0;
+    this.lawn.w = 0;
   }
 
   /** The plant grows now: its new stage pops up (the hold lets go), or a growth pop; a soft growth sound. */
@@ -519,11 +771,42 @@ export class StepMoment {
     d.vfx.emit('sparkle', from, vel, { color: TRAIL_COLORS, size: 0.075, life: TRAIL_FLIGHT + 0.05 });
   }
 
+  /** Work out the close shot once (the glance's first frame, or the cut's dip). */
+  private readyShot(o: StepCameraInput, offset: THREE.Vector3): void {
+    if (this.shotReady) return;
+    const i = this.shotIn;
+    i.plant.x = this.glancePlant.x;
+    i.plant.z = this.glancePlant.z;
+    i.plant.top = this.glancePlant.top;
+    i.viewAz = Math.atan2(offset.x, offset.z);
+    i.portrait = o.portrait;
+    i.band = o.band;
+    i.fov = o.fov;
+    i.aspect = o.aspect;
+    i.pet.x = o.pet.x;
+    i.pet.y = o.pet.y;
+    i.pet.z = o.pet.z;
+    i.pet.h = o.petHeight;
+    i.pet.r = o.petRadius;
+    i.obstacles = o.obstacles;
+    // (b4 r3: the glide starts from the camera now, in world space; the cut never glides)
+    if (this.glancing && o.from) {
+      this.fromW.pos.copy(o.from.pos).add(o.follow);
+      this.fromW.aim.copy(o.from.aim).add(o.follow);
+      this.fromW.focus.x = o.from.focus.x;
+      this.fromW.focus.y = o.from.focus.y;
+      i.from = this.fromW;
+    } else i.from = null;
+    plantShot(i, this.shot);
+    this.shotReady = true;
+  }
+
   /**
    * WorldDirector.updateCamera, after "Show me on the island": while the glance runs, blend the view's framing toward
-   * the plant's close shot (worked out once, as the glance starts: `plantShot`). `follow` is what the director adds on
-   * top for the companion (the shot is aimed in that frame). Returns the screen focus (a reused object); the director
-   * glides fast while `glancing`.
+   * the plant's close shot (worked out once, as the glance starts: `plantShot`); b4 r3: while the Calm / reduced cut
+   * runs, hold the view or the close shot outright (the director snaps: `snap`) and set the dip. `follow` is what the
+   * director adds on top for the companion (the shot is aimed in that frame). Returns the screen focus (a reused
+   * object); the director glides fast while `glancing`.
    */
   shapeCamera(
     dt: number,
@@ -535,6 +818,7 @@ export class StepMoment {
   ): { x: number; y: number } {
     this.out.x = fx;
     this.out.y = fy;
+    if (this.cutting) return this.shapeCut(dt, o, target, offset);
     if (!this.glancing) return this.out;
     if (this.glanceDelay > 0) {
       this.glanceDelay -= dt;
@@ -543,38 +827,64 @@ export class StepMoment {
     this.glanceT += dt;
     if (this.glanceT >= GLANCE_LEN) {
       this.glancing = false;
+      this.lawn.w = 0;
       return this.out;
     }
-    if (!this.shotReady) {
-      const i = this.shotIn;
-      i.plant.x = this.glancePlant.x;
-      i.plant.z = this.glancePlant.z;
-      i.plant.top = this.glancePlant.top;
-      i.viewAz = Math.atan2(offset.x, offset.z);
-      i.portrait = o.portrait;
-      i.band = o.band;
-      i.fov = o.fov;
-      i.aspect = o.aspect;
-      i.pet.x = o.pet.x;
-      i.pet.y = o.pet.y;
-      i.pet.z = o.pet.z;
-      i.pet.h = o.petHeight;
-      i.pet.r = o.petRadius;
-      i.obstacles = o.obstacles;
-      plantShot(i, this.shot);
-      this.shotReady = true;
-    }
+    this.readyShot(o, offset);
     const w = glanceWeight(this.glanceT);
     // the look leads the move: it turns to the plant early on the way in and stays on it while the camera pulls back
     // (so nothing between the plant and Mallow — the mailbox, a lantern — sweeps across the lens)
-    const look = 1 - (1 - w) * (1 - w);
     const s = this.shot;
+    const look = lookWeight(w, s.lead);
     // (aimed in the follow's frame: the director adds the follow on top)
     target.lerp(this.v1.copy(s.aim).sub(o.follow), look);
     offset.lerp(s.offset, w);
     this.out.x = THREE.MathUtils.lerp(fx, s.fx, look);
     this.out.y = THREE.MathUtils.lerp(fy, s.fy, look);
+    // (b4 r3) the lawn between the lens and the plant is mown as the camera comes close (by how close it really is)
+    this.setLawn(s);
     return this.out;
+  }
+
+  /** b4 r3: the Calm / reduced cut — the dip, then the still close view, then the dip back (no camera motion). */
+  private shapeCut(dt: number, o: StepCameraInput, target: THREE.Vector3, offset: THREE.Vector3): { x: number; y: number } {
+    if (this.cutDelay > 0) {
+      this.cutDelay -= dt;
+      return this.out;
+    }
+    this.cutT += dt;
+    const c = cutState(this.cutT);
+    this.dip = c.dip;
+    this.veil.visible = c.dip > 0.002;
+    this.veil.material.uniforms.uAlpha.value = c.dip;
+    if (c.done) {
+      this.cutting = false;
+      this.lawn.w = 0;
+      return this.out;
+    }
+    this.readyShot(o, offset);
+    const s = this.shot;
+    if (c.shown) {
+      target.copy(s.aim).sub(o.follow);
+      offset.copy(s.offset);
+      this.out.x = s.fx;
+      this.out.y = s.fy;
+    }
+    this.lawn.x = s.aim.x;
+    this.lawn.y = s.aim.y;
+    this.lawn.z = s.aim.z;
+    this.lawn.w = c.shown ? 1 : 0;
+    return this.out;
+  }
+
+  /** The lawn's clearing for the glance: full once the camera is within 1.15× the shot's distance, none past 2.6×. */
+  private setLawn(s: PlantShot): void {
+    const dist = s.offset.length();
+    const now = this.camera.position.distanceTo(s.aim);
+    this.lawn.x = s.aim.x;
+    this.lawn.y = s.aim.y;
+    this.lawn.z = s.aim.z;
+    this.lawn.w = 1 - smooth((now - dist * 1.15) / (dist * 1.45));
   }
 
   /**
@@ -593,7 +903,7 @@ export class StepMoment {
     return { habitId: id, x: +x.toFixed(4), y: +y.toFixed(4), share: +this.share(p.x, gy, p.z, p.top * (p.size ?? 1)).toFixed(4) };
   }
 
-  /** QA / diagnostics: the moment's time, its clip and mode, the glance, what's due, and counts. */
+  /** QA / diagnostics: the moment's time, its clip and mode, the glance or cut, what's due, and counts. */
   info() {
     return {
       t: +this.t.toFixed(3),
@@ -601,12 +911,18 @@ export class StepMoment {
       mode: this.mode,
       plant: this.plantId,
       glance: this.glancing ? +glanceWeight(this.glanceT).toFixed(3) : 0,
+      // (b4 r3) the Calm / reduced cut: running, the dip's opacity, the close view on; the lawn's clearing
+      cut: this.cutting,
+      dip: +this.dip.toFixed(3),
+      cutShown: this.cutting && cutState(this.cutT).shown,
+      lawn: +this.lawn.w.toFixed(3),
       pops: this.pops.map((p) => p.habitId),
       beats: this.stats.beats,
       popped: this.stats.pops,
       glances: this.stats.glances,
+      cuts: this.stats.cuts,
       last: this.stats.last ? { ...this.stats.last } : null,
-      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3) } : null,
+      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, hud: +(this.shot.hud ?? 0).toFixed(2), lead: this.shot.lead ?? LOOK_LEADS[0], dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3) } : null,
     };
   }
 }
