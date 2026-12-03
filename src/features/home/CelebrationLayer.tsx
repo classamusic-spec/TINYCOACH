@@ -165,6 +165,9 @@ function EvolutionOverlay() {
   const from = stageDef(evolve.from);
   const to = stageDef(evolve.to);
   const world = worldForStage(to.index);
+  // (b4 r3, lead) A preview (the Studio's "Evolve preview", started off Home) gives nothing, so its card promises
+  // nothing: no gift, no new place. Leaving the screen a real evolution began on ends it, so off Home means a preview.
+  const preview = pathname !== '/';
   return createPortal(
     <div className="pointer-events-none fixed inset-0 z-[75]">
       <AnimatePresence>
@@ -224,7 +227,8 @@ function EvolutionOverlay() {
               </span>
             </h2>
             <p className="relative mt-2 text-ink-soft">{to.tagline}</p>
-            <div className="relative mt-3 grid grid-cols-2 gap-2 text-left max-sm:[@media(max-height:760px)]:hidden">
+            {/* (b4 r3, lead) phones up to 900 px tall hide the grid (was 760): the new form keeps room above the card */}
+            <div className="relative mt-3 grid grid-cols-2 gap-2 text-left max-sm:[@media(max-height:900px)]:hidden">
               <div className="rounded-2xl bg-surface-2 p-3">
                 <p className="text-[0.7rem] font-extrabold tracking-wider text-ink-faint uppercase">Personality</p>
                 <p className="mt-0.5 text-sm font-bold text-ink">{to.personality}</p>
@@ -235,12 +239,12 @@ function EvolutionOverlay() {
               </div>
             </div>
             {/* (Dewdrops appear with the wardrobe: flavor pass, calm by design) */}
-            {isUnlocked('wardrobe') && (
+            {isUnlocked('wardrobe') && !preview && (
               <p className="relative mt-4 flex items-center justify-center gap-1.5 font-display font-semibold text-ink">
                 Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
               </p>
             )}
-            {world && (
+            {world && !preview && (
               <p className="relative mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold text-ink-soft">
                 <StoryArt sticker={world.sticker} size={26} className="-my-1 shrink-0" /> A new place opens: {world.name}
               </p>
