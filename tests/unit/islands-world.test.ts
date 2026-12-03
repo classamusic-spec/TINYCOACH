@@ -156,7 +156,7 @@ describe('rooted plants in 3D', () => {
     }
   });
 
-  // (b4 r3, moment: the plot — soil, pebbles, edge leaves, ~186 triangles that cast no shadow — replaced the 50-triangle
+  // (b4 r3, moment: the plot — soil, pebbles, edge leaves, 196 triangles that cast no shadow — replaced the 50-triangle
   // mound, so the limit is 1.3k; ten plants in bloom add ~1.4k to the main pass and ~0.5k less to the shadow map)
   it('stay light: every species, rooted or in bloom, ≤ 1.3k triangles with its plot and name tag', () => {
     for (const species of ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'] as PlantSpecies[]) {

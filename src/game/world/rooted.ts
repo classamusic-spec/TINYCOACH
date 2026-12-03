@@ -163,7 +163,7 @@ const LEAF_DARK = '#4f9a45';
  * finished for close range: a low dome of crumbly tilled soil (an uneven outline and clods, lighter dry crumbs on top),
  * a darker turned rim where the soil was heaped, moss creeping in from the lawn round its foot, a few pebbles and a
  * ring of small leaves at its edge. The kit's world-anchored painterly noise (the plants' material) runs over it too.
- * About 170 triangles; it casts no shadow (the plant layer draws only the plants and tags into the shadow map).
+ * 196 triangles; it casts no shadow (the plant layer draws only the plants and tags into the shadow map).
  */
 export const PLOT_R = 0.185;
 const SOIL = new THREE.Color('#714a30');

@@ -49,7 +49,7 @@ const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
 const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
 
 describe('young plants in 3D', () => {
-  // (b4 r3, moment: the plot that replaced the mound adds ~136 triangles and the seedling's close-up leaves ~110, so the
+  // (b4 r3, moment: the plot that replaced the mound adds 146 triangles and the seedling's close-up leaves ~110, so the
   // limits are 850 young and 1.3k rooted)
   it('stay light: a seedling, a leafy plant and a bud of every kind ≤ 850 triangles with plot and tag; rooted ≤ 1.3k', () => {
     for (const species of SPECIES) {
