@@ -1,6 +1,7 @@
 /**
- * Home's island moments: an islet's reveal card on the open after its threshold (after any evolution, never over the
- * tour or a dialog), and a habit's "took root" card after the step's own feedback. Each happens once.
+ * Home's island moments: an islet's reveal card on the open after its threshold (any form since the arc batch; after
+ * any evolution, never over the tour or a dialog), and a habit's "took root" card after the step's own feedback. Each
+ * happens once.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -95,15 +96,21 @@ describe('island moments', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('does nothing before Prism, or the same day the threshold is reached', async () => {
-    useProgress.setState({ stage: 4 });
+  // arc batch: islets keep their own schedule in days showed up, at any form (they used to wait for Prism Guardian)
+  it('does nothing before the threshold or on the day it is reached, and arrives at any form', async () => {
+    useProgress.setState({ stage: 3, showedUpDays: days(59, '2026-12-02') });
     mount();
     await wait(3000);
     expect(screen.queryByRole('dialog')).toBeNull();
-    act(() => useProgress.setState({ stage: 5, showedUpDays: days(60, '2026-12-03') }));
+    act(() => useProgress.setState({ stage: 3, showedUpDays: days(60, '2026-12-03') }));
     await wait(3000);
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(useIslands.getState().islets).toEqual([]);
+    // a Blossom with 60 days reached yesterday: the islet drifts close
+    act(() => useProgress.setState({ stage: 3, showedUpDays: days(60, '2026-12-02') }));
+    await wait(1600);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(useIslands.getState().islets).toHaveLength(1);
   });
 
   it('looks at the new islet while its card is up (full motion)', async () => {

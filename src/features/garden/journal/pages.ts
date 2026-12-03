@@ -11,6 +11,8 @@
  *   open yet behind one plain line.
  */
 
+import { stageDef } from '@/game/rules/evolution';
+
 /* ------------------------------------------------------------------ places in the screen */
 
 export type IslandTab = 'journal' | 'wardrobe' | 'places';
@@ -273,19 +275,28 @@ export interface FirstDef {
   done: (i: FirstsInput) => boolean;
 }
 
-/** In the order most people reach them, so "next" is usually the closest one. */
+/** A form's "how" line, from the one schedule (evolution.ts): "Show up on 30 days to grow into a Blossom." */
+function growHow(stage: number): string {
+  const s = stageDef(stage);
+  return `Show up on ${s.minDays} days to grow into a ${s.name}.`;
+}
+
+/**
+ * In the order most people reach them, so "next" is usually the closest one. (arc: with the year-long forms the
+ * later forms come after the step counts, so the "next" line is a nearer first for longer.)
+ */
 export const FIRSTS: readonly FirstDef[] = [
   { id: 'hatch', sticker: 'egg-sprout', title: 'Hello, world', body: 'Your companion hatched.', how: 'Hatch your companion.', done: (i) => i.hatched },
   { id: 'first', sticker: 'sprout-soil', title: 'First tiny step', body: 'You did your first tiny step.', how: 'Do one tiny step.', done: (i) => i.steps >= 1 },
   { id: 'post', sticker: 'envelope-heart', title: 'Pen pal', body: 'A postcard came home.', how: 'Fill a Sunbeam with tiny steps to get a postcard.', done: (i) => i.postcards > 0 },
-  { id: 'budling', sticker: 'budling-bud', title: 'Budding', body: 'Grew into a Budling.', how: 'Show up on 2 days to grow into a Budling.', done: (i) => i.stage >= 2 },
+  { id: 'budling', sticker: 'budling-bud', title: 'Budding', body: 'Grew into a Budling.', how: growHow(2), done: (i) => i.stage >= 2 },
   { id: 'care', sticker: 'watering-can', title: 'Gentle caretaker', body: '10 care moments.', how: 'Care for your companion 10 times.', done: (i) => i.careMoments >= 10 },
   { id: 'ten', sticker: 'leafy-sprig', title: 'Ten tiny steps', body: 'You did 10 tiny steps.', how: 'Do 10 tiny steps.', done: (i) => i.steps >= 10 },
   { id: 'lvl5', sticker: 'rosette-5', title: 'Level 5', body: 'Grew to level 5.', how: 'Reach level 5.', done: (i) => i.level >= 5 },
-  { id: 'blossom', sticker: 'blossom-daisy', title: 'In bloom', body: 'Grew into a Blossom.', how: 'Show up on 7 days to grow into a Blossom.', done: (i) => i.stage >= 3 },
   { id: 'fifty', sticker: 'round-tree', title: 'Fifty tiny steps', body: 'You did 50 tiny steps.', how: 'Do 50 tiny steps.', done: (i) => i.steps >= 50 },
-  { id: 'star', sticker: 'starbloom-crystals', title: 'Stargazer', body: 'Grew into a Starbloom.', how: 'Show up on 20 days to grow into a Starbloom.', done: (i) => i.stage >= 4 },
-  { id: 'prism', sticker: 'prism-gem', title: 'Guardian', body: 'Grew into a Prism Guardian.', how: 'Show up on 45 days to grow into a Prism Guardian.', done: (i) => i.stage >= 5 },
+  { id: 'blossom', sticker: 'blossom-daisy', title: 'In bloom', body: 'Grew into a Blossom.', how: growHow(3), done: (i) => i.stage >= 3 },
+  { id: 'star', sticker: 'starbloom-crystals', title: 'Stargazer', body: 'Grew into a Starbloom.', how: growHow(4), done: (i) => i.stage >= 4 },
+  { id: 'prism', sticker: 'prism-gem', title: 'Guardian', body: 'Grew into a Prism Guardian.', how: growHow(5), done: (i) => i.stage >= 5 },
 ];
 
 export function firstsDone(i: FirstsInput): FirstDef[] {

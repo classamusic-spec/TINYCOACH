@@ -46,17 +46,20 @@ describe('progress ledger', () => {
     expect(useProgress.getState().dew).toBe(LEVEL_UP_DEW);
   });
 
-  it('two days showed up queue Budling; the evolution pays Dewdrops once and XP is untouched', () => {
+  // (arc batch: Budling comes on the 3rd day showed up; it was the 2nd)
+  it('three days showed up queue Budling; the evolution pays Dewdrops once and XP is untouched', () => {
     grant('a', { xp: 130, dew: 0, reason: 'bonus', dateKey: '2026-06-01' });
     expect(useProgress.getState().pendingEvolution).toBeNull(); // XP alone never grows the companion now
     grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
-    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02']);
+    expect(useProgress.getState().pendingEvolution).toBeNull();
+    grant('c', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-03' });
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02', '2026-06-03']);
     expect(useProgress.getState().pendingEvolution).toBe(2);
     const dewBefore = useProgress.getState().dew;
     expect(useProgress.getState().completeEvolution()).toBe(2);
     const s = useProgress.getState();
     expect(s.stage).toBe(2);
-    expect(s.xpTotal).toBe(135);
+    expect(s.xpTotal).toBe(140);
     expect(s.dew).toBe(dewBefore + EVOLUTION_DEW);
     expect(s.pendingEvolution).toBeNull();
   });
@@ -64,9 +67,10 @@ describe('progress ledger', () => {
   it('undoing the only step of the day that would have grown the companion un-queues it (audit F1)', () => {
     grant('a', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-01' });
     grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
+    grant('c', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-03' });
     expect(useProgress.getState().pendingEvolution).toBe(2);
-    ungrant('b', '2026-06-02');
-    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01']);
+    ungrant('c', '2026-06-03');
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02']);
     expect(useProgress.getState().pendingEvolution).toBeNull();
     expect(useProgress.getState().completeEvolution()).toBeNull();
     expect(useProgress.getState().stage).toBe(1);
@@ -75,7 +79,9 @@ describe('progress ledger', () => {
   it('never regresses a form when steps are undone later', () => {
     grant('a', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-01' });
     grant('b', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-02' });
+    grant('c', { xp: 5, dew: 0, reason: 'habit', dateKey: '2026-06-03' });
     useProgress.getState().completeEvolution();
+    ungrant('c', '2026-06-03');
     ungrant('b', '2026-06-02');
     ungrant('a', '2026-06-01');
     expect(useProgress.getState().stage).toBe(2);
@@ -131,14 +137,16 @@ describe('progress ledger', () => {
           evolutionHistory: [],
           history: [],
           awards: {
-            'habit:a:2026-06-01': { amount: 60, dew: 0, reason: 'habit', dateKey: '2026-06-01', at: '2026-06-01T08:00:00Z' },
-            'habit:a:2026-06-02': { amount: 60, dew: 0, reason: 'habit', dateKey: '2026-06-02', at: '2026-06-02T08:00:00Z' },
+            'habit:a:2026-06-01': { amount: 40, dew: 0, reason: 'habit', dateKey: '2026-06-01', at: '2026-06-01T08:00:00Z' },
+            'habit:a:2026-06-02': { amount: 40, dew: 0, reason: 'habit', dateKey: '2026-06-02', at: '2026-06-02T08:00:00Z' },
+            'habit:a:2026-06-03': { amount: 40, dew: 0, reason: 'habit', dateKey: '2026-06-03', at: '2026-06-03T08:00:00Z' },
           },
         },
       }),
     );
     await useProgress.persist.rehydrate();
-    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02']);
+    // (arc batch: Budling needs 3 days showed up now)
+    expect(useProgress.getState().showedUpDays).toEqual(['2026-06-01', '2026-06-02', '2026-06-03']);
     expect(useProgress.getState().pendingEvolution).toBe(2);
     expect(useProgress.getState().completeEvolution()).toBe(2); // Budling
   });

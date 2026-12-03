@@ -76,13 +76,13 @@ export function tripPlaceById(id: unknown): TripPlace | undefined {
 }
 
 /**
- * Has the first islet arrived? rules/islets.ts `isletsArrived(…) > 0` in two lines (Prism Guardian, and the 60th day
- * showed up was an earlier day): the packing listener is in the first load, which rules/islets' copy should not join.
- * tests/unit/explore-places.test.ts keeps the two in step.
+ * Has the first islet arrived? rules/islets.ts `isletsArrived(…) > 0` in two lines (the 60th day showed up was an
+ * earlier day; any form since the arc batch): the packing listener is in the first load, which rules/islets' copy
+ * should not join. tests/unit/explore-places.test.ts keeps the two in step.
  */
-export function firstIsletArrived(stage: number, showedUpDays: readonly string[], today: string): boolean {
+export function firstIsletArrived(showedUpDays: readonly string[], today: string): boolean {
   const reachedOn = showedUpDays[59];
-  return stage >= 5 && !!reachedOn && reachedOn < today;
+  return !!reachedOn && reachedOn < today;
 }
 
 /** What stands on the island in a world (walkMap.ts `isRealm` / `cottageShown`, kept here so the first load stays small). */

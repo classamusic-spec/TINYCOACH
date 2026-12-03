@@ -102,7 +102,9 @@ describe('collections', () => {
     expect(COLLECTION_KEYS).toEqual([...POSTCARD_SETS.map((s) => s.id), 'album', 'shelf']);
     expect(completeCollections(ids('pond').slice(1), [], KEEPSAKES)).toEqual([]);
     expect(completeCollections(ids('pond'), [], KEEPSAKES)).toEqual(['pond']);
-    expect(completeCollections(POSTCARDS.map((p) => p.id), [], KEEPSAKES)).toEqual([...POSTCARD_SETS.map((s) => s.id), 'album']);
+    // (arc batch: the album is every set, the seasons' four included)
+    expect(completeCollections(POSTCARDS.map((p) => p.id), [], KEEPSAKES)).toEqual(POSTCARD_SETS.filter((s) => !s.season).map((s) => s.id));
+    expect(completeCollections(POSTCARD_SETS.flatMap((s) => s.cardIds), [], KEEPSAKES)).toEqual([...POSTCARD_SETS.map((s) => s.id), 'album']);
     expect(completeCollections([], KEEPSAKES.map((k) => k.id), KEEPSAKES)).toEqual(['shelf']);
     expect(completeCollections([], [], [])).toEqual([]); // no keepsakes known: never "full"
   });

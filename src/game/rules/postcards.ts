@@ -1,13 +1,21 @@
 /**
  * Sunbeam postcards — tiny keepsakes your companion "brings back" when the
  * day's Sunbeam fills. Six sets, one per corner of its world: the starter
- * island (Meadow, Pond, Sky) and one for each realm a later form opens.
+ * island (Meadow, Pond, Sky) and one for each realm a later form opens; and
+ * (arc batch, 2026-12-02) four seasonal sets, one for each season of the year.
  *
  * Rules: every card is equal (no rarity, no odds). The order is a per-user
  * seeded deck, so nothing is random at draw time, and a card never repeats
  * until every card the companion can reach has arrived.
+ *
+ * Seasonal sets: a season's set opens in its season, from the 10th day showed up (the starter sets lead the first
+ * weeks), and its cards come first while it lasts; any left from an earlier season come next. A set that has had a
+ * card stays in the deck for good, so nothing seasonal expires: an unfinished set keeps arriving later, and a season
+ * someone wasn't around for opens again the next year. Equal value, no rarity, no odds, nothing timed.
  */
-export type PostcardSetId = 'meadow' | 'pond' | 'sky' | 'honey' | 'starlight' | 'prism';
+import type { Season } from '@/game/world/seasons';
+
+export type PostcardSetId = 'meadow' | 'pond' | 'sky' | 'honey' | 'starlight' | 'prism' | 'spring' | 'summer' | 'autumn' | 'winter';
 
 /**
  * Drawn stamp motifs: a compact set shared by the 54 cards, the six set badges and the keepsakes
@@ -89,6 +97,8 @@ export interface PostcardSet {
   stamp: PostcardStamp;
   /** Stage index (see STAGES in evolution.ts) that opens this set. */
   minStage: number;
+  /** A seasonal set (arc batch): it opens in this season instead of with a form (`openSeasonalSets`). */
+  season?: Season;
   /** Who "noticed" the day's steps on a fresh card ("The meadow noticed."). */
   noticedBy: string;
   cardIds: readonly string[];
@@ -158,6 +168,19 @@ export const POSTCARDS: readonly Postcard[] = [
   { id: 'pc-prism-note', set: 'prism', title: 'A thank-you note', emoji: '💝', stamp: 'heart', text: 'From me, to you, for every tiny step that grew us here.', tint: '#FBE3EC' },
 ];
 
+
+/**
+ * The seasons' cards (arc batch): only their ids ride with the deck (this module is in the first load); their words
+ * live in postcardsSeasonal.ts, their own chunk, loaded at idle soon after start (services/seasonalPostcards.ts) and
+ * added to `postcardById` by `registerPostcards`. Nine a season, in calendar order from spring.
+ */
+export const SEASONAL_CARD_IDS: Readonly<Record<Season, readonly string[]>> = {
+  spring: ['pc-spring-tulips', 'pc-spring-petals', 'pc-spring-dandelion', 'pc-spring-nest', 'pc-spring-bee', 'pc-spring-rain', 'pc-spring-ladybug', 'pc-spring-daisies', 'pc-spring-clover'],
+  summer: ['pc-summer-long-day', 'pc-summer-fireflies', 'pc-summer-strawberries', 'pc-summer-kite', 'pc-summer-sunflower', 'pc-summer-pond', 'pc-summer-bubbles', 'pc-summer-shade', 'pc-summer-shell'],
+  autumn: ['pc-autumn-leaves', 'pc-autumn-acorns', 'pc-autumn-mushrooms', 'pc-autumn-gold', 'pc-autumn-owl', 'pc-autumn-berries', 'pc-autumn-wind', 'pc-autumn-moon', 'pc-autumn-pebbles'],
+  winter: ['pc-winter-first-snow', 'pc-winter-frost', 'pc-winter-pond', 'pc-winter-long-night', 'pc-winter-bell', 'pc-winter-holly', 'pc-winter-stars', 'pc-winter-footprints', 'pc-winter-window'],
+};
+
 const SET_INFO: readonly Omit<PostcardSet, 'cardIds'>[] = [
   { id: 'meadow', name: 'Meadow', label: 'Meadow finds', emoji: '🍀', stamp: 'clover', minStage: 1, noticedBy: 'meadow' },
   { id: 'pond', name: 'Pond', label: 'Pond friends', emoji: '🐸', stamp: 'frog', minStage: 1, noticedBy: 'pond' },
@@ -165,16 +188,42 @@ const SET_INFO: readonly Omit<PostcardSet, 'cardIds'>[] = [
   { id: 'honey', name: 'Honey bloom garden', label: 'Honey blooms', emoji: '🍯', stamp: 'honey', minStage: 3, noticedBy: 'honey blooms' },
   { id: 'starlight', name: 'Starlight grove', label: 'Starlight wishes', emoji: '⭐', stamp: 'star', minStage: 4, noticedBy: 'stars' },
   { id: 'prism', name: 'Prism isle', label: 'Prism gleams', emoji: '💎', stamp: 'gem-blue', minStage: 5, noticedBy: 'rainbow' },
+  // arc: the seasons' sets (any form; `openSeasonalSets`)
+  { id: 'spring', name: 'Spring', label: 'Spring notes', emoji: '🌷', stamp: 'tulip', minStage: 1, season: 'spring', noticedBy: 'blossoms' },
+  { id: 'summer', name: 'Summer', label: 'Summer notes', emoji: '🌻', stamp: 'flower-sun', minStage: 1, season: 'summer', noticedBy: 'fireflies' },
+  { id: 'autumn', name: 'Autumn', label: 'Autumn notes', emoji: '🍂', stamp: 'leaf-autumn', minStage: 1, season: 'autumn', noticedBy: 'leaves' },
+  { id: 'winter', name: 'Winter', label: 'Winter notes', emoji: '❄️', stamp: 'star-white', minStage: 1, season: 'winter', noticedBy: 'snow' },
 ];
 
 export const POSTCARD_SETS: readonly PostcardSet[] = SET_INFO.map((s) => ({
   ...s,
-  cardIds: POSTCARDS.filter((p) => p.set === s.id).map((p) => p.id),
+  cardIds: s.season ? SEASONAL_CARD_IDS[s.season] : POSTCARDS.filter((p) => p.set === s.id).map((p) => p.id),
 }));
 
-const CARD_BY_ID = new Map(POSTCARDS.map((p) => [p.id, p]));
+/** Every card in every set (the album's whole count). */
+export const POSTCARD_COUNT = POSTCARD_SETS.reduce((n, s) => n + s.cardIds.length, 0);
+
+const CARD_BY_ID = new Map<string, Postcard>(POSTCARDS.map((p) => [p.id, p]));
+
+/**
+ * Add cards whose words load later (the seasons' sets: services/seasonalPostcards.ts). Only ids a set already lists
+ * are taken, so a card can never appear that the deck doesn't know.
+ */
+export function registerPostcards(cards: readonly Postcard[]): void {
+  const known = new Set(POSTCARD_SETS.flatMap((s) => s.cardIds));
+  for (const c of cards) if (known.has(c.id) && !CARD_BY_ID.has(c.id)) CARD_BY_ID.set(c.id, c);
+}
+
+/** Are a card's words here (always true for the form and place sets; the seasons' once their chunk has loaded)? */
+export const postcardKnown = (id: string): boolean => CARD_BY_ID.has(id);
 const SET_BY_ID = new Map(POSTCARD_SETS.map((s) => [s.id, s]));
-const LAST_STAGE = Math.max(...POSTCARD_SETS.map((s) => s.minStage));
+/** The sets that open with places and forms (the six from before the arc batch), in set order. */
+const FORM_SETS: readonly PostcardSet[] = POSTCARD_SETS.filter((s) => !s.season);
+/** The seasons' sets (arc batch), in calendar order from spring. */
+export const SEASONAL_SETS: readonly PostcardSet[] = POSTCARD_SETS.filter((s) => !!s.season);
+const LAST_STAGE = Math.max(...FORM_SETS.map((s) => s.minStage));
+/** A season's set opens from this many days showed up (the starter sets lead the first weeks). */
+export const SEASON_SETS_FROM_DAY = 10;
 
 export function postcardById(id: string): Postcard | undefined {
   return CARD_BY_ID.get(id);
@@ -184,10 +233,41 @@ export function postcardSet(id: PostcardSetId): PostcardSet | undefined {
   return SET_BY_ID.get(id);
 }
 
-/** Sets the companion can reach at `stage`. The starter sets also cover the pod (stage 0). */
+export const isSeasonalSet = (id: PostcardSetId): boolean => !!SET_BY_ID.get(id)?.season;
+
+/** The seasonal set of a season. */
+export function seasonSet(season: Season): PostcardSet | undefined {
+  return SEASONAL_SETS.find((s) => s.season === season);
+}
+
+/**
+ * Sets the companion can reach at `stage` through its forms and places (the seasons' sets open by
+ * `openSeasonalSets`). The starter sets also cover the pod (stage 0).
+ */
 export function availableSets(stage: number): PostcardSet[] {
   const s = Number.isFinite(stage) ? Math.max(1, stage) : LAST_STAGE;
-  return POSTCARD_SETS.filter((set) => set.minStage <= s);
+  return FORM_SETS.filter((set) => set.minStage <= s);
+}
+
+/** What the deck knows about now: the season on the island's calendar and how many days the person showed up. */
+export interface DeckSeason {
+  /** The calendar season today (world/seasons.ts `seasonFor`), or null for none. */
+  season?: Season | null;
+  /** Days showed up so far (the season's set opens from `SEASON_SETS_FROM_DAY`). */
+  days?: number;
+}
+
+/**
+ * The seasons' sets in the deck: this season's, from the 10th day showed up, and every seasonal set that already has a
+ * card in the album (once opened, a set stays: nothing seasonal expires). This season's set comes first.
+ */
+export function openSeasonalSets(collected: readonly string[], now: DeckSeason = {}): PostcardSetId[] {
+  const out: PostcardSetId[] = [];
+  const current = now.season ? seasonSet(now.season) : undefined;
+  if (current && (now.days ?? 0) >= SEASON_SETS_FROM_DAY) out.push(current.id);
+  const have = new Set(collected);
+  for (const set of SEASONAL_SETS) if (!out.includes(set.id) && set.cardIds.some((id) => have.has(id))) out.push(set.id);
+  return out;
 }
 
 export interface SetProgress {
@@ -244,14 +324,14 @@ function shuffled<T>(items: readonly T[], rand: () => number): T[] {
 }
 
 /**
- * This user's deck order: each set is shuffled with its own seed, then the sets are dealt in turns
- * (the turn order rotates every round) so neighbouring cards come from different places. Seeded per
- * user, so everyone's journey differs but nothing is random at draw time. With `stage`, only the cards
- * the companion can reach are listed, in the same relative order.
+ * This user's deck order for the form and place sets: each set is shuffled with its own seed, then the sets are dealt
+ * in turns (the turn order rotates every round) so neighbouring cards come from different places. Seeded per user,
+ * so everyone's journey differs but nothing is random at draw time. With `stage`, only the cards the companion can
+ * reach are listed, in the same relative order. (The seasons' sets have their own piles: `seasonPile`.)
  */
 export function deckOrder(seed: string, stage = LAST_STAGE): string[] {
   const key = String(seed ?? '');
-  const turns = shuffled(POSTCARD_SETS, mulberry32(hashSeed(key)));
+  const turns = shuffled(FORM_SETS, mulberry32(hashSeed(key)));
   const piles = turns.map((s) => shuffled(s.cardIds, mulberry32(hashSeed(`${key}:${s.id}`))));
   const rounds = Math.max(...piles.map((p) => p.length));
   const open = new Set(availableSets(stage).map((s) => s.id));
@@ -266,14 +346,22 @@ export function deckOrder(seed: string, stage = LAST_STAGE): string[] {
   return deck;
 }
 
+/** A seasonal set's cards in this user's own fixed order (seeded like every other set's pile). */
+export function seasonPile(seed: string, set: PostcardSetId): string[] {
+  const s = SET_BY_ID.get(set);
+  return s ? shuffled(s.cardIds, mulberry32(hashSeed(`${String(seed ?? '')}:${s.id}`))) : [];
+}
+
 /**
- * Next postcard for a full Sunbeam: the first card in this user's deck order that has arrived the
- * fewest times. So cards never repeat until every reachable card is in the album; then a gentle second
- * round walks the same order again (and a newly opened set always comes before any repeat).
- * Sets above `stage` wait until the matching form is reached. Equal value, no rarity, no odds.
+ * Next postcard for a full Sunbeam: the first card that has arrived the fewest times, looked for in this order: this
+ * season's set (once open), then any seasonal set left unfinished from an earlier season, then this user's deck of
+ * form and place sets. So cards never repeat until every reachable card is in the album; then a gentle second round
+ * walks the same order again (and a newly opened set always comes before any repeat). Sets above `stage` wait until
+ * the matching form is reached; a season's set waits for its season (`now`). Equal value, no rarity, no odds.
  */
-export function nextPostcardId(collected: readonly string[], seed: string, stage = 5): string {
-  const deck = deckOrder(seed, stage);
+export function nextPostcardId(collected: readonly string[], seed: string, stage = 5, now: DeckSeason = {}): string {
+  const seasonal = openSeasonalSets(collected, now).flatMap((set) => seasonPile(seed, set));
+  const deck = [...seasonal, ...deckOrder(seed, stage)];
   const counts = new Map<string, number>();
   for (const id of collected) counts.set(id, (counts.get(id) ?? 0) + 1);
   let best = deck[0]!;

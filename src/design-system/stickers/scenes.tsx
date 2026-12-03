@@ -7,7 +7,7 @@
  */
 import type { CSSProperties, ReactNode } from 'react';
 import type { PostcardSetId } from '@/game/rules/postcards';
-import { Blob, INK, Tube, bloom, leaf, poly, puffs, sparkle, star, useSvgId } from './core';
+import { Blob, INK, Tube, bloom, crescent, ellipse, leaf, poly, puffs, sparkle, star, useSvgId } from './core';
 
 export type SceneProps = { className?: string; style?: CSSProperties };
 export type SceneComponent = (p: SceneProps) => ReactNode;
@@ -634,6 +634,256 @@ export function PrismScene(p: SceneProps) {
   );
 }
 
+/* ------------------------------------------------------------- the seasons (arc batch) */
+
+/** A tulip on a stem (base at x, ground y): a cup with three points, a leaf. */
+function Tulip({ x, ground, h, cup, edge }: { x: number; ground: number; h: number; cup: string; edge: string }) {
+  const y = ground - h;
+  const head = `M${f(x - 3.4)} ${f(y)} C${f(x - 3.8)} ${f(y - 4.6)} ${f(x - 2.4)} ${f(y - 7)} ${f(x - 1.6)} ${f(y - 6.2)} L${f(x - 0.6)} ${f(y - 4.4)} L${f(x)} ${f(y - 7.4)} L${f(x + 0.6)} ${f(y - 4.4)} L${f(x + 1.6)} ${f(y - 6.2)} C${f(x + 2.4)} ${f(y - 7)} ${f(x + 3.8)} ${f(y - 4.6)} ${f(x + 3.4)} ${f(y)} Q${f(x)} ${f(y + 2.8)} ${f(x - 3.4)} ${f(y)} Z`;
+  return (
+    <g>
+      <Tube d={`M${x} ${ground} V${f(y + 1.2)}`} w={2.1} fill="#5fae4e" edge={0.85} />
+      <Blob d={leaf(x + 0.6, ground - 1.5, -62, h * 0.6, 3.6)} fill="#7cc15a" shade="#5fae4e" off={[-0.5, -0.6]} sw={0.95} />
+      <Blob d={head} fill={cup} shade={edge} off={[-0.9, -0.8]} sw={1.1} />
+    </g>
+  );
+}
+
+/** A sunflower on a tall stem (base at x, ground y), its head facing us. */
+function Sunflower({ x, ground, h, r }: { x: number; ground: number; h: number; r: number }) {
+  const y = ground - h;
+  return (
+    <g>
+      <Tube d={`M${x} ${ground} C${f(x + 1.2)} ${f(ground - h * 0.4)} ${f(x - 1)} ${f(ground - h * 0.7)} ${x} ${f(y + r * 0.6)}`} w={2.6} fill="#5fae4e" edge={0.95} />
+      <Blob d={leaf(x + 0.8, ground - h * 0.42, -28, r * 1.5, r * 0.62)} fill="#7cc15a" shade="#5a9f3f" off={[-0.6, -0.7]} sw={1} />
+      <Blob d={leaf(x - 0.8, ground - h * 0.62, -152, r * 1.3, r * 0.56)} fill="#7cc15a" shade="#5a9f3f" off={[-0.6, -0.7]} sw={1} />
+      <path d={bloom(x, y, r, 12, -90, 0.5, 0.52)} fill="#ffcf2e" {...ink(1.1)} />
+      <circle cx={x} cy={y} r={r * 0.46} fill="#9a5a2a" {...ink(1)} />
+      <circle cx={x - r * 0.14} cy={y - r * 0.14} r={r * 0.16} fill="#c27a3e" />
+    </g>
+  );
+}
+
+/** A pumpkin sitting on the ground at (x, y). */
+function Pumpkin({ x, y, r }: { x: number; y: number; r: number }) {
+  return (
+    <g>
+      <Blob d={puffs([[x - r * 0.48, y - r * 0.55, r * 0.62], [x, y - r * 0.62, r * 0.66], [x + r * 0.48, y - r * 0.55, r * 0.62]])} fill="#f59a3c" shade="#d9742a" off={[-0.9, -0.9]} sw={1.2}>
+        <path d={`M${f(x - r * 0.28)} ${f(y - r * 1.1)} Q${f(x - r * 0.4)} ${f(y - r * 0.6)} ${f(x - r * 0.26)} ${f(y - r * 0.05)} M${f(x + r * 0.28)} ${f(y - r * 1.1)} Q${f(x + r * 0.4)} ${f(y - r * 0.6)} ${f(x + r * 0.26)} ${f(y - r * 0.05)}`} fill="none" stroke="#c9631f" strokeWidth={0.9} strokeLinecap="round" />
+      </Blob>
+      <Tube d={`M${x} ${f(y - r * 1.15)} q${f(r * 0.1)} ${f(-r * 0.36)} ${f(r * 0.34)} ${f(-r * 0.44)}`} w={Math.max(1.6, r * 0.22)} fill="#7a9a3a" edge={0.8} />
+    </g>
+  );
+}
+
+/** A snowy pine (base at x, ground y): three tiers, each with a cap of snow. */
+function SnowPine({ x, ground, h, w }: { x: number; ground: number; h: number; w: number }) {
+  const tier = (top: number, bottom: number, half: number) => `M${x} ${f(top)} L${f(x + half)} ${f(bottom)} Q${x} ${f(bottom + 1.6)} ${f(x - half)} ${f(bottom)} Z`;
+  const snow = (top: number, half: number) => `M${x} ${f(top)} L${f(x + half * 0.42)} ${f(top + half * 0.62)} Q${f(x + half * 0.2)} ${f(top + half * 0.5)} ${x} ${f(top + half * 0.7)} Q${f(x - half * 0.2)} ${f(top + half * 0.5)} ${f(x - half * 0.42)} ${f(top + half * 0.62)} Z`;
+  const t = [ground - h, ground - h * 0.68, ground - h * 0.38];
+  return (
+    <g>
+      <Tube d={`M${x} ${ground} V${f(ground - h * 0.12)}`} w={Math.max(2.6, w * 0.16)} fill="#8a5a3a" edge={0.9} />
+      {[0, 1, 2].map((i) => {
+        const half = w * (0.44 + i * 0.2);
+        const bottom = i === 2 ? ground - h * 0.08 : t[i + 1]! + h * 0.12;
+        return (
+          <g key={i}>
+            <Blob d={tier(t[i]!, bottom, half)} fill="#3f8a63" shade="#2f6d4d" off={[-0.8, -0.8]} sw={1.2} />
+            <path d={snow(t[i]!, half)} fill="#ffffff" {...ink(0.8)} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Soft white snowflakes (dots) and a few twinkles, the same in every winter scene. */
+const SNOW_DOTS: readonly (readonly [number, number, number])[] = [
+  [14, 12, 1], [44, 34, 0.9], [62, 8, 1.1], [86, 20, 0.8], [96, 44, 0.9], [112, 12, 1], [124, 36, 0.8], [138, 18, 1.1],
+  [156, 40, 0.9], [168, 10, 0.8], [186, 30, 1], [24, 46, 0.8], [74, 52, 0.8], [146, 56, 0.8], [192, 52, 0.9],
+];
+
+export function SpringScene(p: SceneProps) {
+  return (
+    <Scene {...p}>
+      <Backdrop stops={[[0, '#b9e3fb'], [0.68, '#f1ecfb'], [1, '#fde6ef']]} />
+      <circle cx={30} cy={19} r={13} fill="#fffbe6" opacity={0.6} />
+      <circle cx={30} cy={19} r={7.2} fill="#ffe27a" {...ink(1.3)} />
+      <Blob d={cloud(72, 15, 0.5)} fill="#ffffff" shade="#e3ecf8" off={[-0.8, -1.2]} sw={1.3} />
+      <Blob d={cloud(150, 31, 0.44)} fill="#ffffff" shade="#e3ecf8" off={[-0.8, -1.2]} sw={1.3} />
+      <path d="M-2 62 C22 54 46 54 68 58 C90 53 112 53 132 57 C152 51 176 51 202 57 V102 H-2 Z" fill="#cdeea8" {...ink(1.3)} />
+      {/* a blossom tree on the left */}
+      <Tube d="M42 70 C41 62 43 56 42 50" w={4.4} fill="#a8754a" edge={1.2} />
+      <Blob d={canopy(42, 38, 15, 8)} fill="#ffc6d8" shade="#f49dbb" off={[-1.2, -1.6]} sw={1.5}>
+        {[
+          [34, 34], [44, 30], [50, 40], [38, 44], [46, 46], [31, 41],
+        ].map(([x, y]) => (
+          <path key={`${x}-${y}`} d={bloom(x!, y!, 2.1)} fill="#ffffff" />
+        ))}
+        <ellipse cx={34} cy={30} rx={4} ry={2.2} transform="rotate(-35 34 30)" fill="#fff" opacity={0.55} />
+      </Blob>
+      <path d="M-2 72 C26 64 52 64 74 69 C100 64 130 64 152 68 C170 64 186 64 202 67 V102 H-2 Z" fill="#a9dd7f" {...ink(1.4)} />
+      {/* tulips along the right */}
+      <Tulip x={142} ground={82} h={13} cup="#ff8fa3" edge="#e2627e" />
+      <Tulip x={151} ground={80} h={15.5} cup="#ffd23f" edge="#e8ad1f" />
+      <Tulip x={160} ground={82} h={12.5} cup="#ff6f6f" edge="#d64c4c" />
+      <Tulip x={169} ground={80} h={15} cup="#f3a6ff" edge="#c97ad8" />
+      <Tulip x={178} ground={82} h={13} cup="#ff8fa3" edge="#e2627e" />
+      <path d="M-2 86 C34 79 70 80 100 83 C130 79 168 78 202 82 V102 H-2 Z" fill="#86c95a" {...ink(1.5)} />
+      <Floret x={18} y={78} r={2.1} petal="#ffffff" />
+      <Floret x={60} y={81} r={1.9} petal="#ffffff" />
+      <Floret x={92} y={91} r={2} petal="#ffd23f" center="#f5a83a" />
+      <Floret x={124} y={93} r={2} petal="#ffffff" />
+      <Floret x={186} y={92} r={2.1} petal="#ffffff" />
+      <Petal x={66} y={36} rot={-25} c="#ffc6d8" edge="#e88aac" />
+      <Petal x={88} y={26} rot={30} c="#ffffff" edge="#e8b8c8" />
+      <Petal x={118} y={44} rot={-10} c="#ffc6d8" edge="#e88aac" />
+      <Petal x={186} y={18} rot={20} c="#ffc6d8" edge="#e88aac" />
+      {[
+        [20, 40, 1.6],
+        [130, 22, 1.5],
+      ].map(([x, y, sz]) => (
+        <path key={`${x}-${y}`} d={sparkle(x!, y!, sz!)} fill="#ffffff" />
+      ))}
+    </Scene>
+  );
+}
+
+export function SummerScene(p: SceneProps) {
+  const glow = useSvgId('summerglow');
+  return (
+    <Scene {...p}>
+      <Backdrop stops={[[0, '#6fc1f4'], [0.66, '#cdeeff'], [1, '#fff1cf']]} />
+      <defs>
+        <radialGradient id={glow} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff8d6" stopOpacity={0.95} />
+          <stop offset="1" stopColor="#fff8d6" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <circle cx={32} cy={22} r={24} fill={`url(#${glow})`} />
+      {Array.from({ length: 10 }, (_, i) => {
+        const a = (i * 36 * Math.PI) / 180;
+        return <path key={i} d={`M${f(32 + Math.cos(a) * 13)} ${f(22 + Math.sin(a) * 13)} L${f(32 + Math.cos(a) * 17)} ${f(22 + Math.sin(a) * 17)}`} stroke="#ffb21f" strokeWidth={1.8} strokeLinecap="round" />;
+      })}
+      <circle cx={32} cy={22} r={9.6} fill="#ffcf2e" {...ink(1.5)} />
+      <circle cx={29.4} cy={19.4} r={2.6} fill="#fff3b0" />
+      <Blob d={cloud(148, 24, 0.5)} fill="#ffffff" shade="#e1edf8" off={[-0.8, -1.2]} sw={1.3} />
+      <Bird x={64} y={30} s={0.9} />
+      <Bird x={74} y={36} s={0.7} />
+      <path d="M-2 63 C22 55 48 55 70 59 C94 54 120 54 140 58 C160 52 182 52 202 58 V102 H-2 Z" fill="#9fdc6c" {...ink(1.3)} />
+      <path d="M-2 73 C24 66 50 66 74 70 C100 66 128 66 150 70 C170 66 186 66 202 69 V102 H-2 Z" fill="#7cc64a" {...ink(1.4)} />
+      {/* a small pond with a lily pad on the left */}
+      <Blob d={ellipse(40, 84, 24, 7.2)} fill="#79c8ea" shade="#57b0d8" off={[0.8, 1]} sw={1.4}>
+        <path d="M24 82 Q32 80.4 40 81 M44 86.6 Q50 86 56 86.6" fill="none" stroke="#c6ecfa" strokeWidth={1.1} strokeLinecap="round" />
+      </Blob>
+      <path d={pad(32, 85, 5.2, 2.2, -30)} fill="#6cb04a" {...ink(1)} />
+      <circle cx={31} cy={84.2} r={1.5} fill="#ff9fc0" {...ink(0.7)} />
+      {/* sunflowers on the right */}
+      <Sunflower x={160} ground={86} h={36} r={7} />
+      <Sunflower x={178} ground={88} h={28} r={6} />
+      <Sunflower x={145} ground={88} h={22} r={4.8} />
+      <path d="M60 90 C86 86 112 86 134 89 C156 86 180 85 202 88 V102 H60 Z" fill="#69b83f" {...ink(1.5)} />
+      <Floret x={76} y={95} r={2} petal="#ffd23f" center="#f5a83a" />
+      <Floret x={104} y={94} r={1.9} petal="#ffffff" />
+      <Floret x={126} y={96} r={2} petal="#ff9fc0" />
+      {[
+        [110, 16, 1.6],
+        [186, 46, 1.4],
+      ].map(([x, y, sz]) => (
+        <path key={`${x}-${y}`} d={sparkle(x!, y!, sz!)} fill="#ffffff" />
+      ))}
+    </Scene>
+  );
+}
+
+export function AutumnScene(p: SceneProps) {
+  const glow = useSvgId('autumnglow');
+  const LEAVES: readonly (readonly [number, number, number, string, string])[] = [
+    [64, 30, -30, '#f2963c', '#c9631f'],
+    [86, 18, 40, '#e9b648', '#c48a1f'],
+    [112, 40, -60, '#e0603a', '#b23f22'],
+    [128, 20, 20, '#f2963c', '#c9631f'],
+    [186, 48, -20, '#e9b648', '#c48a1f'],
+    [16, 52, 30, '#e0603a', '#b23f22'],
+  ];
+  return (
+    <Scene {...p}>
+      <Backdrop stops={[[0, '#f7c27e'], [0.62, '#fde1bd'], [1, '#fff0dc']]} />
+      <defs>
+        <radialGradient id={glow} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff2d0" stopOpacity={0.95} />
+          <stop offset="1" stopColor="#fff2d0" stopOpacity={0} />
+        </radialGradient>
+      </defs>
+      <circle cx={150} cy={44} r={26} fill={`url(#${glow})`} />
+      <circle cx={150} cy={44} r={8.4} fill="#ffb347" {...ink(1.4)} />
+      <Blob d={cloud(58, 14, 0.46)} fill="#fff6ea" shade="#f3dcc0" off={[-0.8, -1.2]} sw={1.3} />
+      <path d={scallops(96, 202, 60, 7, 6, 1.4)} fill="#d98a4e" {...ink(1.2)} />
+      <path d="M-2 62 C22 55 46 55 68 59 C90 54 114 54 134 58 C156 53 180 53 202 58 V102 H-2 Z" fill="#ecc77c" {...ink(1.3)} />
+      {/* two trees in autumn colours on the left */}
+      <RoundTree x={34} ground={72} top={28} r={14} fill="#f2963c" shade="#d26a2a" trunk="#8a5a3a" />
+      <RoundTree x={62} ground={70} top={44} r={8.6} fill="#e9b648" shade="#c98f2a" trunk="#8a5a3a" />
+      <path d="M-2 73 C26 66 52 66 76 70 C102 66 130 66 152 70 C170 66 186 66 202 69 V102 H-2 Z" fill="#d8b25e" {...ink(1.4)} />
+      {/* pumpkins and a leaf pile on the right */}
+      <Blob d={puffs([[158, 87, 6.4], [166, 84.6, 7.4], [175, 87.4, 6]])} fill="#e0603a" shade="#b84a2a" off={[-0.8, -0.8]} sw={1.2} />
+      <Pumpkin x={146} y={90} r={6.8} />
+      <Pumpkin x={186} y={91} r={5.6} />
+      <path d="M-2 88 C34 82 70 82 100 85 C130 82 168 81 202 84 V102 H-2 Z" fill="#c69a4a" {...ink(1.5)} />
+      {LEAVES.map(([x, y, a, c, e]) => (
+        <Blob key={`${x}-${y}`} d={leaf(x, y, a, 7, 3.6)} fill={c} shade={e} off={[-0.5, -0.6]} sw={0.95} />
+      ))}
+      <Blob d={leaf(22, 92, -15, 6.4, 3.2)} fill="#e9b648" shade="#c48a1f" off={[-0.5, -0.6]} sw={0.95} />
+      <Blob d={leaf(118, 94, 25, 6.4, 3.2)} fill="#e0603a" shade="#b23f22" off={[-0.5, -0.6]} sw={0.95} />
+    </Scene>
+  );
+}
+
+export function WinterScene(p: SceneProps) {
+  return (
+    <Scene {...p}>
+      <Backdrop stops={[[0, '#9fbdf0'], [0.6, '#d9e4fb'], [1, '#f2effc']]} />
+      <path d={crescent(30, 20, 8.2, 4.6, 7.4)} fill="#fff4c2" {...ink(1.3)} />
+      {[
+        [56, 12, 2.2], [128, 10, 1.8], [176, 30, 2], [12, 36, 1.6],
+      ].map(([x, y, r]) => (
+        <path key={`${x}-${y}`} d={star(x!, y!, r!, r! * 0.45)} fill="#fff8d6" {...ink(0.7)} />
+      ))}
+      <path d="M-2 60 C22 52 46 52 68 56 C92 51 116 51 136 55 C156 50 180 50 202 55 V102 H-2 Z" fill="#f4f8ff" {...ink(1.3)} />
+      <path d="M-2 66 C24 61 50 61 72 64 C96 60 120 60 140 63 C160 59 182 59 202 62 V70 H-2 Z" fill="#dce6f7" opacity={0.7} />
+      {/* snowy pines on the left */}
+      <SnowPine x={30} ground={76} h={34} w={22} />
+      <SnowPine x={54} ground={72} h={24} w={15} />
+      <path d="M-2 74 C26 67 52 67 76 71 C102 67 130 67 152 71 C170 67 186 67 202 70 V102 H-2 Z" fill="#ffffff" {...ink(1.4)} />
+      {/* the cottage with a snowy roof and a warm window, on the right */}
+      <g>
+        <path d="M150.6 66 H175.4 V80.4 H150.6 Z" fill="#fff1dc" {...ink(1.3)} />
+        <Tube d="M170 56 V50.6" w={4.2} fill="#c9a07a" edge={1} />
+        <path d="M146.4 67.2 L163 53.6 L179.6 67.2 Z" fill="#f2615a" {...ink(1.3)} />
+        <path d="M147.4 66.4 L163 53.8 L178.6 66.4 Q170.8 63.4 163 64.6 Q155.2 63.4 147.4 66.4 Z" fill="#ffffff" {...ink(1)} />
+        <rect x={155} y={69.4} width={6.4} height={5.8} rx={1} fill="#ffd76a" {...ink(1)} />
+        <rect x={165.4} y={72.4} width={5.4} height={8} rx={1} fill="#a8754a" {...ink(1)} />
+        <Blob d={cloud(173, 44, 0.24)} fill="#ffffff" shade="#e3ebf8" off={[-0.5, -0.6]} sw={0.9} />
+      </g>
+      {/* a small snowman by the path */}
+      <circle cx={190} cy={84} r={5.2} fill="#ffffff" {...ink(1.2)} />
+      <circle cx={190} cy={76.4} r={3.6} fill="#ffffff" {...ink(1.2)} />
+      <path d="M190 76.8 L193.6 77.6 L190 78.2 Z" fill="#ff9a3c" />
+      <path d="M-2 88 C34 82 70 82 100 85 C130 82 168 81 202 84 V102 H-2 Z" fill="#eef3fd" {...ink(1.5)} />
+      <path d="M20 93 Q40 91 60 93 M120 95 Q140 93 160 95" fill="none" stroke="#d6e0f2" strokeWidth={1.4} strokeLinecap="round" />
+      {SNOW_DOTS.map(([x, y, r]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#ffffff" />
+      ))}
+      {[
+        [104, 28, 1.6],
+        [80, 62, 1.3],
+      ].map(([x, y, sz]) => (
+        <path key={`${x}-${y}`} d={sparkle(x!, y!, sz!)} fill="#ffffff" />
+      ))}
+    </Scene>
+  );
+}
+
 /** Keyed by postcard set id: each set's front. */
 export const POSTCARD_SCENES = {
   meadow: MeadowScene,
@@ -642,4 +892,9 @@ export const POSTCARD_SCENES = {
   honey: HoneyScene,
   starlight: StarlightScene,
   prism: PrismScene,
+  // arc: the seasons' sets
+  spring: SpringScene,
+  summer: SummerScene,
+  autumn: AutumnScene,
+  winter: WinterScene,
 } as const satisfies Record<PostcardSetId, SceneComponent>;

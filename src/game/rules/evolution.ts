@@ -5,7 +5,14 @@
  * Art for every stage comes from the owner's reference sheets in
  * docs/design/reference (stage0 is an original hatch form). The owner
  * inserted Budling (stage 2) between Sprout and Blossom on 2026-11-28. Since 2026-11-29 forms are
- * reached by days you showed up (D-048), so the arc spans habit formation (~2 months) for every plan size.
+ * reached by days you showed up (D-048).
+ *
+ * The year-long arc (arc batch, 2026-12-02; owner: "the final form should take at least about a year of app use"):
+ * Budling 3 · Blossom 30 · Starbloom 120 · Prism Guardian 300 days showed up. For someone who shows up about five
+ * days a week that is Budling in the first week, Blossom in the second month, Starbloom in the sixth and Prism
+ * Guardian after about fourteen months; island expansions (rules/islets.ts), seasonal postcard sets, monthly recaps
+ * and seasonal finds fill the months in between. A save that reached a form under an older, faster schedule keeps
+ * it (forms never regress); its next form waits for the number here.
  */
 
 export type StageId = 'seed' | 'sprout' | 'budling' | 'blossom' | 'starbloom' | 'prism';
@@ -53,7 +60,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'budling',
     index: 2,
     name: 'Budling',
-    minDays: 2,
+    minDays: 3,
     tagline: 'Two big leaves, one brave little flower.',
     personality: 'Earnest, bouncy, proud of its flower',
     signature: 'Flower bob and a leafy wave',
@@ -64,7 +71,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'blossom',
     index: 3,
     name: 'Blossom',
-    minDays: 7,
+    minDays: 30,
     tagline: 'Sun-warmed and wearing a crown of flowers.',
     personality: 'Cheerful, warm, a little bit dramatic',
     signature: 'Golden glow and drifting petals',
@@ -75,7 +82,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'starbloom',
     index: 4,
     name: 'Starbloom',
-    minDays: 20,
+    minDays: 120,
     tagline: 'A pocket of night sky, crowned in crystal.',
     personality: 'Dreamy, thoughtful, quietly wise',
     signature: 'Twinkling body-stars and stardust',
@@ -86,7 +93,7 @@ export const STAGES: readonly StageDef[] = [
     id: 'prism',
     index: 5,
     name: 'Prism Guardian',
-    minDays: 45,
+    minDays: 300,
     tagline: 'Rainbow light, prism crystals, a gentle guardian.',
     personality: 'Serene, protective, endlessly kind',
     signature: 'Clear crystal glass and a floating diamond halo',

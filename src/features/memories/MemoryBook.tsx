@@ -19,6 +19,7 @@ import { bookMonths, bookShareText, fewNotes, monthBook, showedUpLine, type Mont
 import { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import { postcardById, withoutRiding } from '@/game/rules/postcards';
 import { StampArt } from '@/design-system/stickers';
+import { useSeasonalPostcards } from '@/game/services/seasonalPostcards';
 
 type ShareOutcome = 'shared' | 'cancelled' | 'copied' | 'failed';
 
@@ -70,6 +71,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: MonthKey) => void }) {
   const petName = useProfile((s) => s.petName) || 'Mallow';
+  const seasonalWords = useSeasonalPostcards(); // arc: the seasons' postcards' words load in their own chunk
   const showedUpDays = useProgress((s) => s.showedUpDays);
   const evolutionHistory = useProgress((s) => s.evolutionHistory);
   const allPostcards = useProgress((s) => s.postcards);
@@ -101,7 +103,8 @@ export function MemoryBook({ month, onMonth }: { month: MonthKey; onMonth: (m: M
   const next = idx < months.length - 1 ? months[idx + 1] : null;
   const book = useMemo(
     () => monthBook({ month: shown, today, showedUpDays, evolution, postcards, notes, themes, currentStage: hatched ? stage : 0 }),
-    [shown, today, showedUpDays, evolution, postcards, notes, themes, hatched, stage],
+    // (`seasonalWords`: the page is worked out again once the seasons' postcards' words have landed)
+    [shown, today, showedUpDays, evolution, postcards, notes, themes, hatched, stage, seasonalWords],
   );
   const line = showedUpLine(book);
   const few = fewNotes(book.notes);

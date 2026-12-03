@@ -196,6 +196,8 @@ describe('real saves from before this change still load, unchanged (build 400cd9
           'tc.profile.v1': { freshStartOn: null, pressedFlowers: [], sproutsRetiredNoteSeen: false },
           'tc.visitors.v1': { greeted: [] },
           'tc.bond.v1': { counts: { ...((env.state as { counts?: object }).counts ?? {}), feed: 0 } },
+          // arc batch: the memories record remembers the last monthly recap (none yet)
+          'tc.memories.v1': { recapMonth: null },
         };
         if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual({ ...env.state, ...grown[key] });
       }

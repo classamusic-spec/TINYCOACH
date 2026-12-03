@@ -11,6 +11,9 @@ import { isExpectedOn, useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { dateKey, type DateKey } from '@/utils/time';
 import { touchActiveDay } from './presence';
+import { seasonFor, useSeasonOverride, type Season } from '@/game/world/seasons';
+// arc: the seasons' postcard words load in their own chunk, warmed at idle (services/seasonalPostcards.ts)
+import '@/game/services/seasonalPostcards';
 
 /** The logical day (`YYYY-MM-DD`) at `now`, in the zone in effect right now (the picked one, or this device's). */
 export function todayKey(now: Date = new Date()): DateKey {
@@ -55,6 +58,16 @@ export function sunbeamGoalToday(day: DateKey): number {
   return useProgress.getState().sunbeam[day]?.goal ?? sunbeamGoalFor(plannedSteps(day));
 }
 
+/**
+ * arc: the calendar season of a step's day for the postcard deck (a season's set opens in its season), or a season
+ * forced by the QA hooks (`season=…`). The deck follows the calendar even when the island's seasonal dressing is off.
+ */
+export function deckSeason(day: DateKey): Season {
+  const forced = useSeasonOverride.getState().season;
+  if (forced && forced !== 'off') return forced;
+  return seasonFor(day, effectiveTimeZone(useSettings.getState()));
+}
+
 export function grant(key: string, input: GrantInput): GrantResult {
   const store = useProgress.getState();
   const res = store.award(key, { amount: input.xp, dew: input.dew, reason: input.reason, dateKey: input.dateKey });
@@ -67,7 +80,7 @@ export function grant(key: string, input: GrantInput): GrantResult {
     if (input.sunbeam !== false) {
       const started = useProgress.getState().sunbeam[input.dateKey]?.goal !== undefined;
       const goal = started ? sunbeamGoalToday(input.dateKey) : sunbeamGoalFor(plannedSteps(input.dateKey) + (input.sunbeamGoalExtra ?? 0));
-      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key, goal);
+      const sb = useProgress.getState().addSunbeamStep(input.dateKey, key, goal, deckSeason(input.dateKey));
       sunbeamCount = sb.count;
       sunbeamFull = sb.becameFull;
       postcardId = sb.postcardId;

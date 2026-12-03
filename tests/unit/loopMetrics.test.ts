@@ -445,7 +445,8 @@ describe('loop metrics — passive listeners', () => {
     expect(ledger().milestones.formDays['3']).toBeUndefined();
 
     clock = new Date('2026-03-12T09:00:00Z');
-    // Forms are reached by days showed up (D-048): two days → Budling.
+    // Forms are reached by days showed up (D-048): three days → Budling (arc batch; it was two).
+    useProgress.getState().markShowedUp('2026-03-10');
     useProgress.getState().markShowedUp('2026-03-11');
     useProgress.getState().markShowedUp('2026-03-12');
     expect(useProgress.getState().completeEvolution()).toBe(2);

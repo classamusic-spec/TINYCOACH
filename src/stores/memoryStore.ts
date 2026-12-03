@@ -1,6 +1,7 @@
 /**
  * Memory Jar — one tiny line a day (offered when the companion is tucked in), kept on this device only,
- * plus the gentle once-a-day/once-a-week bookkeeping for the Memory Jar and the Monday "Week in bloom" card.
+ * plus the gentle once-a-day/once-a-week bookkeeping for the Memory Jar and the Monday "Week in bloom" card, and
+ * (arc batch) the once-a-month bookkeeping for the monthly recap card (`recapMonth`).
  *
  * Private by default: notes are never emitted on the event bus, logged or sent anywhere. They leave the device
  * only inside the full local export (Settings) or when a person shares a month and chooses to include them.
@@ -42,6 +43,13 @@ export interface MemoryState {
   weekCardWeek: DateKey | null;
   /** Friendly labels picked on the Week card, one per week. */
   themes: WeekTheme[];
+  /**
+   * arc: the latest month (`YYYY-MM`) whose recap card was shown or set aside (features/memories/monthRecap.ts); at
+   * most one recap a month, and never one twice. Saves from before have none (null).
+   */
+  recapMonth: string | null;
+  /** That month's recap was shown or set aside (only ever moves forward). */
+  markRecap: (month: string) => void;
   /** Keep a line for `day` (a second line the same day replaces the first). Empty text keeps nothing. */
   addNote: (day: DateKey, text: string, now?: Date) => MemoryNote | null;
   removeNote: (id: string) => void;
@@ -63,7 +71,20 @@ const defaults = () => ({
   happyOfferedOn: null as DateKey | null,
   weekCardWeek: null as DateKey | null,
   themes: [] as WeekTheme[],
+  recapMonth: null as string | null,
 });
+
+/** The month before the one `day` (`YYYY-MM-DD`) falls in, as `YYYY-MM` (the month a recap looks back on). */
+export function monthBefore(day: DateKey): string {
+  const y = Number(day.slice(0, 4));
+  const m = Number(day.slice(5, 7));
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+/** A month key (`YYYY-MM`), or null. */
+export function monthKey(v: unknown): string | null {
+  return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null;
+}
 
 export type MemoryData = ReturnType<typeof defaults>;
 
@@ -94,6 +115,7 @@ export function normalizeMemories(raw: unknown): MemoryData {
     happyOfferedOn: dayKey(s.happyOfferedOn),
     weekCardWeek: dayKey(s.weekCardWeek),
     themes,
+    recapMonth: monthKey(s.recapMonth),
   };
 }
 
@@ -117,6 +139,11 @@ export const useMemories = create<MemoryState>()(
       markWeekCard: (week) => {
         const prev = get().weekCardWeek;
         if (!prev || week > prev) set({ weekCardWeek: week });
+      },
+      markRecap: (month) => {
+        const m = monthKey(month);
+        const prev = get().recapMonth;
+        if (m && (!prev || m > prev)) set({ recapMonth: m });
       },
       setTheme: (week, label) => {
         const clean = cleanNote(label).slice(0, 40);

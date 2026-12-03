@@ -1,6 +1,7 @@
 /**
- * Islands (pure rules): islets after Prism (60/75/90/105/120/135 days showed up, arriving on a later day, the HUD's
- * next goal) and rooted habits (21 days done → a plant, 66 → in bloom; any order, tiny versions count, never lost).
+ * Islands (pure rules): islets by days showed up at any form (arc batch: 60/90/155/190/225/255, arriving on a later
+ * day; the HUD's growth bar follows them only after the last form) and rooted habits (21 days done → a plant, 66 → in
+ * bloom; any order, tiny versions count, never lost).
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +9,7 @@ import {
   ISLET_IDS,
   isletGoal,
   isletGoalLabel,
+  nextIsletGoal,
   isletGoalText,
   isletOrder,
   isletsArrived,
@@ -34,57 +36,69 @@ import { addDays } from '@/utils/time';
 /** n consecutive day keys ending on `last`. */
 const days = (n: number, last: string) => Array.from({ length: n }, (_, i) => addDays(last, -(n - 1 - i)));
 
-describe('islets after Prism', () => {
-  it('come at 60, 75, 90, 105, 120 and 135 days showed up — six in all', () => {
-    expect(ISLET_DAYS).toEqual([60, 75, 90, 105, 120, 135]);
+describe('islets: island expansions by days showed up (arc batch)', () => {
+  it('come at 60, 90, 155, 190, 225 and 255 days showed up — six in all, between the forms', () => {
+    expect(ISLET_DAYS).toEqual([60, 90, 155, 190, 225, 255]);
     expect(ISLET_IDS).toHaveLength(6);
+    // two between Blossom (30) and Starbloom (120), four between Starbloom and Prism Guardian (300)
+    expect(ISLET_DAYS.filter((d) => d > 30 && d < 120)).toHaveLength(2);
+    expect(ISLET_DAYS.filter((d) => d > 120 && d < 300)).toHaveLength(4);
   });
 
-  it('arrive only for Prism Guardian, on a later day than the one that reached the threshold', () => {
+  it('arrive at any form, on a later day than the one that reached the threshold', () => {
     const today = '2026-12-03';
     const reachedYesterday = days(60, '2026-12-02');
-    expect(isletsArrived(5, reachedYesterday, today)).toBe(1);
-    expect(isletsArrived(4, reachedYesterday, today)).toBe(0); // Starbloom: nothing changes before Prism
+    expect(isletsArrived(reachedYesterday, today)).toBe(1);
     const reachedToday = days(60, today);
-    expect(isletsArrived(5, reachedToday, today)).toBe(0); // it drifts close tonight
-    expect(isletsArrived(5, days(59, '2026-12-02'), today)).toBe(0);
-    expect(isletsArrived(5, days(140, '2026-12-02'), today)).toBe(6);
-    expect(isletsArrived(5, days(104, '2026-12-02'), today)).toBe(3);
+    expect(isletsArrived(reachedToday, today)).toBe(0); // it drifts close tonight
+    expect(isletsArrived(days(59, '2026-12-02'), today)).toBe(0);
+    expect(isletsArrived(days(260, '2026-12-02'), today)).toBe(6);
+    expect(isletsArrived(days(154, '2026-12-02'), today)).toBe(2);
+    expect(isletsArrived(days(155, '2026-12-02'), today)).toBe(3);
   });
 
   it('count days showed up, never calendar days: gaps change nothing', () => {
     // 60 days spread over five months, with long gaps
     const spread = Array.from({ length: 60 }, (_, i) => addDays('2026-07-01', i * 2 + (i > 30 ? 20 : 0)));
-    expect(isletsArrived(5, spread, '2027-01-01')).toBe(1);
+    expect(isletsArrived(spread, '2027-01-01')).toBe(1);
   });
 
-  it('give the HUD a calm next goal after Prism, and nothing before it', () => {
+  it('show the next islet at any form; the HUD’s growth bar follows them only after the last form', () => {
     const today = '2026-12-03';
-    expect(isletGoal(4, days(44, '2026-12-02'), today)).toBeNull();
-    const first = isletGoal(5, days(51, '2026-12-02'), today)!;
+    // the HUD keeps the next form before Prism Guardian
+    expect(isletGoal(4, days(150, '2026-12-02'), today)).toBeNull();
+    expect(isletGoal(3, days(51, '2026-12-02'), today)).toBeNull();
+    // the details sheet and the journal see the next islet from the start
+    const first = nextIsletGoal(days(51, '2026-12-02'), today);
     expect(first).toMatchObject({ kind: 'next', index: 0, days: 51, need: 60, left: 9 });
-    expect(first.kind === 'next' && first.ratio).toBeCloseTo((51 - 45) / 15);
+    expect(first.kind === 'next' && first.ratio).toBeCloseTo((51 - 30) / 30);
     expect(isletGoalText(first)).toBe('Next islet in 9 days');
     expect(isletGoalLabel(first)).toBe('Growth: 51 of 60 days showed up toward the next islet');
-    expect(isletGoalText(isletGoal(5, days(59, '2026-12-02'), today)!)).toBe('Next islet in 1 day');
+    expect(isletGoalText(nextIsletGoal(days(59, '2026-12-02'), today))).toBe('Next islet in 1 day');
+    expect(nextIsletGoal(days(5, '2026-12-02'), today)).toMatchObject({ kind: 'next', index: 0, left: 55, ratio: 0 });
     // the day it's reached: on its way, no number
-    const tonight = isletGoal(5, days(60, today), today)!;
+    const tonight = nextIsletGoal(days(60, today), today);
     expect(tonight).toEqual({ kind: 'tonight', index: 0 });
     expect(isletGoalText(tonight)).toBe('An islet drifts close tonight');
     // the next day: the next one, counted from 60
-    const second = isletGoal(5, days(61, '2026-12-02'), today)!;
-    expect(second).toMatchObject({ kind: 'next', index: 1, need: 75, left: 14 });
+    const second = nextIsletGoal(days(61, '2026-12-02'), today);
+    expect(second).toMatchObject({ kind: 'next', index: 1, need: 90, left: 29 });
     // after the last one: a calm line with no number
-    const all = isletGoal(5, days(140, '2026-12-02'), today)!;
+    const all = nextIsletGoal(days(260, '2026-12-02'), today);
     expect(all).toEqual({ kind: 'all' });
     expect(isletGoalText(all)).toBe('Every islet found');
     expect(isletGoalText(all)).not.toMatch(/\d/);
+    // Prism Guardian (300 days): every islet is there, and the HUD says so
+    expect(isletGoal(5, days(301, '2026-12-02'), today)).toEqual({ kind: 'all' });
   });
 
   it('never goes backwards past an islet already found (an undone step can un-count a day)', () => {
     const today = '2026-12-03';
     // 59 days now, but the islet at 60 already arrived (kept in the islands store)
-    expect(isletGoal(5, days(59, '2026-12-02'), today, 1)).toMatchObject({ kind: 'next', index: 1, need: 75 });
+    expect(nextIsletGoal(days(59, '2026-12-02'), today, 1)).toMatchObject({ kind: 'next', index: 1, need: 90 });
+    // a garden that found four islets under the older, faster schedule keeps them; the fifth waits for 225
+    expect(nextIsletGoal(days(110, '2026-12-02'), today, 4)).toMatchObject({ kind: 'next', index: 4, need: 225 });
+    expect(isletGoal(5, days(110, '2026-12-02'), today, 4)).toMatchObject({ kind: 'next', index: 4, need: 225 });
   });
 
   it('come in a fixed order per person (seeded), every islet once, no randomness at arrival', () => {

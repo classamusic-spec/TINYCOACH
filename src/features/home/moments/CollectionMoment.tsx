@@ -9,7 +9,7 @@ import { useMemo, useState } from 'react';
 import { CompleteRosette } from '@/design-system/stickers/momentsArt';
 import { gameEvents } from '@/game/core/events';
 import { collectionMoment, completeCollections, revealedKeepsakes, type CollectionKey } from '@/game/rules/moments';
-import { POSTCARD_SETS, POSTCARDS, postcardSet, withoutRiding, type PostcardSetId } from '@/game/rules/postcards';
+import { POSTCARD_COUNT, POSTCARD_SETS, postcardSet, withoutRiding, type PostcardSetId } from '@/game/rules/postcards';
 import { useMoments } from '@/stores/momentsStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
@@ -48,7 +48,7 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
   const title = lead === 'album' ? 'Your album is complete!' : lead === 'shelf' ? 'Your keepsake shelf is full!' : `${set?.label ?? 'A set'} complete!`;
   const body =
     lead === 'album'
-      ? `All ${POSTCARDS.length} postcards, from every corner of ${pet}’s world. What a collection.`
+      ? `All ${POSTCARD_COUNT} postcards, from every corner of ${pet}’s world and every season. What a collection.`
       : lead === 'shelf'
         ? `All ${KEEPSAKES.length} keepsakes are on the shelf. Every one came home from a trip with ${pet}.`
         : `Every postcard from the ${(set?.name ?? 'meadow').toLowerCase()} is in your album now.`;
@@ -81,7 +81,7 @@ export function CollectionCard({ show, onClose }: { show: CollectionShow | null;
           <PostcardFront set={set.id} stamp={set.stamp} tint="#fff8ec" stampSize={64} className="h-32 rounded-2xl" />
         ) : (
           <div className="grid h-32 grid-cols-3 place-items-center gap-1 rounded-2xl bg-[linear-gradient(160deg,#fff7e3,#fbe6c4)] p-2 pr-14 ring-1 ring-[#efdcb0] dark:bg-[linear-gradient(160deg,#2c3a2e,#22302a)] dark:ring-[#3c4e3f]">
-            {(lead === 'album' ? POSTCARD_SETS.map((s) => s.stamp) : KEEPSAKES.slice(0, 6).map((k) => k.sticker)).map((stamp, i) => (
+            {(lead === 'album' ? POSTCARD_SETS.slice(0, 6).map((s) => s.stamp) : KEEPSAKES.slice(0, 6).map((k) => k.sticker)).map((stamp, i) => (
               <StampArt key={`${stamp}-${i}`} stamp={stamp} size={38} />
             ))}
           </div>

@@ -44,6 +44,8 @@ import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine, stag
 import { PLANT_SPECIES, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
 // …and Watch mode's ambient lines
 import { WATCH_LINES } from '@/features/home/lines/watch';
+// arc batch: the monthly recap card's line
+import { RECAP_LINES } from '@/features/home/lines/recap';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -154,6 +156,8 @@ export function voicePools(): VoicePool[] {
     pool('reminderIcs.REMINDER_BODY', 'features/settings/reminderIcs.ts', 'calendar', [REMINDER_BODY]),
     pool('coach.COACH_INTRO', 'game/services/coachService.ts', 'coach', [COACH_INTRO], COACH_INTRO_CAP),
     pool('coach.replies', 'game/services/coachService.ts', 'coach', [...coachReplies(), NO_NEW_HABIT_REPLY]),
+    // arc batch: the monthly recap card's line ({month} filled with the longest month name)
+    pool('recap.RECAP_LINES', `${LINES}recap.ts`, 'spoken', RECAP_LINES.map((l) => l.replace('{month}', 'September'))),
   ];
 }
 
@@ -207,7 +211,7 @@ export function otherScopePools(): VoicePool[] {
 }
 
 /** The `lines/*.ts` modules and what they hold; the lint fails for one that isn't here. */
-export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'no lines'>> = {
+export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'no lines'>> = {
   'care.ts': 'voice',
   'focus.ts': 'voice',
   'moments.ts': 'voice',
@@ -220,6 +224,7 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'islands.ts': 'plants',
   'trips.ts': 'explore',
   'watch.ts': 'watch',
+  'recap.ts': 'arc',
 };
 
 export { CAPS };

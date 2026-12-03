@@ -10,7 +10,7 @@
  *
  * Names, prices and art live in features/garden/decorCatalog.ts; the 3D pieces in game/world/decor.ts.
  */
-import { setProgress, type PostcardSetId } from './postcards';
+import { isSeasonalSet, setProgress, type PostcardSetId } from './postcards';
 
 /** Slots with several styles and a free default. */
 export const STYLE_SLOTS = ['bench', 'lantern', 'bed', 'paint'] as const;
@@ -88,6 +88,6 @@ export const frameFor = (set: PostcardSetId) => `frame-${set}`;
  */
 export function framedSetsUnlocked(collected: readonly string[]): string[] {
   return setProgress(collected)
-    .filter((p) => p.complete)
+    .filter((p) => p.complete && !isSeasonalSet(p.id)) // (arc: the seasons' sets have no frame on the cottage wall)
     .map((p) => frameFor(p.id));
 }

@@ -1,8 +1,8 @@
 /**
  * Island journal → Forms (the page body): the companion's forms so far, as cards (its portrait, the form's name, the
  * day it grew); tap one to see that form on the island in 3D (tap the pill, the form again, or leave the page to come
- * back). The next form is one plain line in days you show up, never a locked list. After Prism Guardian the islets
- * follow (IsletShelf).
+ * back). The next form is one plain line in days you show up, never a locked list. The islets follow (IsletShelf):
+ * since the arc batch they keep their own schedule in days showed up, so they show at any form.
  */
 import { STAGES } from '@/game/rules/evolution';
 import { StagePortrait } from '@/features/home/StagePortrait';
@@ -12,16 +12,23 @@ import { IsletShelf } from './IsletShelf';
 import { isoDayLabel, ItemCard, ItemGrid, PageNote } from './journal/kit';
 import { useIslandScreen } from './screenContext';
 
-/** The one line about the next form (no name, no countdown: what brings it). */
-export function nextFormLine(stage: number, petName: string): string | null {
+/**
+ * The one line about the next form (no name, no countdown: what brings it), in more days you show up. The forms take
+ * about a year in all (evolution.ts), so the line says how many more days, never how far along. A form that is due
+ * (it waits for a calm moment) is said plainly.
+ */
+export function nextFormLine(stage: number, petName: string, days: number): string | null {
   const next = STAGES[stage + 1];
   if (!next || stage < 1) return null;
-  return `${petName} grows into a new form after ${next.minDays} days you show up.`;
+  const left = Math.max(0, next.minDays - Math.max(0, Math.floor(days)));
+  if (left === 0) return `${petName} is ready to grow into a new form.`;
+  return `${petName} grows into a new form after ${left} more ${left === 1 ? 'day' : 'days'} you show up.`;
 }
 
 export function FormsPage() {
   const stage = useProgress((s) => s.stage);
   const history = useProgress((s) => s.evolutionHistory);
+  const days = useProgress((s) => s.showedUpDays.length);
   const petName = useProfile((s) => s.petName).trim() || 'Mallow';
   const { preview, setPreview } = useIslandScreen();
   const grownOn = (index: number) => {
@@ -29,7 +36,7 @@ export function FormsPage() {
     return at ? isoDayLabel(at) : '';
   };
   const forms = STAGES.filter((s) => s.index <= stage);
-  const line = nextFormLine(stage, petName);
+  const line = nextFormLine(stage, petName, days);
   return (
     <div>
       <ItemGrid label="Forms so far">

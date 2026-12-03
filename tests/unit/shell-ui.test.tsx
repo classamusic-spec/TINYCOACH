@@ -340,16 +340,18 @@ describe('the care dock and the HUD: no badges, no Dewdrop target on Home', () =
 
 describe('the HUD’s details', () => {
   it('days showed up, the next form after N more days, the level; Dewdrops once the wardrobe is shown', () => {
+    // (arc batch: Budling 3 · Blossom 30; the next islet shows from the start)
     const rows = hudDetailRows({ stage: 1, showedUpDays: ['2026-12-03'], today: TODAY, xp: 60, dew: null });
     expect(rows).toEqual([
       { label: 'Days showed up', value: '1' },
-      { label: 'Next form', value: 'Budling, after 1 more day showed up' },
+      { label: 'Next form', value: 'Budling, after 2 more days showed up' },
+      { label: 'Next islet', value: 'After 59 more days showed up' },
       { label: 'Level', value: '2' },
     ]);
     const later = hudDetailRows({ stage: 2, showedUpDays: ['2026-11-30', '2026-12-01', '2026-12-02'], today: TODAY, xp: 0, dew: 42 });
-    expect(later).toContainEqual({ label: 'Next form', value: 'Blossom, after 4 more days showed up' });
+    expect(later).toContainEqual({ label: 'Next form', value: 'Blossom, after 27 more days showed up' });
     expect(later).toContainEqual({ label: 'Dewdrops', value: '42' });
-    const due = hudDetailRows({ stage: 1, showedUpDays: ['2026-12-02', '2026-12-03'], today: TODAY, xp: 0, dew: null });
+    const due = hudDetailRows({ stage: 1, showedUpDays: ['2026-12-01', '2026-12-02', '2026-12-03'], today: TODAY, xp: 0, dew: null });
     expect(due).toContainEqual({ label: 'Next form', value: 'Budling, ready now' });
     const prism = hudDetailRows({ stage: 5, showedUpDays: Array.from({ length: 50 }, (_, i) => `2026-0${1 + Math.floor(i / 28)}-${String(1 + (i % 28)).padStart(2, '0')}`), today: TODAY, xp: 0, dew: null });
     expect(prism).toContainEqual({ label: 'Form', value: 'Prism Guardian, fully grown' });

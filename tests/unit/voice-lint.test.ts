@@ -16,6 +16,7 @@ import { WEEK_LINES } from '@/features/home/lines/week';
 import { WEEK_THEMES } from '@/features/memories/recap';
 import { COACH_INTRO, CRISIS_TEXT, DemoCoachProvider } from '@/game/services/coachService';
 import { POSTCARDS } from '@/game/rules/postcards';
+import { SEASONAL_POSTCARDS } from '@/game/rules/postcardsSeasonal';
 import { PRESSED_FLOWERS } from '@/game/rules/pressedFlowers';
 import { pressedFlowerNote } from '@/design-system/stickers/pressedFlowers';
 import { useSettings } from '@/stores/settingsStore';
@@ -96,7 +97,7 @@ describe('Mallow’s voice: every pool the voice track owns', () => {
 describe('Mallow’s words on cards: postcards and pressed flowers', () => {
   it('read as Mallow too (a postcard’s title is a name, so it needs no full stop)', () => {
     const problems = [
-      ...POSTCARDS.flatMap((p) => [
+      ...[...POSTCARDS, ...SEASONAL_POSTCARDS].flatMap((p) => [
         ...lintLine(p.text, 'card').map((x) => `${p.id} text: “${p.text}” → ${x.rule}: ${x.detail}`),
         ...lintLine(p.title, 'card')
           .filter((x) => x.rule !== 'ending')
@@ -106,6 +107,7 @@ describe('Mallow’s words on cards: postcards and pressed flowers', () => {
     ];
     expect(problems).toEqual([]);
     expect(POSTCARDS.length).toBe(54);
+    expect(SEASONAL_POSTCARDS.length).toBe(36); // arc batch: the seasons' four sets of nine
   });
 });
 

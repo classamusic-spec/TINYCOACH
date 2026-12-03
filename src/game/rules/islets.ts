@@ -1,15 +1,20 @@
 /**
- * Islets — a calm "what's next" after Prism Guardian (pure rules; no stores, no three.js).
+ * Islets — island expansions, earned by days you show up (pure rules; no stores, no three.js).
  *
- * After the last form (Prism, 45 days showed up, D-048) a new little islet drifts close to the home island every
- * 15 days you show up: at 60, 75, 90, 105, 120 and 135. Each one floats past the island's edge with its own landmark
- * and a rope-and-plank bridge. After the sixth the goal is a calm line with no number.
+ * Six little islets drift close to the home island, each with its own landmark and a rope-and-plank bridge. Since the
+ * arc batch (2026-12-02) they keep their own schedule in days showed up — 60, 90, 155, 190, 225 and 255 — instead of
+ * waiting for Prism Guardian (now 300 days): they fill the long stretches between forms (Blossom 30, Starbloom 120,
+ * Prism 300). For someone who shows up about five days a week that is one in months 3, 5, 8, 9, 11 and 12, leaving
+ * months 4, 7 and 10 to the seasons' postcard sets. After the sixth the goal is a calm line with no number.
  *
  * - Counted in days you showed up (`progress.showedUpDays`), never days missed; nothing is lost on a quiet day.
- * - Only once the companion is Prism Guardian: before that, players keep seeing their next form.
+ * - Any form: the forms and the islets are two separate lines of growth. The HUD's growth bar stays with the next
+ *   form until the last one (`isletGoal`); the HUD's details, the Forms page and the journal show the next islet
+ *   from the start (`nextIsletGoal`).
  * - An islet arrives on the first open on a later day than the one that reached its threshold ("it drifted close
  *   in the night"); the day it reached it, the HUD says it is on its way. Once arrived it stays forever (the islands
- *   store keeps it, even if an undone step later un-counts a day).
+ *   store keeps it, even if an undone step later un-counts a day, and saves that found islets under the older
+ *   schedule keep every one; the next one waits for its number here).
  * - Which islet comes in which order is fixed per person (seeded from `deckSeed`, like the postcard deck); every
  *   islet is equal, there are no odds and no rarity.
  */
@@ -38,15 +43,17 @@ export const ISLETS: readonly IsletDef[] = [
 // (pure: screens that only show the HUD's goal never pull the islet copy into their chunk)
 export const ISLET_IDS: readonly IsletId[] = /* @__PURE__ */ ISLETS.map((i) => i.id);
 
-/** The form islets follow (Prism Guardian). */
+/** The last form (Prism Guardian): only from it on does the HUD's growth bar follow the islets (`isletGoal`). */
 export const ISLET_STAGE = 5;
-/** Days showed up for the first islet, and between islets. */
-export const ISLET_FIRST_DAYS = 60;
-export const ISLET_EVERY_DAYS = 15;
-/** Days showed up when each islet (in arrival order) drifts close: 60, 75, 90, 105, 120, 135. */
-export const ISLET_DAYS: readonly number[] = [60, 75, 90, 105, 120, 135];
-/** Prism's own threshold (evolution.ts), where the first islet's progress bar starts. */
-export const ISLET_BAR_START = 45;
+/**
+ * Days showed up when each islet (in arrival order) drifts close: 60, 90, 155, 190, 225, 255 (arc batch). Spaced to
+ * fill the gaps between the forms (Blossom 30, Starbloom 120, Prism 300): two before Starbloom, four after it.
+ */
+export const ISLET_DAYS: readonly number[] = [60, 90, 155, 190, 225, 255];
+/** Days showed up for the first islet. */
+export const ISLET_FIRST_DAYS = ISLET_DAYS[0]!;
+/** Where the first islet's progress bar starts: Blossom's own threshold (evolution.ts), the form before it. */
+export const ISLET_BAR_START = 30;
 
 export function isletDef(id: IsletId): IsletDef {
   return ISLETS.find((i) => i.id === id) ?? ISLETS[0]!;
@@ -69,12 +76,11 @@ export function isletOrder(deckSeed: string): IsletId[] {
 }
 
 /**
- * How many islets have arrived by `today`: the companion is Prism Guardian, the threshold was reached, and that
- * happened on an earlier logical day. `showedUpDays` is sorted (progressStore), so the Nth day is the day the count
- * reached N.
+ * How many islets have arrived by `today`: each threshold was reached on an earlier logical day. `showedUpDays` is
+ * sorted (progressStore), so the Nth day is the day the count reached N. Any form (arc batch): islets no longer wait
+ * for Prism Guardian.
  */
-export function isletsArrived(stage: number, showedUpDays: readonly string[], today: string): number {
-  if (stage < ISLET_STAGE) return 0;
+export function isletsArrived(showedUpDays: readonly string[], today: string): number {
   let n = 0;
   for (const need of ISLET_DAYS) {
     const reachedOn = showedUpDays[need - 1];
@@ -84,7 +90,7 @@ export function isletsArrived(stage: number, showedUpDays: readonly string[], to
   return n;
 }
 
-/** The HUD's growth line after Prism (before Prism the next form keeps it: `null`). */
+/** The growth line toward the islets. */
 export type IsletGoal =
   /** Working toward the next islet: `days` of `need` days showed up; `ratio` from the previous milestone. */
   | { kind: 'next'; index: number; days: number; need: number; left: number; ratio: number }
@@ -94,19 +100,28 @@ export type IsletGoal =
   | { kind: 'all' };
 
 /**
- * After Prism: the next islet and how far along it is, in days showed up. `found` is how many islets the person has
- * (the store's high-water mark, so an islet never "un-arrives"); the goal never goes backwards past it.
+ * The next islet and how far along it is, in days showed up, at any form. `found` is how many islets the person has
+ * (the store's high-water mark, so an islet never "un-arrives", and a save that found more under the older schedule
+ * keeps them); the goal never goes backwards past it.
  */
-export function isletGoal(stage: number, showedUpDays: readonly string[], today: string, found = 0): IsletGoal | null {
-  if (stage < ISLET_STAGE) return null;
+export function nextIsletGoal(showedUpDays: readonly string[], today: string, found = 0): IsletGoal {
   const days = showedUpDays.length;
-  const arrived = Math.max(found, isletsArrived(stage, showedUpDays, today));
+  const arrived = Math.max(found, isletsArrived(showedUpDays, today));
   if (arrived >= ISLET_DAYS.length) return { kind: 'all' };
   const need = ISLET_DAYS[arrived]!;
   if (days >= need) return { kind: 'tonight', index: arrived };
   const from = arrived === 0 ? ISLET_BAR_START : ISLET_DAYS[arrived - 1]!;
   const span = Math.max(1, need - from);
   return { kind: 'next', index: arrived, days, need, left: need - days, ratio: Math.min(1, Math.max(0, (days - from) / span)) };
+}
+
+/**
+ * The HUD's growth line: the next form until the last one (null), then the next islet (`nextIsletGoal`). The forms
+ * are the HUD's goal; the islets show in its details sheet and the journal from the start.
+ */
+export function isletGoal(stage: number, showedUpDays: readonly string[], today: string, found = 0): IsletGoal | null {
+  if (stage < ISLET_STAGE) return null;
+  return nextIsletGoal(showedUpDays, today, found);
 }
 
 /** The HUD's words for a goal (short: it shares a line with the level on a phone-width card). */

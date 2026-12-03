@@ -29,15 +29,20 @@ describe('Garden islands sections', () => {
     vi.useRealTimers();
   });
 
-  it('show nothing about islets before Prism', () => {
-    useProgress.setState({ stage: 4, showedUpDays: days(40, '2026-12-19'), deckSeed: 'g' });
-    const { container } = render(<IsletShelf />);
-    expect(container).toBeEmptyDOMElement();
+  // arc batch: islets keep their own schedule in days showed up, at any form; before the first, one plain line
+  it('before the first islet: one plain line about it, at any form, and nothing else', () => {
+    useProgress.setState({ stage: 3, showedUpDays: days(40, '2026-12-19'), deckSeed: 'g' });
+    useIslands.setState({ islets: [] });
+    render(<IsletShelf />);
+    const section = screen.getByRole('region', { name: 'Islets' });
+    expect(within(section).getByText('A little islet drifts close to the island after 20 more days you show up.')).toBeInTheDocument();
+    expect(within(section).queryByRole('list')).toBeNull();
+    expect(section).not.toHaveTextContent(/of 6/);
   });
 
   // journal track (flavor pass): only the islets found (no "1 of 6", no silhouette); the next one is one plain line
   it('list the islets found with the day each arrived, and the next one as one plain line', () => {
-    useProgress.setState({ stage: 5, showedUpDays: days(66, '2026-12-19'), deckSeed: 'g' });
+    useProgress.setState({ stage: 3, showedUpDays: days(81, '2026-12-19'), deckSeed: 'g' });
     const [first, second] = isletOrder('g');
     useIslands.setState({ islets: [{ id: first!, day: '2026-12-03' }] });
     render(<IsletShelf />);
@@ -45,7 +50,7 @@ describe('Garden islands sections', () => {
     expect(section).not.toHaveTextContent(/of 6/);
     expect(within(section).getByText(isletDef(first!).name)).toBeInTheDocument();
     expect(within(section).getByText('Arrived Dec 3')).toBeInTheDocument();
-    expect(within(section).getByText('Next islet: in 9 days you show up.')).toBeInTheDocument();
+    expect(within(section).getByText('Next islet: after 9 more days you show up.')).toBeInTheDocument();
     expect(within(section).queryByText(isletDef(second!).name)).toBeNull(); // no spoiler
   });
 

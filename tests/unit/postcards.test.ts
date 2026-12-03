@@ -43,17 +43,19 @@ function draw(days: number, seed: string, stage: number, start: string[] = []): 
 }
 
 describe('postcard collection', () => {
-  it('has 48–60 cards in six sets of 8–10, every id unique', () => {
+  // (arc batch: plus the seasons' four sets of nine, whose words load in their own chunk — tests/unit/arc-postcards.test.ts)
+  it('has 48–60 cards in six form and place sets of 8–10, every id unique', () => {
     expect(POSTCARDS.length).toBeGreaterThanOrEqual(48);
     expect(POSTCARDS.length).toBeLessThanOrEqual(60);
     expect(new Set(POSTCARDS.map((p) => p.id)).size).toBe(POSTCARDS.length);
-    expect(POSTCARD_SETS.map((s) => s.id)).toEqual(['meadow', 'pond', 'sky', 'honey', 'starlight', 'prism']);
-    for (const s of POSTCARD_SETS) {
+    const formSets = POSTCARD_SETS.filter((s) => !s.season);
+    expect(formSets.map((s) => s.id)).toEqual(['meadow', 'pond', 'sky', 'honey', 'starlight', 'prism']);
+    for (const s of formSets) {
       expect(s.cardIds.length).toBeGreaterThanOrEqual(8);
       expect(s.cardIds.length).toBeLessThanOrEqual(10);
       for (const id of s.cardIds) expect(setOf(id)).toBe(s.id);
     }
-    expect(POSTCARD_SETS.flatMap((s) => s.cardIds).sort()).toEqual(POSTCARDS.map((p) => p.id).sort());
+    expect(formSets.flatMap((s) => s.cardIds).sort()).toEqual(POSTCARDS.map((p) => p.id).sort());
     for (const p of POSTCARDS) {
       expect(p.title.length).toBeGreaterThan(0);
       expect(p.text.length).toBeGreaterThan(0);
@@ -71,7 +73,7 @@ describe('postcard collection', () => {
   });
 
   it('opens Meadow, Pond and Sky with Sprout, then one set per realm form', () => {
-    const min = Object.fromEntries(POSTCARD_SETS.map((s) => [s.id, s.minStage])) as Record<PostcardSetId, number>;
+    const min = Object.fromEntries(POSTCARD_SETS.filter((s) => !s.season).map((s) => [s.id, s.minStage])) as Record<PostcardSetId, number>;
     expect(min).toEqual({ meadow: 1, pond: 1, sky: 1, honey: 3, starlight: 4, prism: 5 });
     expect(STAGES[min.honey]!.name).toBe('Blossom');
     expect(STAGES[min.starlight]!.name).toBe('Starbloom');
