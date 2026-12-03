@@ -214,7 +214,6 @@
     padding: 2rem 4% 2rem 2rem;
   }
 }
-/* (a dialog resting on Home is a little tighter, so the band above it keeps room for Mallow on a short phone) */
 /* b4 r4 (home): a sheet on a wide screen's Home (the growth details, the brain dump, a habit's steps) docks in the
    right-hand column like Home's cards, over the Today panel, Mallow in view to its left (it covered Mallow's face) */
 .sheet-dock {
@@ -228,6 +227,7 @@
   border-radius: 2rem;
   padding-bottom: 1rem;
 }
+/* (a dialog resting on Home is a little tighter, so the band above it keeps room for Mallow on a short phone) */
 .home-card-rest > .card-soft {
   max-height: calc(100dvh - 1.5rem);
   padding: 1.25rem;
