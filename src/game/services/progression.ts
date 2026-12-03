@@ -4,16 +4,15 @@
  * mutates XP directly. Presentation reacts through `gameEvents`.
  */
 import { gameEvents } from '@/game/core/events';
-import { useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
+import { deckSeason, useProgress, type AwardResult, type XpReason } from '@/stores/progressStore';
+// arc: the season of a step's day for the postcard deck lives with the deck (stores/progressStore.ts)
+export { deckSeason };
 import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
 import { sunbeamGoalFor } from '@/game/rules/economy';
 import { isExpectedOn, useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { dateKey, type DateKey } from '@/utils/time';
 import { touchActiveDay } from './presence';
-import { seasonFor, useSeasonOverride, type Season } from '@/game/world/seasons';
-// arc: the seasons' postcard words load in their own chunk, warmed at idle (services/seasonalPostcards.ts)
-import '@/game/services/seasonalPostcards';
 
 /** The logical day (`YYYY-MM-DD`) at `now`, in the zone in effect right now (the picked one, or this device's). */
 export function todayKey(now: Date = new Date()): DateKey {
@@ -56,16 +55,6 @@ export function plannedSteps(day: DateKey): number {
 /** The Sunbeam goal for a day: the stored one once the day has started, otherwise today's plan (1–5). */
 export function sunbeamGoalToday(day: DateKey): number {
   return useProgress.getState().sunbeam[day]?.goal ?? sunbeamGoalFor(plannedSteps(day));
-}
-
-/**
- * arc: the calendar season of a step's day for the postcard deck (a season's set opens in its season), or a season
- * forced by the QA hooks (`season=…`). The deck follows the calendar even when the island's seasonal dressing is off.
- */
-export function deckSeason(day: DateKey): Season {
-  const forced = useSeasonOverride.getState().season;
-  if (forced && forced !== 'off') return forced;
-  return seasonFor(day, effectiveTimeZone(useSettings.getState()));
 }
 
 export function grant(key: string, input: GrantInput): GrantResult {

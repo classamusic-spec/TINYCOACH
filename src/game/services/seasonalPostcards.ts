@@ -9,7 +9,6 @@
  */
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { postcardById, postcardKnown, registerPostcards, type Postcard } from '@/game/rules/postcards';
-import { littleSproutsActive } from '@/game/services/loopMetrics';
 
 const words = lazyModule(() =>
   import('@/game/rules/postcardsSeasonal').then((m) => {
@@ -37,10 +36,11 @@ export function useSeasonalPostcards(): boolean {
   return words.use() !== null;
 }
 
-// Warm the chunk once the app has settled (never in a child session: it fetches nothing for the adult app).
+// Warm the chunk once the app has settled. (No Little Sprouts check: that mode is retired, D-098, and importing its
+// stub from loopMetrics would loop back to the progress store, which loads this module.)
 if (typeof window !== 'undefined') {
   const warm = () => {
-    if (!littleSproutsActive(window.location.pathname)) void words.load();
+    void words.load();
   };
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
   if (typeof idle === 'function') idle(warm, { timeout: 4000 });

@@ -15,7 +15,10 @@ import { dueEvolution, MAX_STAGE } from '@/game/rules/evolution';
 import { EVOLUTION_DEW, LEVEL_UP_DEW, levelForXp, SUNBEAM_DEW, SUNBEAM_GOAL } from '@/game/rules/economy';
 import { nextPostcardId } from '@/game/rules/postcards';
 import type { DateKey } from '@/utils/time';
-import type { Season } from '@/game/world/seasons';
+import { seasonFor, useSeasonOverride, type Season } from '@/game/world/seasons';
+import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
+// arc: the seasons' postcard words load in their own chunk, warmed at idle (services/seasonalPostcards.ts)
+import '@/game/services/seasonalPostcards';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { bool, dayKey, dayList, dict, id, int, isRecord, list, num, oneOf, rec, str, strList, time, type PersistSpec } from '@/stores/shape';
@@ -210,6 +213,16 @@ export function migrateProgress(persisted: unknown, version: number): ProgressDa
   }
   // Never regress a form; queue the next one only if the (new) rule says it's due.
   return { ...st, pendingEvolution: st.hatched ? dueEvolution(st.stage, st.showedUpDays.length) : null };
+}
+
+/**
+ * arc: the calendar season of a step's day for the postcard deck (a season's set opens in its season), or a season
+ * forced by the QA hooks (`season=…`). The deck follows the calendar even when the island's seasonal dressing is off.
+ */
+export function deckSeason(day: DateKey): Season {
+  const forced = useSeasonOverride.getState().season;
+  if (forced && forced !== 'off') return forced;
+  return seasonFor(day, effectiveTimeZone(useSettings.getState()));
 }
 
 export const PROGRESS_PERSIST: PersistSpec<ProgressData> = {
