@@ -5,6 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { buildSave, nyAt, openSeeded, saved, TZ } from './momentsSeed';
+import { careButton } from './helpers';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
@@ -19,8 +20,9 @@ test('a visitor’s first arrival: the frog (water on two days) gets a line and 
   await expect(toast.locator('svg').first()).toBeVisible(); // the drawn sticker, even in a phone's narrow slot
   await expect(toast.getByRole('button', { name: 'Say hi' })).toBeVisible();
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-moments-visitor.png` });
-  // the companion notices (on a short phone, once the toast has had its moment)
-  await expect(page.locator('p[aria-live="polite"]').filter({ hasText: 'A frog! It sits by the pond on your water days.' })).toBeAttached({ timeout: 12_000 });
+  // the companion notices (on a short phone, once the toast has had its moment; b4/home: a waiting line now also lets the
+  // toast finish leaving first, so the two never cross-fade in the one lane, about half a second later than before)
+  await expect(page.locator('p[aria-live="polite"]').filter({ hasText: 'A frog! It sits by the pond on your water days.' })).toBeAttached({ timeout: 16_000 });
   expect((await saved(page, 'tc.visitors.v1')).greeted).toContain('frog');
   // later arrivals stay quiet
   await page.reload();
@@ -40,7 +42,7 @@ test('Mallow wakes up in the morning: tucked in last night, Home at 08:30', asyn
   await openSeeded(page, now, buildSave({ today, now, asleep: { tuckHoursAgo: 10 } }));
   await expect.poll(async () => (await saved(page, 'tc.pet.v1')).asleep, { timeout: 20_000 }).toBe(false);
   await expect(page.locator('p[aria-live="polite"]').filter({ hasText: /morning/i })).toBeAttached({ timeout: 10_000 });
-  await expect(page.getByRole('button', { name: /^Tuck in / })).toBeVisible(); // awake: the dock offers a tuck-in, not "Wake"
+  await expect(await careButton(page, 'tuck')).toBeVisible(); // awake: the care buttons offer a tuck-in, not "Wake"
 });
 
 test('Mallow stays asleep inside the bedtime window', async ({ page }) => {

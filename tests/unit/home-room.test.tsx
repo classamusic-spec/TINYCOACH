@@ -51,7 +51,7 @@ describe('homeLayout: the phone composition', () => {
     expect(squeezed.bottom - squeezed.top).toBeGreaterThanOrEqual(0.2 - 1e-9);
   });
 
-  it('the fan: five 44 px+ buttons on an arc up and to the left of the care button, apart, on a 320 px phone too', () => {
+  it('the fan: five 44 px+ buttons unfurl up the right edge from the care button, apart, on a 320 px phone too', () => {
     const offs = fanOffsets(5);
     expect(offs).toHaveLength(5);
     expect(FAN.item).toBeGreaterThanOrEqual(44);
@@ -59,22 +59,21 @@ describe('homeLayout: the phone composition', () => {
     for (const vw of [320, 360, 390, 430]) {
       const cx = vw - FAN.edge - FAN.trigger / 2;
       for (const o of offs) {
-        // inside the screen's edges
+        // inside the screen's edges, and along its right side (Mallow stands left of centre)
         expect(cx + o.x - FAN.item / 2).toBeGreaterThanOrEqual(8);
         expect(cx + o.x + FAN.item / 2).toBeLessThanOrEqual(vw - 4);
-        // never down onto the sheet (the care button sits FAN.gap above it)
-        expect(o.y).toBeLessThanOrEqual(FAN.gap + FAN.trigger / 2 - FAN.item / 2);
-        // and never over the button itself
+        expect(o.x).toBeGreaterThanOrEqual(-60);
+        // always above the care button (never down onto the sheet) and never over it
+        expect(o.y).toBeLessThan(-FAN.trigger / 2);
         expect(Math.hypot(o.x, o.y)).toBeGreaterThanOrEqual(FAN.trigger / 2 + FAN.item / 2 + 4);
       }
     }
     for (let i = 1; i < offs.length; i += 1) {
       expect(Math.hypot(offs[i]!.x - offs[i - 1]!.x, offs[i]!.y - offs[i - 1]!.y)).toBeGreaterThanOrEqual(FAN.item + 4);
+      // each one higher than the last, curling left
+      expect(offs[i]!.y).toBeLessThan(offs[i - 1]!.y);
+      expect(offs[i]!.x).toBeLessThanOrEqual(offs[i - 1]!.x);
     }
-    // the first goes up, the last to the left
-    expect(Math.abs(offs[0]!.x)).toBeLessThan(10);
-    expect(offs[0]!.y).toBeLessThan(-100);
-    expect(offs[4]!.x).toBeLessThan(-100);
   });
 });
 
@@ -296,7 +295,8 @@ describe('the Today sheet’s one-row peek', () => {
     expect(row).toHaveTextContent('Drink water');
     expect(row).not.toHaveTextContent(/XP|Tiny version/);
     expect(region.querySelector('#tc-today-notice')).not.toBeNull(); // a waiting note shows in the peek
-    expect(screen.getByRole('heading', { name: 'Today' }).closest('header')).toHaveClass('hidden');
+    // (the header waits after the peek, under the nav, until the sheet opens)
+    expect(screen.getByRole('heading', { name: 'Today' }).closest('header')).toHaveClass('order-last');
     fireEvent.click(within(row).getByRole('button', { name: 'Complete Drink water' }));
     expect(Object.keys(useHabits.getState().completions)).toHaveLength(1);
   });

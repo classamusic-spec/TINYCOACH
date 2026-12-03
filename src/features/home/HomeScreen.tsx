@@ -101,6 +101,7 @@ export function HomeScreen() {
   }, []);
   const [hudBottom, setHudBottom] = useState(72);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
+  const lastScroll = useRef(0);
   const hudRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const setBand = useStage((s) => s.setBand);
@@ -304,6 +305,14 @@ export function HomeScreen() {
         <motion.div
           id="tc-today-scroll"
           layoutScroll
+          // b4/home: the resting peek doesn't scroll by hand; if something scrolls it to show what's further down (the
+          // keyboard, a screen reader, a script), the sheet opens instead of showing it through the peek's window
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const last = lastScroll.current;
+            lastScroll.current = el.scrollTop;
+            if (!desktop && !expandedRef.current && el.scrollTop > last && el.scrollTop > 4) setExpanded(true);
+          }}
           className={clsx(
             'no-scrollbar min-h-0 flex-1 overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]',
             // the resting peek doesn't scroll (a pull opens the sheet instead); the open sheet and the panel do

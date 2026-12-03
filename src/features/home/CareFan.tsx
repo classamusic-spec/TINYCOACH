@@ -1,12 +1,14 @@
 /**
  * b4/home (retention 4): on phones, care is one round button just above the Today sheet, at the right edge. A tap fans
- * out the five care buttons around it on a short arc (Water, Sunshine, Feed, Play, Tuck in; Wake while asleep), up and
- * to its left, so the island keeps the room the old column of buttons took and the place's landmark shows.
+ * out the five care buttons from it (Water, Sunshine, Feed, Play, Tuck in; Wake while asleep): they unfurl up the right
+ * edge and curl a little left at the top, like a fern frond, clear of Mallow. So the island keeps the room the old
+ * column of buttons took, and the place's landmark shows.
  *
  * - The button is a real button: "Care for Mallow", `aria-expanded`, `aria-controls` the group of five. The five keep
  *   their names ("Water Mallow", "Tuck in Mallow", …) and hover tips, and follow it in the Tab order.
  * - Escape or a tap anywhere else closes the fan; focus goes back to the button. Choosing a care closes it too (one
- *   thing at a time). Feed closes it and opens the snack tray above the button instead.
+ *   thing at a time). Feed closes it and opens the snack tray, which rises just above the nav (over the Today peek), so
+ *   Mallow stays in view while a snack is chosen.
  * - It opens with a small spring from the button; reduced motion fades it in and out in place.
  * - The Today sheet opening, a cinematic or Watch mode hides the button and closes the fan.
  */

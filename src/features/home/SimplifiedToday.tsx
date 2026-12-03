@@ -51,7 +51,7 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className={clsx('flex items-center justify-between gap-3', peek && 'hidden')}>
+      <header className={clsx('flex items-center justify-between gap-3', peek && 'order-last')}>
         <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
         <span className="flex shrink-0 items-center gap-2">
           {/* calm by design: the count is for screen readers, not a score on screen */}

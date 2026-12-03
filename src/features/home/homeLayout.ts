@@ -48,16 +48,22 @@ export function phoneBand({ vh, laneBottom, restTop }: { vh: number; laneBottom:
   return { top, bottom, left: 0, right: 1 };
 }
 
-/** The care button's size and the fan's geometry (px): five 46 px buttons on an arc around it, up and to its left. */
-export const FAN = { trigger: 56, item: 46, radius: 120, from: 88, to: 188, edge: 16, gap: 12 } as const;
-
 /**
- * Where each fanned-out button's centre sits, relative to the care button's centre (px, y down): `n` buttons evenly on
- * an arc of `radius` from `fromDeg` to `toDeg` (0° = right, 90° = straight up).
+ * The care button and its fan (px). The five unfurl straight up from the button and curl a little to the left at the
+ * top, like a fern frond: they stay along the screen's right edge, so they never cover Mallow (left of centre) or reach
+ * the sheet, and each is 50 px+ from the next. The button is 56 px, the five 46 px (44 px touch targets or more).
  */
-export function fanOffsets(n: number, radius = FAN.radius, fromDeg: number = FAN.from, toDeg: number = FAN.to): { x: number; y: number }[] {
-  return Array.from({ length: n }, (_, i) => {
-    const a = ((fromDeg + (n > 1 ? (i * (toDeg - fromDeg)) / (n - 1) : 0)) * Math.PI) / 180;
-    return { x: Math.round(Math.cos(a) * radius * 10) / 10, y: Math.round(-Math.sin(a) * radius * 10) / 10 };
-  });
+export const FAN = { trigger: 56, item: 46, edge: 16, gap: 12 } as const;
+/** Each fanned-out button's centre, relative to the care button's centre (px, y down), first (Water) to last. */
+export const FAN_PATH: readonly { x: number; y: number }[] = [
+  { x: 0, y: -58 },
+  { x: -6, y: -110 },
+  { x: -18, y: -161 },
+  { x: -36, y: -210 },
+  { x: -60, y: -255 },
+];
+
+/** Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl). */
+export function fanOffsets(n: number): { x: number; y: number }[] {
+  return Array.from({ length: n }, (_, i) => FAN_PATH[i] ?? { x: -60 - 30 * (i - 4), y: -255 - 40 * (i - 4) });
 }

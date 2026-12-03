@@ -6,10 +6,13 @@
 import { expect, test } from '@playwright/test';
 import { addDays, buildSave, nyAt, openSeeded, saved, TZ } from './momentsSeed';
 import { openIsland } from './island-nav';
+import { openToday } from './helpers';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
-test('speech chip: at 390×664 the lines show under the HUD, left of the care dock', async ({ page }) => {
+// (b4/home: one message lane under the HUD, centred over Mallow and never down to its face; the care button is at the
+// bottom now, so "left of the care dock" became "above Mallow's face")
+test('speech chip: at 390×664 the lines show under the HUD, in the lane above Mallow', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   const today = '2026-12-09';
   const now = nyAt(today, 15, 0);
@@ -20,9 +23,9 @@ test('speech chip: at 390×664 the lines show under the HUD, left of the care do
   await expect(chip).toBeVisible();
   const box = (await chip.boundingBox())!;
   const hud = (await page.locator('#tc-hud').boundingBox())!;
-  const dock = (await page.locator('#tc-care-dock').boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(hud.y + hud.height);
-  expect(box.x + box.width).toBeLessThanOrEqual(dock.x);
+  const pet = await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { petBox: () => { top: number } } }).__THREE_GAME_DIAGNOSTICS__.petBox());
+  expect(box.y + box.height).toBeLessThanOrEqual(pet.top * 664 + 2);
   // A real step: its "+XP · Undo" toast sits under the HUD first, and the companion's line waits for it (flavor pass,
   // shell: together they covered Mallow's face at 390×664), then shows in the same place for its full time.
   await page.getByRole('button', { name: /^Complete / }).first().click();
@@ -119,6 +122,9 @@ test('the Today reminder card in Simplified mode, on at most three days', async 
   }, save);
   await page.clock.setSystemTime(later);
   await page.reload();
+  // (b4/home: Simplified mode's Done! is on the open sheet's card; at rest the sheet peeks one row)
+  await expect(page.getByRole('button', { name: /^Complete / }).first()).toBeVisible({ timeout: 20_000 });
+  await openToday(page);
   await expect(page.getByRole('button', { name: 'Done!' })).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await expect(card).toHaveCount(0);

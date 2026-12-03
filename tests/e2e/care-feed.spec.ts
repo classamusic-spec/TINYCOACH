@@ -1,7 +1,8 @@
 /**
  * Care batch: Feed and the 5-button dock, through real taps on a seeded garden (clock pinned, UTC).
  * - The dock: five named buttons (icons only), none overlapping each other, the top bar, the Today sheet or the
- *   companion — also on the short phone, where they sit as a tidy two-one-two.
+ *   companion. b4/home: on phones they fan out of one round care button just above the Today sheet (`care()` and
+ *   `openCare()` in helpers.ts); wide screens keep the column.
  * - Feed opens the snack tray; a snack plays the eat clip (3D diagnostics), care:done reaches the bond, the Snack book
  *   records it (and Garden → Keepsakes shows it).
  * - A favorite is found once: the line and a toast the first time, a happy line after that.
@@ -10,6 +11,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openIsland } from './island-nav';
+import { care, careButton, openCare } from './helpers';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -65,7 +67,8 @@ async function openHome(page: Page) {
   await page.waitForFunction(() => !!(window as unknown as QaWindow).__THREE_GAME_TEST_HOOKS__ && !!(window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__, null, { timeout: 30_000 });
   // a companion standing still at home (it strolls otherwise)
   await page.evaluate(() => (window as unknown as QaWindow).__THREE_GAME_TEST_HOOKS__!.setState('wander=off'));
-  await expect(page.getByRole('toolbar', { name: 'Care for Mallow' })).toBeVisible();
+  // (phones: the one care button; wide screens: the dock)
+  await expect(page.getByRole('button', { name: 'Care for Mallow' }).or(page.getByRole('toolbar', { name: 'Care for Mallow' }))).toBeVisible();
   await page.waitForTimeout(1200);
 }
 
@@ -77,7 +80,7 @@ const saved = (page: Page, key: string) => page.evaluate((k) => JSON.parse(local
 const joy = async (page: Page) => Number(((await page.getByLabel(/^Joy \d of 5$/).first().getAttribute('aria-label')) ?? '').match(/Joy (\d)/)?.[1]);
 
 async function openTray(page: Page) {
-  await page.getByRole('button', { name: 'Feed Mallow' }).click();
+  await care(page, 'feed');
   const tray = page.getByRole('dialog', { name: 'A snack for Mallow' });
   await expect(tray).toBeVisible();
   return tray;
@@ -86,12 +89,16 @@ async function openTray(page: Page) {
 test('the dock: five named buttons, clear of each other, the top bar, the Today sheet and the companion', async ({ page }) => {
   await openHome(page);
   const names = ['Water Mallow', 'Sunshine Mallow', 'Feed Mallow', 'Play Mallow', 'Tuck in Mallow'];
-  const bar = page.getByRole('toolbar', { name: 'Care for Mallow' });
+  await openCare(page); // (phones: the fan opens around the care button)
+  const bar = page.getByRole('toolbar', { name: 'Care for Mallow' }).or(page.getByRole('group', { name: 'Care for Mallow' }));
   await expect(bar.getByRole('button')).toHaveCount(5);
+  await page.waitForTimeout(400); // (the fan's spring)
   const boxes = [];
   for (const name of names) {
     const b = page.getByRole('button', { name, exact: true });
     await expect(b).toBeVisible();
+    // (phones: measured once the fan's spring has settled)
+    await expect.poll(async () => (await b.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
     const box = (await b.boundingBox())!;
     expect(box.width, name).toBeGreaterThanOrEqual(44);
     expect(box.height, name).toBeGreaterThanOrEqual(44);
@@ -107,31 +114,38 @@ test('the dock: five named buttons, clear of each other, the top bar, the Today 
     }
   }
   const vp = page.viewportSize()!;
-  const dock = (await page.locator('#tc-care-dock').boundingBox())!;
+  // (phones: the open fan's buttons and its care button together)
+  const all = [...boxes, (await page.getByRole('button', { name: 'Care for Mallow' }).boundingBox()) ?? boxes[0]!];
+  const dock = vp.width < 700
+    ? { x: Math.min(...all.map((b) => b.x)), y: Math.min(...all.map((b) => b.y)), width: Math.max(...all.map((b) => b.x + b.width)) - Math.min(...all.map((b) => b.x)), height: Math.max(...all.map((b) => b.y + b.height)) - Math.min(...all.map((b) => b.y)) }
+    : (await page.locator('#tc-care-dock').boundingBox())!;
   const hud = (await page.locator('#tc-hud').boundingBox())!;
   const sheet = (await page.getByRole('region', { name: "Today's tiny steps" }).boundingBox())!;
   expect(dock.x + dock.width).toBeLessThanOrEqual(vp.width);
   if (vp.width < 700) {
-    // phones: under the top bar, above the Today sheet, and the short phone's tidy five
+    // phones: under the top bar, above the Today sheet (b4/home: one care button fanned open, at the right edge)
     expect(dock.y).toBeGreaterThanOrEqual(hud.y + hud.height - 1);
     expect(dock.y + dock.height).toBeLessThanOrEqual(sheet.y);
-    if (vp.height < 720) await expect(bar).toHaveAttribute('data-layout', 'five');
+    expect(dock.x).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('#tc-care-dock')).toHaveAttribute('data-layout', 'fan');
   } else {
     // wide screens: a column left of the Today panel, well right of the top-left cards
     expect(dock.x + dock.width).toBeLessThanOrEqual(sheet.x);
     expect(dock.x).toBeGreaterThan(vp.width * 0.4);
     await expect(bar).toHaveAttribute('data-layout', 'column');
   }
-  // clear of the companion
+  // clear of the companion (phones: each fanned-out button, since the fan's arc wraps around empty space)
   const pet = await page.evaluate(() => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.petBox());
   const petLeftPx = pet.left * vp.width;
   const petRightPx = pet.right * vp.width;
   const petTopPx = pet.top * vp.height;
   const petBottomPx = pet.bottom * vp.height;
   // (the companion's box is its widest silhouette, crown circles included: a conservative outline, so 2 px of slack)
-  const overlapX = Math.min(dock.x + dock.width, petRightPx) - Math.max(dock.x, petLeftPx);
-  const overlapY = Math.min(dock.y + dock.height, petBottomPx) - Math.max(dock.y, petTopPx);
-  expect(overlapX <= 2 || overlapY <= 2, JSON.stringify({ dock, pet })).toBe(true);
+  for (const box of vp.width < 700 ? boxes : [dock]) {
+    const overlapX = Math.min(box.x + box.width, petRightPx) - Math.max(box.x, petLeftPx);
+    const overlapY = Math.min(box.y + box.height, petBottomPx) - Math.max(box.y, petTopPx);
+    expect(overlapX <= 2 || overlapY <= 2, JSON.stringify({ box, pet })).toBe(true);
+  }
   // Play wears the crafted toy ball (tilted), not the old volleyball
   expect(await page.getByRole('button', { name: 'Play Mallow' }).locator('g[transform="rotate(-20 12 12)"]').count()).toBe(1);
 });
@@ -214,12 +228,13 @@ test('feed: the cooldown holds — a second snack plays but grows joy and the bo
   // the snack inside the cooldown leaves the time of the one that grew joy
   expect((await saved(page, 'tc.pet.v1')).state.lastCare.feed).toBe(fedAt);
   // the dock marks it as recently fed (flavor pass, shell: a soft ring in the care's colour, no corner badge)
-  await expect(page.getByRole('button', { name: 'Feed Mallow' }).locator('[data-fresh]')).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await expect((await careButton(page, 'feed')).locator('[data-fresh]')).toHaveCount(1);
 });
 
 test('play throws the striped toy ball: shown, tilted and spinning', async ({ page }) => {
   await openHome(page);
-  await page.getByRole('button', { name: 'Play Mallow', exact: true }).click();
+  await care(page, 'play');
   await expect.poll(async () => (await diag(page)).care.toy.visible, { timeout: 5000 }).toBe(true);
   const a = (await diag(page)).care.toy;
   expect(a).toMatchObject({ kind: 'beach-ball', tiltDeg: -20 });

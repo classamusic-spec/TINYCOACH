@@ -105,7 +105,9 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
 
   return (
     <div className="flex flex-col gap-3.5">
-      <header className={clsx('flex items-center justify-between gap-3', peek && 'hidden')}>
+      {/* (b4/home: while the sheet rests, the header waits below the peek, out of sight under the nav; reaching it opens
+          the sheet and it comes back to the top) */}
+      <header className={clsx('flex items-center justify-between gap-3', peek && 'order-last')}>
         <div className="min-w-0">
           {/* The greeting and the date share the small top line, and the week strip sits beside "Today": the brain
               dump and "+" fit on the right without the header growing (focus batch), so the next step still rests

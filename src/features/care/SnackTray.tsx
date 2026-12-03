@@ -2,7 +2,8 @@
  * The snack tray (care batch): tap Feed on the care dock and a small card opens beside the dock (below it when the
  * dock is a row, or when there's no room beside it) with today's three snacks and "Mallow's choice". Picking one
  * gives it (features/care/feed.ts) and closes the tray. (b4/home: on phones Feed is in the care fan, whose button sits
- * just above the Today sheet, so there the tray opens above that button, right-aligned with it.)
+ * just above the Today sheet, so there the tray rises just above the nav, across the screen, over the Today peek: Mallow
+ * stays in view above it.)
  *
  * - The same three snacks all day for this person (rules/snacks.ts `todaysSnacks`), the season's special among them
  *   once a week. A favorite already found wears a small heart; nothing is ever marked as missed or disliked.
@@ -37,9 +38,9 @@ import { feedSnack } from './feed';
 export type DockLayout = 'row' | 'column' | 'five' | 'fan';
 
 interface Place {
-  /** From the top edge (beside or below the dock), or — the fan on phones — from the bottom edge, above its button. */
+  /** From the top edge (beside or below the dock), or — the fan on phones — from the bottom edge, just above the nav. */
   top?: number;
-  bottom?: number;
+  bottom?: number | string;
   right: number;
   width: number;
   maxHeight: number;
@@ -72,9 +73,8 @@ export function placeTray(dock: { top: number; bottom: number; left: number; rig
   // (a dock that isn't laid out yet: under the top bar, across the screen)
   if (dock.right <= dock.left) return { top: 96, right: EDGE, width: Math.min(want, vw - 2 * EDGE), maxHeight: Math.max(160, vh - 96 - EDGE), origin: 'top right' };
   if (layout === 'fan') {
-    // b4/home: above the care button, right-aligned with it, growing up from it (never under the HUD's row)
-    const right = Math.max(EDGE, vw - dock.right);
-    return { bottom: vh - dock.top + GAP, right, width: Math.min(want, vw - right - EDGE), maxHeight: Math.max(160, dock.top - GAP - 72), origin: 'bottom right' };
+    // b4/home: just above the nav, across the screen (over the Today peek), so Mallow stays in view above it
+    return { bottom: 'calc(var(--nav-h) + var(--safe-bottom) + 10px)', right: EDGE, width: Math.min(want, vw - 2 * EDGE), maxHeight: Math.max(160, Math.round(vh * 0.42)), origin: 'bottom right' };
   }
   const besideRoom = dock.left - GAP - EDGE;
   if (layout !== 'row' && besideRoom >= Math.min(want, least)) {

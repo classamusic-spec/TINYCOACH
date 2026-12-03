@@ -57,7 +57,8 @@ test('the short phone’s lane: a step’s toast first, then Mallow’s line, ne
   await openSeeded(page, { ...newGarden([1, 2], {}, { stage: 2 }), ...SHOW_EVERYTHING }, ny(3, 10));
   await page.waitForFunction(() => !!(window as unknown as { __TC_MOMENTS__?: unknown }).__TC_MOMENTS__, null, { timeout: 30_000 });
   await page.waitForTimeout(3000);
-  await page.getByRole('button', { name: 'Complete Stretch for a minute' }).first().click();
+  // (b4/home: the resting sheet's one row is the next step; a row further down would open the sheet, where lines hide)
+  await page.getByRole('region', { name: 'Your next tiny step' }).getByRole('button', { name: /^Complete / }).click();
   const toast = page.locator('[data-toast]').filter({ hasText: 'Undo' });
   await expect(toast).toBeVisible();
   // while the toast is there, the line waits (screen readers already heard it)

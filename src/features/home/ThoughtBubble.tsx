@@ -130,7 +130,9 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // (read from the toasts themselves: the stack's measured bottom can lag behind a toast's exit)
   const anyToast = useToasts((s) => s.toasts.length > 0);
   const topLane = useToastSlot((s) => s.slot?.edge === 'top');
-  const laneBusy = inLane && anyToast && topLane;
+  // (b4/home: …and until the last toast has finished leaving, so a waiting line never cross-fades over it)
+  const toastLeaving = useToastSlot((s) => s.stackBottom !== null);
+  const laneBusy = inLane && topLane && (anyToast || toastLeaving);
   const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (inLane || pos.visible);
   const hold = laneBusy && wantLine && !ambient;
   useEffect(() => {
@@ -166,7 +168,8 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       <p className="sr-only" aria-live="polite">
         {text && !ambient ? text : ''}
       </p>
-      <AnimatePresence>
+      {/* (b4/home: a toast taking the lane makes the line step out at once, so the two never cross-fade over each other) */}
+      <AnimatePresence custom={laneBusy}>
         {show && (
           <motion.div
             key={id}
@@ -174,7 +177,11 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
             data-chip={short || undefined}
             initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.6, y: 10 }}
             animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 }}
+            exit="out"
+            variants={{
+              out: (quick: boolean) =>
+                quick ? { opacity: 0, transition: { duration: 0.06 } } : reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 },
+            }}
             transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 24 }}
             data-lane-item={inLane || undefined}
             className={inLane ? 'absolute w-max -translate-x-1/2 transition-[top] duration-300 ease-out' : 'absolute max-w-[min(46vw,260px)] -translate-x-1/2 -translate-y-full sm:max-w-[260px]'}
