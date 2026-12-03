@@ -22,12 +22,16 @@ interface Rect {
   right: number;
 }
 
-/** Mallow's box and the open card's panel (px), and how many of 49 points over the face something opaque covers. */
-async function faceAndCard(page: Page): Promise<{ pet: Rect; card: Rect | null; faceCovered: number }> {
+/**
+ * Mallow's box and the open card's panel (px), and how many of 49 points over the face something opaque covers. (Null
+ * while the world is still loading: a story can open on a cold start before it.)
+ */
+async function faceAndCard(page: Page): Promise<{ pet: Rect; card: Rect | null; faceCovered: number } | null> {
   return page.evaluate(() => {
     const vw = innerWidth;
     const vh = innerHeight;
-    const pb = (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { petBox: () => { left: number; right: number; top: number; bottom: number } } }).__THREE_GAME_DIAGNOSTICS__.petBox();
+    const pb = (window as unknown as { __THREE_GAME_DIAGNOSTICS__?: { petBox: () => { left: number; right: number; top: number; bottom: number } } }).__THREE_GAME_DIAGNOSTICS__?.petBox();
+    if (!pb) return null;
     const pet = { top: pb.top * vh, bottom: pb.bottom * vh, left: pb.left * vw, right: pb.right * vw };
     const el = document.querySelector('[data-home-card]');
     const r = el?.getBoundingClientRect();
@@ -61,14 +65,14 @@ async function expectFaceClear(page: Page, card: Locator, name: string) {
     .poll(
       async () => {
         const m = await faceAndCard(page);
-        return !!m.card && apart(m.pet, m.card) && m.faceCovered === 0;
+        return !!m?.card && apart(m.pet, m.card) && m.faceCovered === 0;
       },
-      { timeout: 6_000, intervals: [250] },
+      { timeout: 30_000, intervals: [250] },
     )
     .toBe(true);
   // …and it stays so (no drift back under the card)
   await page.waitForTimeout(1200);
-  const m = await faceAndCard(page);
+  const m = (await faceAndCard(page))!;
   expect(m.card).not.toBeNull();
   expect(apart(m.pet, m.card!), `${name}: Mallow ${JSON.stringify(m.pet)} vs card ${JSON.stringify(m.card)}`).toBe(true);
   expect(m.faceCovered).toBe(0);
@@ -113,10 +117,10 @@ test.describe('phones', () => {
         const story = page.getByRole('dialog', { name: 'Mallow is home!' });
         await expectFaceClear(page, story, 'story');
         // every page keeps the card where it rests, so Mallow stays put above it
-        const first = await faceAndCard(page);
+        const first = (await faceAndCard(page))!;
         await story.getByRole('button', { name: 'Next' }).click();
         await page.waitForTimeout(700);
-        const second = await faceAndCard(page);
+        const second = (await faceAndCard(page))!;
         expect(Math.abs(second.card!.top - first.card!.top)).toBeLessThan(2);
         expect(apart(second.pet, second.card!)).toBe(true);
         await story.getByRole('button', { name: 'Next' }).click();
@@ -167,7 +171,7 @@ test.describe('wide screens', () => {
     const now = nyAt(today, 9, 30);
     await openSeeded(page, now, buildSave({ today, now, hatchDaysAgo: 30, lastActive: 9, done: { 9: ['h-read'], 10: ['h-read'] }, weekSeen: false }));
     await expectFaceClear(page, page.getByRole('alertdialog', { name: 'Week in bloom' }), 'week');
-    const m = await faceAndCard(page);
+    const m = (await faceAndCard(page))!;
     // over the Today panel, right of Mallow
     expect(m.card!.left).toBeGreaterThan(m.pet.right);
   });
