@@ -29,6 +29,7 @@ import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { inPond, ISLAND_R, LANTERN, MAILBOX, pathX } from './layout';
 import { seededRandom } from './noise';
+import { kitShade } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bakePart, bloomHead, emptyGeometry, Parts, post, puff, tube, vgrad } from './islandsKit';
 import type { Piece } from './walkMap';
@@ -664,8 +665,10 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.55);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+    // world kit (batch 4): the kit's toon ramp and painterly noise, look only (growth is untouched; no ink shells)
+    kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'rooted-plants-v2';
+  material.customProgramCacheKey = () => 'rooted-plants-v2|kit';
   return { material, uniforms };
 }
 

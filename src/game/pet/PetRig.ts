@@ -13,6 +13,7 @@ import {
   createOutline,
   createSticker,
   createToonGloss,
+  PET_GLOBALS,
   type OutlineMaterial,
   type ToonGlossMaterial,
   type ToonGlossOptions,
@@ -2121,6 +2122,8 @@ export class PetRig {
 
   // ---------------------------------------------------------------- update
   update(dt: number): void {
+    // (world batch 4, outline code: the lawn under the companion, where the ink under its feet is lifted to)
+    PET_GLOBALS.uGroundY.value = this.root.position.y;
     const step = Math.min(dt, 1 / 20);
     this.time += step;
     const t = this.time;

@@ -1,8 +1,9 @@
 /**
- * Islets (3D) — after Prism Guardian, a little islet drifts close to the home island every 15 days you show up
- * (rules: game/rules/islets.ts, saved in stores/islandStore.ts). Each floats just past the island's edge with its own
- * landmark, joined to the rim by a rope-and-plank bridge, in the kit's vinyl-toy look (ART_BIBLE "World": soft PBR,
- * vertex colour, faceted rock strata like the island's cliff, puffy shapes):
+ * Islets (3D) — a little islet drifts close to the home island at 60, 90, 155, 190, 225 and 255 days you show up, at
+ * any form (b4 arc; rules: game/rules/islets.ts, saved in stores/islandStore.ts). Each floats just past the island's
+ * edge with its own landmark, joined to the rim by a rope-and-plank bridge, in the kit's vinyl-toy look (ART_BIBLE
+ * "World": vertex colour, faceted rock strata like the island's cliff, puffy shapes; world kit, b4: the toon ramp and
+ * painterly noise, no ink shells so each islet stays one light draw):
  *   Lantern rock (a tiny striped lighthouse) · Tea islet (a teapot cottage) · Wind-chime arch · Cloud orchard (puffy
  *   fruit trees, the meadow's own canopy helper) · Bell meadow (nodding bell flowers and a brass bell) · Star well.
  *
@@ -29,6 +30,7 @@ import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
 import { ISLAND_R } from './layout';
 import { noise3, seededRandom } from './noise';
+import { kitShade } from './kit';
 import { glslColor, SEASON_UNIFORMS } from './palette';
 import { ball, bloomHead, bakePart, emptyGeometry, Parts, pebble, post, puff, tag, tube, vgrad } from './islandsKit';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
@@ -664,8 +666,10 @@ export function isletMaterial(): { material: THREE.MeshStandardMaterial; uniform
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.55, 0.92, vTcUp) * (1.0 - vTcGlow) * 0.8);`,
         )
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * vTcGlow * uGlowK;`);
+    // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells: each islet stays one light draw)
+    kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'islets-v1';
+  material.customProgramCacheKey = () => 'islets-v1|kit';
   return { material, uniforms };
 }
 

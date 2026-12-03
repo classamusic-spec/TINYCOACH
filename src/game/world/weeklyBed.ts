@@ -14,6 +14,7 @@ import { WEEK_COLORS } from '@/game/rules/week';
 import { groundHeight } from './island';
 import { HOUSE } from './layout';
 import { WIND, WORLD_TIME } from './foliage';
+import { kitShade } from './kit';
 import { seededRandom } from './noise';
 
 // ------------------------------------------------------------------ pure day mapping
@@ -230,8 +231,10 @@ export function buildWeeklyBed(): WeeklyBed {
         float hgt = max(position.y, 0.0);
         transformed.x += sin(uTime * 1.5 + phase) * 0.05 * hgt * uWind;
         transformed.z += cos(uTime * 1.2 + phase) * 0.03 * hgt * uWind;`);
+    // world kit (batch 4): the kit's toon ramp and painterly noise (no ink shells)
+    kitShade(shader, { ink: false });
   };
-  mat.customProgramCacheKey = () => 'week-bed-flower';
+  mat.customProgramCacheKey = () => 'week-bed-flower|kit';
   const flowers = new THREE.InstancedMesh(flowerGeometry(), mat, 7);
   flowers.name = 'week-bed-flowers';
   flowers.castShadow = false;

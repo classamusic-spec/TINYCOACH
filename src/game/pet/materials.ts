@@ -32,6 +32,8 @@ export const PET_GLOBALS = {
   /** The sky the glass form reflects (zenith / horizon), from the world palette. */
   uSkyTop: { value: new THREE.Color('#5aaef0') },
   uSkyHorizon: { value: new THREE.Color('#d6ecf6') },
+  /** World height of the lawn under the companion (PetRig.update): the ink under its feet is lifted onto it. */
+  uGroundY: { value: 0 },
   /**
    * (b4 light) Mallow's hero rim: a soft rim of the hour's light on its silhouette (the grade's colour × strength,
    * written by the director), so a neutral-lit companion still belongs to a golden or dusky scene.
@@ -530,15 +532,29 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
 const OUTLINE_VERT = /* glsl */ `
 uniform float uThickness;
 uniform float uDepthPush;
+uniform float uGroundY;
 void main() {
   vec3 p = position + normal * uThickness;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vec4 mv = viewMatrix * wp;
   gl_Position = projectionMatrix * mv;
   // optional: sink the line behind nearby surfaces (same place on screen, only its depth moves back), so an outer
   // sticker line shows on the silhouette but never as a ring where the part overlaps the body
   if (uDepthPush > 0.0) {
     vec4 back = projectionMatrix * vec4(mv.xy, mv.z - uDepthPush, 1.0);
     gl_Position.z = back.z / back.w * gl_Position.w;
+  }
+  // ground contact (world batch 4: Prism's outline gaps): the line under the feet lies below the lawn, which hid it
+  // (the ink stopped in points at the lower sides and never wrapped the feet). A vertex below the lawn moves toward
+  // the camera along its own view ray just far enough to reach the lawn's surface: same place on screen, now in
+  // front of the grass, so the ink wraps under the feet like the owner's sheets.
+  float tcUnder = uGroundY - wp.y + 0.006;
+  if (tcUnder > 0.0) {
+    vec3 tcRay = normalize(wp.xyz - cameraPosition);
+    float tcS = tcUnder / max(-tcRay.y, 0.12) + 0.012;
+    float tcK = max(0.05, 1.0 - tcS / length(mv.xyz));
+    vec4 front = projectionMatrix * vec4(mv.xyz * tcK, 1.0);
+    gl_Position.z = front.z / front.w * gl_Position.w;
   }
 }
 `;
@@ -575,6 +591,7 @@ export function createOutline(color: THREE.ColorRepresentation, thickness: numbe
     uniforms: {
       uThickness: { value: thickness },
       uDepthPush: { value: 0 },
+      uGroundY: PET_GLOBALS.uGroundY,
       uColor: { value: col(color) },
       uOpacity: { value: opacity },
       uAmbient: PET_GLOBALS.uAmbient,

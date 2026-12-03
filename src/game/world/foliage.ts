@@ -4,11 +4,12 @@
  * puff trees, a blossom tree, bushes, and mushroom clusters.
  */
 import * as THREE from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { seededRandom, fbm2, noise3 } from './noise';
 import { blocked, ISLAND_R, TREE_A, TREE_B } from './layout';
 import { groundHeight } from './island';
 import { glslColor, NIGHT, SEASON_UNIFORMS } from './palette';
+import { createKitMaterial, INK, inked, inkOf, kitMaterial, kitShadow, surface, weldGeometry } from './kit';
 
 export const WORLD_TIME = { value: 0 };
 export const WIND = { value: 1 };
@@ -93,7 +94,8 @@ function bladeGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   const w = 0.032;
   const h = 0.15;
-  const rows = 4;
+  // (three rows: a blade is a few pixels tall; world batch 4 trimmed it from four to keep the triangle budget)
+  const rows = 3;
   const pos: number[] = [];
   const col: number[] = [];
   const idx: number[] = [];
@@ -238,7 +240,8 @@ export function buildFlowers(max = 220): FlowerField {
   group.name = 'flowers';
   const petals: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i += 1) {
-    const p = new THREE.SphereGeometry(1, 8, 6);
+    // (world batch 4: 6×4 petals — they are a few pixels wide — keep a long-time garden's 220 flowers light)
+    const p = new THREE.SphereGeometry(1, 6, 4);
     p.scale(0.032, 0.012, 0.045);
     p.translate(0, 0, 0.04);
     p.rotateY((i / 5) * Math.PI * 2);
@@ -246,9 +249,9 @@ export function buildFlowers(max = 220): FlowerField {
   }
   const head = mergeGeometries(petals)!;
   head.translate(0, 0.17, 0);
-  const center = new THREE.SphereGeometry(0.022, 8, 6);
+  const center = new THREE.SphereGeometry(0.022, 6, 4);
   center.translate(0, 0.18, 0);
-  const stem = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 5);
+  const stem = new THREE.CylinderGeometry(0.006, 0.009, 0.17, 4, 1, true);
   stem.translate(0, 0.085, 0);
 
   const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.6, emissive: '#1a1010' });
@@ -347,43 +350,119 @@ export function buildFlowers(max = 220): FlowerField {
   };
 }
 
-/** Icosphere detail by lump size (world units, before the tree's scale): big tree lumps 6, bush lumps 5 or 4. */
-const canopyDetail = (r: number) => (r >= 0.34 ? 6 : r >= 0.26 ? 5 : 4);
+/**
+ * Icosphere detail by lump size (world units, before the tree's scale): big lumps 6 (round silhouettes in close shots:
+ * edges under 0.16), middling lumps 5, bush lumps 4.
+ */
+const canopyDetail = (r: number) => (r >= 0.62 ? 7 : r >= 0.5 ? 6 : r >= 0.3 ? 5 : 4);
 /** The canopy's organic wobble: a ±4.5% radial lump at a low frequency (2.2 per unit). */
 const CANOPY_WOBBLE = 0.09;
 const CANOPY_WOBBLE_FREQ = 2.2;
+/**
+ * Leaf clusters (world kit, batch 4): each lump is a cluster of rounded leaf clumps — the surface rises into a dome
+ * over each clump and dips into a crease between them — never past the lump's old sphere, so every canopy keeps its
+ * old envelope (footprints, the walk map's crowns and the winter caps still fit). Crease depth, as a share of the lump.
+ */
+const CLUMP_CREASE = 0.14;
+
+interface Lump {
+  c: THREE.Vector3;
+  r: number;
+  /** Clump directions on the lump's sphere (unit vectors) and the cosine of a clump's angular radius. */
+  dirs: THREE.Vector3[];
+  cos: number;
+  /** Per-clump tone jitter (lightness, hue lean). */
+  tone: number[];
+}
+
+/** N points spread evenly on a unit sphere (a Fibonacci lattice), turned by a seeded rotation. */
+function clumpDirections(n: number, rand: () => number): THREE.Vector3[] {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 6.28, rand() * 6.28, rand() * 6.28));
+  const out: THREE.Vector3[] = [];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < n; i += 1) {
+    const y = 1 - (2 * (i + 0.5)) / n;
+    const r = Math.sqrt(1 - y * y);
+    out.push(new THREE.Vector3(Math.cos(golden * i) * r, y, Math.sin(golden * i) * r).applyQuaternion(q));
+  }
+  return out;
+}
+
+const clumpOut = { b: 0, k: 0 };
+
+/** The clump field at direction u: 0 in a crease … 1 on a clump's crown, and which clump (written to a reused object). */
+function clumpAt(l: Lump, ux: number, uy: number, uz: number): { b: number; k: number } {
+  let best = 0;
+  let k = 0;
+  for (let i = 0; i < l.dirs.length; i += 1) {
+    const d = l.dirs[i]!;
+    const t = (ux * d.x + uy * d.y + uz * d.z - l.cos) / (1 - l.cos);
+    if (t <= best) continue;
+    best = t;
+    k = i;
+  }
+  // a dome over each clump (round on top, firm at the crease, never a cliff: edges stay short)
+  const t = Math.min(1, best);
+  clumpOut.b = 1 - Math.pow(1 - t, 2.2);
+  clumpOut.k = k;
+  return clumpOut;
+}
 
 /**
- * The lumps of a canopy: overlapping spheres, as fine icospheres (detail 6; 5 or 4 for small bush lumps) so their
- * silhouettes stay round in close shots (art audit 2026-11-30: detail 3 under a ±6% wobble at 3 per unit showed
- * straight runs and corners at 1× desktop). Every triangle buried inside a neighbouring lump is dropped — half to
- * two thirds of them — so the finer mesh costs about what the old one did (meadow trees +2–10%, bushes ±7%).
+ * The lumps of a canopy: overlapping spheres (the same seeded layout as ever, so every tree keeps its shape and
+ * footprint), as fine icospheres (detail 6; 5 for small bush lumps) whose surface is pressed into leaf clumps. Every
+ * triangle buried inside a neighbouring lump's crease sphere is dropped — half to two thirds of them — so the canopy
+ * costs about what the smooth one did.
  */
-function canopyLumps(seed: number, radius: number, lumps: number): THREE.BufferGeometry {
+function canopyLumps(seed: number, radius: number, lumps: number, detail?: number): { geo: THREE.BufferGeometry; lumps: Lump[] } {
   const rand = seededRandom(seed);
-  const spheres: { c: THREE.Vector3; r: number }[] = [];
+  const spheres: Lump[] = [];
   for (let i = 0; i < lumps; i += 1) {
     // (same random sequence as before: the lumps keep their sizes and places)
     const r = radius * (0.45 + rand() * 0.35);
     const a = rand() * Math.PI * 2;
     const d = i === 0 ? 0 : radius * (0.35 + rand() * 0.4);
     const y = (i === 0 ? 0.15 : rand() * 0.5 - 0.15) * radius;
-    spheres.push({ c: new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d * 0.85), r });
+    spheres.push({ c: new THREE.Vector3(Math.cos(a) * d, y, Math.sin(a) * d * 0.85), r, dirs: [], cos: 0, tone: [] });
+  }
+  // the clumps (their own seeded stream, after the layout's)
+  const crand = seededRandom(seed * 31 + 7);
+  for (const s of spheres) {
+    const n = Math.round(THREE.MathUtils.clamp((detail !== undefined && detail < 4 ? 5 : 9) + (s.r / radius) * (detail !== undefined && detail < 4 ? 6 : 16), 5, 20));
+    s.dirs = clumpDirections(n, crand);
+    s.cos = Math.cos(Math.sqrt((4 * Math.PI) / n) * 0.64);
+    s.tone = s.dirs.map(() => crand());
   }
   const out: number[] = [];
   const v = new THREE.Vector3();
+  // inside lump j's own clumped surface (its radius in that direction), not just its crease sphere
   const inside = (j: number, x: number, y: number, z: number) => {
     const s = spheres[j]!;
-    return v.set(x, y, z).distanceToSquared(s.c) < (s.r * 0.995) ** 2;
+    v.set(x - s.c.x, y - s.c.y, z - s.c.z);
+    const d = v.length();
+    if (d >= s.r * 0.995) return false;
+    if (d < s.r * (1 - CLUMP_CREASE) * 0.995) return true;
+    const b = clumpAt(s, v.x / d, v.y / d, v.z / d).b;
+    return d < s.r * (1 - CLUMP_CREASE * (1 - b)) * 0.995;
   };
   spheres.forEach((s, i) => {
-    const ico = new THREE.IcosahedronGeometry(s.r, canopyDetail(s.r));
-    ico.translate(s.c.x, s.c.y, s.c.z);
-    const p = ico.getAttribute('position').array;
+    const ico = new THREE.IcosahedronGeometry(1, detail ?? canopyDetail(s.r));
+    const p = ico.getAttribute('position').array as Float32Array;
+    // press the unit sphere into clumps, then place it
+    for (let q = 0; q < p.length; q += 3) {
+      const ux = p[q]!;
+      const uy = p[q + 1]!;
+      const uz = p[q + 2]!;
+      const { b } = clumpAt(s, ux, uy, uz);
+      const k = s.r * (1 - CLUMP_CREASE * (1 - b));
+      p[q] = s.c.x + ux * k;
+      p[q + 1] = s.c.y + uy * k;
+      p[q + 2] = s.c.z + uz * k;
+    }
     for (let t = 0; t < p.length; t += 9) {
       let buried = false;
       for (let j = 0; j < spheres.length && !buried; j += 1) {
-        // a triangle whose corners are all inside one other (convex) lump is hidden by it
+        // a triangle whose corners are all inside another lump's crease sphere is hidden by it
         buried = j !== i && inside(j, p[t]!, p[t + 1]!, p[t + 2]!) && inside(j, p[t + 3]!, p[t + 4]!, p[t + 5]!) && inside(j, p[t + 6]!, p[t + 7]!, p[t + 8]!);
       }
       if (!buried) for (let k = 0; k < 9; k += 1) out.push(p[t + k]!);
@@ -392,12 +471,34 @@ function canopyLumps(seed: number, radius: number, lumps: number): THREE.BufferG
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
-  return g;
+  return { geo: g, lumps: spheres };
 }
 
-/** Lumpy vertex-coloured canopy (light on top, dark below), shared by trees, bushes and the realms. */
-export function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7): THREE.BufferGeometry {
-  const merged = mergeVertices(canopyLumps(seed, radius, lumps), 1e-4);
+/** Which lump a point belongs to (the one whose surface it sits on). */
+function ownLump(lumps: readonly Lump[], x: number, y: number, z: number): Lump {
+  let best = lumps[0]!;
+  let bd = Infinity;
+  for (const l of lumps) {
+    const d = Math.abs(Math.hypot(x - l.c.x, y - l.c.y, z - l.c.z) - l.r);
+    if (d < bd) {
+      bd = d;
+      best = l;
+    }
+  }
+  return best;
+}
+
+/**
+ * A leafy vertex-coloured canopy (light on top, dark below), shared by trees, bushes and the realms: leaf clumps with
+ * lit crowns and shaded creases, each clump a touch lighter or deeper than its neighbours, darker where lumps overlap
+ * and toward the inside (baked occlusion), and normals that lean toward the canopy's centre so the ramp lights it as
+ * one soft volume.
+ */
+export function canopy(seed: number, radius: number, light: string, dark: string, lumps = 7, detail?: number): THREE.BufferGeometry {
+  const built = canopyLumps(seed, radius, lumps, detail);
+  const merged = weldGeometry(built.geo, 1e-4);
+  built.geo.dispose();
+  const L = built.lumps;
   const pos = merged.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
   const cl = new THREE.Color(light);
@@ -405,21 +506,70 @@ export function canopy(seed: number, radius: number, light: string, dark: string
   const tmp = new THREE.Color();
   let minY = Infinity;
   let maxY = -Infinity;
+  const centre = new THREE.Vector3();
   for (let i = 0; i < pos.count; i += 1) {
     minY = Math.min(minY, pos.getY(i));
     maxY = Math.max(maxY, pos.getY(i));
   }
+  for (const l of L) centre.add(l.c);
+  centre.divideScalar(L.length);
+  centre.y = THREE.MathUtils.lerp(minY, maxY, 0.42);
+  const clump = new Float32Array(pos.count);
+  const tone = new Float32Array(pos.count);
+  const occ = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
+    const own = ownLump(L, x, y, z);
+    const dx = x - own.c.x;
+    const dy = y - own.c.y;
+    const dz = z - own.c.z;
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    const c = clumpAt(own, dx / dl, dy / dl, dz / dl);
+    clump[i] = c.b;
+    tone[i] = own.tone[c.k] ?? 0.5;
+    // occlusion from the other lumps (where clusters overlap, the lower and inner ones sit in shade)
+    let o = 0;
+    for (const l of L) {
+      if (l === own) continue;
+      const ox = l.c.x - x;
+      const oy = l.c.y - y;
+      const oz = l.c.z - z;
+      const d = Math.hypot(ox, oy, oz) || 1;
+      const facing = (dx * ox + dy * oy + dz * oz) / (dl * d);
+      if (facing > 0) o += Math.min(1, (l.r * l.r) / (d * d)) * facing * 0.55;
+    }
+    occ[i] = o;
     const k = 1 + (noise3(x * CANOPY_WOBBLE_FREQ, y * CANOPY_WOBBLE_FREQ, z * CANOPY_WOBBLE_FREQ, seed) - 0.5) * CANOPY_WOBBLE;
     pos.setXYZ(i, x * k, y * k, z * k);
-    tmp.copy(cd).lerp(cl, THREE.MathUtils.smoothstep(y, minY, maxY));
+  }
+  merged.computeVertexNormals();
+  const nor = merged.getAttribute('normal');
+  const rn = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    // colour: the old light→dark gradient, clump crowns lit, creases and inner clusters shaded, clumps a touch apart
+    const h = THREE.MathUtils.smoothstep(y, minY, maxY);
+    tmp.copy(cd).lerp(cl, h);
+    const b = clump[i]!;
+    const jt = (tone[i]! - 0.5) * 2;
+    tmp.offsetHSL(jt * 0.014, jt * 0.05, jt * 0.04 + (b * b - 0.5) * 0.1);
+    rn.set(x - centre.x, y - centre.y, z - centre.z).normalize();
+    const inward = THREE.MathUtils.clamp(-rn.y, 0, 1) * 0.18;
+    const ao = Math.max(0.5, 1 - (1 - b) * 0.36 - Math.min(0.32, occ[i]!) - inward);
+    tmp.multiplyScalar(ao);
+    // (occlusion leans deep and a little cool, never grey)
+    tmp.b = Math.min(1, tmp.b * (1 + (1 - ao) * 0.18));
     colors.set([tmp.r, tmp.g, tmp.b], i * 3);
+    // normals: the clump's own, leaned toward the canopy's centre (one soft volume under the ramp)
+    n.fromBufferAttribute(nor, i).lerp(rn, 0.26).normalize();
+    nor.setXYZ(i, n.x, n.y, n.z);
   }
   merged.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  merged.computeVertexNormals();
   return merged;
 }
 
@@ -519,53 +669,99 @@ function pineTier(R: number, H: number, lobes: number, phase: number, light: THR
 
 /** The blossom crown's soft glow (it keeps the shaded side rosy, not muddy); it fades as night falls. */
 function blossomCrownMaterial(): THREE.MeshStandardMaterial {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, emissive: '#f39cb6', emissiveIntensity: 0.25 });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uNight = NIGHT;
-    shader.fragmentShader =
-      'uniform float uNight;\n' +
-      shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 1.0 - 0.7 * uNight;');
-  };
-  mat.customProgramCacheKey = () => 'blossom-crown-glow';
-  return mat;
+  return createKitMaterial({
+    emissive: '#f39cb6',
+    emissiveIntensity: 0.25,
+    key: 'crown-blossom',
+    extra: (shader) => {
+      shader.uniforms.uNight = NIGHT;
+      shader.fragmentShader =
+        'uniform float uNight;\n' +
+        shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= 1.0 - 0.7 * uNight;');
+    },
+  });
 }
 
+/** Bark: a warm brown, lighter up the trunk, dark where the roots dip under the lawn (baked contact shade). */
+const BARK_LIGHT = new THREE.Color('#8e6140');
+const BARK_DARK = new THREE.Color('#5e3d26');
+
+/** Paint a trunk (kit vertex colour: a soft vertical gradient, faint vertical streaks, contact shade at the foot). */
+export function paintTrunk(geo: THREE.BufferGeometry, height: number, light: THREE.ColorRepresentation = BARK_LIGHT, dark: THREE.ColorRepresentation = BARK_DARK, seed = 3): THREE.BufferGeometry {
+  const pos = geo.getAttribute('position');
+  const col = new Float32Array(pos.count * 3);
+  const l = new THREE.Color(light);
+  const d = new THREE.Color(dark);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const a = Math.atan2(z, x);
+    c.copy(d).lerp(l, THREE.MathUtils.smoothstep(y, -0.02, height * 0.85));
+    // bark streaks around the trunk, and the foot in the lawn's shade
+    c.multiplyScalar(0.93 + 0.1 * noise3(Math.cos(a) * 2.2, y * 1.6, Math.sin(a) * 2.2, seed));
+    c.multiplyScalar(THREE.MathUtils.lerp(0.62, 1, THREE.MathUtils.smoothstep(y, -0.03, 0.12)));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return geo;
+}
+
+/**
+ * A tree in the world kit: a rooted, tapered kit trunk and a leaf-cluster crown, both sticker-inked. The crown keeps a
+ * material of its own (the seasons recolour each tree kind: seasonDressing.ts `seasonalCrown`) and is named `crown`
+ * (the winter caps and the season's blossoms find it by name); trunks and ink share the island's kit draw.
+ */
 export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale = 1): THREE.Group {
   const g = new THREE.Group();
-  const bark = new THREE.MeshStandardMaterial({ color: '#7d5333', roughness: 1 });
+  const kit = kitMaterial();
+  const inkW = { width: INK.big / scale };
   if (kind === 'pine') {
     // (mostly under the skirts: a short flared foot)
-    const trunk = new THREE.Mesh(trunkGeometry(0.5, 0.09, 0.066, 0, 0.125, 4, Math.floor(seed * 7)), bark);
+    const trunk = new THREE.Mesh(paintTrunk(trunkGeometry(0.5, 0.09, 0.066, 0, 0.125, 4, Math.floor(seed * 7)), 0.5), kit);
+    trunk.name = 'trunk';
     trunk.castShadow = true;
+    kitShadow(trunk);
     g.add(trunk);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
     const rand = seededRandom(Math.floor(seed * 13));
     for (let i = 0; i < 3; i += 1) {
       const light = new THREE.Color('#6cb872').offsetHSL((rand() - 0.5) * 0.02, 0, i * 0.025);
       const dark = new THREE.Color('#2f7a4a').offsetHSL((rand() - 0.5) * 0.02, 0, i * 0.02);
-      const c = new THREE.Mesh(pineTier(0.56 - i * 0.13, 0.66, 6 + i, rand() * 6.28, light, dark), mat);
+      const tier = pineTier(0.56 - i * 0.13, 0.66, 6 + i, rand() * 6.28, light, dark);
+      surface(tier);
+      const c = new THREE.Mesh(tier, kit);
+      c.name = 'pine-tier';
       c.position.y = 0.6 + i * 0.36;
       c.castShadow = true;
       c.receiveShadow = true;
+      kitShadow(c);
+      // (the shell is its own mesh: the winter dressing finds pine tiers as ConeGeometry)
+      inked(c, inkOf('#2f7a4a', 0.85), inkW);
       g.add(c);
     }
+    inked(trunk, inkOf(BARK_DARK), inkW);
   } else {
     // A tapered, rooted trunk; the roots reach no further than the old cylinder's lean does at body height.
-    const trunk = new THREE.Mesh(
-      kind === 'blossom' ? trunkGeometry(1.25, 0.14, 0.088, -0.18, 0.195, 4, seed) : trunkGeometry(1.25, 0.14, 0.088, 0.15, 0.182, 5, seed),
-      bark,
-    );
+    const geo = kind === 'blossom' ? trunkGeometry(1.25, 0.14, 0.088, -0.18, 0.195, 4, seed) : trunkGeometry(1.25, 0.14, 0.088, 0.15, 0.182, 5, seed);
+    const trunk = new THREE.Mesh(paintTrunk(geo, 1.25, BARK_LIGHT, BARK_DARK, seed), kit);
+    trunk.name = 'trunk';
     trunk.castShadow = true;
+    kitShadow(trunk);
+    inked(trunk, inkOf(BARK_DARK), inkW);
     g.add(trunk);
     // (the blossom's shaded side used to go muddy: a lighter rose underneath and a soft glow of its own)
     const [light, dark] = kind === 'blossom' ? ['#ffd0dc', '#f39cb6'] : ['#9ad66c', '#4f9a45'];
-    const crown = new THREE.Mesh(
-      canopy(seed, kind === 'blossom' ? 0.78 : 0.95, light, dark, kind === 'blossom' ? 8 : 7),
-      kind === 'blossom' ? blossomCrownMaterial() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }),
-    );
+    const crownGeo = canopy(seed, kind === 'blossom' ? 0.78 : 0.95, light, dark, kind === 'blossom' ? 8 : 7);
+    surface(crownGeo);
+    const crown = new THREE.Mesh(crownGeo, kind === 'blossom' ? blossomCrownMaterial() : createKitMaterial({ key: 'crown-puff' }));
+    crown.name = 'crown';
     crown.position.set(kind === 'blossom' ? -0.12 : 0.12, 1.45, 0);
     crown.castShadow = true;
     crown.receiveShadow = true;
+    kitShadow(crown);
+    // the crown's ink rides in the kit draw (its own material is the season's)
+    inked(crown, inkOf(dark, kind === 'blossom' ? 0.8 : 1), inkW);
     g.add(crown);
   }
   g.scale.setScalar(scale);
@@ -574,49 +770,121 @@ export function buildTree(kind: 'puff' | 'blossom' | 'pine', seed: number, scale
 
 export function buildBush(seed: number, color = '#5fae4e', flowers = '#ffffff'): THREE.Group {
   const g = new THREE.Group();
-  const geo = canopy(seed, 0.42, new THREE.Color(color).offsetHSL(0, 0, 0.12).getStyle(), color, 5);
-  const bush = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }));
+  const kit = kitMaterial();
+  // (bush lumps at detail 4: small on screen, and the season's caps follow the same leaf clusters within a hair)
+  const geo = canopy(seed, 0.42, new THREE.Color(color).offsetHSL(0, 0, 0.12).getStyle(), color, 5, 4);
+  surface(geo);
+  const bush = new THREE.Mesh(geo, kit);
+  bush.name = 'bush';
   bush.position.y = 0.2;
   bush.castShadow = true;
+  kitShadow(bush);
+  inked(bush, inkOf(color), { width: INK.prop });
   g.add(bush);
   const rand = seededRandom(seed + 3);
-  const fm = new THREE.MeshStandardMaterial({ color: flowers, roughness: 0.6, emissive: '#151010' });
   const blooms: THREE.BufferGeometry[] = [];
+  const petal = new THREE.Color(flowers);
   for (let i = 0; i < 6; i += 1) {
     const a = rand() * Math.PI * 2;
-    blooms.push(new THREE.SphereGeometry(0.035, 8, 6).translate(Math.cos(a) * 0.3, 0.25 + rand() * 0.25, Math.sin(a) * 0.3 + 0.05));
+    const b = new THREE.SphereGeometry(0.035, 8, 6).translate(Math.cos(a) * 0.3, 0.25 + rand() * 0.25, Math.sin(a) * 0.3 + 0.05);
+    b.deleteAttribute('uv');
+    const n = b.getAttribute('position').count;
+    const col = new Float32Array(n * 3);
+    for (let k = 0; k < n; k += 1) col.set([petal.r, petal.g, petal.b], k * 3);
+    b.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    blooms.push(surface(b));
   }
-  g.add(new THREE.Mesh(mergeGeometries(blooms)!, fm));
+  const fm = new THREE.Mesh(mergeGeometries(blooms)!, kit);
+  fm.name = 'bush-blooms';
+  g.add(fm);
   return g;
 }
 
 let GLOW_CAP: THREE.MeshStandardMaterial | null = null;
 
+const CAP_RED = new THREE.Color('#ef5f57');
+const CAP_DEEP = new THREE.Color('#c63c3c');
+const STEM = new THREE.Color('#fff3e0');
+const STEM_SHADE = new THREE.Color('#e8d6bd');
+
+/** One toadstool's parts (kit vertex colour): a soft stem with a gill skirt and a domed cap, deep red at the rim. */
+function toadstool(s: number, glow: boolean, rand: () => number): { stem: THREE.BufferGeometry; cap: THREE.BufferGeometry; dots: THREE.BufferGeometry | null } {
+  const stem = new THREE.LatheGeometry(
+    [
+      [0.052, 0],
+      [0.055, 0.012],
+      [0.047, 0.05],
+      [0.042, 0.1],
+      [0.044, 0.13],
+      [0.06, 0.142],
+      [0.05, 0.148],
+      [0, 0.15],
+    ].map(([r, y]) => new THREE.Vector2(r! * s, y! * s)),
+    8,
+  );
+  stem.deleteAttribute('uv');
+  stem.computeVertexNormals();
+  const c = new THREE.Color();
+  paintBy(stem, (p) => c.copy(STEM_SHADE).lerp(STEM, THREE.MathUtils.smoothstep(p.y, 0, 0.1 * s)).multiplyScalar(THREE.MathUtils.lerp(0.7, 1, THREE.MathUtils.smoothstep(p.y, 0, 0.03 * s))));
+  const cap = new THREE.SphereGeometry(0.1 * s, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  cap.deleteAttribute('uv');
+  cap.scale(1, 0.75, 1);
+  cap.translate(0, 0.13 * s, 0);
+  const lit = glow ? new THREE.Color('#8fe8ff') : CAP_RED;
+  const deep = glow ? new THREE.Color('#4fb8d8') : CAP_DEEP;
+  paintBy(cap, (p) => c.copy(deep).lerp(lit, THREE.MathUtils.smoothstep(p.y, 0.13 * s, 0.19 * s)));
+  let dots: THREE.BufferGeometry | null = null;
+  if (!glow) {
+    const parts: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 4; k += 1) {
+      const a = (k / 4) * Math.PI * 2 + rand();
+      const d = new THREE.SphereGeometry(0.014 * s, 5, 3).translate(Math.cos(a) * 0.065 * s, 0.17 * s, Math.sin(a) * 0.065 * s);
+      d.deleteAttribute('uv');
+      parts.push(paintBy(d, () => c.set('#ffffff')));
+    }
+    dots = mergeGeometries(parts)!;
+    for (const p of parts) p.dispose();
+  }
+  return { stem, cap, dots };
+}
+
+/** Vertex-colour a geometry by position (and normal). */
+function paintBy(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vector3) => THREE.Color): THREE.BufferGeometry {
+  if (!geo.getAttribute('normal')) geo.computeVertexNormals();
+  const pos = geo.getAttribute('position');
+  const nor = geo.getAttribute('normal');
+  const out = new Float32Array(pos.count * 3);
+  const p = new THREE.Vector3();
+  const n = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    const c = fn(p.fromBufferAttribute(pos, i), n.fromBufferAttribute(nor, i));
+    out.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(out, 3));
+  return geo;
+}
+
+/**
+ * A cluster of three toadstools (each its own group: the finds' tests read their stems' places). Red ones are kit
+ * vertex colour with sticker ink; glowing ones (woodland, moonlit meadow) keep their animated glow material.
+ */
 export function buildMushrooms(seed: number, glow = false): THREE.Group {
   const g = new THREE.Group();
   const rand = seededRandom(seed);
-  const capMat = glow
-    ? (GLOW_CAP ??= new THREE.MeshStandardMaterial({ color: '#8fe8ff', roughness: 0.55, emissive: '#2aa6c8', emissiveIntensity: 0.9 }))
-    : new THREE.MeshStandardMaterial({ color: '#ef5f57', roughness: 0.55 });
-  const stemMat = new THREE.MeshStandardMaterial({ color: '#fff3e0', roughness: 0.8 });
-  const dotMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
+  const kit = kitMaterial();
+  const capMat = glow ? (GLOW_CAP ??= new THREE.MeshStandardMaterial({ color: '#8fe8ff', roughness: 0.55, emissive: '#2aa6c8', emissiveIntensity: 0.9 })) : kit;
   for (let i = 0; i < 3; i += 1) {
     const s = 0.6 + rand() * 0.6;
     const m = new THREE.Group();
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04 * s, 0.055 * s, 0.14 * s, 10), stemMat);
-    stem.position.y = 0.07 * s;
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.1 * s, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), capMat);
-    cap.scale.y = 0.75;
-    cap.position.y = 0.13 * s;
+    const parts = toadstool(s, glow, rand);
+    const stem = new THREE.Mesh(surface(parts.stem), kit);
+    stem.name = 'toadstool-stem';
+    inked(stem, inkOf(STEM_SHADE, 0.9), { width: INK.small });
+    const cap = new THREE.Mesh(surface(parts.cap), capMat);
+    cap.name = 'toadstool-cap';
+    inked(cap, inkOf(glow ? '#2aa6c8' : CAP_DEEP), { width: INK.small });
     m.add(stem, cap);
-    if (!glow) {
-      const dots: THREE.BufferGeometry[] = [];
-      for (let k = 0; k < 4; k += 1) {
-        const a = (k / 4) * Math.PI * 2 + rand();
-        dots.push(new THREE.SphereGeometry(0.014 * s, 6, 4).translate(Math.cos(a) * 0.065 * s, 0.17 * s, Math.sin(a) * 0.065 * s));
-      }
-      m.add(new THREE.Mesh(mergeGeometries(dots)!, dotMat));
-    }
+    if (parts.dots) m.add(new THREE.Mesh(surface(parts.dots), kit));
     m.position.set((rand() - 0.5) * 0.3, 0, (rand() - 0.5) * 0.3);
     m.rotation.z = (rand() - 0.5) * 0.2;
     m.castShadow = true;
