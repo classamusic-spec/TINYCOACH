@@ -205,6 +205,37 @@ outline, flat fills, one soft highlight). Static pieces merge into their layer's
   small in the middle of the frame; the Done pill fades in on touch and out after a few seconds.
 - **Voice on screen:** Mallow's lines fit the speech chip in two lines (≤ 56 characters; see `docs/design/VOICE.md`).
 
+## Come back for a year (2026-12-03, D-126 … D-133)
+- **Light (`world/grade.ts`, `palette.ts SEASON_GRADES`):** five bands a day (night until 4:30, dawn 6:00–7:12, day
+  8:30–15:12, golden 16:18–17:18, dusk 18:12–19:30, night from 21:00; smoothstepped crossfades). Each season × band sets
+  the sun, a cool directional fill (shade is blue, never grey), a rim light behind the island, sky, fog colour and
+  distance, post saturation and bloom, lamps and frost. Winter keeps colour at every hour: peach and periwinkle dawns,
+  clear blue days with frost on the grass tips, honey golden hours, indigo and rose dusks with the lantern and windows
+  already warm. Calm's low stimulation is always 0.2 less saturated and ×0.62 bloom relative to the grade.
+- **Mallow in any light:** its own key takes only 12–30 % of the hour's tint plus a soft rim of the hour's colour, so
+  each form stays within ΔE00 ≈ 4 of its day colour in daylight grades; at night it dims a little and its shade side
+  turns moonlit blue. Never olive.
+- **First impression:** onboarding and the hatch are a clear 9:45 morning whatever the clock says; a first run opens on
+  the day sky; day one's first Home runs the day forward to the real hour over 12 s.
+- **Sunshine:** a golden shaft behind Mallow and a warm pool at its feet (one draw while it shines); nothing veils the face.
+- **Particles:** snow, rain, petals, leaves and motes keep a disc around Mallow's face clear (`FACE_CLEAR`).
+- **The world kit (`world/kit.ts`):** everything on the island shades like Mallow: the scene's lights through a soft
+  two-tone ramp (props lean 0.62, the lawn 0.28), painted vertex colour with baked occlusion where parts meet, and a
+  faint world-anchored painterly noise. Props carry ink shells matching Mallow's sticker outline: flat ink dimmed with
+  the scene, a few pixels wide at any distance, batched with their props, never casting shadows, dropped when the
+  camera sits inside a crown or against a prop. No ink on sky, clouds, grass, water, snow or finds (small pickups).
+- **Rocks and crowns:** chiselled kit rocks with grassy caps (`world/rocks.ts`); the floating rocks are one instanced draw;
+  crowns are leaf clusters inside the old canopy envelopes, so the walk map and snow caps still fit.
+- **The outline under the feet:** hull vertices below the lawn are lifted onto it along their own view ray, so every
+  form's line closes under its feet.
+- **Phone Home composition (`cameraFit.ts phoneHomeShot`, `homeLayout.ts`):** the island takes ≥ 60 % of the screen at
+  rest (measured 64–72 %). Mallow is about 42 % of the width tall, a little left of centre, at a 22° pitch, with the
+  place's landmark (cottage, greenhouse, crystal cluster, gem shrine) in view on the right. One message lane under the
+  48 px HUD; one round care button; Today rests as a one-row peek. Nothing covers the face.
+- **The tiny step:** Mallow faces the camera within ~0.2 s, one glad beat (hop, squint or leaf wiggle; never the same
+  twice in a row; no spin, no confetti), a wave and a short sparkle trail to the habit's plant, which pops at 1.45 s
+  (dip, stretch to 1.28×, settle, soft puff). Calm: half the motion, a 1.14× pop; reduced motion: the face and a fade.
+
 ## Naming
 `pet__{stage}__{emotion}__{pose}__v{n}`, `fx__{type}__{variant}__v{n}`, `env__{scene}__layer-{depth}`,
 `ui__icon__{name}`. Current assets are procedural (code) and SVG; generated assets (Tripo/Gemini) are not used because

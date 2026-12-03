@@ -10,7 +10,7 @@ rewards (no odds or loot boxes), private by default, and nothing in Little Sprou
 ## This batch (29 Nov)
 | Feature | Status | What it does | Why it brings people back |
 |---|---|---|---|
-| Grow by showing up (D-048) | Live | Forms grow after 2 / 7 / 20 / 45 days showed up, not XP | Rewards coming back across days; can't be ground out in one sitting |
+| Grow by showing up (D-048) | Live | Forms grow after 2 / 7 / 20 / 45 days showed up, not XP (since D-118: 3 / 30 / 120 / 300) | Rewards coming back across days; can't be ground out in one sitting |
 | Little expeditions | Live | When the Sunbeam fills, Mallow packs a bag; next time you open the app (4 h later or a new day) it's home with a 3-panel trip story, the day's postcard and, every third trip, a keepsake. Tucking in at night starts a dream trip | A built-in reason to open the app tomorrow, with nothing lost if you don't |
 | Week in bloom | Live | A 7-spot flower bed by the cottage (and a 7-flower strip in Today) grows one flower for each day you showed up this week; a Monday card recaps last week (counts only) and offers a seed for the week | A visible weekly rhythm with a fresh start every Monday |
 | Bond moments | Live | Care actions build a bond that only grows; milestones unlock new tricks, a favorite-care reaction and new lines | Care is play: something new keeps appearing |
@@ -65,8 +65,39 @@ Owner request after the competitive scan (2026-12-01): own one metaphor and diff
 **Follow-ups:** a wider phone framing on the Island screen so rim plants and finds show without Show me ("Show me
 where" now comes in close with sparkles, D-115); Ways to play (the gestures' button alternative) is only reachable
 from day 2, when the Island tab appears; bond names ("Cozy buddies", "Kindred spirits") are generic; islet bridge posts
-sit 0.175 from the woodland's plant spot 9; the seven floating rocks as one instanced pair would save up to 12 draw
-calls in every wide view (Watch mode, desktop).
+sit 0.175 from the woodland's plant spot 9. (Done in the come-back batch: the seven floating rocks are one instanced
+draw, D-133.)
+
+## Come-back batch (3 Dec), from the 2026-12-02 audit
+Owner request: everything on the audit's retention list, forms that take about a year, and the art at the premium bar.
+| Feature | Status | What it does |
+|---|---|---|
+| Year-long forms (D-118) | Ready to ship | Budling 3, Blossom 30, Starbloom 120, Prism Guardian 300 days showed up |
+| Something new every month (D-119 … D-122) | Ready to ship | Islets by days at any form, seasonal postcard sets, 16 seasonal finds, a monthly recap card |
+| The tiny-step moment (D-126) | Ready to ship | Mallow faces you, a glad beat, the habit's plant grows in view |
+| One celebration at a time (D-127) | Ready to ship | One order, calm gaps, 7 s for a new place |
+| The island gets the room on phones (D-128 … D-130) | Ready to ship | 64–72 % island, one care button, Today as a one-row peek, one message lane, landmarks in view, fewer numbers |
+| Seasonal light and a bright first visit (D-131) | Ready to ship | A grade per season and hour, true colours, a clear first morning, Sunshine by day |
+| World material kit (D-132, D-133) | Ready to ship | Mallow's shading and ink on the whole island, carved rocks, leafy crowns, the outline under the feet |
+| iPhone and Android apps (D-123 … D-125) | Built; iOS checked in the simulator; Android unbuilt | Real local hellos, storage the phone keeps, a daily backup in the phone's own backup |
+
+**Follow-ups:**
+- **Phone triangles:** the heaviest reachable states (a year in: all islets, 48–52 finds, 10 plants in bloom) measure
+  299–319k against the 300k guideline (draw calls 105–125 of 150). Candidates: the finds' shadows in wide views, a
+  lighter islet mesh, a phone grass density. Check on real phones first.
+- **"Show me where" under a canopy:** the close camera can sit inside a crown (desktop toadstools half covered, the
+  blossom tree's pink wall); keep it out of the kit's canopy spheres (`KIT.uKitHide`) or give those spots their own
+  view. 12 of the 16 seasonal finds use the default close-up and weren't checked one by one.
+- **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered,
+  and two notes can reach Mallow's feet; at 320 px or sideways the open care fan can pass over its feet; in Calm or
+  reduced motion the plant's growth can happen off screen (the row's chip pops instead).
+- **Winter:** snow caps sit a hair outside the new crowns' ink in close views.
+- **Testers' saves from the old schedule:** a form reached early shows an empty growth bar until the new number; an
+  old Prism with 2+ islets may see an earlier "Next islet" in the growth details than on the Forms page.
+- **Phone apps:** build Android on a machine with Java and the Android SDK; upgrade to Capacitor 9 once Node 24 runs
+  here; iOS hellos are silent banners; the share-sheet backup wasn't exercised in the simulator.
+- **Real devices:** no phone GPU numbers yet (the rim light, the ink and the triangle count on budget Android phones).
+- **First load:** 257.0 KB gz (+2.0 KB for the batch, each track within its 1.5 KB).
 
 ## Week by week
 | Week | Focus | Notes |
@@ -82,14 +113,18 @@ calls in every wide view (Watch mode, desktop).
 | 25 – 31 Jan | Review and plan | Read the numbers, plan spring (1 Mar) and the next quarter |
 
 ## Decisions the owner needs to make
-1. **Push notifications:** approve a small relay (hosting, cost, privacy-policy update). Until then reminders stay in the
-   calendar, which works today.
-2. **"Ask Mallow" coach chat:** approve the budget, model and safety review. The API key stays on the server; a light
-   chat model keeps cost low.
-3. **Measuring retention across people:** today it's on-device only. Opt-in, privacy-preserving aggregate counts would
-   show real D1 / D7 / D30.
-4. **Native wrapper (optional):** an App Store build would give reliable iOS notifications without "Add to Home Screen".
+1. **Remove the scripted "Talk it through" chat** (recommended): it isn't AI, App Review 2.2 dislikes demo features,
+   and it blurs what the app is. Keep the crisis resources (988, findahelpline.com, the local emergency number) on a
+   plain Help page.
+2. **Measuring retention across people:** today it's on-device only. Recommended for the store launch: App Store
+   Connect's own analytics (no SDK, keeps "Data Not Collected"); otherwise opt-in, privacy-preserving aggregate counts.
+3. **The phone apps:** an Apple Developer account, signing, App Store Connect and TestFlight; a Mac with Java and Android
+   Studio for the Android build. Reminders no longer need a push relay: the apps say hello with local notifications
+   (D-124).
+4. **"Ask Mallow" coach chat (later, optional):** budget, model and safety review; the key stays on a server; explicit
+   permission before anything reaches an AI (App Review 5.1.2(i)).
 5. **Legal review after Little Sprouts (D-098):** the terms and privacy drafts lost their children's sections; decide
    whether to state an 18+ age and have them reviewed before any store launch.
 6. **The app's name:** "Tiny Coach" reads as coaching; "Mallow" is taken in the same space (MyMallow, mallow – no buy
-   tracker). Pick a name around the island, after a trademark check.
+   tracker). Pick a name around the island, after a trademark check; the phone apps use the placeholder id
+   `app.tinycoach.mobile` until then.

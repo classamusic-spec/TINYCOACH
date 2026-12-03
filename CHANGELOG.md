@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — Come back for a year (2026-12-03)
+- **Mallow grows over a year.** Budling comes after 3 days you show up, Blossom after 30, Starbloom after 120 and the
+  Prism Guardian after 300. Forms you already have are kept.
+- **Something new every month.** Islets drift close at 60, 90, 155, 190, 225 and 255 days, at any form. Each season
+  brings its own set of nine postcards, and a set you started keeps arriving later. After the first 36 finds, each
+  season brings four of its own. At the start of each month a small card looks back at the month before on the
+  island, never with a score and never about days away.
+- **Checking a habit is the best moment.** Mallow turns to face you, does a small glad hop, squint or wiggle, waves
+  to that habit's plant, and the plant grows while you watch, with a soft sound. If the plant is off to the side, the
+  camera glances over. It's gentler in Calm mode, and just Mallow's face with reduced motion.
+- **One celebration at a time.** Cards, notes and moments now take turns with a calm pause between them, and after
+  Mallow evolves the new place gets a few quiet seconds before anything else.
+- **On phones the island fills the screen.** Today rests as one row with your next tiny step (one tap to do it);
+  pull it up or tap it to see the rest. One care button opens Water, Sunshine, Feed, Play and Tuck in. Mallow's lines
+  and the little messages take turns under the top bar, never over Mallow's face, and the camera keeps each place's
+  cottage, greenhouse, crystals or gems in view. Rewards show once a step is done, and there are no zero counts.
+- **Every season and hour has its own light.** Winter keeps its colour all day: peach mornings, clear blue days,
+  indigo and rose dusks with the lamps already warm. Mallow keeps its true colours at every hour, and Sunshine now
+  shows by day as a warm golden shaft.
+- **A bright first visit.** Onboarding and the hatch happen on a clear morning, whatever the time, and your first
+  Home then moves gently to the real time of day.
+- **The island looks like Mallow's world.** Trees, rocks, props and places share Mallow's soft vinyl-toy shading and
+  sticker outline. Tree crowns grow in leafy clusters, the floating rocks are real rocks with grassy tops, and places
+  look more different: an old fence, cattails, a water lily, a rain barrel. Every form's outline now wraps under its
+  feet.
+- **Snow, rain and petals no longer cross Mallow's face.**
+- **The iPhone and Android apps (not in the stores yet).** In the app, Mallow can say hello with a real notification
+  (daily, at a habit's time, or when a story is in the mailbox): only if you turn it on, with quiet hours and never
+  more than two a day. Mallow is kept in storage the phone won't clear, with a daily automatic backup in the phone's
+  own backup, offered back on a new phone.
+
 ## Unreleased — A reason to come back (2026-12-02)
 - **Day one ends with tomorrow in mind.** After your first tiny step, Mallow mentions its plan for tomorrow (it might
   pack its bag and explore), once, when nothing else is on screen. Today offers a hello tomorrow from your own
