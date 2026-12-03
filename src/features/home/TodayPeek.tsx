@@ -17,12 +17,13 @@ export const openTodaySheet = () => window.dispatchEvent(new Event(TODAY_OPEN_EV
 const ROW =
   'relative flex items-center gap-3 rounded-[1.4rem] bg-[linear-gradient(160deg,#ecf8dc,#d5efb9)] py-1.5 pr-1 pl-2 shadow-[0_12px_26px_-20px_rgba(47,94,42,0.7),0_1px_0_rgba(255,255,255,0.8)_inset] ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:shadow-none dark:ring-[#335239] hc:bg-surface hc:ring-2 hc:ring-ink';
 
-/** The words of a peek row: a small label over a one-line title. A tap opens the sheet (the handle is its keyboard way). */
+/** The words of a peek row: a small label over the title (two lines at most). A tap opens the sheet (the handle is its keyboard way). */
 function Words({ label, title, sub }: { label: string; title: string; sub?: string }) {
   return (
     <div className="min-w-0 flex-1 cursor-pointer py-1" onClick={openTodaySheet}>
       <p className="text-[0.74rem] leading-tight font-extrabold text-[#447334] dark:text-lime hc:text-ink">{label}</p>
-      <p className="truncate font-display text-[1.08rem] leading-snug font-semibold text-ink">{title}</p>
+      {/* (a long title, or larger text, wraps to a second line rather than being cut short) */}
+      <p className="line-clamp-2 font-display text-[1.08rem] leading-snug font-semibold break-words text-ink">{title}</p>
       {sub && <p className="truncate text-[0.8rem] leading-snug font-semibold text-ink-soft">{sub}</p>}
     </div>
   );
