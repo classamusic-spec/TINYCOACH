@@ -303,6 +303,21 @@ describe('day skies with depth (b4 r2)', () => {
     expect(hsl(at(12, null, 'env-prism').skyBelow).s).toBeGreaterThan(0.3);
   });
 
+  it('gives the Starlight grove a violet glow at golden hour and dawn (the hour’s warm horizon greyed its indigo)', () => {
+    for (const s of [null, 'winter'] as const) {
+      for (const h of [6.5, 16.5]) {
+        const p = at(h, s, 'env-starbloom');
+        const x = hsl(p.skyHorizon);
+        expect(x.s, `${s} ${h}`).toBeGreaterThan(0.4);
+        // violet (250–290°), not the grey-violet mix
+        expect(x.h * 360, `${s} ${h}`).toBeGreaterThan(245);
+        expect(x.h * 360, `${s} ${h}`).toBeLessThan(295);
+      }
+      // and it stays a starry dusk all day
+      expect(at(12, s, 'env-starbloom').stars).toBeGreaterThan(0.9);
+    }
+  });
+
   it('lets the far islets out of the haze: fog starts beyond 16 units at every hour and reaches past 60', () => {
     for (const h of [3, 6.5, 12, 16.5, 18.5, 22]) {
       const p = at(h, 'winter');

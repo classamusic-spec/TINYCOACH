@@ -323,6 +323,10 @@ const WINTER_NIGHT: Tint = {
 };
 
 const isRealm = (env: string) => env === 'env-blossom' || env === 'env-starbloom' || env === 'env-prism';
+/** (b4 r2) The Starlight grove's violet glow at golden hour and dawn. */
+const STAR_GLOW_HORIZON = C('#8248cc');
+const STAR_GLOW_BELOW = C('#4c2c9c');
+const STAR_GLOW_CLOUD = C('#8a6ad8');
 
 /**
  * Season uniforms read by the world's shaders. `paletteAt` writes them, so they follow the same fade as the
@@ -764,6 +768,15 @@ export function paletteAt(
     out.heroRim.lerp(r.heroRim, k * 0.6);
     out.stars = Math.max(out.stars, 0.95);
     out.night = Math.max(out.night, 0.62);
+    // (b4 r2) its golden hour and dawn glow violet: the hour's warm horizon leaking into the indigo read grey-violet
+    // (median saturation 0.42 at golden hour against 0.53–0.65 at the other daytime hours)
+    const glowK = out.bands.golden + 0.85 * out.bands.dawn;
+    if (glowK > 0) {
+      out.skyHorizon.lerp(STAR_GLOW_HORIZON, 0.7 * glowK);
+      out.skyBelow.lerp(STAR_GLOW_BELOW, 0.5 * glowK);
+      out.fog.lerp(STAR_GLOW_BELOW, 0.4 * glowK);
+      out.cloud.lerp(STAR_GLOW_CLOUD, 0.4 * glowK);
+    }
   } else if (env === 'env-prism') {
     // Prism isle: pastel periwinkle → blush sky, soft bright light; a periwinkle night.
     dayNight(out, PRISM);
