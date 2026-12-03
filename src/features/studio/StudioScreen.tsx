@@ -94,7 +94,7 @@ export default function StudioScreen() {
       const top = Math.min(0.4, (h.getBoundingClientRect().bottom + 8) / vh);
       if (docked) {
         const left = Math.min(r.left, card ? card.offsetLeft : Infinity);
-        setBand({ top, bottom: 1 - 16 / vh, left: 0.02, right: Math.max(0.3, (left - 16) / vw) });
+        setBand({ top, bottom: 1 - 16 / vh, left: 0.02, right: Math.max(0.15, (left - 16) / vw) });
       } else {
         const bottom = Math.min(r.top, card ? card.offsetTop : Infinity);
         setBand({ top, bottom: Math.max(top + 0.15, (bottom - 8) / vh), left: 0, right: 1 });
@@ -141,7 +141,7 @@ export default function StudioScreen() {
         </Link>
         <div className="glass min-w-0 rounded-2xl px-4 py-2">
           <p className="font-display text-lg leading-tight font-semibold text-ink">
-            {def.name} <span className="text-sm font-bold text-ink-soft">· Stage {shown}</span>
+            {def.name} <span className="text-sm font-bold whitespace-nowrap text-ink-soft">· Stage {shown}</span>
           </p>
           <p className="truncate text-xs font-semibold text-ink-soft">{def.tagline}</p>
         </div>
@@ -154,7 +154,8 @@ export default function StudioScreen() {
           data-studio-panel=""
           aria-label="Studio controls"
           className={clsx(
-            'glass pointer-events-auto flex flex-col rounded-[1.75rem]',
+            // (on a short screen at a large text size, the whole panel scrolls once its section has shrunk to one row)
+            'glass pointer-events-auto flex flex-col overflow-y-auto overscroll-contain rounded-[1.75rem]',
             docked ? 'h-full w-[min(26rem,40vw)] p-4' : 'mx-auto mb-[max(12px,var(--safe-bottom))] max-h-[46dvh] w-[min(100%-24px,760px)] p-3 sm:p-4',
           )}
         >

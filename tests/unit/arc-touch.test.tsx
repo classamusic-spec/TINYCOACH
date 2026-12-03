@@ -1,12 +1,14 @@
 /**
  * b4 r3 (arc): touch targets and the studio's narrow panel. The design system's switch (Settings, Habits) is a 52 × 44
  * target with its 52 × 32 drawing inside; the studio's sections can sit two to a row (none scrolls sideways); a row
- * that scrolls fades only at the edges where there is more. (Layout itself is measured in e2e: arc-studio.spec.ts.)
+ * that scrolls fades only at the edges where there is more; the 2D companion (no WebGL) stands in the studio's free band
+ * too. (Layout itself is measured in e2e: arc-studio.spec.ts.)
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Segmented, Toggle } from '@/design-system';
 import { edgeMask } from '@/features/studio/useEdgeFade';
+import { skyFraming } from '@/app/SkyCompanion';
 
 afterEach(cleanup);
 
@@ -75,5 +77,16 @@ describe('edgeMask: a scrolling row shows that it scrolls', () => {
     expect(end.WebkitMaskImage).toBe(end.maskImage);
     expect(edgeMask('x', true, false)!.maskImage).toBe('linear-gradient(to right, transparent 0, #000 28px, #000 100%)');
     expect(edgeMask('y', true, true)!.maskImage).toBe('linear-gradient(to bottom, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%)');
+  });
+});
+
+describe('the 2D companion in the Design studio', () => {
+  it('stands in the band the studio leaves, like the 3D camera frames it', () => {
+    const band = { top: 0.11, bottom: 0.5, left: 0, right: 1 };
+    expect(skyFraming('studio', band, true)).toEqual({ x: 0.5, y: band.top + (band.bottom - band.top) * 0.56, room: band.bottom - band.top });
+    const docked = { top: 0.1, bottom: 0.98, left: 0.02, right: 0.64 };
+    expect(skyFraming('studio', docked, false).x).toBeCloseTo(0.33, 6);
+    // (without a band, its own framing as before)
+    expect(skyFraming('studio', null, false)).toMatchObject({ x: 0.5, y: 0.36 });
   });
 });
