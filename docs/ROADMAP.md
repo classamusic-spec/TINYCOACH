@@ -79,25 +79,75 @@ Owner request: everything on the audit's retention list, forms that take about a
 | The island gets the room on phones (D-128 … D-130) | Ready to ship | 64–72 % island, one care button, Today as a one-row peek, one message lane, landmarks in view, fewer numbers |
 | Seasonal light and a bright first visit (D-131) | Ready to ship | A grade per season and hour, true colours, a clear first morning, Sunshine by day |
 | World material kit (D-132, D-133) | Ready to ship | Mallow's shading and ink on the whole island, carved rocks, leafy crowns, the outline under the feet |
+| Nothing covers Mallow's face; skies with depth (round 2, D-135 … D-143) | Ready to ship | Cards rest low with Mallow framed above them, props fade in front of its face, "Show me where" never blocked, Mallow faces you; the plant grows up close; blue day skies with far cloud banks, a honey-gold Honey bloom, Prism pastel at every hour; crowns, pond, rocks and islets up close; phone triangles under 300k |
+| The moment in full view, materials up close (round 3, D-144 … D-161) | Ready to ship | The tiny step holds on its plant, on a finished plot, and Calm and reduced motion see it through a soft cut; "Show me where" sees past the stones; the open Today sheet steps down for the moment and for cards; the Design studio never covers Mallow; sticker toasts and a level star; 44 px switches; smooth, mossy stones and crystals with depth; Honey bloom's honey cloudscape by season; the Starlight grove by hour and season; a side-lit noon; every reachable phone state at most 271.0k triangles |
 | iPhone and Android apps (D-123 … D-125) | Built; iOS checked in the simulator; Android unbuilt | Real local hellos, storage the phone keeps, a daily backup in the phone's own backup |
 
 **Follow-ups:**
-- **Phone triangles:** the heaviest reachable states (a year in: all islets, 48–52 finds, 10 plants in bloom) measure
-  299–319k against the 300k guideline (draw calls 105–125 of 150). Candidates: the finds' shadows in wide views, a
-  lighter islet mesh, a phone grass density. Check on real phones first.
-- **"Show me where" under a canopy:** the close camera can sit inside a crown (desktop toadstools half covered, the
-  blossom tree's pink wall); keep it out of the kit's canopy spheres (`KIT.uKitHide`) or give those spots their own
-  view. 12 of the 16 seasonal finds use the default close-up and weren't checked one by one.
-- **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered,
-  and two notes can reach Mallow's feet; at 320 px or sideways the open care fan can pass over its feet; in Calm or
-  reduced motion the plant's growth can happen off screen (the row's chip pops instead).
-- **Winter:** snow caps sit a hair outside the new crowns' ink in close views.
+- **Phone triangles (done in rounds 2 and 3, D-142, D-156, D-157):** with round 2's method the heaviest reachable states
+  measured 268–288k (were 299–319k). Round 3 measures year-in saves on Home and in Watch, which read about 11k higher,
+  and made the next savings: Mallow's ink hulls come from a lighter body, a meadow flower is 76 triangles, and in winter
+  only the snowman casts. The round-3 build: every reachable phone state at most 271.0k (round 2, measured the same way:
+  up to 303.4k), a full year of steps at most 281.2k, fully dressed (every decor slot and a hat) at most 296.7k, 3.3k
+  under the budget. If real phones ask for more: small decor casting only up close (about −4k), then the cloud sea at
+  lower detail on phones (about 10–15k; check the first run's descent through the clouds).
+- **"Show me where" (done in rounds 2 and 3, D-136, D-146):** the camera keeps out of crowns, Mallow steps aside, and
+  each view is checked against the rim and stepping stones and the props, so the find itself is in sight (a unit test
+  checks every find in all 7 places on 3 screen sizes); during a close-up the grass in front of the lens is mown
+  (D-144). Left: fence pickets, decor and islets aren't in the walk map, so a picket can stand at the edge of a
+  close-up; several pond-bank finds rest against a rim stone, and the camera picks their open side.
+- **The seedling's close-up (done in round 3, D-144):** it lands on a finished plot (crumbly soil, a turned rim,
+  pebbles, small leaves at the edge) instead of a flat mound, and the seedling's leaves have a curl and a midrib.
+- **The open Today sheet on a check (done in round 3, D-147):** on phones a check in the open sheet rests it at its peek
+  while the tiny step's moment plays, and a card over the open sheet rests it under the card; then it comes back open at
+  the same scroll.
+- **Short phones:** a waiting note in the Today peek lowers the island to about 53 % at 390×664 until it's answered (the
+  camera now frames Mallow above it); at 320 px or sideways the open care fan can pass over its feet; above a tall card
+  Mallow is 71–111 px tall; the brain dump and habit details are tall sheets and still cover the island while they're
+  open.
+- **Calm and reduced motion (done in round 3, D-145):** a soft dip cuts to a still close view of the plant for about
+  1.9 s while it grows, and back, with no camera movement; at night the dip is a dimmed grey, not a flash of blue
+  (D-161).
+- **Winter:** the snow caps no longer cast (done in round 3, D-157). Left: they sit a hair outside the new crowns' ink
+  in close views, and don't fade with their crown.
+- **Honey bloom (done in round 3, D-151, D-152):** far billows rise behind the island and the sky follows the season;
+  plain sky on a phone fell from 21–22 % to 6–7 % of the frame. Its night is now a cloudier, lighter plum (the frame's
+  median brightness at 22:00 went from 46 to 63); for deeper nights the billows' night haze can go from 0.5 to about
+  0.75 (`realmLooks.ts`). The owner's call.
+- **The rooted card:** it still frames Mallow, not the new plant. The moment track's proposal: while the card is up,
+  frame the plant in the band above it, with Mallow beside it when both fit, as the islet card does (about 40 lines in
+  `islandMomentsBody.tsx` and `islandsLayer.ts`). Ready to build next if the owner wants it.
+- **The Prism Guardian's diamond:** its pale diamond halo floats behind its gems, as the owner's reference draws it, and
+  a reviewer read it as merging with the crown. To make it read apart, a slightly stronger pale-gold rim on the halo
+  changes only its material; moving it changes the form's silhouette and height. The owner's call.
+- **The tiny step's glance:** when the plant stands in front of Mallow, the look down to it briefly carries Mallow's
+  face up under the top bar (0.1–0.5 s on phones, where the bar spans the whole top; on desktop at most 0.4 s, at 2 of
+  10 plant spots). Accept it, or ask for a different glance next round.
+- **The Design studio:** on the shortest phones Mallow stands smaller above the taller panel (24 % of a 390×664 screen;
+  it was 36 %, but under the panel); with a phone held sideways during "Evolve preview", Mallow is framed in a narrow
+  space beside the card (no automated test covers sideways phones).
+- **Screen readers:** a screen reader that sends a real tap for its double-tap counts as a tap, so the open Today sheet
+  rests at its peek for the moment (2–3 s) with focus left on the checked row, out of view until the sheet comes back.
+  Check with VoiceOver and TalkBack on real phones.
+- **Art, next:** noon's new shape is modest (+5 to +14 contrast points; contact shadows or occlusion in the materials
+  would do more); beyond a close-up's mown patch the meadow flowers are full size, and up close their petals are a touch
+  flatter at the rim; the realms' sky islets keep the old faceted rock paint; the Starlight grove's season dressing
+  changes at once, with no crossfade.
+- **Desktop:** the Today panel and the care dock are unchanged; the face fade's 4×4 dither reads as a fine checker on a
+  1× screen; the level-up is still a banner at the top (now a sticker) and can show while Mallow speaks, outside one
+  message at a time (as a toast it would follow that rule); on a 1024 px wide screen, or with larger text in a short
+  window, the snack tray opens over the Today panel's edge.
+- **Day one:** Mallow's face-first strolls last only the session in which the tour ends.
+- **Console:** React Three Fiber 9 still builds its clock with `THREE.Clock`; three's console hook drops that one
+  deprecation notice (`WorldCanvas.tsx`). Remove the filter when R3F moves to `THREE.Timer`.
 - **Testers' saves from the old schedule:** a form reached early shows an empty growth bar until the new number; an
   old Prism with 2+ islets may see an earlier "Next islet" in the growth details than on the Forms page.
 - **Phone apps:** build Android on a machine with Java and the Android SDK; upgrade to Capacitor 9 once Node 24 runs
   here; iOS hellos are silent banners; the share-sheet backup wasn't exercised in the simulator.
-- **Real devices:** no phone GPU numbers yet (the rim light, the ink and the triangle count on budget Android phones).
-- **First load:** 257.0 KB gz (+2.0 KB for the batch, each track within its 1.5 KB).
+- **Real devices:** no phone GPU numbers yet (the rim light, the ink, the face fade's dither, the stone grain, the
+  crystals' look and the triangle count on budget Android phones).
+- **First load:** 257.7 KB gz (+2.7 KB for the batch since 255.0, round 3 +0.2; round 3's 3D work is in the lazy 3D
+  chunk, now 159.6 KB gz).
 
 ## Week by week
 | Week | Focus | Notes |
