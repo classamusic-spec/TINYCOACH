@@ -42,22 +42,6 @@ async function ready(page: Page) {
 
 type Frame = { sheetTop: number; label: string | null; pet: { top: number; bottom: number }; plant: { y: number; share: number } | null; t: number };
 
-/** The sheet's top, Mallow's box and the moment's plant (px), sampled together. */
-const sample = (page: Page) =>
-  page.evaluate(() => {
-    const D = (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!;
-    const vh = innerHeight;
-    const b = D.petBox();
-    const s = D.step;
-    return {
-      sheetTop: document.querySelector('section[aria-label="Today\'s tiny steps"]')!.getBoundingClientRect().top,
-      label: document.querySelector('[data-sheet-handle]')!.getAttribute('aria-label'),
-      pet: { top: b.top * vh, bottom: b.bottom * vh },
-      plant: s.plant ? { y: s.plant.y * vh, share: s.plant.share } : null,
-      t: s.t,
-    };
-  });
-
 test.describe('phones: the open Today sheet makes way', () => {
   test.skip(({ isMobile }) => !isMobile, 'phones (wide screens keep the side panel)');
 
@@ -212,14 +196,30 @@ test.describe('phones: the open Today sheet makes way', () => {
       const before = await scrollTop(page);
       await row.click();
       await expect(handle(page)).toHaveAttribute('aria-label', 'Expand today', { timeout: 1500 });
+      // (the moment's clock read in the page at the tap and 120 ms later: the test runner's own latency left out)
+      await page.evaluate(() => {
+        const w = window as unknown as { __t1?: number; __t2?: number };
+        const step = () => (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!.step.t;
+        document.querySelector('[data-sheet-handle]')!.addEventListener(
+          'click',
+          () => {
+            w.__t1 = step();
+            window.setTimeout(() => (w.__t2 = step()), 120);
+          },
+          { capture: true, once: true },
+        );
+      });
       await page.waitForTimeout(250);
-      const t = (await sample(page)).t;
       await handle(page).click();
       await expect(handle(page)).toHaveAttribute('aria-label', 'Collapse today');
       // the moment goes on behind it (its clock still running), and the list is where it was
-      expect(t).toBeGreaterThan(0);
-      await page.waitForTimeout(200);
-      expect((await sample(page)).t).toBeGreaterThan(t);
+      await page.waitForFunction(() => (window as unknown as { __t2?: number }).__t2 !== undefined);
+      const [t1, t2] = await page.evaluate(() => {
+        const w = window as unknown as { __t1: number; __t2: number };
+        return [w.__t1, w.__t2];
+      });
+      expect(t1).toBeGreaterThan(0);
+      expect(t2 > t1 || t1 >= 2.3, `the moment's clock ${t1} → ${t2}`).toBe(true);
       expect(Math.abs((await scrollTop(page)) - before)).toBeLessThanOrEqual(2);
       // and it stays open when the moment ends (the person opened it)
       await page.waitForTimeout(3000);

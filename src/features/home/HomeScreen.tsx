@@ -408,13 +408,14 @@ export function HomeScreen() {
           opacity: hide || rest.fade ? 0 : 1,
         }}
         style={{ top: desktop ? 16 : restTop }}
-        // (b4 r3: a move Home makes eases, gentler in Calm mode; under reduced motion it fades out and in, sheetRest.ts
-        // FADE_MS; the person's own moves keep the spring)
+        // (b4 r3: a move Home makes eases in and out — a slow start, so a tap landing just as it begins still finds what
+        // it aimed at — gentler and longer in Calm mode; under reduced motion it fades out and in, sheetRest.ts FADE_MS;
+        // the person's own moves keep the spring)
         transition={
           reduce
             ? { top: { duration: 0 }, opacity: { duration: rest.auto ? 0.16 : 0 } }
             : rest.auto
-              ? { duration: calm ? 0.75 : 0.45, ease: [0.22, 1, 0.36, 1] }
+              ? { duration: calm ? 0.8 : 0.5, ease: calm ? [0.45, 0, 0.25, 1] : [0.4, 0, 0.2, 1] }
               : { type: 'spring', stiffness: 240, damping: 30 }
         }
         {...pull}

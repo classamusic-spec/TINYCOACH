@@ -110,19 +110,21 @@ export async function openToday(page: Page) {
 }
 
 /**
- * Let the phones' Today sheet rest again (its one-row peek). (b4 r3: right after a check in the open sheet it may be
- * resting only for the tiny step's moment, and would come back by itself: `data-open` says the person still has it
- * open; a tap on the handle opens it at once, then a second one closes it, as a person would.)
+ * Let the phones' Today sheet rest again (its one-row peek). (b4 r3: right after a check in the open sheet it rests for
+ * the tiny step's moment a moment later, and would come back by itself: `data-open` says the person still has it open.
+ * So: let that start, then a tap on the handle opens it at once if it rests, and the next closes it, as a person would.)
  */
 export async function restToday(page: Page) {
   const sheet = page.getByRole('region', { name: "Today's tiny steps" });
-  if ((await sheet.getAttribute('data-open')) !== null && (await page.getByRole('button', { name: 'Expand today' }).isVisible())) {
-    await page.getByRole('button', { name: 'Expand today' }).click();
+  const handle = page.locator('[data-sheet-handle]');
+  if ((await handle.count()) === 0 || !(await handle.isVisible()) || (await sheet.getAttribute('data-open')) === null) return;
+  await page.waitForTimeout(700);
+  if ((await handle.getAttribute('aria-label')) === 'Expand today') {
+    await handle.click();
+    await expect(handle).toHaveAttribute('aria-label', 'Collapse today');
   }
-  const handle = page.getByRole('button', { name: 'Collapse today' });
-  if ((await handle.count()) === 0 || !(await handle.isVisible())) return;
   await handle.click();
-  await expect(page.getByRole('button', { name: 'Expand today' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(handle).toHaveAttribute('aria-label', 'Expand today');
   await expect(sheet).not.toHaveAttribute('data-open');
   await page.waitForTimeout(500);
 }

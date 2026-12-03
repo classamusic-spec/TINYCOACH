@@ -341,7 +341,8 @@ export function LevelBadge({ level, size = 48 }: { level: number; size?: number 
       transition={{ type: 'spring', stiffness: 210, damping: 12, delay: 0.08 }}
     >
       <UiArt name="level-star" size={size} />
-      <b className={level > 99 ? 'text-[0.7rem]' : undefined}>{level}</b>
+      {/* (three digits get a smaller size: inline, as index.css sets the badge's number) */}
+      <b style={level > 99 ? { fontSize: '0.7rem' } : undefined}>{level}</b>
     </motion.span>
   );
 }
