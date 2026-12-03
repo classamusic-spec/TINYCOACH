@@ -11,6 +11,7 @@ import clsx from 'clsx';
 import { create } from 'zustand';
 import { X } from 'lucide-react';
 import { sound } from '@/sound/soundEngine';
+import { UiArt } from './stickers/ui';
 
 export function ProgressRing({
   value,
@@ -319,6 +320,30 @@ export interface Toast {
   actionLabel?: string;
   onAction?: () => void;
   durationMs?: number;
+  /** b4 r3 (home): a level-up: the toast wears the level's star badge (LevelBadge) instead of an icon. */
+  level?: number;
+}
+
+/**
+ * b4 r3 (home): the level-up's own sticker: a sun-gold star (stickers/uiArt.tsx `level-star`) with the level on its
+ * coin. It settles in with a small scale and turn, no flashing; under reduced motion it only fades in with its card
+ * (index.css `data-fade-only`). Decorative: the words beside it say the level.
+ */
+export function LevelBadge({ level, size = 48 }: { level: number; size?: number }) {
+  return (
+    <motion.span
+      aria-hidden
+      data-fade-only=""
+      className="tc-level"
+      style={{ width: size, height: size }}
+      initial={{ scale: 0.7, rotate: -16 }}
+      animate={{ scale: 1, rotate: -5 }}
+      transition={{ type: 'spring', stiffness: 210, damping: 12, delay: 0.08 }}
+    >
+      <UiArt name="level-star" size={size} />
+      <b className={level > 99 ? 'text-[0.7rem]' : undefined}>{level}</b>
+    </motion.span>
+  );
 }
 
 interface ToastState {
@@ -445,25 +470,26 @@ export function ToastViewport() {
             // under reduced motion index.css drops the slide and the scale, so it fades in and out in place)
             exit={{ opacity: 0, y: top ? -10 : 12, scale: 0.96, transition: { duration: 0.18, ease: 'easeIn' } }}
             transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+            // (b4 r3 home: a sticker, like Home's cards and the peek: index.css tc-toast)
             className={clsx(
-              'pointer-events-auto flex w-full max-w-md items-center rounded-[1.4rem] bg-forest text-cream shadow-[0_16px_40px_-16px_rgba(0,0,0,0.6)] dark:bg-[#24382c]',
-              narrow ? (t.actionLabel ? 'gap-2 py-1.5 pr-1.5 pl-4' : 'px-4 py-2') : 'gap-3 px-4 py-3',
+              'tc-toast pointer-events-auto flex w-full max-w-md items-center',
+              narrow ? (t.actionLabel ? 'gap-2 py-1.5 pr-1.5 pl-3' : 'px-4 py-2') : 'gap-3 py-2.5 pr-2.5 pl-3',
             )}
             // a tap on the message clears it (the action button keeps its own behaviour)
             onClick={(e) => {
               if (!(e.target as HTMLElement).closest('button')) dismiss(t.id);
             }}
           >
-            {t.icon && (!narrow || t.iconOnNarrow) && <span className="text-xl">{t.icon}</span>}
+            {t.level ? <LevelBadge level={t.level} /> : t.icon && (!narrow || t.iconOnNarrow) && <span className="tc-toast-art">{t.icon}</span>}
             <div className="min-w-0 flex-1">
               <p className={clsx('font-display font-semibold', narrow && 'text-[0.9rem] leading-snug')}>{t.title}</p>
-              {t.body && <p className={clsx('text-cream/80', narrow ? 'line-clamp-2 text-[0.8rem] leading-snug' : 'text-sm')}>{t.body}</p>}
+              {t.body && <p className={clsx('tc-toast-soft', narrow ? 'line-clamp-2 text-[0.8rem] leading-snug' : 'text-sm')}>{t.body}</p>}
             </div>
             {t.actionLabel && (
               <button
                 type="button"
                 className={clsx(
-                  'shrink-0 rounded-full bg-cream/15 font-bold text-cream hover:bg-cream/25',
+                  'tc-toast-act shrink-0 rounded-full font-bold',
                   // narrow: a slimmer pill, still a 44 px target (the ::before reaches into the toast's padding)
                   narrow ? "relative h-9 px-3 before:absolute before:-inset-1 before:content-['']" : 'min-h-11 px-4',
                 )}

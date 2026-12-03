@@ -221,6 +221,17 @@ export function celebrationBreathing(now = Date.now()): boolean {
 }
 
 /**
+ * home (b4 r3): is the next celebration in line one of `ids` (the first in ORDER of those that asked within
+ * ASK_TTL_MS)? Home keeps the open Today sheet resting after a tiny step's moment while the next one is a card
+ * (features/home/sheetRest.ts), so the sheet doesn't rise and fall again in the gap between the two.
+ */
+export function celebrationNextIn(ids: readonly CelebrationId[], now = Date.now()): boolean {
+  let next: CelebrationId | null = null;
+  for (const [id, at] of asked) if (now - at.last <= ASK_TTL_MS && (next === null || rank(id) < rank(next))) next = id;
+  return next !== null && ids.includes(next);
+}
+
+/**
  * Run `fn` once it is `id`'s turn (for announcements outside React: the place toast after an evolution, the level-up),
  * then hold the stage `claimMs` for it. Gives up quietly after `giveUpMs` (a stale announcement never pops up later).
  * Returns a cancel function.

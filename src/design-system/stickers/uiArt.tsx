@@ -425,6 +425,44 @@ function TargetSticker(p: StickerProps) {
   );
 }
 
+/* ------------------------------------------------------- level star (b4 r3, home) */
+
+/** A plump five-point star with rounded tips and waist (the night motifs' soft star, drawn here: this chunk stays small). */
+function softStar(cx: number, cy: number, R: number, r: number, round: number, inner: number): string {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = ((-90 + i * 36) * Math.PI) / 180;
+    const rr = i % 2 ? r : R;
+    return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr] as const;
+  });
+  let d = '';
+  pts.forEach(([x, y], i) => {
+    const [px, py] = pts[(i + 9) % 10]!;
+    const [nx, ny] = pts[(i + 1) % 10]!;
+    const t = i % 2 ? inner : round;
+    const l1 = Math.hypot(px - x, py - y);
+    const l2 = Math.hypot(nx - x, ny - y);
+    d += `${i ? 'L' : 'M'}${f(x + ((px - x) / l1) * t)} ${f(y + ((py - y) / l1) * t)}Q${f(x)} ${f(y)} ${f(x + ((nx - x) / l2) * t)} ${f(y + ((ny - y) / l2) * t)}`;
+  });
+  return `${d}Z`;
+}
+
+/** The star's middle, where the level's number sits (LevelBadge in feedback.tsx draws it there, 34.5 / 64 down). */
+const LEVEL_STAR_MIDDLE = 34.5;
+const LEVEL_STAR = softStar(32, LEVEL_STAR_MIDDLE, 28, 17.5, 5, 3);
+
+/** The level-up's badge: a fat sun-gold star with a pale coin in its middle, where the level's number goes. */
+function LevelStarSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      <Blob d={LEVEL_STAR} fill="#ffd23f" shade="#f2b322" off={[-2, -2.6]}>
+        <circle cx={32} cy={LEVEL_STAR_MIDDLE} r={12.4} fill="#fff4c4" />
+        <circle cx={32} cy={LEVEL_STAR_MIDDLE} r={12.4} fill="none" stroke="#f2b322" strokeWidth={1.4} />
+      </Blob>
+      <Gloss x={21.5} y={22.5} rx={1.5} ry={3.8} rot={36} o={0.8} />
+    </Sticker>
+  );
+}
+
 /**
  * Keyed by name: the file's public API, with `UiArt` (the components stay private, so their names never clash with
  * other sticker modules). Decorative by default; give `UiArt` a `title` when the art carries meaning on its own.
@@ -446,4 +484,6 @@ export const UI_STICKERS = {
   broom: BroomSticker,
   teddy: TeddySticker,
   target: TargetSticker,
+  // b4 r3 (home): the level-up toast's badge (its number is drawn over it: feedback.tsx LevelBadge)
+  'level-star': LevelStarSticker,
 } as const satisfies Record<string, StickerComponent>;

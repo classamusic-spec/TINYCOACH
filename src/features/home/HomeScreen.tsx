@@ -9,6 +9,10 @@
  * out around it); and the Today sheet's one-row peek (its handle, any note waiting, the next tiny step, still one tap
  * to complete) right above the nav. Pull it up, tap it or reach it with the keyboard to see everything. The numbers
  * live in homeLayout.ts; wide screens keep the side panel and the dock.
+ *
+ * b4 r3: the open sheet makes way for what plays on the island — a tap's check in it rests it at its peek while the
+ * tiny step's moment plays, a Home card over it rests it under the card — and it comes back open where the list was
+ * (sheetRest.ts). The keyboard never moves it. Its header stays in view while the list scrolls (index.css today-head).
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useCompanionAsleep } from './useCompanionAsleep';
@@ -33,9 +37,12 @@ import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
 import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
 import { useLaneTaken } from './cardRest';
+import type { SheetRest } from './sheetRest';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useViewportHeight } from '@/accessibility/useViewportHeight';
-import { lastInputModality, useDialogPlace, useToastSlot } from '@/design-system';
+import { lastInputModality, modalLayerOpen, useDialogPlace, useToastSlot } from '@/design-system';
+import { gameEvents } from '@/game/core/events';
+import { STEP_BEAT_MS, celebrationNextIn } from './moments/sequence';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
@@ -75,6 +82,8 @@ const WORLD_PANEL_W = 470;
 const NAV_H = 76;
 /** How far a pull on the sheet must travel before it opens or closes. */
 const PULL = 24;
+/** b4 r3: the sheet as the person left it (no rest under way). */
+const REST0 = { on: false, fade: false, auto: false };
 
 /** The docked nav's top edge (px), or null while it is away (a cinematic or Watch mode slides it off the screen). */
 function navTopNow(vh: number): number | null {
@@ -94,24 +103,45 @@ export function HomeScreen() {
   const hour = worldHour ?? today.hour;
   // (b4 r2: the app's motion setting as well as the OS's: the sheet moves at once under reduced motion)
   const reduce = useReduceMotion();
-  const [expanded, setExpanded] = useState(false);
+  const calm = useSettings((s) => s.calm?.lowStim);
+  // `open`: the person's own choice. b4 r3 (home): on phones the open sheet rests at its peek for a while — the tiny
+  // step's moment, a Home card over it — and comes back as it was (sheetRest.ts, in the card watch's chunk); `rest.auto`:
+  // Home moved it (an ease, gentler in Calm mode; a fade under reduced motion), `rest.fade`: fading out before a move
+  const [open, setOpen] = useState(false);
+  const [rest, setRest] = useState(REST0);
+  const expanded = open && !rest.on;
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
-  // Collapsing the sheet returns its list to the top, so what peeks out is the next step (and any note).
-  useEffect(() => {
-    if (!expanded) document.getElementById('tc-today-scroll')?.scrollTo({ top: 0 });
+  const restCtl = useRef<SheetRest | null>(null);
+  // Collapsing the sheet returns its list to the top, so what peeks out is the next step (and any note); (b4 r3) after
+  // a rest it comes back to where the list was
+  const keptScroll = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = document.getElementById('tc-today-scroll');
+    if (!expanded) el?.scrollTo({ top: 0 });
+    else if (el && keptScroll.current !== null) el.scrollTop = keptScroll.current;
+    if (expanded) keptScroll.current = null;
   }, [expanded]);
+  /** The person opens or closes the sheet: whatever Home had planned for it ends. */
+  const show = (v: boolean) => {
+    restCtl.current?.cancel();
+    if (!v) keptScroll.current = null;
+    setOpen(v);
+    setRest(REST0);
+  };
   // focus batch: a quick timer's sheet asks the Today sheet to rest, so the companion is seen working alongside;
   // b4/home: the tour and "Show me" ask it to open, to light something inside it
   useEffect(() => {
-    const rest = () => setExpanded(false);
-    const open = () => setExpanded(true);
+    const rest = () => show(false);
+    const open = () => show(true);
     window.addEventListener(TODAY_REST_EVENT, rest);
     window.addEventListener(TODAY_OPEN_EVENT, open);
     return () => {
       window.removeEventListener(TODAY_REST_EVENT, rest);
       window.removeEventListener(TODAY_OPEN_EVENT, open);
     };
+    // (show only reads refs and setters)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [hudBottom, setHudBottom] = useState(72);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
@@ -197,7 +227,8 @@ export function HomeScreen() {
   }, [desktop]);
   const [cardTop, setCardTop] = useState<number | null>(null);
   const cards = cardWatch.use();
-  const watchCards = !!cards && !desktop && !expanded && !watching;
+  // (b4 r3: watched while the sheet is open too: a card over it rests the sheet at its peek, sheetRest.ts)
+  const watchCards = !!cards && !desktop && !watching;
   useEffect(() => {
     if (!watchCards) return;
     const stop = cards.watchHomeCards(setCardTop);
@@ -206,6 +237,40 @@ export function HomeScreen() {
       setCardTop(null);
     };
   }, [watchCards, cards]);
+  // ---- b4 r3 (home): the open sheet makes way for the tiny step's moment and for a card over it, then comes back
+  // (sheetRest.ts): phones only
+  const live = useRef({ open, hide, reduce, card: false });
+  live.current = { open, hide, reduce, card: cardTop !== null };
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!cards || desktop || !sheet) return;
+    const ctl = cards.watchSheetRest(
+      {
+        sheet,
+        open: () => live.current.open && !live.current.hide,
+        card: () => live.current.card,
+        reduce: () => live.current.reduce,
+        set: (on, fade) => {
+          // (the list's place, kept from the moment it starts to go)
+          const el = document.getElementById('tc-today-scroll');
+          if ((on || fade) && expandedRef.current && keptScroll.current === null && el) keptScroll.current = el.scrollTop;
+          setRest({ on, fade, auto: true });
+        },
+        close: () => show(false),
+      },
+      // (first-load helpers, handed over so the lazy chunk imports none: sheetRest.ts says why)
+      { now: Date.now, input: lastInputModality, modal: modalLayerOpen, next: celebrationNextIn, stepMs: STEP_BEAT_MS, events: gameEvents },
+    );
+    restCtl.current = ctl;
+    return () => {
+      ctl.stop();
+      restCtl.current = null;
+      setRest(REST0);
+    };
+    // (show only reads refs and setters)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cards, desktop]);
+  useEffect(() => restCtl.current?.card(cardTop !== null), [cardTop]);
 
   // ---- the free band the camera frames Mallow in: under the lane, above the resting sheet (wide screens: left of it)
   useEffect(() => {
@@ -242,7 +307,9 @@ export function HomeScreen() {
 
   // ---- the message lane (toasts): on phones under the HUD, full width, one at a time; while the sheet is up its
   // header is there, so toasts sit above the nav instead (D-117). Wide screens keep them in the world area above the
-  // nav, clear of the Today panel (D-067).
+  // nav, clear of the Today panel (D-067). (b4 r3: also while the open sheet rests for the tiny step's moment, so the
+  // step's toast and its Undo stay where they appeared, over the peek; a card over the sheet keeps the lane's rules)
+  const low = open && cardTop === null;
   const setToastSlot = useToastSlot((s) => s.setSlot);
   useEffect(() => {
     const publish = () => {
@@ -251,7 +318,7 @@ export function HomeScreen() {
         setToastSlot({ edge: 'bottom', offset: Math.round(vh - navEdge + 12), left: 16, right: WORLD_PANEL_W + 16, single: true });
         return;
       }
-      if (expanded) {
+      if (low) {
         setToastSlot({ edge: 'bottom', offset: Math.round(vh - navEdge + 12), left: 16, right: 16, single: true });
         return;
       }
@@ -264,7 +331,7 @@ export function HomeScreen() {
       window.clearTimeout(t);
       window.removeEventListener('resize', publish);
     };
-  }, [desktop, expanded, hudBottom, vh, textScale, setToastSlot]);
+  }, [desktop, low, hudBottom, vh, textScale, setToastSlot]);
   useEffect(() => () => setToastSlot(null), [setToastSlot]);
 
   // Pulling the sheet (its handle, or anywhere on the resting peek that isn't a button) opens or closes it.
@@ -279,7 +346,7 @@ export function HomeScreen() {
       const dy = e.clientY - drag.current.y;
       if (Math.abs(dy) > PULL) {
         drag.current.moved = true;
-        setExpanded(dy < 0);
+        show(dy < 0);
       }
     },
     onPointerUp: () => {
@@ -319,11 +386,12 @@ export function HomeScreen() {
           style={{ top: fanTop }}
           animate={{ opacity: hide ? 0 : 1, x: hide ? 40 : 0 }}
         >
-          <CareFan hidden={expanded || hide} />
+          {/* (b4 r3: `open`: it stays away while the open sheet rests for a while, rather than flick in and out) */}
+          <CareFan hidden={open || hide} />
         </motion.div>
       )}
 
-      <ThoughtBubble hour={hour} asleep={asleep} hidden={expanded} />
+      <ThoughtBubble hour={hour} asleep={asleep} hidden={open} />
 
       <motion.section
         ref={sheetRef}
@@ -335,16 +403,24 @@ export function HomeScreen() {
         initial={false}
         animate={{
           top: hide ? vh + 40 : desktop ? 16 : expanded ? Math.min(restTop, hudBottom + 10) : restTop,
-          opacity: hide ? 0 : 1,
+          opacity: hide || rest.fade ? 0 : 1,
         }}
         style={{ top: desktop ? 16 : restTop }}
-        transition={reduce ? { duration: 0 } : { type: 'spring', stiffness: 240, damping: 30 }}
+        // (b4 r3: a move Home makes eases, gentler in Calm mode; under reduced motion it fades out and in, sheetRest.ts
+        // FADE_MS; the person's own moves keep the spring)
+        transition={
+          reduce
+            ? { top: { duration: 0 }, opacity: { duration: rest.auto ? 0.16 : 0 } }
+            : rest.auto
+              ? { duration: calm ? 0.75 : 0.45, ease: [0.22, 1, 0.36, 1] }
+              : { type: 'spring', stiffness: 240, damping: 30 }
+        }
         {...pull}
         // b4/home: reaching something past the peek with the keyboard opens the sheet, so it is never hidden
         onFocus={(e) => {
           if (desktop || expandedRef.current || lastInputModality() !== 'keyboard') return;
           const t = e.target as HTMLElement;
-          if (!t.closest('[data-peek-region], [data-sheet-handle]')) setExpanded(true);
+          if (!t.closest('[data-peek-region], [data-sheet-handle]')) show(true);
         }}
       >
         <button
@@ -355,7 +431,7 @@ export function HomeScreen() {
           aria-expanded={expanded}
           aria-controls="tc-today-scroll"
           onClick={() => {
-            if (!drag.current?.moved) setExpanded((v) => !v);
+            if (!drag.current?.moved) show(!expandedRef.current);
           }}
           onPointerDown={(e) => (e.target as HTMLElement).setPointerCapture?.(e.pointerId)}
         >
@@ -370,7 +446,11 @@ export function HomeScreen() {
             const el = e.currentTarget;
             const last = lastScroll.current;
             lastScroll.current = el.scrollTop;
-            if (!desktop && !expandedRef.current && el.scrollTop > last && el.scrollTop > 4) setExpanded(true);
+            if (desktop || expandedRef.current || el.scrollTop <= last || el.scrollTop <= 4) return;
+            // (b4 r3: while the open sheet rests for a while, a scroll that isn't the keyboard's — focus coming back
+            // from a card — waits for it to come back; the keyboard's opens it at once)
+            if (live.current.open && lastInputModality() !== 'keyboard') el.scrollTo({ top: 0 });
+            else show(true);
           }}
           className={clsx(
             'no-scrollbar min-h-0 flex-1 overscroll-contain [overflow-anchor:none] [scroll-padding-bottom:calc(var(--nav-h)+var(--safe-bottom)+16px)] px-4 pt-1 pb-[calc(var(--nav-h)+var(--safe-bottom)+20px)] lg:px-5 lg:pt-5 lg:pb-6 lg:[scroll-padding-bottom:16px]',
