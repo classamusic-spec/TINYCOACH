@@ -367,7 +367,9 @@ function buildBlossomRealm(): Realm {
       const deep = base.clone().offsetHSL(0, 0.04, -0.1);
       const c = new THREE.Color();
       // a soft cookie: petal tips light, deeper toward the heart (lighter than the companion's: fewer segments)
-      g = vpaint(puffyFlowerGeometry(r, r * 0.2, 5, 0.56, r < 0.2 ? 6 : 10, r < 0.2 ? 3 : 5), (p) => c.copy(deep).lerp(base, THREE.MathUtils.smoothstep(Math.hypot(p.x, p.y), r * 0.2, r * 0.75)));
+      // (world batch 4: 8×4 a giant petal and 4×2 a small one — the inked outline carries the silhouette — so the
+      // Honey bloom garden with everything shown stays within the phone's triangle contract)
+      g = vpaint(puffyFlowerGeometry(r, r * 0.2, 5, 0.56, r < 0.2 ? 4 : 8, r < 0.2 ? 2 : 4), (p) => c.copy(deep).lerp(base, THREE.MathUtils.smoothstep(Math.hypot(p.x, p.y), r * 0.2, r * 0.75)));
       bloomGeo.set(key, g);
     }
     return g;
