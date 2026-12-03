@@ -90,41 +90,38 @@ export function honeySeasons(out: Palette, seasons: Partial<SeasonWeights> | und
  * round two: one indigo leaned 88% over the hour's own palette.)
  */
 interface GroveHour {
-  tint: Lean;
-  /** How much of the tint (× the hour's weight). */
+  /** The sky's colours (the dome, the fog, the far banks): what a phone sees of the hour. */
+  sky: Lean;
+  /** The light on the island (sky light, bounce, moon, rim): a lighter touch, so the lawn never goes muddy. */
+  light: Lean;
+  /** How much of each (× the hour's weight). */
   k: number;
+  kLight: number;
   /** Key (the moon) and sky light, × at full weight. */
   sun: number;
   hemi: number;
 }
 const GROVE_HOURS: Record<'night' | 'rose' | 'day' | 'violet', GroveHour> = {
   night: {
-    tint: {
-      skyTop: C('#040824'), skyHorizon: C('#1a2470'), skyBelow: C('#0b1347'), fog: C('#121a58'), cloud: C('#24307c'),
-      cloudShade: C('#0c1240'), hemiSky: C('#5864cc'), hemiGround: C('#121c48'),
-    },
-    k: 0.8, sun: 0.94, hemi: 0.92,
+    sky: { skyTop: C('#040824'), skyHorizon: C('#1a2470'), skyBelow: C('#0b1347'), fog: C('#121a58'), cloud: C('#24307c'), cloudShade: C('#0c1240') },
+    light: { hemiSky: C('#5864cc'), hemiGround: C('#121c48') },
+    k: 0.8, kLight: 0.8, sun: 0.94, hemi: 0.92,
   },
   rose: {
-    tint: {
-      skyTop: C('#262a86'), skyHorizon: C('#ff9fca'), skyBelow: C('#a04cb2'), fog: C('#b05cb8'), cloud: C('#ffc4de'),
-      cloudShade: C('#8a4aac'), hemiSky: C('#e8aee8'), hemiGround: C('#4a2a6a'), sun: C('#ffc6de'), rim: C('#ffb4d8'),
-    },
-    k: 0.82, sun: 1.08, hemi: 1.12,
+    sky: { skyTop: C('#262a86'), skyHorizon: C('#ff9fca'), skyBelow: C('#a04cb2'), fog: C('#b05cb8'), cloud: C('#ffc4de'), cloudShade: C('#8a4aac') },
+    // (a rose sky light at full strength turned the lawn olive: the morning glow lives in the sky)
+    light: { hemiSky: C('#e2c4ee'), hemiGround: C('#3e2c66'), sun: C('#ffd2e6'), rim: C('#ffb4d8') },
+    k: 0.82, kLight: 0.4, sun: 1.08, hemi: 1.1,
   },
   day: {
-    tint: {
-      skyTop: C('#22338e'), skyHorizon: C('#a2acff'), skyBelow: C('#5a68d2'), fog: C('#6a76d8'), cloud: C('#d4d4ff'),
-      cloudShade: C('#6c6ecc'), hemiSky: C('#a8b0ff'), hemiGround: C('#34468a'), sun: C('#e2e6ff'),
-    },
-    k: 0.85, sun: 1.2, hemi: 1.3,
+    sky: { skyTop: C('#22338e'), skyHorizon: C('#a2acff'), skyBelow: C('#5a68d2'), fog: C('#6a76d8'), cloud: C('#d4d4ff'), cloudShade: C('#6c6ecc') },
+    light: { hemiSky: C('#a8b0ff'), hemiGround: C('#34468a'), sun: C('#e2e6ff') },
+    k: 0.85, kLight: 0.75, sun: 1.2, hemi: 1.3,
   },
   violet: {
-    tint: {
-      skyTop: C('#1a1262'), skyHorizon: C('#c470ff'), skyBelow: C('#5c2aa8'), fog: C('#6c36b4'), cloud: C('#d494ff'),
-      cloudShade: C('#4e2a9c'), hemiSky: C('#a07cf2'), hemiGround: C('#2a1a5a'), sun: C('#e6b2ff'), rim: C('#d8a0ff'),
-    },
-    k: 0.85, sun: 1.0, hemi: 1.04,
+    sky: { skyTop: C('#1a1262'), skyHorizon: C('#c470ff'), skyBelow: C('#5c2aa8'), fog: C('#6c36b4'), cloud: C('#d494ff'), cloudShade: C('#4e2a9c') },
+    light: { hemiSky: C('#a07cf2'), hemiGround: C('#2a1a5a'), sun: C('#e6b2ff'), rim: C('#d8a0ff') },
+    k: 0.85, kLight: 0.55, sun: 1.0, hemi: 1.04,
   },
 };
 /**
@@ -138,7 +135,7 @@ const GROVE_SEASON_LIGHT: Record<'spring' | 'summer' | 'autumn' | 'winter', Lean
   winter: { hemiGround: C('#4a5a92'), rim: C('#e4eeff') },
 };
 /** (b4 r3, light) How strongly the seasons reach the grove's lawn, grass and fireflies (they kept its look before). */
-export const GROVE_SEASON_K = 0.55;
+export const GROVE_SEASON_K = 0.4;
 /** (b4 r3, light) …and its winter frost (realms take 0.45 of it; the grove's snowy ground should read at a glance). */
 export const GROVE_FROST_K = 0.85;
 
@@ -167,7 +164,8 @@ export function groveHours(out: Palette, hour: number): void {
     const k = w[key];
     if (k <= 0) continue;
     const g = GROVE_HOURS[key];
-    lean(out, g.tint, g.k * k);
+    lean(out, g.sky, g.k * k);
+    lean(out, g.light, g.kLight * k);
     out.sunIntensity *= 1 + (g.sun - 1) * k;
     out.hemiIntensity *= 1 + (g.hemi - 1) * k;
   }

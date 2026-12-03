@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from './island';
 import { blocked, inPond, ISLAND_R, pathDistance, PET_SPOT } from './layout';
 import { seededRandom } from './noise';
-import { CLOUD_UNIFORMS, REALM_FX, SKY_COLORS, SKY_SHAPE } from './palette';
+import { CLOUD_UNIFORMS, NIGHT, REALM_FX, SKY_COLORS, SKY_SHAPE } from './palette';
 
 // ------------------------------------------------------------------ Honey bloom's far billows
 
@@ -54,6 +54,8 @@ function billowMaterial(): THREE.ShaderMaterial {
       uSunDir: SKY_COLORS.uSunDir,
       uBelowReach: SKY_SHAPE.uBelowReach,
       uBelowCurve: SKY_SHAPE.uBelowCurve,
+      // at night they recede into the night's haze (soft plum shapes, not lit lavender)
+      uNight: NIGHT,
     },
     vertexShader: /* glsl */ `
       attribute float aHaze;
@@ -67,7 +69,7 @@ function billowMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uCloud, uCloudShade, uHorizon, uBelow, uSunDir;
-      uniform float uBelowReach, uBelowCurve;
+      uniform float uBelowReach, uBelowCurve, uNight;
       varying vec3 vN; varying vec3 vW; varying float vHaze;
       void main(){
         vec3 n = normalize(vN);
@@ -78,7 +80,7 @@ function billowMaterial(): THREE.ShaderMaterial {
         float y = -v.y;
         vec3 haze = y > 0.0 ? uHorizon : mix(uHorizon, uBelow, pow(clamp(-y * uBelowReach, 0.0, 1.0), uBelowCurve));
         float edge = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.4);
-        c = mix(c, haze, clamp(vHaze + edge * 0.4, 0.0, 0.9));
+        c = mix(c, haze, clamp(vHaze + edge * 0.4 + 0.5 * uNight, 0.0, 0.9));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
