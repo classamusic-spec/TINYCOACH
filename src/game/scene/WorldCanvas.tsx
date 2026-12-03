@@ -54,6 +54,17 @@ import { KIT, KIT_LEAF_DEFAULTS, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/wo
 // b4 light: the grade's post (saturation, bloom) follows the hour and the season (game/world/grade.ts)
 import { GRADE_POST, LOW_STIM_BLOOM, LOW_STIM_SATURATION } from '@/game/world/grade';
 
+/**
+ * (b4 integrate, round 2) React Three Fiber 9 builds its frame clock with `THREE.Clock`, which three deprecated in r183,
+ * so every load printed one deprecation warning that isn't ours to fix. Three's own console hook drops exactly that
+ * notice and passes everything else through unchanged. Remove when R3F moves to `THREE.Timer`.
+ */
+const R3F_CLOCK_NOTICE = 'THREE.Clock: This module has been deprecated. Please use THREE.Timer instead.';
+THREE.setConsoleFunction((type, message, ...params) => {
+  if (type === 'warn' && message === R3F_CLOCK_NOTICE) return;
+  console[type](message, ...params);
+});
+
 interface Quality {
   dpr: [number, number];
   post: boolean;
