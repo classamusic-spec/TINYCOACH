@@ -56,6 +56,12 @@ describe('finds that keep coming: the seasons’ own', () => {
         expect(FIND_STICKERS[id], id).toBeTruthy();
       }
     }
+    // off the rim's edge on the front lawn and by the pond and the lantern, so "Show me where" never sits in the rim
+    // grass (the fence and the far side are rim areas by name)
+    for (const id of Object.values(SEASONAL_FINDS).flat()) {
+      if (FIND_AREA[id] === 'fence' || FIND_AREA[id] === 'far-side') continue;
+      expect(Math.hypot(FIND_SPOTS[id].x, FIND_SPOTS[id].z), id).toBeLessThanOrEqual(3.0);
+    }
     expect(FIND_IDS).toHaveLength(52);
     expect(allFindOrder(SEED)).toHaveLength(52);
     expect(allFindOrder(SEED).slice(0, 36)).toEqual(findOrder(SEED));

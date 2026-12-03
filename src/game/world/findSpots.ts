@@ -87,11 +87,11 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   'maple-key': { x: -2.229, z: -2.212, yaw: 0.4, r: 0.15 },
   whistle: { x: -1.166, z: -3.012, yaw: -0.7, r: 0.05 },
   // arc batch: the seasons' finds, found by the same search over the same constraints (arc NOTES), clear of the first
-  // 36 in every place: the front lawn past the front cap, outside the old fence, the back rim, the pond's far end,
-  // the lantern post and one more boat on the pond
-  'daisy-chain': { x: -0.85, z: 3.2, yaw: 0.3, r: 0.06 },
+  // 36 in every place: the front lawn past the front cap (kept off the rim's edge, where "Show me where" would sit in
+  // the rim grass), outside the old fence, the back rim, the pond's far end, the lantern post and a boat on the pond
+  'daisy-chain': { x: -0.525, z: 2.525, yaw: 0.3, r: 0.06 },
   cherries: { x: -0.75, z: 2.625, yaw: -0.6, r: 0.05 },
-  apple: { x: 0.15, z: 3.275, yaw: 0.9, r: 0.05 },
+  apple: { x: 0.4, z: 2.25, yaw: 0.9, r: 0.05 },
   'jingle-bell': { x: -0.575, z: 2.925, yaw: 0.2, r: 0.04 },
   'tulip-bulb': { x: 2.05, z: 2.3, yaw: 0.5, r: 0.05 },
   pinwheel: { x: 3.275, z: 0.725, yaw: -1.2, r: 0.06 },
