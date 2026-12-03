@@ -332,3 +332,19 @@ describe('saved settings: the Mailbox switch', () => {
     expect(normalizeSettings({ notifications: { ...before.notifications, mailbox: 'yes' } }).notifications.mailbox).toBeUndefined();
   });
 });
+
+describe('the status bar stays readable', () => {
+  it('on the island the sky decides (dusk, night, the dark-sky places); on other screens the theme does', async () => {
+    const { lightStatusText, skyIsDark } = await import('@/native/systemBars');
+    const at = (onIsland: boolean, hour: number, place = 'env-meadow', theme: 'light' | 'dark' = 'light') => lightStatusText({ onIsland, hour, place, theme });
+    expect(at(true, 12, 'env-meadow', 'dark')).toBe(false); // a day sky, even in the dark theme
+    expect(at(true, 23.5)).toBe(true); // night
+    expect(at(true, 18)).toBe(true); // dusk
+    expect(at(true, 7)).toBe(false); // dawn
+    expect(at(true, 12, 'env-moonlight')).toBe(true);
+    expect(at(true, 12, 'env-starbloom')).toBe(true);
+    expect(at(false, 23.5)).toBe(false); // a page in the light theme
+    expect(at(false, 12, 'env-meadow', 'dark')).toBe(true);
+    expect([skyIsDark(16.99, 'env-meadow'), skyIsDark(17, 'env-meadow'), skyIsDark(4.99, 'env-meadow'), skyIsDark(5, 'env-meadow')]).toEqual([false, true, true, false]);
+  });
+});

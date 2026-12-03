@@ -7,9 +7,10 @@
  * button and the QA hooks.
  */
 import { App } from '@capacitor/app';
-import { SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { modalLayerOpen } from '@/design-system';
+import { useProfile } from '@/stores/profileStore';
 import { BACKUP_DIRECTORY, BACKUP_FOLDER, listNames, MIRROR_FOLDER, mirrorDirectory } from './files';
 import { installNativeHaptics } from './haptics';
 import { nativePlatform } from './nativePlatform';
@@ -22,22 +23,27 @@ import { eraseNativeCopies } from './erase';
 import { backUpNow, refreshAutoBackups, useAutoBackups } from './backup/autoBackup';
 import { currentPlan, installReminders, readPermission, rescheduleNow, sendTestHello, useNativeReminders } from './reminders/scheduler';
 import { flushMirror, mirrorStatus, reconcileStorage, startMirror } from './storage/mirror';
+import { installSystemBars } from './systemBars';
 
 let started = false;
 
-/** The status bar's text follows the app's theme (dark text on the light theme, light text on the dark one). */
-function installSystemBars(): () => void {
-  const root = document.documentElement;
-  const apply = () =>
-    void SystemBars.setStyle({ style: root.dataset.theme === 'dark' ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => undefined);
-  apply();
-  const watcher = new MutationObserver(apply);
-  watcher.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  return () => watcher.disconnect();
-}
+/** How often today's backup is refreshed while the app is open (a no-op when nothing changed). */
+const BACKUP_EVERY_MS = 5 * 60_000;
 
-/** Background: copy the stores and refresh today's backup. Foreground: the day, the permission and the plan may have changed. */
+/**
+ * Background: copy the stores and refresh today's backup. Foreground: the day, the permission and the plan may have
+ * changed. A new garden gets its first backup a moment after onboarding (not only once the app is left), and today's
+ * backup stays fresh while the app is open.
+ */
 function installLifecycle(): void {
+  let onboarded = useProfile.getState().onboarded;
+  useProfile.subscribe((s) => {
+    if (s.onboarded && !onboarded) setTimeout(() => void backUpNow(), 3000);
+    onboarded = s.onboarded;
+  });
+  setInterval(() => {
+    if (document.visibilityState === 'visible') void backUpNow();
+  }, BACKUP_EVERY_MS);
   const toBackground = () => void flushMirror().then(() => backUpNow());
   void App.addListener('pause', toBackground);
   document.addEventListener('visibilitychange', () => {
@@ -91,9 +97,11 @@ export async function bootNative(): Promise<void> {
   if (started) return;
   started = true;
   document.documentElement.dataset.native = nativePlatform() ?? 'native';
+  // The page has painted its boot sky by now: the launch screen fades straight into it (capacitor.config.ts keeps it
+  // up until this, or 3 s at most).
+  void SplashScreen.hide({ fadeOutDuration: 250 }).catch(() => undefined);
   // The screens the web loads first show these only inside the app (src/native/slots.ts).
   useNativeSlots.setState({
-    layer: NativeLayer,
     hello: NativeHello,
     reminders: NativeReminderSettings,
     backups: AutoBackupRows,
@@ -110,6 +118,8 @@ export async function bootNative(): Promise<void> {
     decision = 'hold';
   }
   if (decision === 'restore') return; // the page is reloading with the native copy put back
+  // Only now: the restore offer must never look for a backup while the storage copy is being put back.
+  useNativeSlots.setState({ layer: NativeLayer });
   startMirror();
   installNativeHaptics();
   installSystemBars();

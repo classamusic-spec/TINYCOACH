@@ -27,7 +27,6 @@ import { useSafety, useSafetyUi } from './safetyStore';
 // Chromium can fire `beforeinstallprompt` before React mounts: listen from the first import.
 captureInstallPrompt();
 
-
 /** Wait this long after onboarding before asking for persistent storage (lets the welcome breathe). */
 const PERSIST_DELAY_MS = 4000;
 

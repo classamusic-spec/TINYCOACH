@@ -31,8 +31,9 @@ const config: CapacitorConfig = {
   },
   plugins: {
     SplashScreen: {
-      // The native launch screen stays up while the page paints its own boot sky, then fades into it.
-      launchShowDuration: 600,
+      // The native launch screen stays up until the page has painted its own boot sky (src/native/nativeBoot.ts hides
+      // it then), and 3 s at most if the page never starts; then it fades into the sky.
+      launchShowDuration: 3000,
       launchAutoHide: true,
       launchFadeOutDuration: 250,
       backgroundColor: DAY_SKY,
