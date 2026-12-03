@@ -185,12 +185,24 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     if (Math.abs(to - from) < 1) el.scrollTop = s1;
     else follow = { from, to, s0, s1 };
   };
-  /** Ready to make way (Home frames Mallow above where it will rest; measured a frame later, once the check's toast and
-   * the row's new place are on the page), or not. */
+  /** When we last scrolled the list ourselves (not the person: the wait before a move doesn't start again for it). */
+  let ownScroll = -1e9;
+  /** Ready to make way (Home frames Mallow above where it will rest; measured on the next frame, once the check's toast
+   * and the row's new place are on the page, before they are drawn), or not. Meanwhile the focused row stays clear of
+   * the check's toast, which rests over the open sheet's bottom: the list moves it up as little as needed, in that
+   * same frame, so the toast is never drawn over it. */
   const ready = (way: boolean) => {
     cancelAnimationFrame(frame);
-    if (way) frame = requestAnimationFrame(() => h.way(wayNow()));
-    else h.way(null);
+    if (!way) return h.way(null);
+    frame = requestAnimationFrame(() => {
+      h.way(wayNow());
+      const el = list();
+      if (!el || follow) return;
+      const to = focusScroll(h.sheet, h.sheet.getBoundingClientRect().top, el.scrollTop, h.geo());
+      if (Math.abs(to - el.scrollTop) < 1) return;
+      ownScroll = d.now();
+      el.scrollTop = to;
+    });
   };
 
   const start = () => {
@@ -368,7 +380,7 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     activeAt = d.now();
   };
   const onScroll = () => {
-    if (phase === 'planned') activeAt = d.now();
+    if (phase === 'planned' && d.now() - ownScroll > SETTLE_MS) activeAt = d.now();
   };
   s.addEventListener('click', onClick, true);
   s.addEventListener('pointerdown', onDown, true);

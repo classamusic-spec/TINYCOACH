@@ -78,6 +78,8 @@ function EvolutionOverlay() {
   const completeEvolution = useProgress((s) => s.completeEvolution);
   // The swap flash blooms from the companion itself (a full-screen white wash flattened the whole frame).
   const petScreen = useStage((s) => s.petScreen);
+  // (b4 r4, home) where the Design studio frames Mallow: its band starts just under the studio's header
+  const band = useStage((s) => s.band);
   const reduce = useReduceMotion();
   const lowStim = useSettings((s) => s.calm?.lowStim ?? false); // calm: low stimulation never flashes
   const { pathname } = useLocation();
@@ -176,10 +178,13 @@ function EvolutionOverlay() {
             key="charging"
             // (b4 r2: reduced motion fades it in place: index.css)
             data-fade-only=""
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: preview ? 0 : -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
             className="absolute inset-x-0 top-[calc(var(--safe-top)+28px)] flex justify-center"
+            // (b4 r4, home) a preview in the Design studio: under its header (the top of the band it frames Mallow in),
+            // centred over that band, fading in where it rests: never on the studio's title
+            style={preview && band ? { top: Math.round(band.top * innerHeight), left: `${band.left * 100}%`, right: `${(1 - band.right) * 100}%` } : undefined}
           >
             <p role="status" className="flex items-center gap-2 rounded-full bg-black/25 px-5 py-2 font-display text-lg font-semibold text-white backdrop-blur-md">
               <Sparkles size={18} aria-hidden /> {petName} is growing…

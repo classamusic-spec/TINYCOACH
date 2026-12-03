@@ -170,14 +170,18 @@ export function Sheet({
   const ref = useFocusFirst(open);
   // b4 r2 (home): on a phone's Home a sheet that leaves room above it is one of its cards (useDialogPlace): the camera
   // frames the companion above it, and its scrim darkens only behind it (a tall one covers the island, as before)
-  const home = useDialogPlace((st) => st.place) === 'phone' && !tall;
+  const place = useDialogPlace((st) => st.place);
+  const home = place === 'phone' && !tall;
+  // (b4 r4, home) on a wide screen's Home it docks in the right-hand column like Home's cards, Mallow in view to its
+  // left (the growth details and the brain dump covered its face): index.css .sheet-dock
+  const dock = place === 'wide';
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
       {open && (
-        <ModalFrame key="sheet" className="fixed inset-0 z-[60] flex items-end justify-center">
+        <ModalFrame key="sheet" className={`fixed inset-0 z-[60] flex items-end justify-center${dock ? ' sheet-dock' : ''}`}>
           <motion.div
-            className={home ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]'}
+            className={home || dock ? HOME_CARD_SCRIM : 'absolute inset-0 bg-[rgba(20,32,26,0.38)] backdrop-blur-[2px]'}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -192,7 +196,7 @@ export function Sheet({
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            data-home-card={home ? '' : undefined}
+            data-home-card={home || dock ? '' : undefined}
             className={clsx(
               'relative z-10 flex w-full max-w-lg flex-col rounded-t-[2rem] bg-surface pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none',
               tall ? 'max-h-[92dvh]' : 'max-h-[85dvh]',

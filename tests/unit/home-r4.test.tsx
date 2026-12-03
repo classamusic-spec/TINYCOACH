@@ -5,6 +5,11 @@
  * fewer bounces while celebrations are queued, and where "make way" rests the sheet and where its list goes.
  */
 import * as THREE from 'three';
+import { createElement } from 'react';
+import { MemoryRouter } from 'react-router';
+import { cleanup, render, screen } from '@testing-library/react';
+import { Sheet, useDialogPlace } from '@/design-system';
+import { TuckNoteOffer } from '@/features/memories/TuckNoteOffer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOLD_MAX_MS, QUEUE_GAP_MS, QUEUE_MAX_MS, SETTLE_MS, WAY_GAP, focusRow, focusScroll, wayScroll, wayTop, type SheetGeo } from '@/features/home/sheetRest';
 import { STEP_HOLD_MS, stepHeld, useStage } from '@/game/scene/stageStore';
@@ -397,5 +402,43 @@ describe('"make way": where it rests and where its list goes (b4 r4)', () => {
     const tall = layout({ sheetTop: 72, head: 84, rowH: 400, row: 455, scroll: 0 });
     expect(focusRow(tall.button)).toBe(tall.button);
     expect(focusRow(null)).toBe(null);
+  });
+});
+
+/* ------------------------------------------------------------------ B and D: Home's notes and sheets keep Mallow clear */
+
+describe('notes and sheets over Home (b4 r4)', () => {
+  afterEach(() => {
+    cleanup();
+    useDialogPlace.getState().setPlace(null);
+  });
+
+  it('the bedtime note is a Home card (the camera’s band above it on phones) and docks in the right-hand column on wide screens', () => {
+    render(createElement(MemoryRouter, null, createElement(TuckNoteOffer, { open: true, onClose: () => undefined })));
+    const note = screen.getByRole('region', { name: 'A tiny note about today' });
+    expect(note.hasAttribute('data-home-card')).toBe(true);
+    expect(note.className).toContain('lg:right-[4%]'); // (like Home's cards: right-aligned, 4 % in)
+    expect(note.className).not.toContain('lg:right-[486px]'); // (it sat left of the Today panel, over Mallow and the nav)
+  });
+
+  it('a sheet on a wide screen’s Home docks in the right-hand column (D); on a phone it rests as before; elsewhere unchanged', () => {
+    const sheet = () => render(createElement(Sheet, { open: true, onClose: () => undefined, title: 'Growth', children: 'details' }));
+    useDialogPlace.getState().setPlace('wide');
+    let r = sheet();
+    let d = screen.getByRole('dialog');
+    expect(d.parentElement!.className).toContain('sheet-dock');
+    expect(d.hasAttribute('data-home-card')).toBe(true);
+    r.unmount();
+    useDialogPlace.getState().setPlace('phone');
+    r = sheet();
+    d = screen.getByRole('dialog');
+    expect(d.parentElement!.className).not.toContain('sheet-dock');
+    expect(d.hasAttribute('data-home-card')).toBe(true); // (round 2: a phone's Home card)
+    r.unmount();
+    useDialogPlace.getState().setPlace(null);
+    sheet();
+    d = screen.getByRole('dialog');
+    expect(d.parentElement!.className).not.toContain('sheet-dock');
+    expect(d.hasAttribute('data-home-card')).toBe(false);
   });
 });

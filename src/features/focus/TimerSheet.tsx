@@ -18,7 +18,6 @@ import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { CATEGORY_META } from '@/features/habits/catalog';
 import { useCompleteHabit } from '@/features/home/HabitRow';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
-import { useStage } from '@/game/scene/stageStore';
 import { useFocus } from '@/stores/focusStore';
 import { completionKey, useHabits, type Habit } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
@@ -100,39 +99,13 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
     if (open && view === 'none') closeTool();
   }, [open, view]);
 
-  // Phones: the Today sheet rests (so the island shows above this panel) and the camera frames the companion in the
-  // open space above the panel while it shows. Home may publish its own band meanwhile (the HUD grows a timer pill):
-  // its top is kept, and the band goes back to Home's when the panel closes.
+  // Phones: the Today sheet rests (so the island shows above this panel). (b4 r4, home: the panel is a Home card,
+  // `data-home-card`, so Home frames the companion in the band above it, as for its other cards; its own band reached
+  // under the panel on a short phone, over the companion's face)
   useLayoutEffect(() => {
     if (!open || desktop) return;
     window.dispatchEvent(new Event(TODAY_REST_EVENT));
-    let theirs = useStage.getState().band;
-    let mine: typeof theirs = null;
-    const apply = () => {
-      // (its resting place, not where its slide-in has got to: the frame is the whole screen, so offsetTop is it)
-      const top = panel.current?.offsetTop;
-      if (!top) return;
-      const t = theirs?.top ?? 0.12;
-      mine = { top: t, bottom: Math.max(t + 0.18, top / window.innerHeight), left: 0, right: 1 };
-      useStage.getState().setBand(mine);
-    };
-    const unsub = useStage.subscribe((st) => {
-      if (st.band === mine) return;
-      theirs = st.band;
-      apply();
-    });
-    const t = window.setTimeout(apply, 60);
-    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
-    if (panel.current) ro?.observe(panel.current);
-    window.addEventListener('resize', apply);
-    return () => {
-      unsub();
-      window.clearTimeout(t);
-      ro?.disconnect();
-      window.removeEventListener('resize', apply);
-      useStage.getState().setBand(theirs);
-    };
-  }, [open, desktop, panel]);
+  }, [open, desktop]);
 
   const checkOff = (el: HTMLElement) => {
     const id = finishQuick() ?? habit?.id;
@@ -276,6 +249,7 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
           <motion.div className="absolute inset-0 bg-[rgba(20,32,26,0.14)]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
           <motion.div
             ref={panel}
+            data-home-card=""
             role="dialog"
             aria-modal="true"
             aria-label={habit ? `Timer for ${habit.title}` : 'Timer'}
