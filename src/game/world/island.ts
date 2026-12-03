@@ -370,7 +370,8 @@ const ROCK_BOB = 0.12;
 export function floatingRockGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const STRATA = ['#8d5d3c', '#a8744a', '#7a4f34', '#c08e5e', '#94603f'].map((h) => new THREE.Color(h));
-  const body = paintStone(rockGeometry(9, { detail: 1, cuts: 7, depth: [0.66, 0.86], keel: 0.62, scale: [1, 1.25, 1], flatTop: 0.55, wobble: 0.1 }), {
+  // (b4 r3, world: rocks up close) smooth over the body, crisp at the cuts, a crevice, painted per vertex
+  const body = paintStone(rockGeometry(9, { detail: 1, cuts: 7, depth: [0.66, 0.86], keel: 0.62, scale: [1, 1.25, 1], flatTop: 0.55, wobble: 0.1, smooth: 38, cracks: 1 }), {
     strata: STRATA,
     band: 0.34,
     moss: 0.6,
@@ -378,6 +379,7 @@ export function floatingRockGeometry(): THREE.BufferGeometry {
     shadeBelow: -0.6,
     jitter: 0.07,
     seed: 9,
+    smooth: true,
   });
   parts.push(surface(body));
   // the grassy cap: a soft dome over the flat top, rolled down at its rim
@@ -457,6 +459,8 @@ export function floatingRockGeometry(): THREE.BufferGeometry {
 function floatingRockMaterial(): THREE.MeshStandardMaterial {
   return createKitMaterial({
     key: 'floating-rock',
+    // (b4 r3, world) the stone's grain up close, on the rock under its grassy cap (the cap's top is at 0.6875)
+    stone: { below: 0.64 },
     extra: (shader) => {
       shader.uniforms.uTime = WORLD_TIME;
       shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader.replace(
@@ -519,7 +523,8 @@ export function islet(seed: number, treeColor = '#7cc35a'): THREE.Group {
   const g = new THREE.Group();
   const parts: THREE.BufferGeometry[] = [];
   const STRATA = ['#a9774f', '#b98858', '#94673f', '#c49a6a'].map((h) => new THREE.Color(h));
-  const body = paintStone(rockGeometry(seed, { detail: 1, cuts: 8, depth: [0.66, 0.86], keel: 0.5, scale: [1.05, 1.35, 1.05], flatTop: 0.32, wobble: 0.14 }), {
+  // (b4 r3, world) smooth over the body with crisp cuts, painted per vertex (one far draw, no more triangles)
+  const body = paintStone(rockGeometry(seed, { detail: 1, cuts: 8, depth: [0.66, 0.86], keel: 0.5, scale: [1.05, 1.35, 1.05], flatTop: 0.32, wobble: 0.14, smooth: 38 }), {
     strata: STRATA,
     band: 0.42,
     moss: 0.5,
@@ -527,6 +532,7 @@ export function islet(seed: number, treeColor = '#7cc35a'): THREE.Group {
     shadeBelow: -1.1,
     jitter: 0.06,
     seed,
+    smooth: true,
   });
   body.translate(0, -0.48, 0);
   parts.push(surface(body));

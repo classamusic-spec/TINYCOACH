@@ -13,9 +13,9 @@ export interface BodyShape {
   radiusAt: (y: number) => number;
 }
 
-/** Sphere body sitting on y = 0 (stage 1 "jelly" sprout). */
-export function sphereBody(R: number, squashY = 0.96): BodyShape {
-  const geo = new THREE.SphereGeometry(R, 72, 54);
+/** Sphere body sitting on y = 0 (stage 1 "jelly" sprout). (b4 r3, world: the segments can be fewer for an ink hull.) */
+export function sphereBody(R: number, squashY = 0.96, widthSegments = 72, heightSegments = 54): BodyShape {
+  const geo = new THREE.SphereGeometry(R, widthSegments, heightSegments);
   geo.scale(1, squashY, 1);
   geo.translate(0, R * squashY, 0);
   return {
@@ -324,14 +324,92 @@ export function leafGeometry(o: LeafOptions): THREE.BufferGeometry {
   return geo;
 }
 
-/** Weld vertices (ignoring UV/normal seams) and smooth normals — for ink hulls. */
+/**
+ * Weld vertices (ignoring UV/normal seams) and smooth normals — for ink hulls. (b4 r3, world) Triangles that welding
+ * collapses (a lathe's pole rows, a leaf's pinched tip) are dropped: they have no area and draw nothing.
+ */
 export function hullGeometry(source: THREE.BufferGeometry): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', source.getAttribute('position').clone());
   if (source.index) g.setIndex(source.index.clone());
   const merged = mergeVertices(g, 1e-4);
+  g.dispose();
+  const index = merged.index;
+  if (index) {
+    const keep: number[] = [];
+    for (let t = 0; t < index.count; t += 3) {
+      const a = index.getX(t);
+      const b = index.getX(t + 1);
+      const c = index.getX(t + 2);
+      if (a !== b && b !== c && a !== c) keep.push(a, b, c);
+    }
+    if (keep.length < index.count) merged.setIndex(keep);
+  }
   merged.computeVertexNormals();
   return merged;
+}
+
+/**
+ * world (b4 r3): an ink hull is drawn from a lighter body than the one it outlines. A hull only shows as the line
+ * outside the silhouette, `thickness` (0.03–0.08) wide, so 48 segments (between two of them the line sits at most
+ * 0.0013 inside a round one: under a pixel even in the Design studio's big view on a 3× phone, about 600 px per unit)
+ * and a profile with its nearly straight runs thinned (`simplifyProfile`, within 0.0008) draw the same line as the
+ * 80 × 90 body with about a third of the triangles.
+ */
+export const HULL_DETAIL = { segments: 48, tolerance: 0.0008, sphere: [48, 28] as const, lathe: [48, 36] as const };
+
+/**
+ * Douglas–Peucker on a (radius, height) profile: keeps both ends and every point that bends the line by more than
+ * `tolerance` (world units), so a crease (the neck) keeps its points and a long gentle arc loses most of them.
+ */
+export function simplifyProfile(points: readonly [number, number][], tolerance: number): [number, number][] {
+  const n = points.length;
+  if (n < 3) return points.map((p) => [p[0], p[1]]);
+  const keep = new Uint8Array(n);
+  keep[0] = 1;
+  keep[n - 1] = 1;
+  const stack: [number, number][] = [[0, n - 1]];
+  while (stack.length) {
+    const [i0, i1] = stack.pop()!;
+    const [ax, ay] = points[i0]!;
+    const [bx, by] = points[i1]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    let worst = -1;
+    let at = -1;
+    for (let i = i0 + 1; i < i1; i += 1) {
+      const [px, py] = points[i]!;
+      const d = Math.abs((px - ax) * dy - (py - ay) * dx) / len;
+      if (d > worst) {
+        worst = d;
+        at = i;
+      }
+    }
+    if (at >= 0 && worst > tolerance) {
+      keep[at] = 1;
+      stack.push([i0, at], [at, i1]);
+    }
+  }
+  const out: [number, number][] = [];
+  for (let i = 0; i < n; i += 1) if (keep[i]) out.push([points[i]![0], points[i]![1]]);
+  return out;
+}
+
+/**
+ * world (b4 r3): the chibi forms' ink-hull body — the same profile and feet as the body, at hull detail. The profile is
+ * thinned only above the feet: the flat underside's rings are what the carve lifts into the arch between the feet.
+ */
+export function chibiHullGeometry(spec: ChibiSpec, feet: FeetCarve = FEET_CARVE): THREE.BufferGeometry {
+  const profile = chibiProfile(spec);
+  const top = feet.height * spec.rx;
+  let cut = profile.findIndex(([, y]) => y > top);
+  if (cut < 1) cut = 1;
+  const thin = [...profile.slice(0, cut - 1), ...simplifyProfile(profile.slice(cut - 1), HULL_DETAIL.tolerance)];
+  const lathe = profileBody(thin, HULL_DETAIL.segments);
+  const carved = carveFeet(lathe.geometry, spec.rx, feet);
+  lathe.geometry.dispose();
+  return carved;
 }
 
 function colorize(geo: THREE.BufferGeometry, c: THREE.Color): THREE.BufferGeometry {

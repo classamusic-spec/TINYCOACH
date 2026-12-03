@@ -22,11 +22,13 @@ import {
   arcGeometry,
   carveFeet,
   chibiHeadY,
+  chibiHullGeometry,
   chibiProfile,
   chibiTopY,
   crystalGeometry,
   FEET_CARVE,
   gemGeometry,
+  HULL_DETAIL,
   hullGeometry,
   latheBody,
   leafGeometry,
@@ -1105,6 +1107,8 @@ export class PetRig {
     material: THREE.Material,
     outlines: [string, number][] = [],
     name = 'part',
+    // (b4 r3, world) the body's ink hulls come from a lighter body with the same silhouette (geometry.ts HULL_DETAIL)
+    hullFrom?: THREE.BufferGeometry,
   ): THREE.Mesh {
     const mesh = new THREE.Mesh(this.geo(geometry), material);
     mesh.name = name;
@@ -1115,7 +1119,8 @@ export class PetRig {
     const glass = material.transparent && material.depthWrite;
     if (glass) mesh.renderOrder = 1;
     if (outlines.length) {
-      const hull = this.geo(hullGeometry(geometry));
+      const hull = this.geo(hullGeometry(hullFrom ?? geometry));
+      hullFrom?.dispose();
       for (const [color, t] of outlines) {
         const m = this.ink(color, t);
         const h = new THREE.Mesh(hull, m);
@@ -1389,7 +1394,9 @@ export class PetRig {
     lathe.geometry.dispose();
     this.body = { ...lathe, geometry: carved };
     // (soft underside occlusion: 0.4 drew a dark belt under the head)
-    this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }), ink, 'body');
+    // (b4 r3, world: the ink hulls from the same profile and feet at hull detail — about a quarter of the triangles)
+    const hullFrom = ink.length ? chibiHullGeometry(spec, o.feet ?? FEET_CARVE) : undefined;
+    this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }), ink, 'body', hullFrom);
     // arms: chunky nubs right under the crease, pointing down and out (~35°). Their ink is lighter than the
     // body's: a full-weight ring around a nub seen end-on (three-quarter view, spins) read as a C-curl.
     const armR = (o.armR ?? 0.13) * rx;
@@ -1423,7 +1430,7 @@ export class PetRig {
 
   // ---------------------------------------------------------------- stages
   private buildSeed() {
-    this.body = latheBody([
+    const seedProfile: [number, number][] = [
       [0, 0],
       [0.2, 0.012],
       [0.3, 0.08],
@@ -1433,7 +1440,8 @@ export class PetRig {
       [0.25, 0.68],
       [0.15, 0.78],
       [0, 0.82],
-    ]);
+    ];
+    this.body = latheBody(seedProfile);
     this.height = 0.95;
     this.footprint = 0.72;
     const mat = this.toon({
@@ -1450,7 +1458,8 @@ export class PetRig {
       glossSize: [0.17, 0.09],
       pattern: 3,
     });
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#2f5e2a', 0.022]], 'body');
+    // (b4 r3, world: its ink hull from the same profile at hull detail)
+    this.part(this.bodyGroup, this.body.geometry, mat, [['#2f5e2a', 0.022]], 'body', latheBody(seedProfile, ...HULL_DETAIL.lathe).geometry);
     // tiny curled sprout on top
     const stem = new THREE.CapsuleGeometry(0.022, 0.07, 4, 10);
     stem.translate(0, 0.05, 0);
@@ -1514,7 +1523,8 @@ export class PetRig {
       glossSize: [0.2, 0.1],
       glossAngle: -0.55,
     });
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', SPROUT_INK]], 'body');
+    // (b4 r3, world: its ink hull from the same sphere at hull detail)
+    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', SPROUT_INK]], 'body', sphereBody(R, SQ, ...HULL_DETAIL.sphere).geometry);
     this.inkWeight = SPROUT_INK;
     const crown = new THREE.Group();
     crown.position.set(0, H - 0.03, -0.015);

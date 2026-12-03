@@ -17,8 +17,8 @@ import { HOUSE, POND, pathX } from './layout';
 import { canopy, smoothByPosition, WORLD_TIME } from './foliage';
 import { NIGHT, SEASON_UNIFORMS } from './palette';
 import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
-import { cameraWithin, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, shadowPass, surface } from './kit';
-import { paintStone, rockGeometry } from './rocks';
+import { cameraWithin, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial as worldKitMaterial, kitShadow, mergeKit, shadowPass, stoneMaterial, surface } from './kit';
+import { paintStone, reshadeStone, rockGeometry } from './rocks';
 
 const std = (color: string, roughness = 0.85, extra: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness, ...extra });
@@ -105,9 +105,41 @@ export function buildPond() {
   const rand = seededRandom(31);
   // (world kit: rim stones are chiselled kit rocks with sticker ink; same places and sizes as ever)
   const kit = kitMaterial();
-  const stoneGeo = paintStone(rockGeometry(31, { detail: 1, cuts: 5, depth: [0.62, 0.8], wobble: 0.08 }), { moss: 0.55, shadeBelow: -0.2, band: 0.5, seed: 31 });
-  const stones = new THREE.InstancedMesh(mergeKit([surface(stoneGeo), inkShell(stoneGeo, '#7c7262', { width: INK.small })]), kit, 16);
+  // (b4 r3, world: rocks up close) smooth-shaded over the body with crisp cuts, painted per vertex (blended strata,
+  // worn edges, moss in a crevice and over the damp foot), the stone grain up close; and two levels of detail in one
+  // geometry: the light one from Home's distance, the finer one while the camera is near the pond ("Show me where" at
+  // the bank) — one draw either way, the same triangles as before at Home
+  const rimRock = (detail: number) =>
+    paintStone(rockGeometry(31, { detail, cuts: 5, depth: [0.62, 0.8], wobble: 0.08, smooth: 38, cracks: 1, crackDepth: 0.08 }), {
+      moss: 0.55,
+      shadeBelow: -0.2,
+      band: 0.5,
+      seed: 31,
+      smooth: true,
+      foot: -0.3,
+    });
+  const rimLod = (detail: number) => {
+    const g = rimRock(detail);
+    const out = mergeKit([surface(g), inkShell(g, '#7c7262', { width: INK.small })]);
+    g.dispose();
+    return out;
+  };
+  const farGeo = rimLod(1);
+  const nearGeo = rimLod(2);
+  const farCount = farGeo.getAttribute('position').count;
+  const stoneGeo = mergeKit([farGeo, nearGeo]);
+  const allCount = stoneGeo.getAttribute('position').count;
+  farGeo.dispose();
+  nearGeo.dispose();
+  const stones = new THREE.InstancedMesh(stoneGeo, stoneMaterial(), 16);
   stones.name = 'pond-stones';
+  const nearPond = cameraWithin(POND.x, 0, POND.z, 3.2);
+  stones.onBeforeRender = (_r, _s, camera, geometry) => {
+    const near = nearPond(camera);
+    geometry.drawRange.start = near ? farCount : 0;
+    geometry.drawRange.count = near ? allCount - farCount : farCount;
+  };
+  stones.geometry.setDrawRange(0, farCount);
   const m4 = new THREE.Matrix4();
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2 + rand() * 0.2;
@@ -126,7 +158,7 @@ export function buildPond() {
   kitShadow(stones);
   // (b4 r2) little stones: their shadows only show close up ("Show me where" at the pond) — from Home's distance they
   // were 2.6k of a phone's shadow-map triangles for a few pixels each
-  shadowPass(stones, { near: cameraWithin(POND.x, 0, POND.z, 3.2) });
+  shadowPass(stones, { near: nearPond });
   g.add(stones);
   // lily pads: a deep rim and a fresh middle (kit vertex colour); the reeds' place in the trip list
   const padLight = new THREE.Color('#86cc5e');
@@ -239,10 +271,11 @@ function paintGeo(geo: THREE.BufferGeometry, fn: (p: THREE.Vector3, n: THREE.Vec
 export function buildPathStones() {
   const g = new THREE.Group();
   const SAND = ['#efe2c8', '#e6d6b8', '#f3e8d2'].map((c) => new THREE.Color(c));
-  const geo = paintStone(rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06 }), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8, bleach: 0 });
-  geo.scale(1, 0.45, 1);
-  geo.computeVertexNormals();
-  const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, '#a08661', { width: INK.small * 0.85 })]), kitMaterial(), 6);
+  // (b4 r3, world: rocks up close) a smooth, worn slab with crisp cut edges, painted per vertex, the stone grain up close
+  const raw = rockGeometry(8, { detail: 2, cuts: 7, depth: [0.7, 0.92], flatTop: 0.62, wobble: 0.06, smooth: 38 });
+  raw.scale(1, 0.45, 1);
+  const geo = paintStone(reshadeStone(raw, 38), { strata: SAND, band: 0.6, shadeBelow: -0.1, jitter: 0.035, seed: 8, bleach: 0, smooth: true, creaseMoss: 0.5, moss: 0.12, mossColor: '#9fbf6a' });
+  const stones = new THREE.InstancedMesh(mergeKit([surface(geo), inkShell(geo, '#a08661', { width: INK.small * 0.85 })]), stoneMaterial(), 6);
   stones.name = 'path-stones';
   const rand = seededRandom(8);
   const m4 = new THREE.Matrix4();
