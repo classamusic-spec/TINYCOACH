@@ -17,6 +17,7 @@ import { gameEvents } from '@/game/core/events';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 import type { WorldDirector } from '@/game/scene/WorldDirector';
 import { useStage } from '@/game/scene/stageStore';
+import { AFTER_STEP, AFTER_STEP_BY_CATEGORY } from '@/features/home/petLines';
 
 const restPose = (): Pose => ({
   hop: 0,
@@ -109,6 +110,12 @@ describe('the glad beat', () => {
     STEP_STYLE.amp = 0;
     for (let k = 0; k <= 1; k += 0.05) expect(motion(poseAt('squint', k))).toBeLessThan(1e-6);
     expect(poseAt('squint', 0.5).eyes).toBe('happy');
+  });
+
+  it('what Mallow says after a step never names the beat it did (the beat varies; the face alone with reduced motion)', () => {
+    const lines = [...AFTER_STEP, ...Object.values(AFTER_STEP_BY_CATEGORY).flat()];
+    expect(lines.length).toBeGreaterThan(40);
+    for (const line of lines) expect(line, line).not.toMatch(/\bI (did|do) an? (small |little |tiny )?(hop|jump|spin|twirl|wiggle|squint)\b|\b(hop|hopped|jumped|spun)\b.*\b(at the same time|for it)\b/i);
   });
 });
 

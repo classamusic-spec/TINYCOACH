@@ -208,7 +208,7 @@ export const AFTER_STEP: readonly string[] = [
   'Oh, good. I felt that one in my roots.',
   'Done. The bees noticed too.',
   'I grew a tiny bit just then. I think.',
-  'Good. I did a small hop.',
+  'Good. That one made me smile.',
   'That was a real step. A real one.',
   'Done. I added a pebble to the row.',
   'There. The day has that in it now.',
@@ -218,6 +218,8 @@ export const AFTER_STEP: readonly string[] = [
  * After a step, by its shelf. Every line has to be true for every task on that shelf (hydration includes "Fill my
  * water bottle", nourish includes "Take my meds", learning includes podcasts), so they say what Mallow did or what
  * the kind of step is, never what exactly you did.
+ * (moment batch: Mallow's glad beat varies — a hop, a squint, a leaf wiggle, the face alone with reduced motion — so
+ * no after-step line says which one it did; tests/unit/moment-step.test.ts.)
  */
 export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = {
   hydration: [
@@ -235,7 +237,7 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
     'Organized. Even the bees look organized now.',
   ],
   movement: [
-    'You moved. I did a small hop at the same time.',
+    'You moved. I wanted to hop along.',
     'I stretched too. My leaves went up first.',
     'Moving. I like moving. I mostly hop.',
     'I tried it too. My stem bent a bit.',
@@ -274,7 +276,7 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
     'Done. Whatever it was, I saw it.',
     'One more done thing today.',
     'That made my leaves move. The good kind of move.',
-    'Done. I did a hop for it.',
+    'Done. That gets a smile from me.',
   ],
   // tasks batch (2026-12-01): the task library's new shelves
   sensory: [
