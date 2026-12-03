@@ -34,7 +34,8 @@
  * | rooted, islet | a habit takes root or blooms; an islet drifts close |
  * | find | a find's card |
  * | collection, anniversary | a set, the album or the shelf completed; 50, 100, 200, 365 days together |
- * | visitor, season | a visitor's first arrival; a season, the year's seed, the longest night, a full moon |
+ * | season, visitor | a season, the year's seed, the longest night, a full moon; a visitor's first arrival (b4 r3, lead:
+ *   the day's own news first: a season or a dated night explains how the island looks, a first visit can wait) |
  * | recap | the monthly recap card (arc: MonthRecapMoment; after a season arriving the same day: the change, then the look back) |
  * | intro | the quiet note when parts of the app appear |
  * | install | the Home Screen note |
@@ -68,8 +69,8 @@ export const ORDER = [
   'find',
   'collection',
   'anniversary',
-  'visitor',
   'season',
+  'visitor',
   'recap',
   'intro',
   'install',
