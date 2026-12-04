@@ -12,9 +12,11 @@ import {
   growthCounts,
   growthLog,
   growthOn,
+  hasText,
   islandDays,
   nextGrowth,
   nextStage,
+  plantHas,
   stageDays,
   youngLeaves,
 } from '@/game/rules/growth';
@@ -126,4 +128,22 @@ describe('daily growth: every done day grows one thing', () => {
       expect(GROWTH_DONE[p]).not.toMatch(/'/);
     }
   });
+
+  it('says what a plant has, counted as the island draws it (the base it took root with included)', () => {
+    const say = (s: PlantSpecies, d: number) => plantHas(s, d).map(hasText);
+    expect(say('birch', 0)).toEqual(['2 leaves']);
+    expect(say('birch', 13)).toEqual(['11 leaves']);
+    expect(say('birch', 17)).toEqual(['11 leaves', '1 bud']);
+    expect(say('berry', 21)).toEqual(['0 green berries', '0 sprigs of new leaves']);
+    expect(say('berry', 25)).toEqual(['2 green berries', '2 sprigs of new leaves']);
+    expect(say('berry', 66)).toEqual(['22 ripe berries', '22 sprigs of new leaves']);
+    expect(say('lavender', 21)).toEqual(['5 flower stems', '0 new leaves']);
+    expect(say('lavender', 66)).toEqual(['27 flower stems in bloom', '22 new leaves']);
+    expect(say('moonflower', 65)).toEqual(['12 flower buds', '39 leaves on its vine']);
+    expect(say('moonflower', 70)).toEqual(['12 moonflowers', '39 leaves on its vine']);
+    expect(say('reeds', 21)).toEqual(['1 lily bud', '4 reeds', '1 lily pad']);
+    expect(say('reeds', 66)).toEqual(['6 water lilies', '26 reeds', '7 lily pads', '11 cattails']);
+    expect(say('shrub', 66)[0]).toBe('22 flowers');
+  });
 });
+
