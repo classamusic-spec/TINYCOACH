@@ -5,20 +5,23 @@
  *
  * - `sky`: the camera tilts up and pulls back a little so the sky shows (a rainbow, an aurora, shooting stars, rain…),
  *   Mallow still in the frame, lower down. Never under reduced motion or Calm's low stimulation (a still frame there).
+ * - `lawn`: the camera leans in and looks down a little at the lawn in front of Mallow (dew, frost on the grass).
  * - `react`: Mallow looks up (rain, a rainbow) or sits to watch the sky (shooting stars, an aurora).
- * - `detail`: a small natural change shown on the island for the day (dew on the grass, a new flower, footprints in
- *   the snow); the camera frames it through "Show me on the island" (islandFocus.ts, kind `spot`).
+ * - `detail`: a small natural change shown while the beat holds (dew or frost catching the light on the lawn, the
+ *   newest flower opening again: scene/morningBridge.ts); a flower is framed through "Show me on the island"
+ *   (islandFocus.ts, kind `spot`), the lawn by the lawn beat.
  * A beat ends by itself at `until` (Date.now()), or with `endMorningBeat()`. Nothing is saved.
  */
 import { create } from 'zustand';
 
 export type MorningReact = 'look-up' | 'stargaze' | null;
-export type MorningDetail = 'dew' | 'flower' | 'prints';
+export type MorningDetail = 'dew' | 'flower';
 
 export interface MorningBeatState {
   sky: boolean;
+  lawn: boolean;
   react: MorningReact;
-  /** The small change shown today (it stays for the day once revealed: `detailDay`). */
+  /** The small change shown (and the day it was shown on). */
   detail: MorningDetail | null;
   detailDay: string | null;
   /** When the beat ends (Date.now()); 0: none. */
@@ -27,12 +30,13 @@ export interface MorningBeatState {
   n: number;
 }
 
-export const useMorningBeat = create<MorningBeatState>(() => ({ sky: false, react: null, detail: null, detailDay: null, until: 0, n: 0 }));
+export const useMorningBeat = create<MorningBeatState>(() => ({ sky: false, lawn: false, react: null, detail: null, detailDay: null, until: 0, n: 0 }));
 
-/** Start a beat for `ms`. A detail stays on the island for `day` (dew lifts with the morning anyway). */
-export function startMorningBeat(o: { sky?: boolean; react?: MorningReact; detail?: MorningDetail | null; day?: string; ms: number }): void {
+/** Start a beat for `ms` (`day`: the day its small change is shown on). */
+export function startMorningBeat(o: { sky?: boolean; lawn?: boolean; react?: MorningReact; detail?: MorningDetail | null; day?: string; ms: number }): void {
   useMorningBeat.setState((s) => ({
     sky: !!o.sky,
+    lawn: !o.sky && !!o.lawn,
     react: o.react ?? null,
     detail: o.detail ?? s.detail,
     detailDay: o.detail ? (o.day ?? null) : s.detailDay,
@@ -43,7 +47,8 @@ export function startMorningBeat(o: { sky?: boolean; react?: MorningReact; detai
 
 /** End the beat now (the camera glides home; a detail stays for its day). */
 export function endMorningBeat(): void {
-  if (useMorningBeat.getState().until !== 0 || useMorningBeat.getState().sky) useMorningBeat.setState({ sky: false, until: 0 });
+  const s = useMorningBeat.getState();
+  if (s.until !== 0 || s.sky || s.lawn) useMorningBeat.setState({ sky: false, lawn: false, until: 0 });
 }
 
 /** Is a beat on now? */
@@ -55,4 +60,10 @@ export function morningBeatOn(now = Date.now()): boolean {
 export function skyBeatOn(now = Date.now()): boolean {
   const s = useMorningBeat.getState();
   return s.sky && s.until > now;
+}
+
+/** Is the camera leaning in to the lawn for the reveal now? */
+export function lawnBeatOn(now = Date.now()): boolean {
+  const s = useMorningBeat.getState();
+  return s.lawn && s.until > now;
 }

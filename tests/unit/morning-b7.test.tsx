@@ -236,8 +236,8 @@ describe('the morning reveal’s rules (moments/morningRules.ts)', () => {
     // the small changes: dark → the night, winter → frost, the morning → dew, later → a new flower
     expect(pickReveal({ ...BASE, hour: 23 }).kind).toBe('night');
     expect(pickReveal({ ...BASE, hour: 14, dark: 1 }).kind).toBe('night'); // the moonlit garden
-    expect(pickReveal({ ...BASE, season: 'winter' })).toMatchObject({ kind: 'frost', detail: 'dew', beat: { focus: { kind: 'spot', id: 'lawn' } } });
-    expect(pickReveal(BASE)).toMatchObject({ kind: 'dew', detail: 'dew' });
+    expect(pickReveal({ ...BASE, season: 'winter' })).toMatchObject({ kind: 'frost', detail: 'dew', beat: { lawn: true } });
+    expect(pickReveal(BASE)).toMatchObject({ kind: 'dew', detail: 'dew', beat: { lawn: true } });
     expect(pickReveal({ ...BASE, hour: 15 })).toMatchObject({ kind: 'flower', detail: 'flower', beat: { focus: { kind: 'spot', id: 'flower' } } });
   });
 
@@ -306,6 +306,9 @@ describe('the morning reveal’s rules (moments/morningRules.ts)', () => {
     expect(morningDue({ ...base, hatched: false })).toBe('no');
     expect(morningDue({ ...base, tutorialDone: false })).toBe('no');
     expect(morningDue({ ...base, onboarded: false })).toBe('no');
+    // day one has no overnight: from day two
+    expect(morningDue({ ...base, hatchDay: '2027-04-10' })).toBe('no');
+    expect(morningDue({ ...base, hatchDay: '2027-04-09' })).toBe('due');
   });
 });
 
@@ -414,13 +417,21 @@ describe('the weather in the world (world/weatherWorld.ts)', () => {
     expect(THREE.MathUtils.radToDeg(Math.atan2(offset.y, Math.hypot(offset.x, offset.z)))).toBeCloseTo(16, 3);
     expect(offset.length()).toBeGreaterThan(10.5);
     expect(lens.y).toBeGreaterThan(0.6);
+    // the lawn beat leans in and looks further down instead
+    useMorningBeat.setState({ sky: false, lawn: true, until: Date.now() + 3000 });
+    const down = new THREE.Vector3(0, Math.sin(0.49), Math.cos(0.49)).multiplyScalar(10);
+    beat.shape({ view: 'home', reduced: false, lowStim: false, cinematic: false, aspect: 0.46 }, down, { x: 0.5, y: 0.5 });
+    expect(beat.lawn).toBe(true);
+    expect(THREE.MathUtils.radToDeg(Math.atan2(down.y, Math.hypot(down.x, down.z)))).toBeCloseTo(THREE.MathUtils.radToDeg(0.49) + 7, 3);
+    expect(down.length()).toBeLessThan(10);
+    useMorningBeat.setState({ sky: true, lawn: false, until: Date.now() + 3000 });
     for (const i of [{ reduced: true }, { lowStim: true }, { cinematic: true }, { watching: true }, { view: 'garden' }]) {
       const o = new THREE.Vector3(0, 4, 9);
       beat.shape({ view: 'home', reduced: false, lowStim: false, cinematic: false, aspect: 0.46, ...i }, o, { x: 0.5, y: 0.5 });
       expect(beat.active, JSON.stringify(i)).toBe(false);
       expect(o.y).toBe(4);
     }
-    useMorningBeat.setState({ sky: false, until: 0 });
+    useMorningBeat.setState({ sky: false, lawn: false, until: 0 });
   });
 });
 
@@ -460,7 +471,7 @@ describe('the morning reveal on Home (moments/MorningReveal.tsx)', () => {
     useToasts.getState().clear();
     usePetLineStore.setState({ text: null, ambient: false });
     useIslandFocus.setState({ focus: null, n: 0, at: 0 });
-    useMorningBeat.setState({ sky: false, react: null, detail: null, detailDay: null, until: 0 });
+    useMorningBeat.setState({ sky: false, lawn: false, react: null, detail: null, detailDay: null, until: 0 });
     useStage.setState({ view: 'home', ready: true, splashUp: false, cinematic: null, petScreen: { x: 0.5, y: 0.4, visible: true }, band: null, renderedHour: 15 });
     document.documentElement.dataset.motion = 'full';
   });
@@ -479,9 +490,9 @@ describe('the morning reveal on Home (moments/MorningReveal.tsx)', () => {
     waitMs(2400);
     expect(lastTurn('morning')).toBeGreaterThan(0);
     expect(useMoments.getState().morningOn).toBe(todayKey());
-    // 15:00 on a clear spring-less (seasons on, December: winter) day: frost on the lawn, framed through "Show me"
-    expect(useIslandFocus.getState().focus).toMatchObject({ kind: 'spot', id: 'lawn', hold: 3.4 });
-    expect(useMorningBeat.getState()).toMatchObject({ sky: false, detail: 'dew' });
+    // 15:00 on a clear December day (seasons on: winter): frost on the lawn, the camera leaning in to it
+    expect(useMorningBeat.getState()).toMatchObject({ sky: false, lawn: true, detail: 'dew' });
+    expect(useIslandFocus.getState().focus).toBeNull();
     waitMs(600);
     expect(MORNING_SMALL.frost).toContain(usePetLineStore.getState().text);
     // nothing else while it holds the stage (the anniversary card waits its turn)
@@ -557,7 +568,7 @@ describe('the morning reveal on Home (moments/MorningReveal.tsx)', () => {
     waitMs(2600);
     expect(lastTurn('morning')).toBeGreaterThan(0);
     expect(useIslandFocus.getState().focus).toBeNull();
-    expect(useMorningBeat.getState()).toMatchObject({ sky: false, react: null });
+    expect(useMorningBeat.getState()).toMatchObject({ sky: false, lawn: false, react: null });
     expect(MORNING_WEATHER.rain).toContain(usePetLineStore.getState().text);
   });
 

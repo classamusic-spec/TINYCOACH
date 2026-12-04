@@ -297,8 +297,8 @@ test('a low check-in is never covered: the Sunbeam card waits for Home', async (
   await page.waitForTimeout(3_500);
   await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
   await expect(page.getByText(/findahelpline/)).toBeVisible();
-  // Back on Home, the card that waited shows.
+  // Back on Home, the card that waited shows (b7 morning: after the day's first calm open has shown its morning reveal).
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('dialog', { name: /packed a little bag/ })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('dialog', { name: /packed a little bag/ })).toBeVisible({ timeout: 20_000 });
 });

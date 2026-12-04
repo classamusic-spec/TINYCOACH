@@ -13,7 +13,8 @@
  * - Fewer surprises: it waits behind the Today note ("Show me what changed").
  * - Mallow tucked in: it waits for MorningWake (and for the good-morning line to end).
  * - Away 2+ days: the welcome back comes first and the reveal is set aside for the day (one hello is calmer).
- * - Never in the first-run tour, Watch mode, a cinematic, or Little Sprouts (calm.ts); a trip story in the mailbox
+ * - Never on the day the companion hatched (no overnight yet), in the first-run tour, Watch mode, a cinematic, or
+ *   Little Sprouts (calm.ts); a trip story in the mailbox
  *   doesn't hold it back (it points at the mailbox; the story opens on its own turn).
  * QA: `window.__TC_MOMENTS__.morning(kind?)` previews it now (nothing saved): HomeMoments.tsx. Once the world's test
  * hooks have pinned a QA still (`__THREE_GAME_TEST_HOOKS__.setState`), it stands down by itself.
@@ -39,6 +40,7 @@ import { awake, useWhenCalm } from './calm';
 import { host } from './host';
 import { grownOvernight, morningDue, pickReveal, revealOfKind, type Reveal, type RevealInput, type RevealKind } from './morningRules';
 import { visitorsToday } from './VisitorArrivals';
+import { hatchDayKey } from './AnniversaryMoment';
 
 /** The camera holds the framing this long (s; the glide there is part of it). */
 export const REVEAL_HOLD_S = 3.4;
@@ -118,6 +120,7 @@ function dueNow(): 'due' | 'skip' | 'no' {
     hatched: useProgress.getState().hatched,
     lastActiveDay: p.lastActiveDay,
     welcomed: welcomedToday(today),
+    hatchDay: hatchDayKey(),
   });
 }
 
@@ -136,6 +139,7 @@ export function playReveal(r: Reveal): number {
   if (world) {
     startMorningBeat({
       sky: !still && !!r.beat && 'sky' in r.beat,
+      lawn: !still && !!r.beat && 'lawn' in r.beat,
       react: still ? null : r.react,
       detail: reduced ? null : r.detail,
       day: h.todayKey(),

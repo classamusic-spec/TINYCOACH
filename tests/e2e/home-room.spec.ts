@@ -62,6 +62,10 @@ type Hooks = { setState: (s: string) => void };
 type QaWindow = { __THREE_GAME_DIAGNOSTICS__?: Diag; __THREE_GAME_TEST_HOOKS__?: Hooks };
 
 async function openSeeded(page: Page, { now, save }: { now: Date; save: Record<string, string> }) {
+  // (b7 morning: that day's morning reveal already shown — these measure Home at rest)
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
+  const moments = JSON.parse(save['tc.moments.v1'] ?? '{"state":{}}') as { state: Record<string, unknown> };
+  save = { ...save, 'tc.moments.v1': JSON.stringify({ state: { ...moments.state, morningOn: day }, version: 1 }) };
   await page.addInitScript((entries) => {
     sessionStorage.setItem('tc.splash.seen', '1');
     if (!sessionStorage.getItem('qa.seeded')) {

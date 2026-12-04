@@ -7,7 +7,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { finishTour, skipSplash } from './helpers';
-import { askedKeys, closeCards, disclosure, newGarden, ny, onboardFresh, openSeeded, tabs, TZ, walkSpotlight } from './shellSeed';
+import { askedKeys, closeCards, disclosure, markMorningShown, newGarden, ny, onboardFresh, openSeeded, tabs, TZ, walkSpotlight } from './shellSeed';
 
 test.use({ timezoneId: TZ });
 
@@ -71,7 +71,9 @@ test('day one shows Mallow, care and Today; the next day the Island tab, Watch a
   }
   await closeCards(page);
 
-  // The next day, when the app opens: the Island tab, with one quiet note.
+  // The next day, when the app opens: the Island tab, with one quiet note. (b7 morning: that day's morning reveal is
+  // marked shown: this is about what appears)
+  await markMorningShown(page, ny(4, 10));
   await page.clock.setSystemTime(ny(4, 10));
   await page.reload();
   await expect.poll(() => tabs(page), { timeout: 20_000 }).toEqual(['Home', 'Habits', 'Island', 'Settings']);

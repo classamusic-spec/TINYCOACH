@@ -55,6 +55,9 @@ export function arcEntries(o: ArcSeed): Record<string, string> {
 
 /** Seed once per tab, skip the splash, pin the clock at `now`, open `path`. */
 export async function openArc(page: Page, entries: Record<string, string>, now: Date, path = '/') {
+  // (b7 morning: that day's morning reveal already shown — these specs are about the recap and the seasons; UTC days)
+  const moments = JSON.parse(entries['tc.moments.v1'] ?? '{"state":{}}') as { state: Record<string, unknown> };
+  entries = { ...entries, 'tc.moments.v1': JSON.stringify({ state: { celebrated: [], anniversaries: [], ...moments.state, morningOn: now.toISOString().slice(0, 10) }, version: 1 }) };
   await page.addInitScript((entries) => {
     sessionStorage.setItem('tc.splash.seen', '1');
     if (!sessionStorage.getItem('qa.seeded')) {

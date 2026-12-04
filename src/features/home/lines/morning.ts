@@ -21,7 +21,7 @@ export const MORNING_WEATHER: Readonly<Record<Exclude<WeatherKind, 'clear'>, rea
 export const MORNING_SMALL: Readonly<Record<'dew' | 'frost' | 'flower' | 'night', readonly string[]>> = {
   dew: ['There is dew on every blade of grass.', 'Dew on the grass. Each blade has one drop.', 'The grass is wet with dew. It sparkles.'],
   frost: ['Frost on the grass. Every blade has a white tip.', 'The grass is frosty. It crunches. I checked.', 'Frost on the lawn. The pond froze at the edges.'],
-  flower: ['A new flower opened in the night.', 'One more flower is open. I counted it.', 'A flower opened by the path. A new one.'],
+  flower: ['A new flower opened in the night.', 'One more flower is open. I counted it.', 'There is one new flower on the lawn today.'],
   night: ['The stars are out. I counted the first nine.', 'The pond has the moon in it tonight.', 'The fireflies are out. Seven of them.'],
 };
 

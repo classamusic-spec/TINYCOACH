@@ -16,7 +16,7 @@
  *
  * And whether it is due: the first calm open of a day, once a day (`morningOn`), never on a day the welcome back came
  * first (away 2+ days: its wave and line are the hello; the reveal is skipped, which is calmer), never before the
- * first-run tour is done or before the companion has hatched.
+ * first-run tour is done or before the companion has hatched, and not on the day it hatched (no overnight yet).
  */
 import { weatherShowing, type IslandWeather, type WeatherKind } from '@/game/rules/weather';
 import type { PlantSpecies, PlantStage } from '@/game/rules/rooted';
@@ -64,7 +64,7 @@ export interface RevealInput {
   story: boolean;
 }
 
-export type RevealBeat = { sky: true } | { focus: { kind: 'plant' | 'find' | 'spot'; id: string } } | null;
+export type RevealBeat = { sky: true } | { lawn: true } | { focus: { kind: 'plant' | 'find' | 'spot'; id: string } } | null;
 
 export interface Reveal {
   kind: RevealKind;
@@ -109,8 +109,8 @@ export function pickReveal(i: RevealInput): Reveal {
     const line = dayPick(MORNING_SMALL.night, i.day, 'night');
     return { kind: 'night', line, beat: line.includes('pond') ? { focus: { kind: 'spot', id: 'pond' } } : { sky: true }, react: line.includes('pond') ? null : 'stargaze', detail: null };
   }
-  if (i.season === 'winter') return { kind: 'frost', line: dayPick(MORNING_SMALL.frost, i.day, 'frost'), beat: { focus: { kind: 'spot', id: 'lawn' } }, react: null, detail: 'dew' };
-  if (i.hour < DEW_UNTIL) return { kind: 'dew', line: dayPick(MORNING_SMALL.dew, i.day, 'dew'), beat: { focus: { kind: 'spot', id: 'lawn' } }, react: null, detail: 'dew' };
+  if (i.season === 'winter') return { kind: 'frost', line: dayPick(MORNING_SMALL.frost, i.day, 'frost'), beat: { lawn: true }, react: null, detail: 'dew' };
+  if (i.hour < DEW_UNTIL) return { kind: 'dew', line: dayPick(MORNING_SMALL.dew, i.day, 'dew'), beat: { lawn: true }, react: null, detail: 'dew' };
   return { kind: 'flower', line: dayPick(MORNING_SMALL.flower, i.day, 'flower'), beat: { focus: { kind: 'spot', id: 'flower' } }, react: null, detail: 'flower' };
 }
 
@@ -174,11 +174,13 @@ export interface DueInput {
   lastActiveDay: DateKey | null;
   /** The welcome back had its turn on this visit (sequence.ts), or a gift or fresh start was answered today. */
   welcomed: boolean;
+  /** The day the companion hatched (day one has no overnight: the reveal starts on day two), or null. */
+  hatchDay?: DateKey | null;
 }
 
 /** Is the morning reveal due, and if not, should today be set aside (a return day: the welcome said hello)? */
 export function morningDue(i: DueInput): 'due' | 'skip' | 'no' {
-  if (!i.onboarded || !i.tutorialDone || !i.hatched) return 'no';
+  if (!i.onboarded || !i.tutorialDone || !i.hatched || i.hatchDay === i.today) return 'no';
   if (i.morningOn === i.today) return 'no';
   const away = i.lastActiveDay !== null && i.lastActiveDay < i.today && diffDays(i.today, i.lastActiveDay) >= 2;
   return i.welcomed || away ? 'skip' : 'due';

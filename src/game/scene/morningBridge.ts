@@ -1,9 +1,9 @@
 /**
  * The morning reveal in the world (b7 morning; the reveal itself is features/home/moments/MorningReveal.tsx):
  * - where its spots are, for "Show me on the island" (islandFocus.ts kind `spot`): the pond, the mailbox, the lawn
- *   (dew, frost), the newest flower, a visitor (`visitor:<id>`);
- * - the small change it shows while it frames one: dew or frost catching the light (a few glints on the lawn), the
- *   newest flower opening again;
+ *   the newest flower, a visitor (`visitor:<id>`);
+ * - the small change it shows while it frames one: dew or frost catching the light (a few glints on the lawn either
+ *   side of the path, while the camera leans in: skyBeat.ts), the newest flower opening again;
  * - Mallow's small reactions to the weather: it looks up at the rain (and a rainbow), it sits to watch the sky on a
  *   night of shooting stars or an aurora — as the reveal's beat, and now and then by itself while it rests at home.
  * Every effect rides the VFX system's one Points draw; nothing new is drawn. No allocation per frame.
@@ -14,7 +14,7 @@ import type { VisitorId } from '@/game/rules/visitors';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 import type { FlowerField } from '@/game/world/foliage';
 import { groundHeight } from '@/game/world/island';
-import { MAILBOX, POND } from '@/game/world/layout';
+import { MAILBOX, pathDistance, POND } from '@/game/world/layout';
 import type { WeatherWeights } from '@/game/world/weatherWorld';
 import { registerFocusResolver, type FocusTarget } from './islandFocus';
 import { useMorningBeat, type MorningReact } from './morningBeat';
@@ -23,9 +23,15 @@ import { useMorningBeat, type MorningReact } from './morningBeat';
 export const MORNING_SPOTS = {
   pond: { x: POND.x, z: POND.z, r: 0.78 },
   mailbox: { x: MAILBOX.x, z: MAILBOX.z, r: 0.5 },
-  /** The lawn between the pond and the path, in front of the companion's spot: dew, frost. */
+  /** The lawn between the pond and the path, in front of the companion's spot. */
   lawn: { x: -0.72, z: 1.5, r: 0.55 },
 } as const;
+
+/** Where the dew (or frost) catches the light: the lawn either side of the path in front of Mallow (in Home's view). */
+const GLINT_PATCHES: readonly { x: number; z: number; r: number }[] = [
+  { x: -0.8, z: 1.25, r: 0.55 },
+  { x: 0.82, z: 1.1, r: 0.5 },
+];
 
 /** How long the reveal's reaction holds (s), and the quiet between Mallow's own weather reactions (s). */
 const REACT_HOLD = 4.2;
@@ -123,16 +129,17 @@ export class MorningWorld {
 
   /** A few glints a moment on the lawn spot (fewer in Calm, still under reduced motion). */
   private glints(dt: number, f: MorningFrame): void {
-    this.glintAcc += dt * (f.reduced ? 4 : 9);
-    const s = MORNING_SPOTS.lawn;
+    this.glintAcc += dt * (f.reduced ? 5 : 12);
     while (this.glintAcc >= 1) {
       this.glintAcc -= 1;
+      const s = GLINT_PATCHES[Math.random() < 0.5 ? 0 : 1]!;
       const a = Math.random() * Math.PI * 2;
-      const r = Math.sqrt(Math.random()) * s.r * 1.3;
+      const r = Math.sqrt(Math.random()) * s.r;
       const x = s.x + Math.cos(a) * r;
       const z = s.z + Math.sin(a) * r;
+      if (pathDistance(x, z) < 0.38) continue;
       this.v.set(x, groundHeight(x, z) + 0.05 + Math.random() * 0.05, z);
-      this.deps.vfx.emit('sparkle', this.v, this.zero, { color: f.winter ? ['#e6f4ff', '#c9e6ff', '#ffffff'] : ['#ffffff', '#e8fbff', '#d8f5a8'], size: 0.05 + Math.random() * 0.035, life: 0.9 + Math.random() * 0.6 });
+      this.deps.vfx.emit('sparkle', this.v, this.zero, { color: f.winter ? ['#e6f4ff', '#c9e6ff', '#ffffff'] : ['#ffffff', '#e8fbff', '#d8f5a8'], size: 0.065 + Math.random() * 0.05, life: 1 + Math.random() * 0.7 });
     }
   }
 

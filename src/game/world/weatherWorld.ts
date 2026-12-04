@@ -48,7 +48,7 @@ const EASE_S = 2.5;
 /** A clear (or misty) winter day keeps this share of the season's snowflakes; a snow day all of them. */
 export const WINTER_FLURRY = 0.25;
 /** Rain: the share of the streaks that fall at strength 0 … 1. */
-const RAIN_DROPS: readonly [number, number] = [0.5, 0.95];
+const RAIN_DROPS: readonly [number, number] = [0.6, 1];
 
 const tmp = new THREE.Color();
 const tintC = new THREE.Color();
@@ -89,15 +89,15 @@ export function applyWeather(out: Palette, w: WeatherWeights): Palette {
     overcast(out.fog, 0.7 * r, t);
     overcast(out.hemiSky, 0.4 * r, t);
     overcast(out.sun, 0.5 * r, t);
-    overcast(out.grassTint, 0.2 * r, t);
-    out.sunIntensity *= 1 - 0.5 * r;
-    out.rimIntensity *= 1 - 0.5 * r;
+    overcast(out.grassTint, 0.32 * r, t, 0.08 * r);
+    out.sunIntensity *= 1 - 0.6 * r;
+    out.rimIntensity *= 1 - 0.55 * r;
     out.fillIntensity *= 1 + 0.12 * r;
-    out.hemiIntensity *= 1 - 0.08 * r;
+    out.hemiIntensity *= 1 - 0.14 * r;
     out.fogNear *= 1 - 0.4 * r;
     out.fogFar *= 1 - 0.35 * r;
     out.stars *= 1 - 0.85 * r;
-    out.saturation -= 0.07 * r;
+    out.saturation -= 0.11 * r;
     out.bloom *= 1 - 0.1 * r;
     out.lamps = Math.max(out.lamps, WET_LAMPS * r);
     SKY_SHAPE.uBanks.value *= 1 - 0.25 * r;
@@ -314,7 +314,7 @@ export class WeatherWorld {
       const u = this.rainU as { uFall: { value: number }; uShare: { value: number }; uOpacity: { value: number }; uColor: { value: THREE.Color } };
       u.uFall.value = (u.uFall.value + dt * RAIN_SPEED * (f.reduced ? 0.3 : 1)) % 1000;
       u.uShare.value = (RAIN_DROPS[0] + (RAIN_DROPS[1] - RAIN_DROPS[0]) * Math.min(1, rk)) * atmosphere.density;
-      u.uOpacity.value = Math.min(1, rk / 0.5) * (0.8 - 0.3 * f.night);
+      u.uOpacity.value = Math.min(1, rk / 0.5) * (0.92 - 0.32 * f.night);
       u.uColor.value.copy(RAIN_DAY).lerp(RAIN_NIGHT, f.night);
     }
     // snow: a snow day shows every flake of the season's snowfall, any other winter day a flurry

@@ -1121,7 +1121,7 @@ export class WorldDirector {
 
   /** (b7 morning) Diagnostics: the day's weather and each kind's weight, the sky's share, the reveal's beat and reactions. */
   weatherInfo() {
-    return { ...this.weather.info(), skyBeat: this.skyBeat.active, morning: this.morning.info() };
+    return { ...this.weather.info(), skyBeat: this.skyBeat.active, lawnBeat: this.skyBeat.lawn, morning: this.morning.info() };
   }
 
   /** (b4 light) Diagnostics: the grade this frame (first morning, hour shown, bands, post, lamps, frost, lights). */
