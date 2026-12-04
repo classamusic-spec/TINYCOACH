@@ -200,7 +200,13 @@ export function MorningReveal() {
           setActive(false);
           return false;
         }
-        return awake() && !lineShowing();
+        if (!awake()) return false;
+        // (a line still showing: it keeps its place in the order meanwhile, so the energy question never goes first)
+        if (lineShowing()) {
+          h.celebrationWaiting('morning');
+          return false;
+        }
+        return true;
       },
     },
   );
