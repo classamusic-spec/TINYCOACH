@@ -21,6 +21,7 @@ import { companionAsleep } from '@/game/rules/care';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
 import { useMood } from '@/stores/moodStore';
+import { energyOn } from '@/stores/energyStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { pickVisitors, VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
 import { weekBloom } from '@/game/world/weeklyBed';
@@ -724,6 +725,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       focusAlong: testState.focusAlong ?? focusRunning(),
       // flavor pass (watch): Watch mode (features/watch)
       watching: isWatching(),
+      // b7 energy: today's energy is low: Mallow takes it slow (pet/slowDay.ts)
+      lowEnergy: energyOn(today.current) === 'low',
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import clsx from 'clsx';
 import { BatteryLow, ChevronDown } from 'lucide-react';
 import type { Habit } from '@/stores/habitStore';
-import { useHabits } from '@/stores/habitStore';
+import { completionKey, useHabits } from '@/stores/habitStore';
 import { completeHabit, undoHabit } from '@/game/services/habitService';
 import { todayKey } from '@/game/services/progression';
 import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
@@ -20,6 +20,9 @@ import { Extra } from '@/features/focus/TodaySlots';
 // plants: the habit's plant on its row (a lazy sticker on the icon tile's corner)
 import { PlantChipSlot } from '@/features/plants/PlantChipSlot';
 import { isUnlocked } from '@/features/disclosure/unlocks';
+// b7 energy: on a low day the tiny version is the task, the full version a tap away (features/energy/rules.ts)
+import { taskShown } from '@/features/energy/rules';
+import { useEnergyOn } from '@/stores/energyStore';
 
 export { CheckCircle } from './TodayBits';
 
@@ -78,6 +81,10 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
   const checked = (stepChecks[`${habit.id}:${day}`] ?? []).filter(isStep);
   // Every open task has helpers (steps, a timer); a done one keeps its steps list.
   const expandable = habit.steps.length > 0 || !done;
+  // b7 energy: what the row shows as the task (the tiny version on a low day; once done, what was done)
+  const energy = useEnergyOn(day);
+  const completion = useHabits((s) => (done ? (s.completions[completionKey(habit.id, day)] ?? null) : null));
+  const task = taskShown(habit, energy, completion);
 
   return (
     <motion.li
@@ -112,7 +119,7 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
           className="min-w-0 flex-1 py-1 text-left"
           onClick={() => expandable && setOpen((v) => !v)}
           aria-expanded={expandable ? open : undefined}
-          aria-label={expandable ? `${habit.title} — ${open ? 'hide' : 'show'} options` : undefined}
+          aria-label={expandable ? `${task.tiny ? `${task.title}, the tiny version of ${habit.title}` : habit.title} — ${open ? 'hide' : 'show'} options` : undefined}
         >
           <p
             className={clsx(
@@ -120,28 +127,30 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
               done ? 'text-ink-soft line-through decoration-[#7bc043]/70 decoration-2' : 'text-ink',
             )}
           >
-            {habit.title}
+            {task.title}
           </p>
           {/* b4/home: fewer numbers on Home rows — what a step gives shows once it's done (its options say it before);
               steps show as dots only once one is ticked (never "0/3") */}
           <span className="mt-1 flex min-h-5 items-center gap-1.5">
-            {done && <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} done />}
+            {done && <RewardChips xp={task.tiny ? LOW_ENERGY_XP : xp} dew={task.tiny ? HABIT_DEW.tiny : HABIT_DEW[habit.size]} done />}
             {!done && checked.length > 0 && <StepDots done={checked.length} total={habit.steps.length} />}
             {!done && habit.lowEnergy && <BatteryLow size={15} className="shrink-0 text-ink-faint" aria-hidden />}
+            {/* b7 energy: a low day's row says it is the tiny version (the full one is in its options) */}
+            {!done && task.tiny && <span className="text-[0.74rem] font-bold text-ink-soft">Tiny version</span>}
             {expandable && <ChevronDown size={16} className={clsx('shrink-0 text-ink-faint transition', open && 'rotate-180')} aria-hidden />}
           </span>
         </button>
         <BigCheck
           done={done}
           size={46}
-          label={done ? `Uncheck ${habit.title}` : `Complete ${habit.title}`}
+          label={done ? `Uncheck ${task.title}` : `Complete ${task.title}`}
           onClick={(e) => {
             if (done) {
               undoHabit(habit.id);
               sound.play('habit_undo');
               haptic('light');
             } else {
-              complete(habit, e.currentTarget);
+              complete(habit, e.currentTarget, task.tiny);
             }
           }}
         />
@@ -183,25 +192,26 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
             {/* b4/home: what it gives, here rather than on the row at rest */}
             {!done && (
               <p className="flex flex-wrap items-center gap-1.5 px-4 pb-2 text-[0.8rem] font-bold text-ink-soft">
-                When it’s done: <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} />
+                When it’s done: <RewardChips xp={task.tiny ? LOW_ENERGY_XP : xp} dew={task.tiny ? HABIT_DEW.tiny : HABIT_DEW[habit.size]} />
               </p>
             )}
             {/* focus batch: break it down (its steps) and a quick timer */}
             {!done && <Extra name="RowTools" props={{ habit }} h={106} />}
+            {/* the other version, a tap away: the tiny one (b7 energy: on a low day, the full one: the tiny one is the row's) */}
             {!done && habit.lowEnergy && (
               <div className="px-2.5 pb-2.5">
                 <button
                   type="button"
-                  aria-label={`Tiny version: ${habit.lowEnergy}`}
-                  onClick={(e) => complete(habit, e.currentTarget, true)}
+                  aria-label={task.tiny ? `Full version: ${habit.title}` : `Tiny version: ${habit.lowEnergy}`}
+                  onClick={(e) => complete(habit, e.currentTarget, !task.tiny)}
                   className="flex min-h-11 w-full items-center gap-2 rounded-2xl bg-surface-2 px-3 text-left text-[0.84rem] font-bold text-ink-soft transition hover:bg-surface-3 active:scale-[0.98] dark:bg-black/20"
                 >
-                  <BatteryLow size={18} className="shrink-0" aria-hidden />
+                  {!task.tiny && <BatteryLow size={18} className="shrink-0" aria-hidden />}
                   <span className="flex-1">
-                    Low energy? Tiny version: <span className="text-ink">{habit.lowEnergy}</span>
+                    {task.tiny ? 'Full version' : 'Low energy? Tiny version'}: <span className="text-ink">{task.tiny ? habit.title : habit.lowEnergy}</span>
                   </span>
                   <span className="rounded-full bg-[#e9f6da] px-2 py-1 text-[0.72rem] font-extrabold whitespace-nowrap text-[#3f7a2a] dark:bg-[#2d4d35] dark:text-lime">
-                    +{LOW_ENERGY_XP} XP
+                    +{task.tiny ? xp : LOW_ENERGY_XP} XP
                   </span>
                 </button>
               </div>

@@ -456,6 +456,13 @@ export interface LineContext {
   greeting?: boolean;
 }
 
+/**
+ * b7 energy: more idle thoughts for today — on a low day its slow-day ones (lines/energy.ts), set by the energy moment
+ * in Home's moments chunk (features/energy/EnergyMoment.tsx, through the moments host), so the lines never ride in the
+ * first load.
+ */
+export const extraIdle: { lines: readonly string[] } = { lines: [] };
+
 export function formLines(stage = 1): readonly string[] {
   const id = stageDef(stage).id;
   return BY_FORM[id] ?? BY_FORM.sprout ?? [];
@@ -498,6 +505,7 @@ export function idleLine(ctx: LineContext, rand: () => number = Math.random): st
       { lines: worldLines(ctx.world), weight: 3 },
       { lines: memory, weight: milestone ? 3 : 1 },
       { lines: todayLines(ctx.stepsToday), weight: 1 },
+      { lines: extraIdle.lines, weight: 3 },
     ],
     rand,
   );

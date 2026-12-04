@@ -21,7 +21,7 @@ import type { todayKey } from '@/game/services/progression';
 import type { ridingPostcardId, useExpeditions } from '@/stores/expeditionStore';
 import type { useFocus } from '@/stores/focusStore';
 import type { usePet } from '@/stores/petStore';
-import type { MEMORY_MILESTONES, pickLine, recentLines } from '@/features/home/petLines';
+import type { extraIdle, MEMORY_MILESTONES, pickLine, recentLines } from '@/features/home/petLines';
 import type { StagePortrait } from '@/features/home/StagePortrait';
 import type { usePetLineStore } from '@/features/home/ThoughtBubble';
 // flavor pass (shell): what the first-run tour and "Show me" need (CoachMarks rides in this chunk)
@@ -73,6 +73,8 @@ export interface MomentsHost {
   celebrationWaiting: typeof celebrationWaiting;
   celebrationQuiet: typeof celebrationQuiet;
   claimCelebration: typeof claimCelebration;
+  // b7 energy: a low day's idle thoughts (features/energy/EnergyMoment.tsx sets them)
+  extraIdle: typeof extraIdle;
 }
 
 let current: MomentsHost | null = null;

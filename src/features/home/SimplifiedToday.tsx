@@ -30,6 +30,10 @@ import { useTodayTools } from '@/features/focus/todayTools';
 import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 // flavor pass (shell): bonus quests appear from the third day showed up (features/disclosure)
 import { useShown } from '@/features/disclosure/unlocks';
+// b7 energy: the day's energy chip, and on a low day the tiny version is the task (features/energy)
+import { EnergyChip } from '@/features/energy/EnergyChip';
+import { taskShown } from '@/features/energy/rules';
+import { useEnergyOn } from '@/stores/energyStore';
 
 export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
   const today = useToday();
@@ -48,17 +52,23 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
   const queue = [...open.filter((h) => h.id === front), ...rest.filter((h) => !skipped.includes(h.id)), ...rest.filter((h) => skipped.includes(h.id))];
   const current = queue[0] ?? null;
   const upNext = queue[1] ?? null;
+  const energy = useEnergyOn(today.day);
+  const task = current ? taskShown(current, energy) : null;
 
   return (
     <div className="flex flex-col gap-4">
-      <header className={clsx('flex items-center justify-between gap-3', peek && 'order-last')}>
-        <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
-        <span className="flex shrink-0 items-center gap-2">
-          {/* calm by design: the count is for screen readers, not a score on screen */}
-          <span className="sr-only">{`${today.doneCount} of ${today.total} done today`}</span>
-          {/* Brain dump (focus batch); its 44 px reach overlaps the space around the header, so the card stays put */}
-          <BrainDumpButton className="-mt-1 -mb-3 size-11" />
-        </span>
+      <header className={clsx('flex flex-col gap-2', peek && 'order-last')}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-[1.4rem] leading-none font-semibold text-ink">One thing at a time</h2>
+          <span className="flex shrink-0 items-center gap-2">
+            {/* calm by design: the count is for screen readers, not a score on screen */}
+            <span className="sr-only">{`${today.doneCount} of ${today.total} done today`}</span>
+            {/* Brain dump (focus batch); its 44 px reach overlaps the space around the header, so the card stays put */}
+            <BrainDumpButton className="-mt-1 -mb-3 size-11" />
+          </span>
+        </div>
+        {/* b7 energy: the day's energy (a small chip under the title) */}
+        <EnergyChip day={today.day} className="self-start" />
       </header>
       {/* b4/home: what the resting sheet's peek holds (phones): notes and the one thing, measured at its bottom */}
       <div data-peek-region="" className={clsx('flex flex-col', peek ? 'gap-2.5' : 'gap-4')}>
@@ -66,8 +76,8 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
         <StorageNotice />
         <div id="tc-today-notice" className="empty:hidden" />
         {peek && !picking ? (
-          current ? (
-            <PeekStep id={current.id} emoji={current.emoji} title={current.title} held={false} onDone={(el) => complete(current, el)} />
+          current && task ? (
+            <PeekStep id={current.id} emoji={current.emoji} title={task.title} held={false} onDone={(el) => complete(current, el, task.tiny)} />
           ) : (
             <PeekNote stage={stage} title={today.total ? 'All your tiny steps are done.' : 'No steps planned. That’s okay.'} sub="Rest counts too." />
           )
@@ -77,7 +87,7 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
               <motion.div key="pick" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <Extra name="SimplifiedPick" props={{}} h={208} />
               </motion.div>
-            ) : current ? (
+            ) : current && task ? (
               <motion.section
                 key={current.id}
                 // (reduced motion: fades only)
@@ -91,16 +101,19 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
                 <div className="flex items-center justify-center gap-3">
                   <HabitIcon emoji={current.emoji} size={60} />
                   <span className="text-left">
-                    <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{current.title}</span>
+                    <span className="block font-display text-[1.4rem] leading-tight font-semibold text-ink">{task.title}</span>
+                    {/* b7 energy: on a low day, which task this is the tiny version of */}
+                    {task.tiny && <span className="mt-0.5 block text-[0.84rem] font-bold text-ink-soft">The tiny version of “{task.full}”</span>}
                   </span>
                 </div>
-                <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget)}>
+                <Button size="xl" block className="mt-4" onClick={(e) => complete(current, e.currentTarget, task.tiny)}>
                   Done!
                 </Button>
                 <div className="mt-3 grid grid-cols-2 gap-2">
+                  {/* the other version: the tiny one (b7 energy: on a low day, the full one: the tiny one is the card's) */}
                   {current.lowEnergy ? (
-                    <Button variant="secondary" size="md" className="max-[420px]:px-3" icon={<BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, true)}>
-                      Tiny version
+                    <Button variant="secondary" size="md" className="max-[420px]:px-3" icon={task.tiny ? undefined : <BatteryLow size={18} />} onClick={(e) => complete(current, e.currentTarget, !task.tiny)}>
+                      {task.tiny ? 'Full version' : 'Tiny version'}
                     </Button>
                   ) : (
                     <span />
@@ -117,7 +130,9 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
                     Not now
                   </Button>
                 </div>
-                {current.lowEnergy && <p className="mt-3 text-sm font-semibold text-ink-soft">Tiny version: {current.lowEnergy}</p>}
+                {current.lowEnergy && (
+                  <p className="mt-3 text-sm font-semibold text-ink-soft">{task.tiny ? `Full version: ${current.title}` : `Tiny version: ${current.lowEnergy}`}</p>
+                )}
               </motion.section>
             ) : (
               <motion.section key="done" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-[1.8rem] bg-surface-2 p-6 text-center">

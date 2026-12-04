@@ -14,6 +14,7 @@
  * (arc: a month's recap card, `YYYY-MM`, last month by default, shown even with fewer than 3 things). `away(days)`
  * does change the save: it reloads as if your last visit was `days` ago, with the week's card, the weekly gift and the
  * monthly fresh start all unmarked (3 → the gift and its pressed flower, 9 → Week in bloom too, 20 → "A fresh start?").
+ * b7 energy: `energy()` shows the day's energy question now (only an answer is saved).
  */
 import { useEffect, useState } from 'react';
 import { ANNIVERSARIES, COLLECTION_KEYS, type CollectionKey } from '@/game/rules/moments';
@@ -32,6 +33,8 @@ import { monthBeforeDay, type MonthRecap } from '@/features/memories/monthRecap'
 // the first-run tour with its "Show me" spotlights (not part of every first load any more)
 import { IntroNotes } from '@/features/disclosure/IntroNotes';
 import { CoachMarks } from '../CoachMarks';
+// b7 energy: the day's question ("How’s your energy today?"), the `energy` turn after the morning reveal
+import { EnergyMoment, previewEnergy } from '@/features/energy/EnergyMoment';
 
 /** QA: edit the saved envelopes directly (no store is mid-write on a QA call), then start Home again. */
 function away(days: number, today: string) {
@@ -70,6 +73,7 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
           (r) => r && setPreview((p) => ({ ...p, recap: { recap: r.recap, Card: r.Card } })),
         ),
       away: (days: number) => away(Number(days), host.todayKey()),
+      energy: () => previewEnergy(),
     };
     return () => {
       delete w.__TC_MOMENTS__;
@@ -80,6 +84,7 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
   return (
     <>
       <MorningWake />
+      <EnergyMoment />
       <VisitorArrivals />
       <CollectionMoment />
       <AnniversaryMoment />

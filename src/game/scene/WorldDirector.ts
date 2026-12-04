@@ -59,6 +59,8 @@ import { IslandFocusCamera, LOOK_RATE } from './focusCamera';
 // flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
 import { WatchCamera } from './watchCamera';
 import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
+// b7 energy: on a low day Mallow takes it slow (pet/slowDay.ts)
+import { SLOW_TEMPO } from '@/game/pet/slowDay';
 import type { WatchDoing } from '@/features/watch/watchStore';
 // moment batch: the tiny-step moment — Mallow faces you for a glad beat and the habit's plant grows (stepMoment.ts)
 import { StepMoment, type StepCameraInput } from './stepMoment';
@@ -136,6 +138,8 @@ export interface DirectorInput {
   focusAlong?: boolean;
   /** flavor pass (watch): Watch mode is on (features/watch): the camera drifts and the companion potters. */
   watching?: boolean;
+  /** b7 energy: today's energy is low (stores/energyStore.ts): calmer idle and shorter strolls (pet/slowDay.ts). */
+  lowEnergy?: boolean;
 }
 
 /** Focus batch: working alongside a timer on Home (awake). */
@@ -714,6 +718,7 @@ export class WorldDirector {
     }
     this.pet.root.scale.setScalar(this.stageScale());
     this.pet.setReducedMotion(input.reduced);
+    this.pet.setSlowDay(!!input.lowEnergy);
     this.vfx.reduced = input.reduced;
     // calm: low stimulation — a third of the particles in bursts and in the sky (VfxSystem, atmosphere.ts)
     this.vfx.lowStim = !!input.lowStim;
@@ -943,7 +948,8 @@ export class WorldDirector {
     w.busy = this.pet.busy || this.islandFocus.active;
     w.night = this.night;
     // flavor pass (watch): it potters while watched (pet/watchPotter.ts): shorter rests, longer visits, its own picks
-    w.tempo = input.watching && input.view === 'home' ? WATCH_TEMPO : null;
+    // (b7 energy: on a low day it takes it slow on Home and in the Garden: longer rests, shorter visits, one spot at a time)
+    w.tempo = input.watching && input.view === 'home' ? WATCH_TEMPO : input.lowEnergy && (input.view === 'home' || input.view === 'garden') ? SLOW_TEMPO : null;
     // it faces the viewer: the camera on Home and in the Garden, straight ahead elsewhere (the Studio orbits)
     const cam = this.camera.position;
     const face = input.view === 'home' || input.view === 'garden' ? Math.atan2(cam.x - P.x, cam.z - P.z) : 0;
@@ -1051,6 +1057,8 @@ export class WorldDirector {
       heading: +f.heading.toFixed(3),
       atHome: f.atHome,
       clip: this.pet.clip,
+      // (b7 energy: a slow day's tempo is in use)
+      slow: this.wanderIn.tempo === SLOW_TEMPO,
       spots: this.wander.walkMap.spots.map((s) => s.id),
       follow: { x: +this.follow.x.toFixed(3), z: +this.follow.z.toFixed(3) },
       // (moment, b4 r2: day one's welcome after the tour — facing first, and the rest at home still to go)

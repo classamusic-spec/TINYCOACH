@@ -18,7 +18,7 @@ import { canStart, isNight } from '@/game/services/expeditions';
 import { TRIP_COPY } from './lines/trips';
 import { useFocus } from '@/stores/focusStore';
 import { usePet } from '@/stores/petStore';
-import { MEMORY_MILESTONES, pickLine, recentLines } from './petLines';
+import { extraIdle, MEMORY_MILESTONES, pickLine, recentLines } from './petLines';
 import { StagePortrait } from './StagePortrait';
 import { usePetLineStore } from './ThoughtBubble';
 import type { MomentsHost } from './moments/host';
@@ -66,4 +66,6 @@ export const MOMENTS_HOST: MomentsHost = {
   celebrationWaiting,
   celebrationQuiet,
   claimCelebration,
+  // b7 energy: a low day's idle thoughts
+  extraIdle,
 };
