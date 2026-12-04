@@ -5,7 +5,14 @@
  * - **Kit look:** one merged, vertex-coloured mesh with its ink baked in as an inside-out hull (careProps.ts's kit and
  *   material): puffy lavender and rose patches, a scalloped cream cuff (a row of petals) under the chin and a small
  *   yellow moon on the front. One draw while shown (no shadow pass: Mallow's own shadow covers it), none otherwise;
- *   about 2,400 triangles with the hull (measured: the heaviest phone state tucked in, in Watch, 295.3k of 300k).
+ *   about 2,200 triangles with the hull (2,400 before the moon was redone; measured with that: the heaviest phone state
+ *   tucked in, in Watch, 295.3k of 300k).
+ * - **The moon** (the owner: "clean up the blanket moon"; it was an extruded card with a hull for ink, which floated
+ *   over the puff and dipped into it, so its ink came out thick, thin and broken, and its outline crossed itself at the
+ *   upper tip): the Tuck-in button's moon, lying on the cloth itself (it follows the puff, a touch padded in its middle)
+ *   inside the middle row's front patch, with an even ink line round it that rounds its tips. On a short quilt (the
+ *   Sprout's) a moon inside the patch would be too small to read, so it reaches over the seams onto a band of the front
+ *   column whose seams' dips are filled (`moonPlace`).
  * - **It fits each form:** the quilt is made from the form itself (`fitQuilt`): its top sits under the face's lowest
  *   point (the mouth's dip or the blush), and every row stands clear of the body, the arms at rest and anything else
  *   below that height, by the form's ink plus a gap; the cloth hangs straight down from the widest part above (no
@@ -23,7 +30,7 @@ import * as THREE from 'three';
 import type { PetRig } from '@/game/pet/PetRig';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { INK, inkHull, propMaterial } from './careProps';
+import { INK, propMaterial } from './careProps';
 
 /** Seconds it takes to pull the quilt up, and to take it away (reduced motion: the fades). */
 export const QUILT_IN = 0.75;
@@ -52,7 +59,38 @@ const PATCH_A = new THREE.Color('#ab9df2');
 const PATCH_B = new THREE.Color('#f5b4cb');
 const CUFF = new THREE.Color('#fff4e2');
 const CUFF_SHADE = new THREE.Color('#f3d2dc');
-const MOON = new THREE.Color('#ffd76a');
+/** How far each patch puffs out between its seams, and the soft folds toward the grass (at a form of size 1). */
+const PUFF = 0.03;
+const FOLD = 0.045;
+/**
+ * The moon on the front patch: the Tuck-in button's moon (lucide's: a circle of 9 with a hollow of 6 whose centre sits
+ * 5√2 up and to the right), so its tips point up and right. The hollow's radius and its centre's distance, against the
+ * moon's radius; the direction it opens.
+ */
+const MOON_HOLLOW = 6 / 9;
+const MOON_SHIFT = (5 * Math.SQRT2) / 9;
+const MOON_OPEN = Math.PI / 4;
+/** Its radius at most (at a form of size 1), and at most this share of its patch's height (less its ink): it sits
+ * inside the patch, clear of the seams where the cloth dips. On a short quilt (the Sprout's) that would be too small to
+ * read, so it is never under MOON_MIN: it reaches over the seams then, onto a padded band (`moonPlace`). */
+const MOON_R = 0.085;
+const MOON_FIT = 0.44;
+const MOON_MIN = 0.052;
+/** The patch the moon sits in round the quilt (the one the front, angle 0, is the middle of). */
+const FRONT = ((Math.floor(((0 - A0) / (Math.PI * 2)) * PATCHES_AROUND) % PATCHES_AROUND) + PATCHES_AROUND) % PATCHES_AROUND;
+/** Its ink's width, and how far the ink tucks in under its edge (at a form of size 1). */
+const MOON_INK = 0.0085;
+const MOON_TUCK = 0.004;
+/** How far its ink, its edge and (more) its middle stand off the cloth, at a form of size 1; the middle's padding
+ * against the moon's radius. */
+const MOON_INK_LIFT = 0.002;
+const MOON_LIFT = 0.0035;
+const MOON_PAD = 0.09;
+/** Segments along the crescent (tip to tip), across it, and round each tip's ink. */
+const MOON_ALONG = 24;
+const MOON_ACROSS = 3;
+const MOON_TIP = 6;
+const MOON = new THREE.Color('#ffe07a');
 
 export type QuiltState = 'off' | 'in' | 'on' | 'out';
 
@@ -173,17 +211,217 @@ function radiusOn(fit: QuiltFit, y: number): number {
   return rows[rows.length - 1]!.r;
 }
 
+/** Under a moon bigger than its patch: the band of the front column it lies across (heights), and the puff there. */
+export interface MoonPad {
+  lo: number;
+  hi: number;
+  level: number;
+}
+
+/**
+ * How far the cloth stands out from the fitted radius at angle `a`: the middle of each patch puffs out between its
+ * seams (`fu`, `fv`: where in its patch, 0..1; seams stay at the fitted radius, so the bottom row lies on the grass), and
+ * the cloth falls in a few soft folds toward the grass (`h`: 0 on the grass, 1 at the top; outward only, never closer to
+ * the body than the fit). `padded` (in the moon's band): the puff stays at `level` up the band, its seams' dips filled.
+ */
+function clothOut(fit: QuiltFit, a: number, fu: number, fv: number, h: number, padded = false, level = 1): number {
+  const up = padded ? level : Math.sin(Math.PI * Math.min(1, fv));
+  const p = PUFF * fit.size * Math.sin(Math.PI * fu) * up;
+  const f = FOLD * fit.size * (0.5 + 0.5 * Math.sin(a * 5 + 0.9)) * Math.pow(1 - h, 1.6);
+  return p + f;
+}
+
+/** Whether a point of patch column `column` at height `y` is in the moon's padded band. */
+const inPad = (pad: MoonPad | null, column: number, y: number) =>
+  !!pad && ((column % PATCHES_AROUND) + PATCHES_AROUND) % PATCHES_AROUND === FRONT && y >= pad.lo - 1e-9 && y <= pad.hi + 1e-9;
+
+/** The cloth's radius at angle `a` (front = 0) and height `y`: the smooth surface the shell's grid samples. */
+function clothRadius(fit: QuiltFit, a: number, y: number, pad: MoonPad | null = null): number {
+  const y0 = fit.rows[0]!.y;
+  const h = THREE.MathUtils.clamp((y - y0) / Math.max(1e-6, fit.top - y0), 0, 1);
+  const v = h * PATCHES_UP;
+  const u = ((a - A0) / (Math.PI * 2)) * PATCHES_AROUND;
+  const fv = v - Math.floor(Math.min(v, PATCHES_UP - 1e-6));
+  return radiusOn(fit, y) + clothOut(fit, a, u - Math.floor(u), fv, h, inPad(pad, Math.floor(u), y), pad?.level);
+}
+
+/**
+ * The moon's crescent in its own plane (x right, y up, in units of its radius; its centre at the origin): the outer arc
+ * and the hollow's arc, each from the upper tip round the far side to the right-hand tip in `along` steps (the two arcs
+ * share their ends, the tips), and the hollow's centre. A closed outline that never crosses itself: outer arc out, the
+ * hollow's arc back.
+ */
+export function moonArcs(along = MOON_ALONG): { outer: THREE.Vector2[]; inner: THREE.Vector2[]; hollow: THREE.Vector2 } {
+  const d = MOON_SHIFT;
+  const k = MOON_HOLLOW;
+  // the tips: where the two circles cross (opening along +x first, turned to MOON_OPEN after)
+  const x0 = (d * d + 1 - k * k) / (2 * d);
+  const y1 = Math.sqrt(1 - x0 * x0);
+  const outerFrom = Math.atan2(y1, x0);
+  const innerFrom = Math.atan2(y1, x0 - d);
+  const c = Math.cos(MOON_OPEN);
+  const s = Math.sin(MOON_OPEN);
+  const turn = (x: number, y: number) => new THREE.Vector2(x * c - y * s, x * s + y * c);
+  const outer: THREE.Vector2[] = [];
+  const inner: THREE.Vector2[] = [];
+  for (let i = 0; i <= along; i += 1) {
+    const t = i / along;
+    const a = outerFrom + t * (Math.PI * 2 - 2 * outerFrom);
+    const b = innerFrom + t * (Math.PI * 2 - 2 * innerFrom);
+    outer.push(turn(Math.cos(a), Math.sin(a)));
+    inner.push(i === 0 || i === along ? outer[i]!.clone() : turn(d + k * Math.cos(b), k * Math.sin(b)));
+  }
+  return { outer, inner, hollow: turn(d, 0) };
+}
+
+/**
+ * Where the moon sits on a fit: its radius, its middle's height (the middle row's front patch) and the cloth's radius
+ * there. It sits inside its patch, clear of the seams, unless that would be too small (a short quilt): then it reaches
+ * over the seams above and below, and `pad` is the band of the front column it lies across, from the grid row under its
+ * patch to the one over it, where the cloth keeps the puff those rows have and its seams' dips are filled, so the moon
+ * lies flat across them (the grid's own rows there already sit at that puff, so the shell meets it at every vertex).
+ */
+export function moonPlace(fit: QuiltFit): { r: number; y: number; cloth: number; pad: MoonPad | null } {
+  const y0 = fit.rows[0]!.y;
+  const patch = (fit.top - y0) / PATCHES_UP;
+  const line = MOON_INK * fit.size;
+  const inside = MOON_FIT * patch - line;
+  const rowsPer = (fit.rows.length - 1) / PATCHES_UP;
+  // (the band is a grid row past each seam; the moon and its ink stay a little inside it)
+  const band = patch * (0.5 + 1 / rowsPer);
+  const r = Math.max(0.01, Math.min(MOON_R * fit.size, Math.max(inside, MOON_MIN * fit.size), band - line - 0.006 * fit.size));
+  const y = y0 + patch * 1.5;
+  const pad = r > inside + 1e-9 ? { lo: y - band, hi: y + band, level: Math.sin(Math.PI / rowsPer) } : null;
+  return { r, y, cloth: clothRadius(fit, 0, y, pad), pad };
+}
+
+/**
+ * The moon, lying on the front patch's cloth (it follows the puff, a touch padded in its middle), and its ink: an even
+ * line round it that rounds each tip (the Tuck-in button's moon has round tips), lying on the cloth and tucked a little
+ * under the moon's edge. Non-indexed, position + normal + colour, wound to face out.
+ */
+function buildMoon(fit: QuiltFit, place = moonPlace(fit)): { moon: THREE.BufferGeometry; ink: THREE.BufferGeometry } {
+  const { r: R, y: yC, cloth, pad } = place;
+  const { outer, inner, hollow } = moonArcs();
+  const T = MOON_ALONG;
+  const S = MOON_ACROSS;
+  /** A point of the moon's plane (units of R) on the cloth, `lift` out from it: x round the quilt, y up it. */
+  const toCloth = (pts: [number, number, number][]) => {
+    const out = new Float32Array(pts.length * 3);
+    pts.forEach(([x, y, lift], i) => {
+      const a = (x * R) / cloth;
+      const h = yC + y * R;
+      const r = clothRadius(fit, a, h, pad) + lift;
+      out.set([Math.sin(a) * r, h, Math.cos(a) * r], i * 3);
+    });
+    return out;
+  };
+  /** Triangles wound to face out (counter-clockwise in the moon's plane is counter-clockwise seen from outside). */
+  const wind = (pts: [number, number, number][], idx: number[], p: number, q: number, r: number) => {
+    const [px, py] = pts[p]!;
+    const [qx, qy] = pts[q]!;
+    const [rx, ry] = pts[r]!;
+    const cross = (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    if (Math.abs(cross) < 1e-9) return;
+    if (cross > 0) idx.push(p, q, r);
+    else idx.push(p, r, q);
+  };
+  const finish = (pts: [number, number, number][], idx: number[], color: THREE.Color) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(toCloth(pts), 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    const flat = g.toNonIndexed();
+    g.dispose();
+    const col = new Float32Array(flat.getAttribute('position').count * 3);
+    for (let i = 0; i < col.length; i += 3) col.set([color.r, color.g, color.b], i);
+    flat.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return flat;
+  };
+  // ---- the moon: rows across the crescent from its outer edge to the hollow's, a single point at each tip; padded a
+  // little in the middle of each row (less toward the tips, where it narrows)
+  const lift = MOON_LIFT * fit.size;
+  const dome = MOON_PAD * R;
+  let widest = 0;
+  for (let i = 1; i < T; i += 1) widest = Math.max(widest, outer[i]!.distanceTo(inner[i]!));
+  const pts: [number, number, number][] = [[outer[0]!.x, outer[0]!.y, lift]];
+  const rows: number[][] = [];
+  for (let i = 1; i < T; i += 1) {
+    const o = outer[i]!;
+    const w = inner[i]!;
+    const narrow = Math.sqrt(o.distanceTo(w) / widest);
+    const row: number[] = [];
+    for (let j = 0; j <= S; j += 1) {
+      const f = j / S;
+      row.push(pts.push([o.x + (w.x - o.x) * f, o.y + (w.y - o.y) * f, lift + dome * Math.sin(Math.PI * f) * narrow]) - 1);
+    }
+    rows.push(row);
+  }
+  const tipB = pts.push([outer[T]!.x, outer[T]!.y, lift]) - 1;
+  const idx: number[] = [];
+  for (let j = 0; j < S; j += 1) wind(pts, idx, 0, rows[0]![j]!, rows[0]![j + 1]!);
+  for (let i = 0; i + 1 < rows.length; i += 1) {
+    for (let j = 0; j < S; j += 1) {
+      wind(pts, idx, rows[i]![j]!, rows[i + 1]![j]!, rows[i]![j + 1]!);
+      wind(pts, idx, rows[i + 1]![j]!, rows[i + 1]![j + 1]!, rows[i]![j + 1]!);
+    }
+  }
+  for (let j = 0; j < S; j += 1) wind(pts, idx, rows[rows.length - 1]![j]!, tipB, rows[rows.length - 1]![j + 1]!);
+  const moon = finish(pts, idx, MOON);
+  // ---- its ink: the outline walked once round (the outer arc out, the hollow's arc back), each point's outward normal
+  // (away from the moon's centre on the outer arc, into the hollow on the inner one), and a round join at each tip
+  const line = (MOON_INK * fit.size) / R;
+  const tuck = (MOON_TUCK * fit.size) / R;
+  const inkLift = MOON_INK_LIFT * fit.size;
+  const walk: { p: THREE.Vector2; n: THREE.Vector2; tip: boolean }[] = [];
+  const awayOut = (p: THREE.Vector2) => p.clone().normalize();
+  const awayIn = (p: THREE.Vector2) => hollow.clone().sub(p).normalize();
+  const roundTip = (p: THREE.Vector2, from: THREE.Vector2, to: THREE.Vector2) => {
+    // the outline turns left at each tip (it is walked counter-clockwise), so its normal sweeps counter-clockwise
+    let sweep = Math.atan2(from.x * to.y - from.y * to.x, from.dot(to));
+    if (sweep < 0) sweep += Math.PI * 2;
+    for (let k = 1; k < MOON_TIP; k += 1) walk.push({ p, n: from.clone().rotateAround(new THREE.Vector2(), (sweep * k) / MOON_TIP), tip: true });
+  };
+  for (let i = 0; i <= T; i += 1) walk.push({ p: outer[i]!, n: awayOut(outer[i]!), tip: i === 0 || i === T });
+  roundTip(outer[T]!, awayOut(outer[T]!), awayIn(inner[T]!));
+  for (let i = T; i >= 0; i -= 1) walk.push({ p: inner[i]!, n: awayIn(inner[i]!), tip: i === 0 || i === T });
+  roundTip(outer[0]!, awayIn(inner[0]!), awayOut(outer[0]!));
+  const inkPts: [number, number, number][] = [];
+  const pairs = walk.map(({ p, n, tip }) => {
+    const inside = tip ? p : p.clone().addScaledVector(n, -tuck);
+    const outside = p.clone().addScaledVector(n, line);
+    return [inkPts.push([inside.x, inside.y, inkLift]) - 1, inkPts.push([outside.x, outside.y, inkLift]) - 1] as const;
+  });
+  const inkIdx: number[] = [];
+  for (let k = 0; k < pairs.length; k += 1) {
+    const [i0, o0] = pairs[k]!;
+    const [i1, o1] = pairs[(k + 1) % pairs.length]!;
+    wind(inkPts, inkIdx, i0, o0, o1);
+    wind(inkPts, inkIdx, i0, o1, i1);
+  }
+  const ink = finish(inkPts, inkIdx, INK);
+  return { moon, ink };
+}
+
 /**
  * The quilt's geometry for a fit: the shell (puffy patches in a checker, a touch darker toward the grass, front = +z),
- * the scalloped cuff and the moon, merged with their ink. The body first; `bodyCount` vertices draw it alone.
+ * the scalloped cuff and the moon, merged with their ink. The body first; `bodyCount` vertices draw it alone. (`moon`
+ * and `moonInk`: the moon's and its ink's vertices, first and count, for QA.)
  */
-export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bodyCount: number } {
+export function buildQuilt(fit: QuiltFit): {
+  geometry: THREE.BufferGeometry;
+  bodyCount: number;
+  shellCount: number;
+  moon: [number, number];
+  moonInk: [number, number];
+} {
   const n = fit.rows.length - 1;
   const y0 = fit.rows[0]!.y;
   const top = fit.top;
-  const puff = 0.03 * fit.size;
-  const fold = 0.045 * fit.size;
-  // ---- the shell: a grid round and up; each patch puffs out between its seams
+  const puff = PUFF * fit.size;
+  const place = moonPlace(fit);
+  // ---- the shell: a grid round and up, sampling the cloth (each patch puffs out between its seams; padded under a moon
+  // that reaches over its patch's seams)
   const pos: number[] = [];
   const idx: number[] = [];
   for (let j = 0; j <= n; j += 1) {
@@ -193,12 +431,7 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
     for (let i = 0; i <= SEG; i += 1) {
       const a = A0 + (i / SEG) * Math.PI * 2;
       const u = (i / SEG) * PATCHES_AROUND;
-      const fu = u - Math.floor(u);
-      // seams stay at the fitted radius, the middle of each patch puffs out; the bottom row lies on the grass; the
-      // cloth falls in a few soft folds toward the grass (outward only: never closer to the body than the fit)
-      const p = puff * Math.sin(Math.PI * fu) * Math.sin(Math.PI * Math.min(1, fv)) * (j === 0 ? 0 : 1);
-      const f = fold * (0.5 + 0.5 * Math.sin(a * 5 + 0.9)) * Math.pow(1 - j / n, 1.6);
-      const r = radiusOn(fit, y) + p + f;
+      const r = radiusOn(fit, y) + clothOut(fit, a, u - Math.floor(u), fv, j / n, inPad(place.pad, Math.floor(u), y), place.pad?.level);
       pos.push(Math.sin(a) * r, y, Math.cos(a) * r);
     }
   }
@@ -284,30 +517,17 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
   const cuffFlat = cuffGeo.toNonIndexed();
   const cuffInk = gridHull(cuffGeo, ink);
   cuffGeo.dispose();
-  // ---- the moon: a small crescent on the front patch, lying on the puff
-  const mr = 0.09 * fit.size;
-  const moon = new THREE.Shape();
-  moon.absarc(0, 0, mr, Math.PI * 0.18, Math.PI * 1.82, false);
-  moon.absarc(mr * 0.42, mr * 0.1, mr * 0.78, Math.PI * 1.6, Math.PI * 0.4, true);
-  const moonGeo = new THREE.ExtrudeGeometry(moon, { depth: 0.008 * fit.size, bevelEnabled: true, bevelThickness: 0.004 * fit.size, bevelSize: 0.004 * fit.size, bevelSegments: 1, curveSegments: 6 });
-  const my = y0 + (top - y0) * (1.5 / PATCHES_UP) - 0.01 * fit.size;
-  // the front patch (centred on a = 0): its puff is full in the middle
-  const frontR = radiusOn(fit, my) + puff * 0.96 + fold * (0.5 + 0.5 * Math.sin(0.9)) * Math.pow(1 - 1.5 / PATCHES_UP, 1.6);
-  moonGeo.rotateZ(-0.35).translate(-0.01 * fit.size, my, frontR - 0.002);
-  const moonFlat = moonGeo.index ? moonGeo.toNonIndexed() : moonGeo;
-  if (moonFlat !== moonGeo) moonGeo.dispose();
-  const mc = new Float32Array(moonFlat.getAttribute('position').count * 3);
-  for (let i = 0; i < mc.length; i += 3) mc.set([MOON.r, MOON.g, MOON.b], i);
-  moonFlat.setAttribute('color', new THREE.BufferAttribute(mc, 3));
-  for (const g of [flat, cuffFlat, moonFlat]) for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
-  const moonInk = inkHull(moonFlat, ink * 0.6);
+  // ---- the moon on the front patch, and its ink
+  const { moon, ink: moonInk } = buildMoon(fit, place);
+  for (const g of [flat, cuffFlat]) for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
   // the body first (shell, cuff, moon), then the inks: `bodyCount` vertices draw the body alone
-  const parts = [flat, cuffFlat, moonFlat, shellInk, cuffInk, moonInk];
+  const parts = [flat, cuffFlat, moon, shellInk, cuffInk, moonInk];
+  const counts = parts.map((g) => g.getAttribute('position').count);
   const geometry = mergeGeometries(parts, false)!;
-  const bodyCount = flat.getAttribute('position').count + cuffFlat.getAttribute('position').count + moonFlat.getAttribute('position').count;
+  const at = (k: number) => counts.slice(0, k).reduce((s, c) => s + c, 0);
   for (const g of parts) g.dispose();
   geometry.computeBoundingSphere();
-  return { geometry, bodyCount };
+  return { geometry, bodyCount: at(3), shellCount: counts[0]!, moon: [at(2), counts[2]!], moonInk: [at(5), counts[5]!] };
 }
 
 /** An indexed surface's ink: pushed out along its normals by `width`, wound inside out, in ink (no welding: the grid's

@@ -6,12 +6,15 @@
  * - The tuck-in quilt (world/tuckQuilt.ts): fitted to each form (under the face, clear of the body and the arms at rest
  *   by the form's ink and a gap), one inked geometry within its triangle budget, and its lifecycle: pulled up while
  *   wanted, taken away when not, a fade under reduced motion, at once on load, refitted when the form changes.
+ * - Its moon (the owner: "clean up the blanket moon"): a crescent whose outline never crosses itself, lying on the
+ *   cloth on every form (never under the shell as drawn, never far off it), inside its patch (or, on a short quilt, its
+ *   padded band), facing out, its even ink drawn with the inks.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { PetRig } from '@/game/pet/PetRig';
 import { CARE_PROP_MAX, CARE_REF_PET_PX, CareProps, buildWateringCan, carePropScale, snackScale } from '@/game/world/careProps';
-import { QUILT_AHEAD, QUILT_FADE_IN, QUILT_FADE_OUT, QUILT_IN, QUILT_OUT, TuckQuilt, buildQuilt, fitQuilt } from '@/game/world/tuckQuilt';
+import { QUILT_AHEAD, QUILT_FADE_IN, QUILT_FADE_OUT, QUILT_IN, QUILT_OUT, TuckQuilt, buildQuilt, fitQuilt, moonArcs, moonPlace } from '@/game/world/tuckQuilt';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 
 const getContext = HTMLCanvasElement.prototype.getContext;
@@ -254,6 +257,127 @@ describe('the tuck-in quilt fits every form', () => {
     // body + ink: about 2,200 triangles (the phone's heaviest Watch state had 3.3k to spare under 300k)
     expect(n / 3).toBeLessThan(2600);
     geometry.dispose();
+    rig.dispose();
+  });
+});
+
+describe('the quilt’s moon', () => {
+  it('is a crescent whose outline never crosses itself (the old one’s upper tip looped back on itself)', () => {
+    const { outer, inner, hollow } = moonArcs();
+    const T = outer.length - 1;
+    // the tips are shared and lie on both circles; every outer point on the moon's circle, every inner one on the hollow's
+    expect(inner[0]!.distanceTo(outer[0]!)).toBe(0);
+    expect(inner[T]!.distanceTo(outer[T]!)).toBe(0);
+    const k = inner[0]!.distanceTo(hollow);
+    for (const p of outer) expect(p.length()).toBeCloseTo(1, 9);
+    for (const p of inner) expect(p.distanceTo(hollow)).toBeCloseTo(k, 9);
+    expect(k).toBeGreaterThan(0.5);
+    expect(k).toBeLessThan(0.8);
+    // the tips point up and to the right (the Tuck-in button's moon)
+    expect(outer[0]!.y).toBeGreaterThan(0.9);
+    expect(outer[T]!.x).toBeGreaterThan(0.9);
+    // walked once round (the outer arc out, the hollow's back) it is a simple loop, counter-clockwise
+    const loop = [...outer, ...inner.slice(1, T).reverse()];
+    const cross = (a: THREE.Vector2, b: THREE.Vector2, c: THREE.Vector2) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    const crosses = (a: THREE.Vector2, b: THREE.Vector2, c: THREE.Vector2, d: THREE.Vector2) =>
+      cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
+    const m = loop.length;
+    let area = 0;
+    for (let i = 0; i < m; i += 1) {
+      const a = loop[i]!;
+      const b = loop[(i + 1) % m]!;
+      area += a.x * b.y - a.y * b.x;
+      for (let j = i + 2; j < m; j += 1) {
+        if ((j + 1) % m === i) continue;
+        expect(crosses(a, b, loop[j]!, loop[(j + 1) % m]!), `edges ${i} and ${j}`).toBe(false);
+      }
+    }
+    expect(area / 2).toBeGreaterThan(0.8);
+  });
+
+  it.each([1, 2, 3, 4, 5])('form %i: it and its ink lie on the cloth, inside their patch, facing out', (stage) => {
+    const rig = restingRig(stage);
+    const fit = fitQuilt(rig);
+    const place = moonPlace(fit);
+    const q = buildQuilt(fit);
+    const pos = q.geometry.getAttribute('position');
+    const nor = q.geometry.getAttribute('normal');
+    // the moon draws with the body, its ink with the inks (so the ink goes while the quilt is half clear)
+    expect(q.moon[0] + q.moon[1]).toBeLessThanOrEqual(q.bodyCount);
+    expect(q.moonInk[0]).toBeGreaterThanOrEqual(q.bodyCount);
+    expect(q.moon[1]).toBeGreaterThan(100);
+    expect(q.moonInk[1]).toBeGreaterThan(100);
+    // big enough to read on every form (the Sprout's short quilt pads a band for it instead of shrinking it)
+    expect(place.r / fit.size).toBeGreaterThanOrEqual(0.05);
+    if (stage === 1) expect(place.pad).not.toBeNull();
+    // the shell as drawn, near the front: how far out it is along a level ray from the axis through a point
+    const a = new THREE.Vector3();
+    const b = new THREE.Vector3();
+    const c = new THREE.Vector3();
+    const front: THREE.Triangle[] = [];
+    for (let v = 0; v < q.shellCount; v += 3) {
+      a.fromBufferAttribute(pos, v);
+      b.fromBufferAttribute(pos, v + 1);
+      c.fromBufferAttribute(pos, v + 2);
+      if (Math.max(a.z, b.z, c.z) > 0.1 && Math.min(Math.abs(a.x), Math.abs(b.x), Math.abs(c.x)) < 0.3) front.push(new THREE.Triangle(a.clone(), b.clone(), c.clone()));
+    }
+    const ray = new THREE.Ray();
+    const hit = new THREE.Vector3();
+    const shellAt = (p: THREE.Vector3) => {
+      ray.origin.set(0, p.y, 0);
+      ray.direction.set(p.x, 0, p.z).normalize();
+      for (const t of front) if (ray.intersectTriangle(t.a, t.b, t.c, false, hit)) return Math.hypot(hit.x, hit.z);
+      return NaN;
+    };
+    const y0 = fit.rows[0]!.y;
+    const patch = (fit.top - y0) / 3;
+    const lo = place.pad ? place.pad.lo : y0 + patch;
+    const hi = place.pad ? place.pad.hi : y0 + patch * 2;
+    const p = new THREE.Vector3();
+    const n = new THREE.Vector3();
+    const check = (first: number, count: number) => {
+      let low = Infinity;
+      let high = -Infinity;
+      for (let v = first; v < first + count; v += 3) {
+        a.fromBufferAttribute(pos, v);
+        b.fromBufferAttribute(pos, v + 1);
+        c.fromBufferAttribute(pos, v + 2);
+        // the corners, the middle and the edges' midpoints of every triangle
+        for (const [wa, wb, wc] of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1 / 3, 1 / 3, 1 / 3], [0.5, 0.5, 0], [0, 0.5, 0.5], [0.5, 0, 0.5]] as const) {
+          p.set(0, 0, 0).addScaledVector(a, wa).addScaledVector(b, wb).addScaledVector(c, wc);
+          const shell = shellAt(p);
+          expect(Number.isNaN(shell)).toBe(false);
+          const gap = (Math.hypot(p.x, p.z) - shell) / fit.size;
+          low = Math.min(low, gap);
+          high = Math.max(high, gap);
+        }
+        // wound to face out (the material draws front faces only)
+        a.fromBufferAttribute(pos, v);
+        n.crossVectors(b.sub(a), c.sub(a));
+        p.set(0, 0, 0).add(a).addScaledVector(b, 1 / 3).addScaledVector(c, 1 / 3);
+        if (n.length() > 1e-12) expect(n.x * p.x + n.z * p.z).toBeGreaterThan(0);
+        for (let k = 0; k < 3; k += 1) {
+          a.fromBufferAttribute(pos, v + k);
+          // inside the front patch (or its padded band), clear of the next patches round
+          expect(a.y).toBeGreaterThan(lo);
+          expect(a.y).toBeLessThan(hi);
+          expect(Math.abs(Math.atan2(a.x, a.z))).toBeLessThan(Math.PI / 8 - 0.02);
+          // lit as facing out (the cloth's flare and puff and the moon's padded middle tilt it, never past sideways)
+          n.fromBufferAttribute(nor, v + k);
+          expect(n.x * a.x + n.z * a.z).toBeGreaterThan(0.2 * Math.hypot(a.x, a.z));
+        }
+      }
+      return { low, high };
+    };
+    const moon = check(q.moon[0], q.moon[1]);
+    const ink = check(q.moonInk[0], q.moonInk[1]);
+    // never under the cloth as drawn (no shell poking through), never far off it (no card floating over the puff), and
+    // the moon stands a little further out than its ink (the ink tucked under its edge stays hidden)
+    expect(ink.low).toBeGreaterThan(0.001);
+    expect(moon.low).toBeGreaterThan(ink.low + 0.001);
+    expect(ink.high).toBeLessThan(0.015);
+    expect(moon.high).toBeLessThan(0.02);
+    q.geometry.dispose();
     rig.dispose();
   });
 });
