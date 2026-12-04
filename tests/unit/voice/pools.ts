@@ -47,7 +47,7 @@ import { WATCH_LINES } from '@/features/home/lines/watch';
 // arc batch: the monthly recap card's line
 import { RECAP_LINES } from '@/features/home/lines/recap';
 // native (b4): the phone app's hellos (notification bodies)
-import { HABIT_HELLO_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
+import { HABIT_HELLO_LINES, ISLAND_NOTE_FALLBACK, ISLAND_NOTE_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -208,6 +208,9 @@ export function otherScopePools(): VoicePool[] {
     pool('notifications.HABIT_HELLO_LINES', `${LINES}notifications.ts`, 'calendar', HABIT_HELLO_LINES),
     ...entries(MAILBOX_LINES).map(([k, v]) => pool(`notifications.MAILBOX_LINES.${k}`, `${LINES}notifications.ts`, 'calendar', v)),
     pool('notifications.TEST_HELLO_LINE', `${LINES}notifications.ts`, 'calendar', [TEST_HELLO_LINE]),
+    // native (b7): the island note, a morning hello when the island's weather is special
+    ...entries(ISLAND_NOTE_LINES).map(([k, v]) => pool(`notifications.ISLAND_NOTE_LINES.${k}`, `${LINES}notifications.ts`, 'calendar', v)),
+    ...entries(ISLAND_NOTE_FALLBACK).map(([k, v]) => pool(`notifications.ISLAND_NOTE_FALLBACK.${k}`, `${LINES}notifications.ts`, 'calendar', v)),
     pool(
       'stories.STORY_TEXT.panels',
       'game/rules/expeditionStoryText.ts',

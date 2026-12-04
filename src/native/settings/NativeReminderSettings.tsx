@@ -24,6 +24,7 @@ const SLOTS = reminderSlots();
 function kindLabel(h: ComingHello): string {
   if (h.kind === 'daily') return 'Daily hello';
   if (h.kind === 'mailbox') return 'A story in the mailbox';
+  if (h.kind === 'island') return 'Island news';
   return h.title;
 }
 
@@ -145,6 +146,12 @@ export default function NativeReminderSettings() {
             onChange={(mailbox) => setNotifications({ mailbox })}
             label="Mailbox"
             description={`When ${petName} is back from a trip with a story.`}
+          />
+          <Toggle
+            checked={n.island !== false}
+            onChange={(island) => setNotifications({ island })}
+            label="Island news"
+            description="A morning note on days the island has a rainbow, snow or a special night sky."
           />
           <div className="mt-2 grid grid-cols-2 gap-3">
             <TimeSelect label="Quiet from" value={n.quietStart} onChange={(quietStart) => setNotifications({ quietStart })} />

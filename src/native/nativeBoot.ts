@@ -4,7 +4,8 @@
  *
  * Order matters: storage first (it may put the native copy back and reload before anything else happens), then
  * haptics, the status bar, reminders, automatic backups, the app's background/foreground events, Android's back
- * button and the QA hooks.
+ * button, the iPhone's widget and share sheet (b7: the app's own plugin, src/native/tinyCoachPlugin.ts) and the QA
+ * hooks.
  */
 import { App } from '@capacitor/app';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -24,6 +25,10 @@ import { backUpNow, refreshAutoBackups, useAutoBackups } from './backup/autoBack
 import { currentPlan, installReminders, readPermission, rescheduleNow, sendTestHello, useNativeReminders } from './reminders/scheduler';
 import { flushMirror, mirrorStatus, reconcileStorage, startMirror } from './storage/mirror';
 import { installSystemBars } from './systemBars';
+import { setNativeShare } from './shareImage';
+import { shareWithSheet } from './nativeShare';
+import { TinyCoachNative } from './tinyCoachPlugin';
+import { applyWidgetChecks, currentSnapshot, installWidget, writeSnapshotNow } from './widget/widgetSync';
 
 let started = false;
 
@@ -90,6 +95,18 @@ function exposeQaHooks(): void {
       mirror: await listNames(mirrorDirectory(), MIRROR_FOLDER),
       backups: await listNames(BACKUP_DIRECTORY, BACKUP_FOLDER),
     }),
+    // b7: the iPhone widget. `snapshot` is what the app would write now, `stored` what the widget reads, `apply` takes
+    // the widget's waiting check-ins.
+    widget: {
+      snapshot: () => currentSnapshot(),
+      stored: async () => {
+        const { json } = await TinyCoachNative.readSnapshot();
+        return json ? (JSON.parse(json) as unknown) : null;
+      },
+      pending: async () => (await TinyCoachNative.readPending()).checks,
+      write: () => writeSnapshotNow({ force: true }),
+      apply: () => applyWidgetChecks(),
+    },
   };
 }
 
@@ -126,6 +143,11 @@ export async function bootNative(): Promise<void> {
   installReminders();
   installLifecycle();
   if (nativePlatform() === 'android') installBackButton();
+  if (nativePlatform() === 'ios') {
+    // b7: the home-screen and lock-screen widget, and the system share sheet for postcards (shareImage's native path).
+    installWidget();
+    setNativeShare(shareWithSheet);
+  }
   exposeQaHooks();
   void refreshAutoBackups().then(() => backUpNow());
 }
