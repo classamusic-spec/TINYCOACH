@@ -47,11 +47,19 @@ function PillLoaded({ which = 'TimerPill' }: { which?: 'TimerPill' | 'TogetherPi
 export function TimerPillSlot() {
   const live = useFocus((s) => !!s.quick || !!s.active);
   const together = useTogether((s) => s.session !== null);
-  useEffect(() => void window.dispatchEvent(new Event('resize')), [live, together]);
+  // (b7 fix-layout: while its own sheet is open, the together pill steps out of the HUD: the sheet shows the session, and
+  // the band above the sheet, where the camera frames Mallow, gets the pill's room back. It stays mounted, hidden, so
+  // focus can go back to it when the sheet closes)
+  const sheetUp = useTodayTools((s) => s.open?.kind === 'together');
+  useEffect(() => void window.dispatchEvent(new Event('resize')), [live, together, sheetUp]);
   return live || together ? (
-    <div className="mt-2.5 flex flex-wrap gap-2">
+    <div className={live || !sheetUp ? 'mt-2.5 flex flex-wrap gap-2' : 'hidden'}>
       {live && <PillLoaded />}
-      {together && <PillLoaded which="TogetherPill" />}
+      {together && (
+        <span className={sheetUp ? 'hidden' : 'contents'}>
+          <PillLoaded which="TogetherPill" />
+        </span>
+      )}
     </div>
   ) : null;
 }

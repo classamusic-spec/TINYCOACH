@@ -14,6 +14,7 @@ import { useTogether } from '@/stores/togetherStore';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { useClock } from '@/features/focus/TimerSheet';
 import { openTool } from '@/features/focus/todayTools';
+import { HUD_PILL, HUD_PILL_TASK, HUD_PILL_TEXT } from '@/features/focus/TimerPill';
 import { tickTogether } from './actions';
 import { minutesLeft, phaseOf } from './session';
 
@@ -33,18 +34,17 @@ export function TogetherPill() {
       : phase.kind === 'timer-done'
         ? `Doing ${habit.title} together with ${petName}. The timer is done. Open`
         : `Doing ${habit.title} together with ${petName}. Open`;
+  // (b7 fix-layout: the HUD's whole width (as wide as its card on larger screens); the task goes under the label when it
+  // doesn't fit beside it, and only a task too long for a line of its own is cut short: TimerPill.tsx HUD_PILL)
   return (
-    <button
-      type="button"
-      aria-label={name}
-      onClick={() => openTool({ kind: 'together', habitId: null })}
-      className="glass pointer-events-auto flex h-11 max-w-[min(17rem,calc(100vw-7rem))] items-center gap-2 rounded-full pr-4 pl-1.5 font-display text-[0.95rem] font-semibold text-ink transition active:scale-95"
-    >
+    <button type="button" aria-label={name} onClick={() => openTool({ kind: 'together', habitId: null })} className={`${HUD_PILL} pl-1.5`}>
       <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-white/80 dark:bg-white/10" aria-hidden>
         <StagePortrait stage={Math.max(1, stage)} size={28} />
       </span>
-      <span className="tabular whitespace-nowrap">{label}</span>
-      <span className="min-w-0 truncate text-[0.82rem] font-bold text-ink-soft">{habit.title}</span>
+      <span className={HUD_PILL_TEXT}>
+        <span className="tabular whitespace-nowrap">{label}</span>
+        <span className={HUD_PILL_TASK}>{habit.title}</span>
+      </span>
     </button>
   );
 }
