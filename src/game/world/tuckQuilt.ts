@@ -5,8 +5,11 @@
  * - **Kit look:** one merged, vertex-coloured mesh with its ink baked in as an inside-out hull (careProps.ts's kit and
  *   material): puffy lavender and rose patches, a scalloped cream cuff (a row of petals) under the chin and a small
  *   yellow moon on the front. One draw while shown (no shadow pass: Mallow's own shadow covers it), none otherwise;
- *   about 2,200 triangles with the hull (2,400 before the moon was redone; measured with that: the heaviest phone state
- *   tucked in, in Watch, 295.3k of 300k).
+ *   about 2,360 triangles with the hull (2,356 at first; measured then: the heaviest phone state tucked in, in Watch,
+ *   295.3k of 300k).
+ * - **A clean line** (the owner, on its jagged outline): the cloth's ink is pushed straight out from the quilt's middle
+ *   (along the normals it stretched into spikes where they turn fast), the cuff's eight petals are each drawn the same
+ *   way, and the row under the cuff tucks in under its roll, so the line under the cuff runs whole.
  * - **The moon** (the owner: "clean up the blanket moon"; it was an extruded card with a hull for ink, which floated
  *   over the puff and dipped into it, so its ink came out thick, thin and broken, and its outline crossed itself at the
  *   upper tip): the Tuck-in button's moon, lying on the cloth itself (it follows the puff, a touch padded in its middle)
@@ -48,12 +51,12 @@ export const QUILT_INK = 0.02;
 /** Patches round the quilt and up it. */
 const PATCHES_AROUND = 8;
 const PATCHES_UP = 3;
-/** Grid: segments round, rows up (per patch), segments round the cuff. */
+/** Grid: segments round, rows up (per patch), segments round the cuff (six to each of its eight petals). */
 const SEG = PATCHES_AROUND * 4;
 /** Where the grid starts round (a seam, at the back): the front (+z) is the middle of a patch, where the moon sits. */
 const A0 = Math.PI - Math.PI / PATCHES_AROUND;
 const ROWS_PER_PATCH = 3;
-const CUFF_SEG = 40;
+const CUFF_SEG = 48;
 const CUFF_TUBE = 5;
 const PATCH_A = new THREE.Color('#ab9df2');
 const PATCH_B = new THREE.Color('#f5b4cb');
@@ -62,6 +65,11 @@ const CUFF_SHADE = new THREE.Color('#f3d2dc');
 /** How far each patch puffs out between its seams, and the soft folds toward the grass (at a form of size 1). */
 const PUFF = 0.03;
 const FOLD = 0.045;
+/** How much of the puff eases off under the cuff, and over which part of the quilt's height (0 on the grass, 1 at the
+ * top): the row just under the cuff keeps a third of it, so its roll stands out past the cloth there. */
+const TUCK = 0.8;
+const TUCK_FROM = 0.72;
+const TUCK_TO = 0.95;
 /**
  * The moon on the front patch: the Tuck-in button's moon (lucide's: a circle of 9 with a hollow of 6 whose centre sits
  * 5√2 up and to the right), so its tips point up and right. The hollow's radius and its centre's distance, against the
@@ -222,10 +230,12 @@ export interface MoonPad {
  * How far the cloth stands out from the fitted radius at angle `a`: the middle of each patch puffs out between its
  * seams (`fu`, `fv`: where in its patch, 0..1; seams stay at the fitted radius, so the bottom row lies on the grass), and
  * the cloth falls in a few soft folds toward the grass (`h`: 0 on the grass, 1 at the top; outward only, never closer to
- * the body than the fit). `padded` (in the moon's band): the puff stays at `level` up the band, its seams' dips filled.
+ * the body than the fit). Under the cuff the puff eases off (TUCK), so the cloth tucks in under its roll. `padded` (in
+ * the moon's band): the puff stays at `level` up the band, its seams' dips filled.
  */
 function clothOut(fit: QuiltFit, a: number, fu: number, fv: number, h: number, padded = false, level = 1): number {
-  const up = padded ? level : Math.sin(Math.PI * Math.min(1, fv));
+  const tuck = 1 - TUCK * THREE.MathUtils.smoothstep(h, TUCK_FROM, TUCK_TO);
+  const up = padded ? level : Math.sin(Math.PI * Math.min(1, fv)) * tuck;
   const p = PUFF * fit.size * Math.sin(Math.PI * fu) * up;
   const f = FOLD * fit.size * (0.5 + 0.5 * Math.sin(a * 5 + 0.9)) * Math.pow(1 - h, 1.6);
   return p + f;
@@ -405,8 +415,8 @@ function buildMoon(fit: QuiltFit, place = moonPlace(fit)): { moon: THREE.BufferG
 
 /**
  * The quilt's geometry for a fit: the shell (puffy patches in a checker, a touch darker toward the grass, front = +z),
- * the scalloped cuff and the moon, merged with their ink. The body first; `bodyCount` vertices draw it alone. (`moon`
- * and `moonInk`: the moon's and its ink's vertices, first and count, for QA.)
+ * the scalloped cuff and the moon, merged with their ink. The body first; `bodyCount` vertices draw it alone. (`moon`,
+ * `moonInk` and `cuff`: their vertices, first and count, for QA.)
  */
 export function buildQuilt(fit: QuiltFit): {
   geometry: THREE.BufferGeometry;
@@ -414,6 +424,7 @@ export function buildQuilt(fit: QuiltFit): {
   shellCount: number;
   moon: [number, number];
   moonInk: [number, number];
+  cuff: [number, number];
 } {
   const n = fit.rows.length - 1;
   const y0 = fit.rows[0]!.y;
@@ -455,9 +466,17 @@ export function buildQuilt(fit: QuiltFit): {
     nor.setXYZ(a, tmpV.x, tmpV.y, tmpV.z);
     nor.setXYZ(b, tmpV.x, tmpV.y, tmpV.z);
   }
-  // its ink straight from the grid (welding a merged copy, as the small props do, took most of the build's time)
+  // its ink straight from the grid (welding a merged copy, as the small props do, took most of the build's time), pushed
+  // straight out from the quilt's middle, the same way and distance everywhere: pushed along the normals it stretched
+  // into slivers where they turn fast (the puffs' corners, the hem's flare), and those showed past the cloth as spikes
   const ink = QUILT_INK * fit.size;
-  const shellInk = gridHull(shell, ink);
+  const sp = shell.getAttribute('position');
+  const outward = new Float32Array(sp.count * 3);
+  for (let v = 0; v < sp.count; v += 1) {
+    const l = Math.hypot(sp.getX(v), sp.getZ(v)) || 1;
+    outward.set([sp.getX(v) / l, 0, sp.getZ(v) / l], v * 3);
+  }
+  const shellInk = gridHull(shell, ink, new THREE.BufferAttribute(outward, 3));
   // per-patch colour: each triangle takes its patch's colour (crisp patches), darker toward the grass
   const flat = shell.toNonIndexed();
   shell.dispose();
@@ -480,16 +499,18 @@ export function buildQuilt(fit: QuiltFit): {
     for (let k = 0; k < 3; k += 1) colors.set([c.r, c.g, c.b], (t + k) * 3);
   }
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  // ---- the cuff: a rolled cream band round the top, scalloped like a ring of petals
-  const rTop = radiusOn(fit, top) + puff * 0.35;
+  // ---- the cuff: a rolled cream band round the top, scalloped like a ring of petals; it stands out past the row under
+  // it (whose puff eases off: `clothOut`), so the ink line under its roll shows whole rather than in broken wedges
+  const rTop = radiusOn(fit, top) + puff * 0.6;
   const cuffPos: number[] = [];
   const cuffCol: number[] = [];
   const cuffIdx: number[] = [];
   const cuffNor: number[] = [];
   for (let i = 0; i <= CUFF_SEG; i += 1) {
     const a = (i / CUFF_SEG) * Math.PI * 2;
-    // eight petals round (the patches' rhythm, doubled)
-    const petal = Math.pow(Math.abs(Math.cos(a * PATCHES_AROUND)), 1.5);
+    // eight petals round, one over each patch (one over the moon), each drawn by the same six segments (sixteen petals
+    // in forty segments were drawn unalike, so the roll's outline came out jagged)
+    const petal = Math.pow(Math.abs(Math.cos((a * PATCHES_AROUND) / 2)), 1.5);
     const tube = fit.cuff * (0.82 + 0.3 * petal);
     for (let k = 0; k <= CUFF_TUBE; k += 1) {
       const b = (k / CUFF_TUBE) * Math.PI * 2;
@@ -527,14 +548,14 @@ export function buildQuilt(fit: QuiltFit): {
   const at = (k: number) => counts.slice(0, k).reduce((s, c) => s + c, 0);
   for (const g of parts) g.dispose();
   geometry.computeBoundingSphere();
-  return { geometry, bodyCount: at(3), shellCount: counts[0]!, moon: [at(2), counts[2]!], moonInk: [at(5), counts[5]!] };
+  return { geometry, bodyCount: at(3), shellCount: counts[0]!, moon: [at(2), counts[2]!], moonInk: [at(5), counts[5]!], cuff: [at(1), counts[1]!] };
 }
 
-/** An indexed surface's ink: pushed out along its normals by `width`, wound inside out, in ink (no welding: the grid's
- * vertices are shared already). Non-indexed, position + normal + colour. */
-function gridHull(g: THREE.BufferGeometry, width: number): THREE.BufferGeometry {
+/** An indexed surface's ink: pushed out by `width` along `push` (unit directions per vertex; its normals if none), wound
+ * inside out, in ink (no welding: the grid's vertices are shared already). Non-indexed, position + normal + colour. */
+function gridHull(g: THREE.BufferGeometry, width: number, push?: THREE.BufferAttribute): THREE.BufferGeometry {
   const p = g.getAttribute('position');
-  const nm = g.getAttribute('normal');
+  const nm = push ?? g.getAttribute('normal');
   const index = g.getIndex()!;
   const count = index.count;
   const pos = new Float32Array(count * 3);

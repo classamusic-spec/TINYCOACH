@@ -254,9 +254,87 @@ describe('the tuck-in quilt fits every form', () => {
       expect(a, name).toBeTruthy();
       for (let i = 0; i < a.array.length; i += 1) expect(Number.isFinite(a.array[i] as number)).toBe(true);
     }
-    // body + ink: about 2,200 triangles (the phone's heaviest Watch state had 3.3k to spare under 300k)
+    // body + ink: about 2,360 triangles (the phone's heaviest Watch state had 3.3k to spare under 300k)
     expect(n / 3).toBeLessThan(2600);
     geometry.dispose();
+    rig.dispose();
+  });
+});
+
+describe('the quilt’s ink stays clean (the owner: tidy its jagged outline)', () => {
+  it.each([1, 3, 5])('form %i: the cloth’s ink is the cloth pushed straight out by one width everywhere (no spikes where the hem flares)', (stage) => {
+    const rig = restingRig(stage);
+    const fit = fitQuilt(rig);
+    const q = buildQuilt(fit);
+    const pos = q.geometry.getAttribute('position');
+    const key = (x: number, y: number, z: number) => `${Math.atan2(x, z).toFixed(5)}|${y.toFixed(5)}`;
+    const cloth = new Map<string, number>();
+    for (let v = 0; v < q.shellCount; v += 1) cloth.set(key(pos.getX(v), pos.getY(v), pos.getZ(v)), Math.hypot(pos.getX(v), pos.getZ(v)));
+    const width = 0.02 * fit.size;
+    let checked = 0;
+    for (let v = q.bodyCount; v < q.bodyCount + q.shellCount; v += 1) {
+      const r = Math.hypot(pos.getX(v), pos.getZ(v));
+      const under = cloth.get(key(pos.getX(v), pos.getY(v), pos.getZ(v)));
+      expect(under, `ink vertex ${v} has cloth at its angle and height`).toBeDefined();
+      expect(r - under!).toBeCloseTo(width, 6);
+      checked += 1;
+    }
+    expect(checked).toBe(q.shellCount);
+    q.geometry.dispose();
+    rig.dispose();
+  });
+
+  it.each([1, 3, 5])('form %i: the cuff’s eight petals are alike (each drawn the same, so its outline is an even scallop)', (stage) => {
+    const rig = restingRig(stage);
+    const fit = fitQuilt(rig);
+    const q = buildQuilt(fit);
+    const pos = q.geometry.getAttribute('position');
+    // the roll's outermost ring (at the cuff's own height): its radius round the quilt
+    const rim = new Map<number, number>();
+    for (let v = q.cuff[0]; v < q.cuff[0] + q.cuff[1]; v += 1) {
+      if (Math.abs(pos.getY(v) - fit.top) > 1e-6) continue;
+      const a = Math.round((((Math.atan2(pos.getX(v), pos.getZ(v)) * 180) / Math.PI + 360) % 360) * 1000) / 1000;
+      rim.set(a % 360, Math.max(rim.get(a % 360) ?? 0, Math.hypot(pos.getX(v), pos.getZ(v))));
+    }
+    const ring = [...rim.entries()].sort((x, y) => x[0] - y[0]).map(([, r]) => r);
+    const peaks: number[] = [];
+    const dips: number[] = [];
+    ring.forEach((r, i) => {
+      const before = ring[(i + ring.length - 1) % ring.length]!;
+      const after = ring[(i + 1) % ring.length]!;
+      if (r > before && r >= after) peaks.push(r);
+      if (r < before && r <= after) dips.push(r);
+    });
+    expect(peaks).toHaveLength(8);
+    expect(dips).toHaveLength(8);
+    for (const r of peaks) expect(r).toBeCloseTo(peaks[0]!, 6);
+    for (const r of dips) expect(r).toBeCloseTo(dips[0]!, 6);
+    q.geometry.dispose();
+    rig.dispose();
+  });
+
+  it.each([1, 2, 3, 4, 5])('form %i: the cloth tucks in under the cuff (the row under it never puffs out past the cuff’s ink line)', (stage) => {
+    const rig = restingRig(stage);
+    const fit = fitQuilt(rig);
+    const q = buildQuilt(fit);
+    const pos = q.geometry.getAttribute('position');
+    const n = fit.rows.length - 1;
+    const below = fit.rows[n - 1]!.y;
+    // round the quilt, the row under the cuff against the quilt's top edge at the same angle
+    const top = new Map<string, number>();
+    const under = new Map<string, number>();
+    for (let v = 0; v < q.shellCount; v += 1) {
+      const a = Math.atan2(pos.getX(v), pos.getZ(v)).toFixed(4);
+      const r = Math.hypot(pos.getX(v), pos.getZ(v));
+      if (Math.abs(pos.getY(v) - fit.top) < 1e-6) top.set(a, r);
+      if (Math.abs(pos.getY(v) - below) < 1e-6) under.set(a, r);
+    }
+    let worst = -Infinity;
+    for (const [a, r] of under) worst = Math.max(worst, r - top.get(a)!);
+    expect(under.size).toBeGreaterThan(30);
+    // (it puffed out by 0.026 there before: in front of the cuff's lower ink, which then showed only at the seams)
+    expect(worst / fit.size).toBeLessThan(0.015);
+    q.geometry.dispose();
     rig.dispose();
   });
 });

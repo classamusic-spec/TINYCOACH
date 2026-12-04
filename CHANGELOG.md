@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased — The quilt's moon (2026-12-04)
+## Unreleased — The quilt's moon and outline (2026-12-04)
 - **A cleaner moon on the quilt.** The moon on Mallow's tuck-in quilt is now a crisp crescent with an even outline
   and round tips (the same moon as the Tuck in button), lying smoothly on the quilt, in a brighter yellow.
+- **A cleaner quilt.** Its outline no longer breaks into spikes along the sides or wedges under the cuff, and the
+  cuff is a neat row of eight scallops.
 
 ## Unreleased — Come back for the island (2026-12-04)
 - **Do it together.** Start any task "together" and Mallow does a small version of it beside you (sips from a cup while
