@@ -16,6 +16,7 @@ import { VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
 import { isUnlocked } from '@/features/disclosure/unlocks';
 import { awake, useWhenCalm } from './calm';
 import { host } from './host';
+import { claimCelebration } from './sequence';
 
 /** Who is on the island today (the same pure rule the world draws from). */
 export function visitorsToday(): VisitorId[] {
@@ -65,6 +66,7 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
       return;
     }
     line.say(copy.line);
+    holdWhileUp(h.usePetLineStore.getState().id);
   };
   window.setTimeout(sayWhenFree, short ? TOAST_MS + 200 : 0);
   if (awake()) h.useStage.getState().trigger('curious');
@@ -83,6 +85,28 @@ export function greetVisitor(id: VisitorId, navigate: (to: string) => void, prev
 }
 
 const TOAST_MS = 6000;
+/** The hello's turn: its toast, then its line (what a short phone shows; the line can run longer, see holdWhileUp). */
+export const HELLO_CLAIM_MS = TOAST_MS + 4400;
+/** While the hello's line is up, its claim is renewed this often (ms), for at most HOLD_MAX_MS. */
+const HOLD_EVERY_MS = 250;
+const HOLD_MAX_MS = 20_000;
+
+/**
+ * (b7 audit) The hello's line holds the day's order for as long as it is up, as the energy reply's does. On a wide
+ * screen it waits behind the visitor's own toast (one message at a time) and then shows its full time, which can run
+ * past the turn's fixed claim: a card that came then landed on it (the monthly recap over the frog's hello).
+ */
+function holdWhileUp(said: number): void {
+  const lines = host().usePetLineStore;
+  const until = Date.now() + HOLD_MAX_MS;
+  const hold = () => {
+    const s = lines.getState();
+    if (s.id !== said || !s.text || Date.now() > until) return;
+    claimCelebration('visitor', HOLD_EVERY_MS + 100);
+    window.setTimeout(hold, HOLD_EVERY_MS);
+  };
+  hold();
+}
 
 /** Hash of a day key: which days get a "they're back" line (about one in three). */
 const dayRoll = (day: string) => [...day].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -107,7 +131,7 @@ export function VisitorArrivals() {
     extra: () => noToasts() && awake() && worldShowing() && visitorsToday().includes(next!),
     // moment batch: its turn in the one order; the toast and the line after it hold the stage
     seq: 'visitor',
-    claimMs: TOAST_MS + 4400,
+    claimMs: HELLO_CLAIM_MS,
   });
 
   // Now and then, a visitor met before is mentioned (ambient, so idle chatter rules apply).
