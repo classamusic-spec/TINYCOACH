@@ -107,6 +107,16 @@ test('the journal’s Plants page opens every plant’s story: the same sections
   await expect(island.getByRole('listitem')).toHaveCount(4);
   // "Show me" stays beside each row
   await expect(island.getByRole('button', { name: 'Show me “Drink water” on the island' })).toBeVisible();
+  if (process.env.TC_STORY_SHOTS) {
+    // (phones: the island menu lifted, so the rows show)
+    const lift = page.getByRole('button', { name: 'Expand the island menu' });
+    if (phone() && (await lift.count())) {
+      await lift.click();
+      await page.waitForTimeout(600);
+      await list.getByRole('heading', { name: 'On the island' }).scrollIntoViewIfNeeded();
+    }
+    await page.screenshot({ path: `${process.env.TC_STORY_SHOTS}/${test.info().project.name}-plants-page.png` });
+  }
 
   // a seedling, never done yet: planted, two leaves, leafy at 7
   await island.getByRole('button', { name: 'The story of “Read 5 pages”' }).click();

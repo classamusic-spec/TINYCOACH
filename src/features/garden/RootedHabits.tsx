@@ -104,14 +104,15 @@ function PlantItem({ row: r, planted, onShow }: { row: PlantRow; planted: string
         aria-label={`The story of “${r.name}”`}
         aria-describedby={detailsId}
         onClick={() => openPlantStory(r.habitId)}
-        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl p-1.5 text-left transition hover:bg-surface-2 active:scale-[0.99] reduced:active:scale-100"
+        className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-surface-2 active:scale-[0.99] reduced:active:scale-100"
       >
         <span className="grid size-14 shrink-0 place-items-center rounded-xl bg-[#eef7e2] dark:bg-[#22382a]" aria-hidden>
           <PlantStageArt species={r.species} stage={r.stage} size={52} className={clsx('block', resting && 'opacity-60')} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 truncate font-display text-base leading-tight font-semibold text-ink">{r.name}</span>
+            {/* (b8 stories: the name wraps to two lines rather than cutting off, now that the row is a button) */}
+            <span className="line-clamp-2 min-w-0 font-display text-base leading-tight font-semibold break-words text-ink">{r.name}</span>
             {badge && (
               <span className={clsx('rounded-full px-2 py-0.5 text-[0.7rem] font-extrabold hc:bg-transparent hc:text-ink hc:ring-1 hc:ring-ink', r.stage === 'bloom' ? 'bg-[#ffe3ee] text-[#8a2d55] dark:bg-[#4a2738] dark:text-[#ffc4dc]' : 'bg-mint text-[#244b3a]')}>
                 {badge}
@@ -122,7 +123,7 @@ function PlantItem({ row: r, planted, onShow }: { row: PlantRow; planted: string
             {parts.map(together).join(' · ')}
           </span>
         </span>
-        <ChevronRight size={18} aria-hidden className="shrink-0 text-ink-soft" />
+        <ChevronRight size={16} aria-hidden className="-ml-1 shrink-0 text-ink-soft" />
       </button>
       {onShow && r.place === 'island' && (
         <Button size="sm" variant="secondary" className="shrink-0 px-3" icon={<MapPin size={16} aria-hidden />} aria-label={`Show me “${r.name}” on the island`} onClick={() => onShow(r)}>
