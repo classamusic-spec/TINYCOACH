@@ -8,20 +8,35 @@ import { focusLine, type FocusLineKind } from '@/features/home/lines/focus';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { sound } from '@/sound/soundEngine';
 import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
+import { useFocus } from '@/stores/focusStore';
 import { lowStimNow } from './toolActions';
 
-/** Say a line once nothing else (a reply, a moment) is still showing; idle chatter can be replaced. */
-export function sayWhenFree(text: string, tries = 0): void {
+/** How long a line waits for another reply to end: FREE_TRIES looks, FREE_EVERY_MS apart (about 10 s). */
+export const FREE_TRIES = 40;
+const FREE_EVERY_MS = 250;
+
+/**
+ * Say a line once nothing else (a reply, a moment) is still showing; idle chatter can be replaced.
+ * (b7 audit) A line never cuts off another reply: one that finds no free moment within about 10 s is let go (that late
+ * it would be out of place anyway; it used to be said over the reply showing then). And `still`, if given, is asked
+ * again at the moment of speaking: a line that stopped being true while it waited — "Do it together" said its start
+ * line after the session had ended — is let go too.
+ */
+export function sayWhenFree(text: string, still?: () => boolean, tries = 0): void {
   if (typeof window === 'undefined' || littleSproutsActive(window.location.pathname)) return;
+  if (still && !still()) return;
   const line = usePetLineStore.getState();
-  if (line.text && !line.ambient && tries < 40) {
-    window.setTimeout(() => sayWhenFree(text, tries + 1), 250);
+  if (line.text && !line.ambient) {
+    if (tries < FREE_TRIES) window.setTimeout(() => sayWhenFree(text, still, tries + 1), FREE_EVERY_MS);
     return;
   }
   line.say(text);
 }
 
-export const sayFocusLine = (kind: FocusLineKind) => sayWhenFree(focusLine(kind));
+export const sayFocusLine = (kind: FocusLineKind, still?: () => boolean) => sayWhenFree(focusLine(kind), still);
+/** (b7 audit) A line about a quick timer ("I will sit here while the timer runs.", "One minute left.") is still true
+ * while that very timer runs; one stopped meanwhile has it let go. */
+export const whileTimer = (sessionId: string) => () => useFocus.getState().active?.id === sessionId;
 
 /** Reduced motion (Settings, or the OS on "Auto") or Calm mode's low stimulation: no bounces, no drum-roll. */
 export const quietMotionNow = () => prefersReducedMotion(useSettings.getState().motion) || lowStimNow();

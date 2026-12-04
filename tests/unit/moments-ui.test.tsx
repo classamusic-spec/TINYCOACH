@@ -1,7 +1,8 @@
 /**
  * Moments on screen: the speech chip on short phones, the Today reminder card's three days (Simplified too), a weekly
  * rhythm's return on a Monday and on a Wednesday, and Home's lazy moments (morning wake, a visitor's first arrival, a
- * set complete, an anniversary) through the host Home lends them.
+ * set complete, an anniversary) through the host Home lends them. (b7 audit) The monthly time-lapse is quiet: no idle
+ * thoughts and no lines while it is open, nothing left over after.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -34,6 +35,8 @@ import { useVisitors } from '@/stores/visitorStore';
 import { addDays } from '@/utils/time';
 // moment batch: one celebration at a time
 import { __resetSequence, GAP_MS } from '@/features/home/moments/sequence';
+// b7 audit: the monthly time-lapse is quiet
+import { endTimelapse, startTimelapse } from '@/features/marks/timelapseStore';
 
 const home = (...children: ReactNode[]) => render(createElement(MemoryRouter, null, ...children));
 const setViewport = (w: number, h: number) => {
@@ -126,6 +129,63 @@ describe('the speech chip on short phones', () => {
     expect(screen.getAllByText('Good morning! I slept like a seed.').length).toBeGreaterThan(0);
     act(() => usePetLineStore.getState().say('The meadow smells like rain.', undefined, true));
     expect(usePetLineStore.getState().text).toBe('Good morning! I slept like a seed.');
+  });
+});
+
+describe('the monthly time-lapse is quiet, like a cinematic or Watch mode (b7 audit)', () => {
+  const chips = () => [...document.querySelectorAll('[data-chip]')].map((c) => c.textContent);
+  beforeEach(() => {
+    setViewport(844, 390); // (a landscape phone: Mallow's lines show as the chip, easy to read here)
+    const hud = document.createElement('div');
+    hud.id = 'tc-hud';
+    document.body.appendChild(hud);
+  });
+  afterEach(() => {
+    act(() => endTimelapse());
+    document.getElementById('tc-hud')?.remove();
+  });
+
+  /** Every idle thought said from now on. */
+  const idleSaid = () => {
+    const said: string[] = [];
+    const off = usePetLineStore.subscribe((st, prev) => {
+      if (st.id !== prev.id && st.text && st.ambient) said.push(st.text);
+    });
+    return { said, off };
+  };
+
+  it('no idle thoughts while it plays (the first one, or the half-minute ones), and they come back after', () => {
+    const rec = idleSaid();
+    render(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => startTimelapse('2026-11', 'recap'));
+    act(() => vi.advanceTimersByTime(70_000));
+    expect(rec.said).toEqual([]);
+    expect(chips()).toEqual([]);
+    act(() => endTimelapse());
+    act(() => vi.advanceTimersByTime(33_000));
+    expect(rec.said).toHaveLength(1);
+    rec.off();
+  });
+
+  it('a line said while it is open never shows over it and is let go, so it doesn’t turn up afterwards', () => {
+    render(<ThoughtBubble hour={15} asleep={false} />);
+    act(() => usePetLineStore.getState().say('The snail moved four pebbles.'));
+    expect(chips()).toEqual(['The snail moved four pebbles.']);
+    // opening it: the line showing goes at once
+    act(() => startTimelapse('2026-11', 'recap'));
+    expect(usePetLineStore.getState().text).toBeNull();
+    // something says a line meanwhile (a timer's, a session's): not shown, and let go
+    act(() => usePetLineStore.getState().say('The timer is done.'));
+    expect(chips()).not.toContain('The timer is done.');
+    expect(usePetLineStore.getState().text).toBeNull();
+    act(() => vi.advanceTimersByTime(1500));
+    act(() => endTimelapse());
+    expect(usePetLineStore.getState().text).toBeNull();
+    expect(chips()).not.toContain('The timer is done.');
+    // closed: lines as usual (screen readers hear it at once; the chip follows once the old one has stepped out)
+    act(() => usePetLineStore.getState().say('Hello.'));
+    expect(usePetLineStore.getState().text).toBe('Hello.');
+    expect(document.querySelector('p.sr-only[aria-live="polite"]')?.textContent).toBe('Hello.');
   });
 });
 

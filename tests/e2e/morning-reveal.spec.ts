@@ -2,7 +2,8 @@
  * b7 morning: the morning reveal. The first calm open of a day shows what changed on the island overnight — one line
  * from Mallow and a camera beat — and holds the stage until it ends: a moment due the same morning (here the 50 days
  * together card) waits its turn until after it. A second open that day shows nothing. The island's weather can be
- * forced for a QA still (`weather=<kind>`), and the reveal previewed (`__TC_MOMENTS__.morning(kind)`).
+ * forced for a QA still (`weather=<kind>`), and the reveal previewed (`__TC_MOMENTS__.morning(kind)`). (b7 audit) The
+ * reveal's line replaces an idle thought cleanly: the thought steps out first, never text over text.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { MORNING_MAILBOX, MORNING_SMALL, MORNING_WEATHER } from '../../src/features/home/lines/morning';
@@ -99,4 +100,48 @@ test('the island’s weather for a QA still, and the reveal previewed: rain, fra
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-morning-rain-beat.png` });
   // the beat ends by itself and the camera glides home
   await expect.poll(async () => (await wx()).skyBeat, { timeout: 6_000 }).toBe(false);
+});
+
+test('the reveal’s line replaces an idle thought cleanly: the thought steps out, then the line comes — never text over text (b7 audit)', async ({ page }) => {
+  // (today's reveal already shown, every visitor met and the 50 days card seen: a quiet Home with only idle thoughts)
+  const save = seed();
+  const env = (state: unknown, version: number) => JSON.stringify({ state, version });
+  const all = ['frog', 'owl', 'hedgehog', 'songbird', 'bunny', 'ladybug', 'snail'];
+  save['tc.moments.v1'] = env({ celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, 1);
+  save['tc.visitors.v1'] = env({ firstVisits: Object.fromEntries(all.map((v) => [v, add(TODAY, -5)])), greeted: all }, 2);
+  await open(page, save);
+  // an idle thought on screen (a bubble screen readers don't hear)
+  await page.waitForFunction(
+    () => {
+      const live = document.querySelector('main div.fixed.inset-0.z-20 > p.sr-only[aria-live="polite"]');
+      const b = live && [...live.parentElement!.children].find((e) => e !== live && +getComputedStyle(e).opacity > 0.95);
+      return !!b && live!.textContent === '';
+    },
+    null,
+    { timeout: 40_000, polling: 50 },
+  );
+  // the reveal now; every frame until its line has settled: how long two different texts were on screen at once
+  const out = await page.evaluate(async () => {
+    const live = document.querySelector('main div.fixed.inset-0.z-20 > p.sr-only[aria-live="polite"]')!;
+    const host = live.parentElement!;
+    const idle = [...host.children].find((e) => e !== live)?.textContent ?? '';
+    const r = (window as unknown as { __TC_MOMENTS__: { morning: (k?: string) => { line: string } | null } }).__TC_MOMENTS__.morning();
+    const t0 = performance.now();
+    let both = 0;
+    let last = t0;
+    let lineSeen = false;
+    while (performance.now() - t0 < 2500) {
+      await new Promise((res) => requestAnimationFrame(res));
+      const now = performance.now();
+      const shown = [...host.children].filter((e) => e !== live && +getComputedStyle(e).opacity > 0.04).map((e) => e.textContent ?? '');
+      if (new Set(shown).size > 1) both += now - last;
+      if (shown.includes(r?.line ?? '-')) lineSeen = true;
+      last = now;
+    }
+    return { idle, line: r?.line ?? null, both: Math.round(both), lineSeen };
+  });
+  expect(out.line).not.toBeNull();
+  expect(out.idle).not.toBe(out.line);
+  expect(out.lineSeen).toBe(true);
+  expect(out.both).toBe(0);
 });

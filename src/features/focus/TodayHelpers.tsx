@@ -10,7 +10,7 @@ import { TimerSheet } from './TimerSheet';
 import { TimerWatch } from './TimerPill';
 import { BrainDumpSheet } from './BrainDumpSheet';
 import { startQuickTimer } from './quickTimer';
-import { sayFocusLine, startVolume } from './toolsShared';
+import { sayFocusLine, startVolume, whileTimer } from './toolsShared';
 // b7 together: "Do it together" (Mallow as a body double): its sheet, the HUD's pill and the watcher
 import { TogetherSheet } from '@/features/together/TogetherSheet';
 import { TogetherWatch } from '@/features/together/TogetherPill';
@@ -23,7 +23,7 @@ export { beginTogether } from '@/features/together/actions';
 /** Start a quick timer for a habit (one at a time: if any timer runs, nothing starts and the sheet shows it). */
 export function startTimer(habitId: string, minutes: number) {
   const res = startQuickTimer(habitId, minutes, { volume: startVolume() });
-  if (res.status === 'started') sayFocusLine('timerStart');
+  if (res.status === 'started') sayFocusLine('timerStart', whileTimer(res.active.id));
   return res;
 }
 

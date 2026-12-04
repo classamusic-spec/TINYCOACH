@@ -9,6 +9,8 @@
  * - The actions and the watcher's tick (features/together/actions.ts): start (Mallow wakes for it), the same task, another
  *   task, the timer, the endings, the timer's end noticed once, a line about every 2–3 minutes and no more, a session
  *   whose task was checked off or that went stale is let go, Mallow kept up through a bedtime nap (never a tuck-in).
+ * - (b7 audit) A line that waited behind another reply is said only while still true: never after its session ended
+ *   or was switched, never about a clip no longer playing, "Not now" not once a new session started.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HABIT_CATEGORIES, completionKey, useHabits } from '@/stores/habitStore';
@@ -32,7 +34,7 @@ import { normalizeTogether, TOGETHER_PERSIST, TOGETHER_STORE_KEY, togetherLive, 
 import { knownStoreKeys, persistSpecFor, trialLoad } from '@/stores/persistRegistry';
 import { allTogetherLines, MIMIC_LINES, TOGETHER_LINES } from '@/features/home/lines/together';
 import { MIMIC_DOING } from '@/features/together/TogetherSheet';
-import { __resetTogether, beginTogether, chooseTimer, endTogether, mimicNow, switchTogether, tickTogether } from '@/features/together/actions';
+import { __resetTogether, beginTogether, chooseTimer, endTogether, lineStillTrue, mimicNow, switchTogether, tickTogether } from '@/features/together/actions';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { useSettings } from '@/stores/settingsStore';
 import { useProgress } from '@/stores/progressStore';
@@ -405,5 +407,118 @@ describe('the actions and the watcher', () => {
     useEnergy.getState().setEnergy(DAY, 'low');
     beginTogether(bed);
     expect(mimicNow()).toMatchObject({ pace: LOW_PACE });
+  });
+});
+
+describe('a line that waited is said only while it is still true (b7 audit)', () => {
+  let water = '';
+  let bed = '';
+  /** Every line said from now on, in order. */
+  let heard: string[] = [];
+  let off = () => {};
+  const together = (l: string) => allTogetherLines().includes(l);
+  /** A reply is showing (a check's line, say): the session's line waits behind it. */
+  const reply = (ms = 4200) => usePetLineStore.getState().say('That counts. All of it.', ms);
+
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: false });
+    vi.setSystemTime(T0);
+    localStorage.clear();
+    __resetTogether();
+    useSettings.getState().set({ timeZone: 'UTC', dayStartHour: 0, motion: 'full', bedtimeHour: 22, wakeHour: 7 });
+    useSettings.setState({ calm: undefined } as never);
+    useProgress.getState().reset();
+    useProgress.getState().hatch();
+    useProfile.getState().reset();
+    useProfile.setState({ onboarded: true, tutorialDone: true, petName: 'Mallow' });
+    usePet.setState({ asleep: false, wokeAt: 0 });
+    useEnergy.setState({ days: {} });
+    useHabits.getState().reset();
+    useTogether.setState({ session: null });
+    useStage.setState({ view: 'home', cinematic: null });
+    usePetLineStore.setState({ text: null, ambient: false, waiting: false });
+    water = useHabits.getState().addHabit({ title: 'Drink water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'anytime', schedule: { kind: 'daily' } }).id;
+    bed = useHabits.getState().addHabit({ title: 'Make the bed', emoji: '🛏️', category: 'household', size: 'small', timeOfDay: 'anytime', schedule: { kind: 'daily' } }).id;
+    heard = [];
+    off = usePetLineStore.subscribe((st, prev) => {
+      if (st.id !== prev.id && st.text) heard.push(st.text);
+    });
+  });
+  afterEach(() => {
+    off();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('the start line waits behind a reply and comes once it ends, while the session runs', () => {
+    reply();
+    beginTogether(water);
+    expect(heard).toEqual(['That counts. All of it.']);
+    vi.advanceTimersByTime(4500);
+    expect(MIMIC_LINES.cup).toContain(heard[1]);
+    expect(heard).toHaveLength(2);
+  });
+
+  it('“We did it” while it waits: the session is over, so its start line is let go (it came over the bag’s card)', () => {
+    reply();
+    beginTogether(water);
+    expect(endTogether('done')?.habit.id).toBe(water);
+    vi.advanceTimersByTime(15_000);
+    expect(heard.filter(together)).toEqual([]);
+    expect(usePetLineStore.getState().text).toBeNull();
+  });
+
+  it('switched to another task while it waits: the first one’s line is let go, the new one’s comes', () => {
+    reply();
+    beginTogether(water);
+    expect(switchTogether(bed)).toBe(true);
+    vi.advanceTimersByTime(15_000);
+    expect(heard.filter(together)).toHaveLength(1);
+    expect(MIMIC_LINES.broom).toContain(heard.filter(together)[0]);
+  });
+
+  it('a line about its own task needs that very clip still playing (reduced motion stops it: a still Mallow sips nothing)', () => {
+    reply();
+    beginTogether(water);
+    useSettings.getState().set({ motion: 'reduced' });
+    vi.advanceTimersByTime(15_000);
+    expect(heard.filter(together)).toEqual([]);
+    expect(useTogether.getState().session).not.toBeNull();
+  });
+
+  it('“Not now” is said after the end, but not once another session has started', () => {
+    beginTogether(water);
+    reply();
+    endTogether('not-now');
+    beginTogether(bed);
+    vi.advanceTimersByTime(15_000);
+    const said = heard.filter(together);
+    expect(said.some((l) => (TOGETHER_LINES.notNow as readonly string[]).includes(l))).toBe(false);
+    expect(MIMIC_LINES.broom).toContain(said.at(-1));
+  });
+
+  it('“the timer is done” only while that timer is still done (a new timer chosen meanwhile: let go)', () => {
+    beginTogether(water);
+    chooseTimer(2);
+    vi.setSystemTime(T0 + 120_500);
+    reply();
+    tickTogether();
+    chooseTimer(5);
+    vi.advanceTimersByTime(15_000);
+    expect(heard.some((l) => (TOGETHER_LINES.timerEnd as readonly string[]).includes(l))).toBe(false);
+  });
+
+  it('lineStillTrue: the same session (by when it started and which task), and for “Not now” none since', () => {
+    expect(lineStillTrue(null, null, 'notNow')).toBe(true);
+    beginTogether(water);
+    const s = useTogether.getState().session!;
+    expect(lineStillTrue(null, null, 'notNow')).toBe(false);
+    expect(lineStillTrue(s, null, 'company')).toBe(true);
+    expect(lineStillTrue(s, 'cup', 'mimic')).toBe(true);
+    expect(lineStillTrue(s, 'broom', 'mimic')).toBe(false);
+    expect(lineStillTrue({ ...s, startedAt: s.startedAt - 1 }, null, 'company')).toBe(false);
+    expect(lineStillTrue(s, null, 'timerEnd')).toBe(false);
+    useTogether.getState().setSession(null);
+    expect(lineStillTrue(s, null, 'company')).toBe(false);
   });
 });

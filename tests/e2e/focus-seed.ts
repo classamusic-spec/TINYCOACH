@@ -103,10 +103,14 @@ export async function expandToday(page: Page) {
   await page.waitForTimeout(500);
 }
 
-/** The day's first step packs Mallow's bag: its card comes up after the step's own feedback. */
+/**
+ * The day's first step packs Mallow's bag: its card comes up after the step's own feedback. (b7: this seed opens on the
+ * first calm open of a day, so the morning reveal is still due; it goes first in the day's order, after the step's
+ * line, and the bag follows it and the calm gap — on a short phone about 12–16 s after the check, hence the wait.)
+ */
 export async function closePacking(page: Page) {
   const packing = page.getByRole('dialog', { name: 'Mallow packed a little bag!' });
-  await expect(packing).toBeVisible({ timeout: 15_000 });
+  await expect(packing).toBeVisible({ timeout: 25_000 });
   await packing.getByRole('button', { name: 'Have a lovely trip' }).click();
   await expect(packing).toHaveCount(0);
 }

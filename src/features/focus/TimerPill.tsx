@@ -22,7 +22,7 @@ import { useQuickTimer } from './TimerSheet';
 import { wedgePath, shade } from './TimerDisc';
 import { openTool, useTodayTools } from './todayTools';
 import { fewerSurprisesNow } from './toolActions';
-import { sayFocusLine, toolSound } from './toolsShared';
+import { sayFocusLine, toolSound, whileTimer } from './toolsShared';
 
 export function TimerPill() {
   const navigate = useNavigate();
@@ -92,7 +92,7 @@ export function TimerWatch() {
           headsUpGiven.add(id);
           toolSound('headsUp');
           haptic('light');
-          sayFocusLine('headsUp');
+          sayFocusLine('headsUp', whileTimer(id));
         }
         if (phase.remaining <= 0) settleQuick(now);
         return;

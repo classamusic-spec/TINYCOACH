@@ -21,7 +21,7 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { energyOn } from '@/stores/energyStore';
 import { companionAsleep, isBedtime, WAKE_GRACE_MS } from '@/game/rules/care';
-import { mimicWant, type MimicWant } from '@/game/rules/together';
+import { mimicWant, type MimicVariant, type MimicWant } from '@/game/rules/together';
 import { todayKey } from '@/game/services/progression';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
 import { useStage } from '@/game/scene/stageStore';
@@ -71,11 +71,34 @@ export function mimicNow(now = Date.now()): MimicWant | null {
   });
 }
 
-/** Mallow says what it is doing (only while its clip really plays), or a plain company line. */
-function sayLine(kind: 'start' | 'mimic' | 'company' | 'timerEnd' | 'notNow' | 'back', now = Date.now()): void {
+type LineKind = 'start' | 'mimic' | 'company' | 'timerEnd' | 'notNow' | 'back';
+
+/**
+ * Is a line still true at the moment it is said (b7 audit: a line may wait for another reply to end, and "We did it"
+ * could end the session meanwhile, so its start line came over the bag's card)? The session it was about still runs
+ * (for "Not now", which comes after the end: no session has started since); a line about its own task needs Mallow
+ * still doing that very clip; "the timer is done" needs that timer still done (not a new one running).
+ */
+export function lineStillTrue(about: TogetherSession | null, variant: MimicVariant | null, kind: LineKind, now = Date.now()): boolean {
+  const s = sessionNow();
+  if (!about) return s === null;
+  if (!s || s.startedAt !== about.startedAt || s.habitId !== about.habitId) return false;
+  if (kind === 'timerEnd' && phaseOf(s, now).kind !== 'timer-done') return false;
+  if (!variant) return true;
   const m = mimicNow(now);
-  if (kind === 'start' || kind === 'mimic') sayWhenFree(m && !m.still ? mimicLine(m.variant) : togetherLine(kind === 'start' ? 'start' : 'company'));
-  else sayWhenFree(togetherLine(kind));
+  return !!m && !m.still && m.variant === variant;
+}
+
+/**
+ * Mallow says what it is doing (only while its clip really plays), or a plain company line — once no other reply is
+ * showing (toolsShared `sayWhenFree`), and only if it is still true then (`lineStillTrue`); a stale line is let go.
+ */
+function sayLine(kind: LineKind, now = Date.now()): void {
+  const about = sessionNow();
+  const m = mimicNow(now);
+  const variant = (kind === 'start' || kind === 'mimic') && m && !m.still ? m.variant : null;
+  const text = variant ? mimicLine(variant) : togetherLine(kind === 'mimic' ? 'company' : kind);
+  sayWhenFree(text, () => lineStillTrue(about, variant, kind));
 }
 
 function heard(now: number): void {

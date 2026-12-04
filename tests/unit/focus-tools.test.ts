@@ -60,6 +60,8 @@ import { deleteAllLocalData } from '@/features/settings/dataTools';
 import { __resetSafeStorage } from '@/stores/safeStorage';
 import { allFocusLines, focusLine, FOCUS_LINES } from '@/features/home/lines/focus';
 import { wedgePath, shade } from '@/features/focus/TimerDisc';
+import { FREE_TRIES, sayWhenFree, whileTimer } from '@/features/focus/toolsShared';
+import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import type { MoodEntry } from '@/stores/moodStore';
 
 const MIN = 60_000;
@@ -510,5 +512,59 @@ describe('the companion’s lines for the helpers', () => {
     const said = Array.from({ length: pool.length * 2 }, () => focusLine('headsUp'));
     expect(new Set(said)).toEqual(new Set(pool));
     expect(said[0]).not.toBe(said[1]);
+  });
+
+  it('wait for a reply to end and never cut one off: one that stays up too long sees the line let go (b7 audit)', () => {
+    const line = () => usePetLineStore.getState().text;
+    usePetLineStore.setState({ text: null, ambient: false, waiting: false });
+    // a reply showing: the helper's line waits, then comes once it has ended
+    usePetLineStore.getState().say('Done. I told the snail.');
+    sayWhenFree('Timer on. I am watching a cloud meanwhile.');
+    expect(line()).toBe('Done. I told the snail.');
+    vi.advanceTimersByTime(4500);
+    expect(line()).toBe('Timer on. I am watching a cloud meanwhile.');
+    vi.advanceTimersByTime(4500);
+    // idle chatter gives way at once
+    usePetLineStore.getState().say('That cloud is a spoon.', undefined, true);
+    sayWhenFree('One minute left.');
+    expect(line()).toBe('One minute left.');
+    vi.advanceTimersByTime(4500);
+    // a reply that stays up longer than the wait (~10 s): the line is let go, never said over it (it used to be)
+    usePetLineStore.getState().say('A long reply.', 30_000);
+    sayWhenFree('The timer is done.');
+    vi.advanceTimersByTime(FREE_TRIES * 250 + 2000);
+    expect(line()).toBe('A long reply.');
+    vi.advanceTimersByTime(30_000);
+    expect(line()).toBeNull();
+  });
+
+  it('say a waiting line only if it is still true when its moment comes', () => {
+    const line = () => usePetLineStore.getState().text;
+    usePetLineStore.setState({ text: null, ambient: false, waiting: false });
+    let running = true;
+    usePetLineStore.getState().say('Done. I told the snail.');
+    sayWhenFree('I will sit here while the timer runs.', () => running);
+    running = false; // (the timer was stopped meanwhile)
+    vi.advanceTimersByTime(6000);
+    expect(line()).toBeNull();
+    // and one that is still true is said
+    running = true;
+    usePetLineStore.getState().say('Done. I told the snail.');
+    sayWhenFree('I will sit here while the timer runs.', () => running);
+    vi.advanceTimersByTime(4500);
+    expect(line()).toBe('I will sit here while the timer runs.');
+  });
+
+  it('a quick timer’s line (its start, its last minute) is still true only while that very timer runs', () => {
+    const h = useHabits.getState().addHabit({ title: 'Drink a glass of water', emoji: '💧', category: 'hydration', size: 'tiny', timeOfDay: 'morning', schedule: { kind: 'daily' } });
+    const res = startQuickTimer(h.id, 5, { now: T0 });
+    if (res.status !== 'started') throw new Error('not started');
+    const still = whileTimer(res.active.id);
+    expect(still()).toBe(true);
+    cancelFocus();
+    expect(still()).toBe(false);
+    const again = startQuickTimer(h.id, 2, { now: T0 + 1000 });
+    expect(again.status).toBe('started');
+    expect(still()).toBe(false); // (another timer is not that one)
   });
 });

@@ -26,7 +26,7 @@ import { addMinutes, ADD_MINUTES, finishQuick, fractionLeft, minutesLeft, quickP
 import { TimerDisc } from './TimerDisc';
 import { TODAY_REST_EVENT } from './todayTools';
 import { closeTool } from './toolActions';
-import { sayFocusLine, startVolume, useQuietMotion } from './toolsShared';
+import { sayFocusLine, startVolume, useQuietMotion, whileTimer } from './toolsShared';
 
 /** A clock for the timer views: ticks while mounted (fake timers in tests drive it too). */
 export function useClock(ms: number): number {
@@ -130,7 +130,7 @@ export function TimerSheet({ open, habitId }: { open: boolean; habitId: string |
               aria-label={`Start a ${m}-minute timer`}
               onClick={() => {
                 const res = startQuickTimer(habit.id, m, { volume: startVolume() });
-                if (res.status === 'started') sayFocusLine('timerStart');
+                if (res.status === 'started') sayFocusLine('timerStart', whileTimer(res.active.id));
               }}
               className="flex min-h-20 flex-col items-center justify-center rounded-[1.25rem] bg-surface-2 ring-1 ring-line transition hover:bg-surface-3 active:scale-95 dark:bg-surface-3"
             >
