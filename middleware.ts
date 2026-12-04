@@ -12,9 +12,9 @@
  * - Always open: the web app manifest and its icons (browsers fetch them without cookies, and Add to Home Screen needs
  *   them) and the reminder calendar files (the same gentle words for everyone; the calendar app fetches them itself).
  * - A device that installed the app before the password keeps a service worker that serves the old app from its cache
- *   and never asks. Its next update check (`/sw.js`) gets a stand-in worker that steps aside and reloads the page, so
- *   the password page shows; after the password, the real worker installs again. Gardens stay: they live in the
- *   browser's storage, not in the worker's cache.
+ *   and never asks. Its next update check (`/sw.js`) gets a stand-in worker that steps aside and, once the site
+ *   confirms this device needs the password, reloads the page, so the password page shows; after the password, the
+ *   real worker installs again. Gardens stay: they live in the browser's storage, not in the worker's cache.
  * - A light lock for a preview, not an account system: one shared password and no rate limit.
  */
 
@@ -149,12 +149,15 @@ function plain(status: number, text: string): Response {
 
 /** For a device whose old service worker would keep serving the app without ever asking (see above). */
 const STAND_IN_WORKER = `// Tiny Coach preview: this device hasn't entered the preview's password yet (or it changed).
-// Step aside so the page can ask for it: no cache, no fetch handler, and any open window reloads.
+// Step aside so the page can ask for it: no cache and no fetch handler. Open windows reload only when the site
+// really asks this device for the password (never a reload loop for one that has it, never offline).
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
+    let asks = false;
+    try { asks = (await fetch('/', { credentials: 'same-origin', cache: 'no-store' })).status === 401; } catch (e) {}
+    const windows = asks ? await self.clients.matchAll({ type: 'window' }) : [];
     try { await self.registration.unregister(); } catch (e) {}
-    const windows = await self.clients.matchAll({ type: 'window' });
     for (const w of windows) { try { if (w.navigate) w.navigate(w.url).catch(() => {}); } catch (e) {} }
   })());
 });

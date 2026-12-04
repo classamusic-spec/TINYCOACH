@@ -115,10 +115,32 @@ describe('the preview password', () => {
     expect(res.headers.get('content-type')).toMatch(/javascript/);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const js = await res.text();
-    expect(js).toContain('skipWaiting');
-    expect(js).toContain('registration.unregister()');
-    expect(js).not.toContain("addEventListener('fetch'");
-    expect(() => new Function(js)).not.toThrow();
+
+    // run it in a pretend service worker: it installs at once, unregisters, never handles fetches, and reloads the open
+    // windows only when the site answers 401 (the password page) — not for a device that has the pass, not offline
+    const run = async (answer: number | 'offline') => {
+      const on: Record<string, (e: unknown) => void> = {};
+      const did = { skipWaiting: 0, unregister: 0, navigated: [] as string[] };
+      const sw = {
+        addEventListener: (type: string, fn: (e: unknown) => void) => void (on[type] = fn),
+        skipWaiting: () => void (did.skipWaiting += 1),
+        registration: { unregister: async () => ((did.unregister += 1), true) },
+        clients: { matchAll: async () => [{ url: `${BASE}/habits`, navigate: async (u: string) => void did.navigated.push(u) }] },
+      };
+      const fakeFetch = async () => {
+        if (answer === 'offline') throw new TypeError('offline');
+        return { status: answer };
+      };
+      new Function('self', 'fetch', js)(sw, fakeFetch);
+      on.install?.({});
+      let done: unknown = null;
+      on.activate?.({ waitUntil: (p: unknown) => void (done = p) });
+      await done;
+      return { ...did, handles: Object.keys(on).sort() };
+    };
+    expect(await run(401)).toEqual({ skipWaiting: 1, unregister: 1, navigated: [`${BASE}/habits`], handles: ['activate', 'install'] });
+    expect(await run(200)).toEqual({ skipWaiting: 1, unregister: 1, navigated: [], handles: ['activate', 'install'] });
+    expect(await run('offline')).toEqual({ skipWaiting: 1, unregister: 1, navigated: [], handles: ['activate', 'install'] });
   });
 
   it('with no password set, the preview stays closed', async () => {
