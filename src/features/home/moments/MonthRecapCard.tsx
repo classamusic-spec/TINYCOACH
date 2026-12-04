@@ -4,6 +4,7 @@
  * chunk, loaded only when a recap is due (MonthRecapMoment.tsx), so the stores it reads (finds, islands, visitors)
  * never join Home's moments chunk or the first load. First-load pieces come from Home's `host` (host.ts).
  */
+import { useEffect } from 'react';
 import { gameEvents } from '@/game/core/events';
 import { stageDef } from '@/game/rules/evolution';
 import { findById } from '@/game/rules/finds';
@@ -23,6 +24,9 @@ import { useVisitors } from '@/stores/visitorStore';
 import { dateKey } from '@/utils/time';
 import { monthRecap, seasonBeganIn, type MonthKey, type MonthRecap, type RecapKind } from '@/features/memories/monthRecap';
 import { recapLine } from '@/features/home/lines/recap';
+// (b7 marks) "Play your month": the island replays the month's marks (features/marks, its own lazy chunk)
+import { startTimelapse } from '@/features/marks/timelapseStore';
+import { preloadTimelapse } from '@/features/marks/TimelapseHost';
 import { host } from './host';
 
 /** Everything the recap reads, gathered from this device's stores (counts and names only; nothing leaves it). */
@@ -87,6 +91,12 @@ export function MonthRecapCard({ recap, onClose }: { recap: MonthRecap | null; o
   const navigate = useNavigate();
   const pet = useProfile((s) => s.petName) || 'Mallow';
   const stage = useProgress((s) => s.stage);
+  // (b7 marks) a month with tiny steps left marks on the island: it can play them back
+  const month = recap?.month ?? null;
+  const marked = useHabits((s) => !!month && Object.values(s.completions).some((c) => c.dateKey.startsWith(month)));
+  useEffect(() => {
+    if (marked) preloadTimelapse();
+  }, [marked]);
   return (
     <Dialog
       open={!!recap}
@@ -94,7 +104,19 @@ export function MonthRecapCard({ recap, onClose }: { recap: MonthRecap | null; o
       title={recap?.title ?? ''}
       actions={
         <>
-          <Button block onClick={onClose} sfx="ui_tap_confirm">
+          {marked && month && (
+            <Button
+              block
+              onClick={() => {
+                onClose();
+                startTimelapse(month, 'recap', 'play', pet);
+              }}
+              sfx="ui_tap_confirm"
+            >
+              Play your month
+            </Button>
+          )}
+          <Button block variant={marked ? 'secondary' : 'primary'} onClick={onClose} sfx="ui_tap_confirm">
             Close
           </Button>
           <Button

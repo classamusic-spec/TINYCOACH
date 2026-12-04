@@ -6,6 +6,9 @@ import { haptic } from '@/design-system';
 import { NavHabits, NavHome, NavIsland, NavSettings } from '@/design-system/navIcons';
 import { useStage } from '@/game/scene/stageStore';
 import { useWatch } from '@/features/watch/watchStore';
+// (b7 marks) the monthly time-lapse: the nav steps aside while it plays; its layer is a lazy chunk
+import { useTimelapse } from '@/features/marks/timelapseStore';
+import { TimelapseHost } from '@/features/marks/TimelapseHost';
 import { useShown } from '@/features/disclosure/unlocks';
 
 /**
@@ -32,6 +35,7 @@ export function AppShell() {
   const cinematic = useStage((s) => s.cinematic);
   // flavor pass (watch): the nav also steps aside in Watch mode
   const watching = useWatch((s) => s.watching);
+  const timelapse = useTimelapse((s) => s.open);
   const loc = useLocation();
   const reduce = useReducedMotion();
   const worldPanel = WORLD_PANEL_ROUTES.some((r) => (r === '/' ? loc.pathname === '/' : loc.pathname.startsWith(r)));
@@ -47,7 +51,7 @@ export function AppShell() {
         className={clsx(
           'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center transition-[transform,opacity] duration-500 lg:bottom-5 lg:px-6',
           worldPanel && 'lg:right-[470px]',
-          (cinematic || watching) && 'translate-y-[120%] opacity-0',
+          (cinematic || watching || timelapse) && 'translate-y-[120%] opacity-0',
         )}
       >
         <div
@@ -112,6 +116,7 @@ export function AppShell() {
           })}
         </div>
       </nav>
+      <TimelapseHost />
     </div>
   );
 }

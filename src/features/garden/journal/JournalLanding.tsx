@@ -13,6 +13,8 @@ import { useProfile } from '@/stores/profileStore';
 import { focusLost, journalFocus } from './focus';
 import { islandPath, journalMore, journalTiles, type JournalPageId } from './pages';
 import { useJournalCounts } from './useJournalCounts';
+// (b7 marks) "Your month on the island": past months' time-lapses and postcards
+import { MonthsOnIsland } from '@/features/marks/MonthsOnIsland';
 
 export function JournalLanding() {
   const tiles = journalTiles(useJournalCounts());
@@ -44,6 +46,7 @@ export function JournalLanding() {
           ))}
         </ul>
       )}
+      <MonthsOnIsland />
       <p className="mt-4 px-2 text-center text-sm font-semibold text-ink-soft hc:text-ink">
         {tiles.length > 0 ? journalMore(name) : `Pages appear here as you and ${name} keep going.`}
       </p>

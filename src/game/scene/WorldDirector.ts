@@ -58,6 +58,8 @@ import { IntroCamera } from './introCamera';
 import { IslandFocusCamera, LOOK_RATE } from './focusCamera';
 // flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
 import { WatchCamera } from './watchCamera';
+// (b7 marks) the monthly time-lapse frames the whole island while a month replays (timelapseCamera.ts)
+import { TimelapseCamera } from './timelapseCamera';
 import { WATCH_TEMPO, WatchPotter } from '@/game/pet/watchPotter';
 import type { WatchDoing } from '@/features/watch/watchStore';
 // moment batch: the tiny-step moment — Mallow faces you for a glad beat and the habit's plant grows (stepMoment.ts)
@@ -358,6 +360,8 @@ export class WorldDirector {
   /** flavor pass (watch): Watch mode's drift, and its pottering tempo and naps (seeded per session; QA reseeds). */
   readonly watchCam = new WatchCamera();
   readonly watchPotter = new WatchPotter((Math.random() * 0x7fffffff) | 0);
+  /** (b7 marks) The monthly time-lapse's view of the whole island (scene/marksBridge.ts drives it). */
+  readonly timelapse = new TimelapseCamera();
   private napping = false;
   private readonly watchLens = { x: 0.5, y: 0.5 };
   // ---- moment batch: the tiny-step moment (stepMoment.ts): its timeline, the last input it reads, and the follow
@@ -1613,6 +1617,8 @@ export class WorldDirector {
     lens.x = fx;
     lens.y = fy;
     this.watchCam.shape(dt, input, this.pet.height * this.stageScale(), target, offset, lens);
+    // (b7 marks) while a month replays, the whole island instead (cuts in and out behind the time-lapse's veil)
+    this.timelapse.shape(input, shot.fov, target, offset, lens);
     fx = lens.x;
     fy = lens.y;
     if (this.cine.active) {
@@ -1680,7 +1686,7 @@ export class WorldDirector {
     const cardGlide = this.cardGlide(dt, input.view === 'home' && portrait && input.band?.card ? input.band.bottom : 0);
     // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s; b4 r3: Calm and reduced
     // motion's cut never glides — `step.snap`)
-    const k = input.reduced || this.step.snap ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
+    const k = input.reduced || this.step.snap || this.timelapse.snap ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
     // (moment, b4 r2: "Show me where" — the look leads the glide there and back, so the companion slips out of the
     // frame while it is still small, never sweeping past the lens or under the care dock: focusCamera.ts LEAD_S)
@@ -1691,7 +1697,7 @@ export class WorldDirector {
     // framing, so switching views still glides calmly and the framing never re-centres on small steps.
     this.updateFollow(dt, input);
     // (flavor pass, watch: Watch mode takes only part of the follow, so the camera strolls along rather than chasing)
-    const fw = this.followW * this.watchCam.followShare(portrait);
+    const fw = this.followW * this.watchCam.followShare(portrait) * this.timelapse.followShare();
     this.followNow.copy(this.follow).multiplyScalar(fw); // (moment batch: the glance aims in this frame)
     this.camera.position.copy(this.camPos).addScaledVector(this.follow, fw);
     this.camera.lookAt(this.tmp2.copy(this.camTarget).addScaledVector(this.follow, fw));
