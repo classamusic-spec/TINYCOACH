@@ -37,7 +37,7 @@ import { FindMoment } from './FindMoment';
 import { IslandMoments } from './IslandMoments';
 import { SeasonMomentSlot } from './SeasonMomentSlot';
 import { useToday } from './useToday';
-import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand } from './homeLayout';
+import { FAN, LANE_GAP, PEEK_MIN, PEEK_PAD, TODAY_OPEN_EVENT, laneHeight, peekRestTop, phoneBand, sheetMove } from './homeLayout';
 import { useLaneTaken } from './cardRest';
 import type { RestKind, SheetGeo, SheetRest } from './sheetRest';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
@@ -85,7 +85,7 @@ const NAV_H = 76;
 /** How far a pull on the sheet must travel before it opens or closes. */
 const PULL = 24;
 /** b4 r3: the sheet as the person left it (no rest under way); (b4 r4) `kind`: where Home rests it. */
-const REST0: { on: boolean; kind: RestKind; fade: boolean; auto: boolean } = { on: false, kind: 'peek', fade: false, auto: false };
+const REST0: { on: boolean; kind: RestKind; auto: boolean } = { on: false, kind: 'peek', auto: false };
 
 /** The docked nav's top edge (px), or null while it is away (a cinematic or Watch mode slides it off the screen). */
 function navTopNow(vh: number): number | null {
@@ -108,7 +108,7 @@ export function HomeScreen() {
   const calm = useSettings((s) => s.calm?.lowStim);
   // `open`: the person's own choice. b4 r3 (home): on phones the open sheet rests at its peek for a while — the tiny
   // step's moment, a Home card over it — and comes back as it was (sheetRest.ts, in the card watch's chunk); `rest.auto`:
-  // Home moved it (an ease, gentler in Calm mode; a fade under reduced motion), `rest.fade`: fading out before a move
+  // Home moved it (an ease, gentler in Calm mode; in one step under reduced motion: homeLayout.ts sheetMove)
   const [open, setOpen] = useState(false);
   const [rest, setRest] = useState(REST0);
   // b4 r4: where "make way" rests the sheet (px), while one is planned or under way (the camera frames Mallow above it)
@@ -246,8 +246,8 @@ export function HomeScreen() {
   }, [watchCards, cards]);
   // ---- b4 r3 (home): the open sheet makes way for the tiny step's moment and for a card over it, then comes back
   // (sheetRest.ts): phones only. (b4 r4: for every input, and the moment waits until it has rested)
-  const live = useRef({ open, hide, reduce, card: false });
-  live.current = { open, hide, reduce, card: cardTop !== null };
+  const live = useRef({ open, hide, card: false });
+  live.current = { open, hide, card: cardTop !== null };
   useEffect(() => {
     const sheet = sheetRef.current;
     if (!cards || desktop || !sheet) return;
@@ -256,8 +256,7 @@ export function HomeScreen() {
         sheet,
         open: () => live.current.open && !live.current.hide,
         card: () => live.current.card,
-        reduce: () => live.current.reduce,
-        set: (kind, fade) => setRest({ on: !!kind, kind: kind ?? restRef.current.kind, fade, auto: true }),
+        set: (kind) => setRest({ on: !!kind, kind: kind ?? restRef.current.kind, auto: true }),
         way: setWay,
         geo: () => geo.current,
       },
@@ -427,7 +426,7 @@ export function HomeScreen() {
         initial={false}
         animate={{
           top: hide ? vh + 40 : desktop ? 16 : full ? openTop : open && rest.on && rest.kind === 'way' && way !== null ? way : restTop,
-          opacity: hide || rest.fade ? 0 : 1,
+          opacity: hide ? 0 : 1,
         }}
         style={{ top: desktop ? 16 : restTop }}
         // (b4 r4: the list follows each frame of a move Home makes; once it has rested, the tiny step's moment may start)
@@ -439,15 +438,9 @@ export function HomeScreen() {
           if (!(e.target as HTMLElement).closest('button, a, input, textarea, select, [role="radio"]')) show(true);
         }}
         // (b4 r3: a move Home makes eases in and out — a slow start, so a tap landing just as it begins still finds what
-        // it aimed at — gentler and longer in Calm mode; under reduced motion it fades out and in, sheetRest.ts FADE_MS;
-        // the person's own moves keep the spring)
-        transition={
-          reduce
-            ? { top: { duration: 0 }, opacity: { duration: rest.auto ? 0.16 : 0 } }
-            : rest.auto
-              ? { duration: calm ? 0.8 : 0.5, ease: calm ? [0.45, 0, 0.25, 1] : [0.4, 0, 0.2, 1] }
-              : { type: 'spring', stiffness: 240, damping: 30 }
-        }
+        // it aimed at — gentler and longer in Calm mode; the person's own moves keep the spring; b6: under reduced motion
+        // every move happens in one step, no fade: homeLayout.ts sheetMove)
+        transition={sheetMove({ reduce, auto: rest.auto, calm: !!calm })}
         {...pull}
         // b4/home: reaching something past the peek with the keyboard opens the sheet, so it is never hidden. (b4 r4:
         // while Home rests the open sheet, keyboard focus inside it makes way instead — from its peek to "make way",

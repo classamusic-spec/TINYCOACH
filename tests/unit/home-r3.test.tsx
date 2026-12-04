@@ -8,7 +8,7 @@
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CARD_TURNS, FADE_MS, HOLD_MAX_MS, LATE_MS, QUEUE_GAP_MS, QUEUE_MAX_MS, QUEUE_TURNS, SETTLE_MS, STEP_OVER_MS } from '@/features/home/sheetRest';
+import { CARD_TURNS, HOLD_MAX_MS, LATE_MS, QUEUE_GAP_MS, QUEUE_MAX_MS, QUEUE_TURNS, SETTLE_MS, STEP_OVER_MS } from '@/features/home/sheetRest';
 import { TRAY_REM, placeTray } from '@/features/care/SnackTray';
 import { ASK_TTL_MS, celebrationNextIn, celebrationWaiting } from '@/features/home/moments/sequence';
 import { ToastViewport, toast, useToasts } from '@/design-system';
@@ -29,7 +29,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     vi.advanceTimersByTime(SETTLE_MS - 100);
     expect(r.calls).toEqual([]); // (nothing moves under the finger mid-tap)
     vi.advanceTimersByTime(200);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     r.ctl.rested(); // (Home: its move has ended; b4 r4: the moment starts now)
     expect(r.ctl.info().resting).toBe(true);
     vi.advanceTimersByTime(STEP_MS - 100);
@@ -49,7 +49,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     vi.advanceTimersByTime(300);
     expect(r.calls).toEqual([]);
     vi.advanceTimersByTime(200);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     r.ctl.stop();
 
     // a finger held on the sheet (a scroll by hand) holds the move until it lifts and a pause follows
@@ -60,7 +60,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     expect(s.calls).toEqual([]);
     s.lift();
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(s.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(s.calls).toEqual([{ rest: 'peek' }]);
     s.ctl.stop();
   });
 
@@ -82,14 +82,14 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.keyCheck();
     expect(r.holds).toEqual([true]);
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: 'way', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'way' }]);
     r.ctl.stop();
     // a tap's click, but the keyboard came in before the sheet moved: it makes way rather than rest at the peek
     const s = rig();
     s.tapCheck();
     s.state.input = 'keyboard';
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(s.calls).toEqual([{ rest: 'way', fade: false }]);
+    expect(s.calls).toEqual([{ rest: 'way' }]);
     s.ctl.stop();
   });
 
@@ -108,7 +108,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     expect(r.ctl.info().resting).toBe(true);
     r.ctl.cancel(true); // (a tap on the handle or the peek: Home opens it itself)
     vi.advanceTimersByTime(8000);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     expect(r.ctl.info()).toMatchObject({ resting: false, planned: false });
     r.ctl.stop();
   });
@@ -118,7 +118,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.tapCheck();
     r.state.stepping = true; // (the moment playing: the stage store's flag)
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     r.ctl.rested();
     vi.advanceTimersByTime(STEP_MS + 300); // (past the beat: the moment still plays)
     expect(r.calls).toHaveLength(1);
@@ -153,25 +153,17 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.ctl.stop();
   });
 
-  it('reduced motion: it fades out where it is, then moves and fades in (no slide); the moment waits for the fade in', () => {
-    const r = rig({ reduce: true });
+  it('reduced motion (b6): it moves in one step, never faded out where it was first; the moment starts once it has rested', () => {
+    // (the controller no longer knows about reduced motion: Home moves the sheet in one step, homeLayout.ts sheetMove)
+    const r = rig();
     r.tapCheck();
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: null, fade: true }]);
-    r.ctl.rested(); // (the fade out ending: not where it was sent yet)
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     expect(r.holds).toEqual([true]);
-    vi.advanceTimersByTime(FADE_MS);
-    expect(r.calls).toEqual([
-      { rest: null, fade: true },
-      { rest: 'peek', fade: false },
-    ]);
     r.ctl.rested();
     expect(r.holds).toEqual([true, false]);
-    vi.advanceTimersByTime(STEP_MS + QUEUE_GAP_MS + FADE_MS + 300);
-    expect(r.calls.slice(2)).toEqual([
-      { rest: 'peek', fade: true },
-      { rest: null, fade: false },
-    ]);
+    vi.advanceTimersByTime(STEP_MS + QUEUE_GAP_MS + 300);
+    expect(r.calls).toEqual([{ rest: 'peek' }, { rest: null }]);
     r.ctl.stop();
   });
 
@@ -180,7 +172,7 @@ describe('sheetRest: the open sheet makes way for the tiny step’s moment', () 
     r.state.card = true;
     r.state.modal = true;
     r.ctl.card(true);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     r.ctl.rested();
     vi.advanceTimersByTime(5000);
     expect(r.calls).toHaveLength(1); // (as long as the card is up)
