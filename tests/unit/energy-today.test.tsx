@@ -185,6 +185,12 @@ describe('Today’s chip and the card', () => {
     ui(<TodayPanel />);
     const chip = await screen.findByRole('button', { name: 'How’s your energy?' });
     expect(chip).toHaveTextContent('How’s your energy?');
+    // Escape closes it and saves nothing
+    fireEvent.click(chip);
+    await screen.findByRole('alertdialog', { name: 'How’s your energy today?' });
+    act(() => void fireEvent.keyDown(window, { key: 'Escape' }));
+    expect(screen.queryByRole('alertdialog', { name: 'How’s your energy today?' })).toBeNull();
+    expect(useEnergy.getState().days).toEqual({});
     fireEvent.click(chip);
     const dialog = await screen.findByRole('alertdialog', { name: 'How’s your energy today?' });
     expect(within(dialog).getByRole('group', { name: 'Your energy today' })).toBeInTheDocument();
