@@ -44,14 +44,14 @@ test('five first habits: Pick for me, Show more, a sixth gently refused; planted
   await expect(picked).toHaveCount(3);
   for (const name of [/Drink a glass of water/, /Take three slow breaths/, /Step outside/]) await expect(page.getByRole('button', { name, pressed: true })).toBeVisible();
   await page.getByRole('button', { name: 'Show more' }).click();
-  await page.getByRole('region', { name: 'Food & meds' }).getByRole('button', { name: /Take my meds/ }).click();
+  await page.getByRole('region', { name: 'Food & meds' }).getByRole('button', { name: /Eat breakfast/ }).click();
   await page.getByRole('region', { name: 'Sensory & calm' }).getByRole('button', { name: /Dim the lights/ }).click();
   await page.getByRole('region', { name: 'Rest' }).getByRole('button', { name: /Lie down for 5 minutes/ }).click();
   await expect(page.getByText('Five is plenty to start. You can add more later.')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Rest' }).getByRole('button', { name: /Lie down for 5 minutes/ })).toHaveAttribute('aria-pressed', 'false');
   await shot(page, 'onboarding-five');
   await page.getByRole('button', { name: 'Plant 5 habits' }).click();
-  expect((await habits(page)).map((h) => h.title)).toEqual(['Drink a glass of water', 'Take three slow breaths', 'Step outside', 'Take my meds', 'Dim the lights']);
+  expect((await habits(page)).map((h) => h.title)).toEqual(['Drink a glass of water', 'Take three slow breaths', 'Step outside', 'Eat breakfast', 'Dim the lights']);
   expect((await habits(page)).every((h) => h.steps >= 2)).toBe(true);
 
   // name, three breaths (tapped), the reveal, Home
@@ -65,7 +65,7 @@ test('five first habits: Pick for me, Show more, a sixth gently refused; planted
   await page.getByRole('button', { name: 'Let’s grow together' }).click();
   await expect(page).toHaveURL(/\/$/);
   await finishTour(page);
-  for (const title of ['Drink a glass of water', 'Take three slow breaths', 'Step outside', 'Take my meds', 'Dim the lights']) {
+  for (const title of ['Drink a glass of water', 'Take three slow breaths', 'Step outside', 'Eat breakfast', 'Dim the lights']) {
     await expect(page.getByRole('button', { name: `Complete ${title}` }).first()).toBeAttached();
   }
 });

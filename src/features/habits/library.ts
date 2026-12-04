@@ -1,5 +1,7 @@
 /**
- * The task library (tasks batch, 2026-12-01): about 90 ready-made tiny tasks and 8 starter routines.
+ * The task library (tasks batch, 2026-12-01): about 140 ready-made tiny tasks and 11 starter routines.
+ * More tasks (2026-12-03, D-169): shelves for work and study, money and admin, and pets, so the library fits more
+ * kinds of days; nothing is assumed (meds, pets, a job) until someone picks it.
  *
  * Only lazy screens import this module (onboarding, the add-habit library, the demo), so its words load in their own
  * chunk, never in the first load; the eager part (categories, colours, the template type) stays in `catalog.ts`.
@@ -31,6 +33,8 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-snack', title: 'Pack a snack for later', emoji: '🍎', category: 'nourish', size: 'tiny', timeOfDay: 'morning', minutes: 2, lowEnergy: 'Put one snack in my bag', steps: ['Pick one snack', 'Put it in my bag'] },
   { id: 't-veg', title: 'Add one vegetable to a meal', emoji: '🥗', category: 'nourish', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Eat one bite of something green', steps: ['Pick one vegetable', 'Wash or open it', 'Put it on my plate'] },
   { id: 't-dinner', title: 'Make a simple dinner', emoji: '🍽️', category: 'nourish', size: 'big', timeOfDay: 'evening', minutes: 20, lowEnergy: 'Make toast or a sandwich', steps: ['Take out one pan or one plate', 'Choose one easy meal', 'Cook it or put it together', 'Sit down to eat'] },
+  { id: 't-fruit', title: 'Eat a piece of fruit', emoji: '🍎', category: 'nourish', size: 'tiny', timeOfDay: 'afternoon', minutes: 2, lowEnergy: 'Eat a few grapes or one slice', steps: ['Pick a piece of fruit', 'Wash it if it needs it', 'Eat it slowly'] },
+  { id: 't-extra-dinner', title: 'Make enough dinner for tomorrow', emoji: '🍽️', category: 'nourish', size: 'big', timeOfDay: 'evening', minutes: 20, lowEnergy: 'Cook one extra portion', steps: ['Pick an easy meal', 'Cook twice as much', 'Put half in a box for tomorrow'] },
 
   /* ------------------------------------------------------ sensory & calm */
   { id: 't-headphones', title: 'Put on headphones for 5 minutes', emoji: '🎧', category: 'sensory', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Put on headphones for one song', steps: ['Find my headphones', 'Put them on', 'Play quiet sounds, or nothing at all'] },
@@ -42,6 +46,8 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-silent', title: 'Put my phone on silent for an hour', emoji: '📞', category: 'sensory', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Turn the volume down', steps: ['Pick up my phone', 'Switch it to silent', 'Put it face down'] },
   { id: 't-daylight', title: 'Sit in daylight for 5 minutes', emoji: '🌞', category: 'sensory', size: 'small', timeOfDay: 'morning', minutes: 5, lowEnergy: 'Open the curtains', steps: ['Open the curtains', 'Sit near the window', 'Stay there for 5 minutes'] },
   { id: 't-comfy', title: 'Change into comfy clothes', emoji: '👕', category: 'sensory', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Take off my shoes', steps: ['Take off my shoes', 'Pick something soft to wear', 'Change into it'] },
+  { id: 't-soft', title: 'Hold something soft for a minute', emoji: '🫧', category: 'sensory', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Touch something soft nearby', steps: ['Find something soft', 'Hold it in both hands', 'Notice how it feels'] },
+  { id: 't-earplugs', title: 'Pack my earplugs or headphones', emoji: '🎧', category: 'sensory', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Put them by the door', steps: ['Find my earplugs or headphones', 'Put them in my bag'] },
 
   /* --------------------------------------------------------- mindfulness */
   { id: 't-breathe', title: 'Take three slow breaths', emoji: '🫧', category: 'mindfulness', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'One slow breath', steps: ['Sit or stand still', 'Breathe in slowly', 'Breathe out slowly, three times'] },
@@ -51,6 +57,8 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-good-thing', title: 'Write down one good thing', emoji: '🌸', category: 'mindfulness', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Think of one good thing', steps: ['Open my notes', 'Write one good thing from today'] },
   { id: 't-body-check', title: 'Notice how my body feels', emoji: '🧘', category: 'mindfulness', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Let my shoulders drop', steps: ['Sit still', 'Notice my feet, my hands, then my shoulders', 'Let one part relax'] },
   { id: 't-sky', title: 'Look at the sky for 1 minute', emoji: '🌈', category: 'mindfulness', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Look out a window', steps: ['Go to a window or outside', 'Look up at the sky for 1 minute'] },
+  { id: 't-reflect', title: 'Pray or reflect for 3 minutes', emoji: '🕯️', category: 'mindfulness', size: 'small', timeOfDay: 'anytime', minutes: 3, lowEnergy: 'Take one quiet moment', steps: ['Find a quiet spot', 'Sit down and get comfy', 'Pray or reflect for 3 minutes'] },
+  { id: 't-tree', title: 'Put my hand on a tree or some grass', emoji: '🌳', category: 'mindfulness', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Look at a tree from the window', steps: ['Go outside', 'Find a tree or some grass', 'Rest my hand on it for a moment'] },
 
   /* ----------------------------------------------------------------- rest */
   { id: 't-lie-down', title: 'Lie down for 5 minutes', emoji: '🛏️', category: 'rest', size: 'small', timeOfDay: 'afternoon', minutes: 5, lowEnergy: 'Put my feet up for 1 minute', steps: ['Find a place to lie down', 'Set a 5-minute timer', 'Lie still until it ends'] },
@@ -59,6 +67,8 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-phone-away', title: 'Put my phone away before bed', emoji: '😴', category: 'rest', size: 'tiny', timeOfDay: 'evening', minutes: 1, lowEnergy: 'Turn the screen brightness down', steps: ['Plug my phone in to charge', 'Put it out of reach', 'Pick something calm to do'] },
   { id: 't-bedtime', title: 'Get into bed at my bedtime', emoji: '🛏️', category: 'rest', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Sit on my bed', steps: ['Change into sleep clothes', 'Turn off the big light', 'Get into bed'] },
   { id: 't-break', title: 'Take a 5-minute break', emoji: '☕', category: 'rest', size: 'small', timeOfDay: 'afternoon', minutes: 5, lowEnergy: 'Look away from the screen for 20 seconds', steps: ['Finish the sentence or step I’m on', 'Stand up', 'Rest for 5 minutes'] },
+  { id: 't-early-bed', title: 'Go to bed 15 minutes earlier', emoji: '🛏️', category: 'rest', size: 'tiny', timeOfDay: 'evening', minutes: 1, lowEnergy: 'Start getting ready 5 minutes earlier', steps: ['Set a reminder 15 minutes early', 'Start getting ready when it rings', 'Get into bed'] },
+  { id: 't-close-eyes', title: 'Close my eyes for 2 minutes', emoji: '😴', category: 'rest', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Close my eyes for three breaths', steps: ['Sit or lie down', 'Close my eyes', 'Rest until 2 minutes pass'] },
 
   /* ------------------------------------------------------------- movement */
   { id: 't-stretch', title: 'Stretch for 2 minutes', emoji: '🤸', category: 'movement', size: 'small', timeOfDay: 'morning', minutes: 2, lowEnergy: 'One big reach to the sky', steps: ['Stand up', 'Reach up high', 'Bend down slowly', 'Roll my shoulders'] },
@@ -70,6 +80,10 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-yoga', title: 'Follow a short yoga video', emoji: '🧘', category: 'movement', size: 'small', timeOfDay: 'morning', minutes: 10, lowEnergy: 'Hold one easy pose', steps: ['Put down a mat or a towel', 'Pick a short video', 'Follow along'] },
   { id: 't-stairs', title: 'Walk up and down the stairs', emoji: '🏃', category: 'movement', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Walk to the next room and back', steps: ['Go to the stairs', 'Walk up', 'Walk back down'] },
   { id: 't-bike', title: 'Go for a bike ride', emoji: '🚴', category: 'movement', size: 'big', timeOfDay: 'afternoon', minutes: 20, lowEnergy: 'Ride for 5 minutes', steps: ['Put on my helmet', 'Ride for 10 minutes one way', 'Ride back home'] },
+  { id: 't-seated', title: 'Do seated stretches for 2 minutes', emoji: '🧎', category: 'movement', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Roll my wrists a few times', steps: ['Sit up tall in my chair', 'Reach both arms up', 'Turn slowly side to side', 'Roll my ankles and wrists'] },
+  { id: 't-hands', title: 'Stretch my hands and wrists', emoji: '🤸', category: 'movement', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Open and close my hands 5 times', steps: ['Open and close my hands', 'Roll my wrists slowly', 'Shake them out gently'] },
+  { id: 't-weights', title: 'Lift weights for 10 minutes', emoji: '🏋️', category: 'movement', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Do one set', steps: ['Get my weights out', 'Do one set of each move', 'Put them away'] },
+  { id: 't-swim', title: 'Go for a swim', emoji: '🏊', category: 'movement', size: 'big', timeOfDay: 'anytime', minutes: 30, lowEnergy: 'Pack my swim bag', steps: ['Pack my swim bag', 'Get to the pool', 'Swim at my own pace'] },
 
   /* --------------------------------------------------------- organization */
   { id: 't-inbox', title: 'Clear 5 emails', emoji: '📬', category: 'organization', size: 'small', timeOfDay: 'afternoon', minutes: 5, lowEnergy: 'Open the inbox', steps: ['Open my inbox', 'Answer, file or delete 5 emails'] },
@@ -84,6 +98,28 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-first-step', title: 'Write the first step of a big task', emoji: '✍️', category: 'organization', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Write the task’s name', steps: ['Pick one big task', 'Write its very first small step'] },
   { id: 't-plan-week', title: 'Plan the week ahead', emoji: '🗂️', category: 'organization', size: 'small', timeOfDay: 'afternoon', minutes: 10, lowEnergy: 'Look at this week’s calendar', steps: ['Open my calendar', 'Write the 3 most important things this week', 'Pick a day for each one'] },
 
+  /* --------------------------------------------------------- work & study */
+  { id: 't-todo', title: 'Write my to-do list for today', emoji: '🗒️', category: 'work', size: 'tiny', timeOfDay: 'morning', minutes: 2, lowEnergy: 'Write one thing to do today', steps: ['Open my notes', 'Write what I want to do today', 'Star the one that matters most'] },
+  { id: 't-deep-work', title: 'Work on one task for 25 minutes', emoji: '⏲️', category: 'work', size: 'big', timeOfDay: 'anytime', minutes: 25, lowEnergy: 'Work on it for 5 minutes', steps: ['Pick one task', 'Put my phone out of reach', 'Set a 25-minute timer', 'Work until it ends'] },
+  { id: 't-review-notes', title: 'Review my notes for 10 minutes', emoji: '📖', category: 'work', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Read one page of my notes', steps: ['Open my notes', 'Set a 10-minute timer', 'Read them through once'] },
+  { id: 't-assignment', title: 'Start one assignment', emoji: '✍️', category: 'work', size: 'small', timeOfDay: 'afternoon', minutes: 10, lowEnergy: 'Open the assignment', steps: ['Open the assignment', 'Read what it asks', 'Write the first line'] },
+  { id: 't-flashcards', title: 'Do 10 flashcards', emoji: '🗃️', category: 'work', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Do 3 flashcards', steps: ['Open my flashcards', 'Go through 10 cards'] },
+  { id: 't-stand-up', title: 'Stand up and stretch between tasks', emoji: '🤸', category: 'work', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Stand up for a moment', steps: ['Stand up', 'Reach my arms up high', 'Sit back down'] },
+  { id: 't-ask-help', title: 'Ask someone for help with one thing', emoji: '💌', category: 'work', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Write down what I need help with', steps: ['Write down what I need', 'Pick who to ask', 'Send them a short message'] },
+  { id: 't-job', title: 'Apply for one job', emoji: '💻', category: 'work', size: 'big', timeOfDay: 'anytime', minutes: 30, lowEnergy: 'Save one job listing', steps: ['Open one job listing', 'Read what they want', 'Fill in the form', 'Press send'] },
+  { id: 't-shutdown', title: 'Shut down work for the day', emoji: '💻', category: 'work', size: 'small', timeOfDay: 'afternoon', minutes: 5, lowEnergy: 'Close my laptop', steps: ['Write down where I stopped', 'Close every tab', 'Close my laptop'] },
+
+  /* -------------------------------------------------------- money & admin */
+  { id: 't-letter', title: 'Open one letter', emoji: '📬', category: 'admin', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Put my letters in one pile', steps: ['Pick up one letter', 'Open it', 'Put it in a keep or toss pile'] },
+  { id: 't-balance', title: 'Check my bank balance', emoji: '💻', category: 'admin', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Open my banking app', steps: ['Open my banking app', 'Look at the number', 'Close the app'] },
+  { id: 't-bill', title: 'Pay one bill', emoji: '🗂️', category: 'admin', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Put the bill where I will see it', steps: ['Find the bill', 'Open the payment page', 'Pay it', 'Write down that it is paid'] },
+  { id: 't-appointment', title: 'Book one appointment', emoji: '📞', category: 'admin', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Write down who to call', steps: ['Write down who to call', 'Find their number or website', 'Book a time', 'Put it in my calendar'] },
+  { id: 't-reply', title: 'Reply to one message I’ve put off', emoji: '📬', category: 'admin', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Open the message', steps: ['Open the message', 'Write two lines back', 'Press send'] },
+  { id: 't-spent', title: 'Write down what I spent today', emoji: '🗒️', category: 'admin', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Write down one thing I bought', steps: ['Open my notes', 'Write each thing I bought today'] },
+  { id: 't-paperwork', title: 'Do 10 minutes of paperwork', emoji: '🗂️', category: 'admin', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Take out one form', steps: ['Take out one form or letter', 'Set a 10-minute timer', 'Work on it until it ends', 'Put it back in its folder'] },
+  { id: 't-unsubscribe', title: 'Unsubscribe from one email list', emoji: '📬', category: 'admin', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Find one email I never read', steps: ['Open one email I never read', 'Scroll to the bottom', 'Tap unsubscribe'] },
+  { id: 't-cancel-sub', title: 'Cancel one subscription I don’t use', emoji: '💻', category: 'admin', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Write down one I could cancel', steps: ['Look through my subscriptions', 'Pick one I don’t use', 'Cancel it'] },
+
   /* ------------------------------------------------------------ household */
   { id: 't-bed', title: 'Make the bed', emoji: '🛏️', category: 'household', size: 'small', timeOfDay: 'morning', minutes: 2, lowEnergy: 'Straighten the pillow', steps: ['Straighten the pillow', 'Pull up the covers'] },
   { id: 't-tidy', title: 'Tidy one surface', emoji: '🧺', category: 'household', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Put away one item', steps: ['Pick one surface', 'Clear what doesn’t belong', 'Wipe it down'] },
@@ -97,6 +133,20 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-wipe', title: 'Wipe the kitchen counter', emoji: '🧽', category: 'household', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Wipe one spot', steps: ['Get a cloth', 'Wipe the counter', 'Rinse the cloth'] },
   { id: 't-shopping', title: 'Write a shopping list', emoji: '🛒', category: 'household', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Write one thing I need', steps: ['Look in the fridge and cupboards', 'Write what I need to buy'] },
   { id: 't-fresh-air', title: 'Open a window for fresh air', emoji: '🪟', category: 'household', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Open the curtains', steps: ['Go to a window', 'Open it for 5 minutes'] },
+  { id: 't-vacuum', title: 'Vacuum one room', emoji: '🧹', category: 'household', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Vacuum one rug', steps: ['Plug in the vacuum', 'Do the middle of the room', 'Put the vacuum away'] },
+  { id: 't-sheets', title: 'Change the bed sheets', emoji: '🛏️', category: 'household', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Take off the pillowcases', steps: ['Take off the old sheets', 'Put on clean ones', 'Put the old ones in the wash'] },
+  { id: 't-put-dishes', title: 'Put away the clean dishes', emoji: '🍽️', category: 'household', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Put away 5 things', steps: ['Open the cupboard', 'Put away one thing at a time'] },
+  { id: 't-fridge', title: 'Toss one old thing from the fridge', emoji: '🗑️', category: 'household', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Look in the fridge for a moment', steps: ['Open the fridge', 'Find one old thing', 'Put it in the trash'] },
+
+  /* ----------------------------------------------------------------- pets */
+  { id: 't-pet', title: 'Play with my pet', emoji: '🐾', category: 'pets', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Give my pet one pat', steps: ['Find my pet', 'Play or cuddle for 5 minutes'] },
+  { id: 't-feed-pet', title: 'Feed my pet', emoji: '🐾', category: 'pets', size: 'tiny', timeOfDay: 'morning', minutes: 2, lowEnergy: 'Put some food in the bowl', steps: ['Pick up the food bowl', 'Fill it with food', 'Put it back down'] },
+  { id: 't-pet-water', title: 'Give my pet fresh water', emoji: '💧', category: 'pets', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Top up the water bowl', steps: ['Pick up the water bowl', 'Rinse it out', 'Fill it with fresh water'] },
+  { id: 't-dog-walk', title: 'Walk the dog', emoji: '🚶', category: 'pets', size: 'big', timeOfDay: 'anytime', minutes: 20, lowEnergy: 'Walk to the end of the street and back', steps: ['Get the leash', 'Put on my shoes', 'Walk around the block'] },
+  { id: 't-litter', title: 'Clean the litter box', emoji: '🧹', category: 'pets', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Scoop one corner', steps: ['Get the scoop and a bag', 'Scoop it out', 'Put the bag in the trash'] },
+  { id: 't-cage', title: 'Clean my pet’s cage or tank', emoji: '🧽', category: 'pets', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Wipe one side', steps: ['Get the cleaning things out', 'Move my pet somewhere safe', 'Clean one part at a time', 'Put everything back'] },
+  { id: 't-brush-pet', title: 'Brush my pet', emoji: '🐾', category: 'pets', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Give my pet a few gentle strokes', steps: ['Get the brush', 'Sit down with my pet', 'Brush gently for a few minutes'] },
+  { id: 't-pet-food', title: 'Check my pet has food for the week', emoji: '🛒', category: 'pets', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Look in the food cupboard', steps: ['Look at how much food is left', 'Add pet food to my shopping list'] },
 
   /* -------------------------------------------------------- personal care */
   { id: 't-teeth', title: 'Brush teeth', emoji: '🪥', category: 'personal-care', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Rinse with water', steps: ['Put toothpaste on the brush', 'Brush for 2 minutes', 'Rinse'] },
@@ -107,6 +157,9 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-floss', title: 'Floss my teeth', emoji: '🪥', category: 'personal-care', size: 'tiny', timeOfDay: 'evening', minutes: 2, lowEnergy: 'Floss one tooth', steps: ['Pull out some floss', 'Floss between each tooth'] },
   { id: 't-dressed', title: 'Get dressed for the day', emoji: '👕', category: 'personal-care', size: 'small', timeOfDay: 'morning', minutes: 5, lowEnergy: 'Change my top', steps: ['Take off my sleep clothes', 'Put on the clothes for today'] },
   { id: 't-sunscreen', title: 'Put on sunscreen', emoji: '🌞', category: 'personal-care', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Put some on my face', steps: ['Open the sunscreen', 'Rub it on my face and hands'] },
+  { id: 't-hair', title: 'Brush my hair', emoji: '🧴', category: 'personal-care', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Run my fingers through my hair', steps: ['Pick up my brush or comb', 'Brush it through'] },
+  { id: 't-deodorant', title: 'Put on deodorant', emoji: '🧴', category: 'personal-care', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Put it by the sink for later', steps: ['Get my deodorant', 'Put it on'] },
+  { id: 't-nails', title: 'Trim my nails', emoji: '🧴', category: 'personal-care', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Trim one hand', steps: ['Get the clippers', 'Trim one nail at a time', 'Throw away the clippings'] },
 
   /* ------------------------------------------------------------- learning */
   { id: 't-read', title: 'Read 5 pages', emoji: '📖', category: 'learning', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Read one paragraph', steps: ['Pick up my book', 'Open it at my bookmark', 'Read 5 pages'] },
@@ -115,15 +168,18 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-instrument', title: 'Practice an instrument for 10 minutes', emoji: '🎹', category: 'learning', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Play one note or one chord', steps: ['Take out my instrument', 'Play one easy song', 'Practice one hard part'] },
   { id: 't-look-up', title: 'Look up one thing I’m curious about', emoji: '🧠', category: 'learning', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Write down a question', steps: ['Think of one question', 'Look it up', 'Read the answer'] },
   { id: 't-lesson', title: 'Do one lesson of a course', emoji: '💻', category: 'learning', size: 'small', timeOfDay: 'afternoon', minutes: 10, lowEnergy: 'Open the course page', steps: ['Open the course', 'Watch or read one lesson'] },
+  { id: 't-how-to', title: 'Watch one how-to video', emoji: '💻', category: 'learning', size: 'small', timeOfDay: 'anytime', minutes: 10, lowEnergy: 'Save one video for later', steps: ['Pick one thing to learn', 'Find a short video', 'Watch it through'] },
+  { id: 't-word', title: 'Learn one new word', emoji: '🌍', category: 'learning', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Read one new word', steps: ['Open a dictionary or a word app', 'Read one new word', 'Use it in a sentence'] },
 
   /* ----------------------------------------------------------- connection */
   { id: 't-emoji', title: 'Send someone an emoji', emoji: '💌', category: 'connection', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Open my messages', steps: ['Open my messages', 'Pick a person', 'Send one emoji'] },
   { id: 't-voice-note', title: 'Send a voice note to a friend', emoji: '📞', category: 'connection', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Send a short text instead', steps: ['Pick a friend', 'Press record', 'Say hello and one thing about my day'] },
   { id: 't-call', title: 'Call someone I like', emoji: '📞', category: 'connection', size: 'small', timeOfDay: 'evening', minutes: 10, lowEnergy: 'Text them hello', steps: ['Pick a person', 'Press call', 'Talk for a few minutes'] },
   { id: 't-thanks', title: 'Thank someone', emoji: '💌', category: 'connection', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Think of someone to thank', steps: ['Think of one person', 'Send them a thank-you message'] },
-  { id: 't-pet', title: 'Play with my pet', emoji: '🐾', category: 'connection', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Give my pet one pat', steps: ['Find my pet', 'Play or cuddle for 5 minutes'] },
   { id: 't-ask', title: 'Ask a friend how they are', emoji: '💌', category: 'connection', size: 'tiny', timeOfDay: 'anytime', minutes: 2, lowEnergy: 'Send a heart', steps: ['Open my messages', 'Pick one friend', 'Ask how they are'] },
   { id: 't-meetup', title: 'Plan a meetup with someone', emoji: '🗒️', category: 'connection', size: 'small', timeOfDay: 'anytime', minutes: 5, lowEnergy: 'Write down who I want to see', steps: ['Pick one person', 'Suggest a day and a place'] },
+  { id: 't-text-hi', title: 'Text someone good morning', emoji: '📞', category: 'connection', size: 'tiny', timeOfDay: 'morning', minutes: 1, lowEnergy: 'Send a heart', steps: ['Pick someone', 'Send them a good morning'] },
+  { id: 't-meal-together', title: 'Eat a meal with someone', emoji: '🍽️', category: 'connection', size: 'big', timeOfDay: 'evening', minutes: 20, lowEnergy: 'Have a snack with someone', steps: ['Ask someone to eat with me', 'Sit down together', 'Eat and chat'] },
 
   /* ------------------------------------------------------------- creative */
   { id: 't-doodle', title: 'Doodle for 1 minute', emoji: '🎨', category: 'creative', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Draw one line', steps: ['Get a pen and paper', 'Draw anything for 1 minute'] },
@@ -133,6 +189,7 @@ export const HABIT_TEMPLATES: readonly HabitTemplate[] = [
   { id: 't-craft', title: 'Work on a craft for 10 minutes', emoji: '✨', category: 'creative', size: 'small', timeOfDay: 'evening', minutes: 10, lowEnergy: 'Take out my craft things', steps: ['Take out my craft things', 'Work on it for 10 minutes', 'Put things back in the box'] },
   { id: 't-color', title: 'Color in one picture', emoji: '🎨', category: 'creative', size: 'small', timeOfDay: 'evening', minutes: 5, lowEnergy: 'Color one shape', steps: ['Get a coloring page and pens', 'Color one part at a time'] },
   { id: 't-idea', title: 'Write down one idea', emoji: '🗒️', category: 'creative', size: 'tiny', timeOfDay: 'anytime', minutes: 1, lowEnergy: 'Say the idea out loud', steps: ['Open my notes', 'Write one idea, any idea'] },
+  { id: 't-bake', title: 'Bake something simple', emoji: '✨', category: 'creative', size: 'big', timeOfDay: 'anytime', minutes: 30, lowEnergy: 'Pick a recipe for later', steps: ['Pick an easy recipe', 'Get the things out', 'Bake it', 'Wash up as I go'] },
 ];
 
 const BY_ID: ReadonlyMap<string, HabitTemplate> = new Map(HABIT_TEMPLATES.map((t) => [t.id, t]));
@@ -220,8 +277,10 @@ export const ROUTINE_GROUPS: readonly { id: RoutineGroup; label: string }[] = [
 ];
 
 export const ROUTINES: readonly Routine[] = [
-  { id: 'r-morning', title: 'Morning launch', emoji: '🌅', blurb: 'Four small steps to start the day.', timeOfDay: 'morning', group: 'daily', tasks: ['t-water', 't-meds', 't-teeth-morning', 't-dressed'] },
-  { id: 'r-body', title: 'Body basics', emoji: '🍎', blurb: 'Water, food, meds and a stretch.', timeOfDay: 'anytime', group: 'daily', tasks: ['t-water', 't-eat', 't-meds', 't-stretch'] },
+  { id: 'r-morning', title: 'Morning launch', emoji: '🌅', blurb: 'Four small steps to start the day.', timeOfDay: 'morning', group: 'daily', tasks: ['t-water', 't-face', 't-teeth-morning', 't-dressed'] },
+  { id: 'r-body', title: 'Body basics', emoji: '🍎', blurb: 'Water, food, a stretch and some fresh air.', timeOfDay: 'anytime', group: 'when-needed', tasks: ['t-water', 't-eat', 't-stretch', 't-outside'] },
+  { id: 'r-pets', title: 'Pet care', emoji: '🐾', blurb: 'Food, fresh water and a little play.', timeOfDay: 'morning', group: 'daily', tasks: ['t-feed-pet', 't-pet-water', 't-pet'] },
+  { id: 'r-workday', title: 'End of the workday', emoji: '💻', blurb: 'Close the day’s work so the evening is yours.', timeOfDay: 'afternoon', group: 'daily', tasks: ['t-shutdown', 't-calendar', 't-bag'] },
   { id: 'r-tidy', title: '5-minute tidy', emoji: '🧺', blurb: 'Three quick jobs. About 5 minutes in all.', timeOfDay: 'evening', group: 'daily', tasks: ['t-put-back', 't-wipe', 't-keys'] },
   { id: 'r-wind-down', title: 'Wind-down', emoji: '🌙', blurb: 'Four calm steps before bed.', timeOfDay: 'evening', group: 'daily', tasks: ['t-dim', 't-phone-away', 't-teeth', 't-bedside-water'] },
   { id: 'r-sensory', title: 'Sensory reset', emoji: '🎧', blurb: 'For when noise, light or people feel like too much.', timeOfDay: 'anytime', group: 'when-needed', tasks: ['t-headphones', 't-cold-water', 't-blanket', 't-breathe'] },
@@ -236,6 +295,16 @@ export const ROUTINES: readonly Routine[] = [
     schedule: { kind: 'days', days: [0] },
     group: 'weekly',
     tasks: ['t-laundry', 't-plan-week', 't-shopping', 't-plants', 't-tidy'],
+  },
+  {
+    id: 'r-admin',
+    title: 'Admin half hour',
+    emoji: '📬',
+    blurb: 'Letters, bills and money. These show up on Saturdays.',
+    timeOfDay: 'anytime',
+    schedule: { kind: 'days', days: [6] },
+    group: 'weekly',
+    tasks: ['t-letter', 't-bill', 't-balance', 't-paperwork'],
   },
 ];
 

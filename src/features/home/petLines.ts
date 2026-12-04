@@ -291,6 +291,25 @@ export const AFTER_STEP_BY_CATEGORY: Record<HabitCategory, readonly string[]> = 
     'Food, water or meds. All of it counts.',
     'Eating and meds are real steps. Both count.',
   ],
+  // more tasks (D-169)
+  work: [
+    'Work done. I stayed very quiet for it.',
+    'One piece of work done. I grew a little.',
+    'Done. My leaves went still so you could think.',
+    'That is work done. The bees know about work.',
+  ],
+  admin: [
+    'A paper job, done. Those feel heavy to me too.',
+    'Admin done. I filed a leaf under L.',
+    'One grown-up job done. I watched the whole time.',
+    'Done. That one was quietly big.',
+  ],
+  pets: [
+    'Your pet got looked after. I waved at the snail.',
+    'An animal friend, cared for. I like that a lot.',
+    'Pets are a big job. That was one part of it.',
+    'Done. I think your pet noticed.',
+  ],
   connection: [
     'You said hello to someone. I said hello to the snail.',
     'People are like pebbles. Each one is different.',

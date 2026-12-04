@@ -8,11 +8,14 @@ import type { HabitTemplate } from '@/features/habits/catalog';
 import { HABIT_TEMPLATES, templateById } from '@/features/habits/library';
 import { TIME_OF_DAY_LABEL } from '@/stores/habitStore';
 
-/** Each goal's ideas, best first (the first four of each are the original library's). */
+/**
+ * Each goal's ideas, best first (the first four of each are the original library's). Nothing here assumes a life:
+ * meds, pets, a job or school wait in the library until someone picks them (D-169).
+ */
 const BY_GOAL: Record<GoalId, string[]> = {
-  routines: ['t-water', 't-bed', 't-teeth', 't-plan', 't-meds', 't-clothes', 't-dim'],
-  organized: ['t-tidy', 't-inbox', 't-plan', 't-room', 't-keys', 't-clothes', 't-timer'],
-  focus: ['t-breathe', 't-plan', 't-read', 't-inbox', 't-timer', 't-silent', 't-first-step'],
+  routines: ['t-water', 't-bed', 't-teeth', 't-plan', 't-clothes', 't-dim', 't-breakfast'],
+  organized: ['t-tidy', 't-inbox', 't-plan', 't-room', 't-keys', 't-letter', 't-clothes', 't-timer'],
+  focus: ['t-breathe', 't-plan', 't-read', 't-inbox', 't-timer', 't-todo', 't-silent', 't-first-step'],
   selfcare: ['t-water', 't-breathe', 't-stretch', 't-outside', 't-eat', 't-headphones', 't-lie-down'],
   easier: ['t-tidy', 't-room', 't-bed', 't-water', 't-put-back', 't-keys', 't-first-step'],
 };
@@ -76,7 +79,7 @@ export function pickForMe(options: readonly string[], count = SUGGESTED_COUNT): 
 
 /** "Show more": a few more ideas from shelves people often want, two per shelf. */
 const MORE_SHELVES: readonly { category: HabitCategory; ids: readonly string[] }[] = [
-  { category: 'nourish', ids: ['t-eat', 't-meds', 't-breakfast'] },
+  { category: 'nourish', ids: ['t-eat', 't-breakfast', 't-snack', 't-fruit'] },
   { category: 'sensory', ids: ['t-headphones', 't-dim', 't-cold-water'] },
   { category: 'rest', ids: ['t-lie-down', 't-nothing', 't-phone-away'] },
   { category: 'organization', ids: ['t-keys', 't-clothes', 't-put-back'] },

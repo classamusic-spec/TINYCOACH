@@ -32,7 +32,7 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 
-const NAMES = ['Morning launch', 'Wind-down', 'Sensory reset', 'Body basics', '5-minute tidy', 'Focus warm-up', 'Social battery recharge', 'Sunday reset'];
+const NAMES = ['Morning launch', 'Wind-down', 'Sensory reset', 'Body basics', '5-minute tidy', 'Focus warm-up', 'Social battery recharge', 'Sunday reset', 'Pet care', 'End of the workday', 'Admin half hour'];
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -51,9 +51,11 @@ afterEach(() => {
 const titles = () => useHabits.getState().habits.map((h) => h.title);
 
 describe('starter routines', () => {
-  it('are the eight asked for, each 3–5 real tasks in order, with a time of day and a drawn icon', () => {
+  it('are the eleven (the eight asked for, plus pets, work and admin from D-169), each 3–5 real tasks in order, with a time of day and a drawn icon', () => {
     expect(ROUTINES.map((r) => r.title).sort()).toEqual([...NAMES].sort());
-    expect(new Set(ROUTINES.map((r) => r.id)).size).toBe(8);
+    expect(new Set(ROUTINES.map((r) => r.id)).size).toBe(11);
+    // nothing assumes meds: they stay one tap away in the library
+    for (const r of ROUTINES) expect(r.tasks.filter((t) => t.startsWith('t-meds')), r.id).toEqual([]);
     for (const r of ROUTINES) {
       expect(r.tasks.length, r.id).toBeGreaterThanOrEqual(3);
       expect(r.tasks.length, r.id).toBeLessThanOrEqual(5);
@@ -66,12 +68,12 @@ describe('starter routines', () => {
     }
   });
 
-  it('show at most four at a time, in three plain groups', () => {
+  it('show at most five at a time, in three plain groups', () => {
     expect(ROUTINE_GROUPS.map((g) => g.label)).toEqual(['Every day', 'When you need it', 'Once a week']);
     for (const g of ROUTINE_GROUPS) {
       const n = ROUTINES.filter((r) => r.group === g.id).length;
       expect(n, g.id).toBeGreaterThanOrEqual(1);
-      expect(n, g.id).toBeLessThanOrEqual(4);
+      expect(n, g.id).toBeLessThanOrEqual(5);
     }
   });
 
@@ -79,7 +81,8 @@ describe('starter routines', () => {
     const tidy = routineById('r-tidy')!;
     expect(routineMinutes(tidy)).toBe(5);
     expect(routineMeta(tidy)).toBe('Evening · 3 tasks · about 5 min');
-    expect(routineMeta(routineById('r-morning')!, ['t-water', 't-meds'])).toBe('Morning · 2 tasks · about 2 min');
+    expect(routineMeta(routineById('r-morning')!, ['t-water', 't-face'])).toBe('Morning · 2 tasks · about 3 min');
+    expect(routineMeta(routineById('r-admin')!)).toMatch(/^Every Saturday · 4 tasks · about \d+ min$/);
     const sunday = routineById('r-sunday')!;
     expect(routineDaysLabel(sunday)).toBe('Every Sunday');
     expect(routineMeta(sunday)).toMatch(/^Every Sunday · 5 tasks · about \d+ min$/);
@@ -108,7 +111,7 @@ describe('starter routines', () => {
 
 describe('adding tasks and taking them back', () => {
   it('adds each task once, skipping titles already in the plan', () => {
-    useHabits.getState().addHabit({ title: 'Take my meds', emoji: '💊', category: 'nourish', size: 'tiny', timeOfDay: 'morning', schedule: { kind: 'daily' } });
+    useHabits.getState().addHabit({ title: 'Wash my face', emoji: '🛁', category: 'personal-care', size: 'tiny', timeOfDay: 'morning', schedule: { kind: 'daily' } });
     const r = routineById('r-morning')!;
     const added = addTasks(routineTasks(r).map((t) => routineInput(r, t)));
     expect(added.map((h) => h.title)).toEqual(['Drink a glass of water', 'Brush my teeth in the morning', 'Get dressed for the day']);
@@ -224,7 +227,7 @@ describe('the task library page (/habits/new)', () => {
   it('every card shows when, how long and the tiny version; its header opens the steps', () => {
     renderLibrary();
     fireEvent.click(screen.getByRole('button', { name: 'Sensory & calm', pressed: false }));
-    expect(screen.getByText(/Sensory & calm · 9 tasks/)).toBeInTheDocument();
+    expect(screen.getByText(/Sensory & calm · 11 tasks/)).toBeInTheDocument();
     const card = screen.getByRole('button', { name: /^Dim the lights/, expanded: false }).closest('li')!;
     expect(card).toHaveTextContent('Evening · 1 min');
     expect(card).toHaveTextContent('Tiny version: Turn off one bright light');
@@ -267,7 +270,7 @@ describe('the task library page (/habits/new)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'See the 4 tasks in Morning launch' }));
     const dialog = screen.getByRole('dialog', { name: 'Morning launch' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add 4 tasks' }));
-    expect(titles()).toEqual(['Drink a glass of water', 'Take my meds', 'Brush my teeth in the morning', 'Get dressed for the day']);
+    expect(titles()).toEqual(['Drink a glass of water', 'Wash my face', 'Brush my teeth in the morning', 'Get dressed for the day']);
     expect(screen.getByRole('button', { name: 'All in your plan · See the tasks in Morning launch' })).toBeInTheDocument();
   });
 });

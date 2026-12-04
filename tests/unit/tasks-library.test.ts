@@ -1,5 +1,5 @@
 /**
- * Tasks batch: the task library's integrity (about 90 tasks; unique ids; a tiny version, 2–4 steps, minutes and a
+ * Tasks batch: the task library's integrity (about 140 tasks since D-169; unique ids; a tiny version, 2–4 steps, minutes and a
  * drawn sticker each; literal titles that start with a verb), the five new shelves (categories, colours, saved
  * habits that carry them, the rooted plant and visitor they bring), search, and the plan check.
  */
@@ -18,6 +18,9 @@ const VERBS = new Set([
   'Drink', 'Eat', 'Fill', 'Floss', 'Fold', 'Follow', 'Get', 'Go', 'Lay', 'Lie', 'Listen', 'Load', 'Look', 'Make', 'Name',
   'Notice', 'Open', 'Pack', 'Plan', 'Play', 'Practice', 'Put', 'Read', 'Rest', 'Roll', 'Run', 'Send', 'Set', 'Sing',
   'Sit', 'Start', 'Step', 'Stop', 'Stretch', 'Take', 'Thank', 'Tidy', 'Walk', 'Wash', 'Water', 'Wipe', 'Work', 'Write',
+  // D-169
+  'Apply', 'Bake', 'Book', 'Cancel', 'Close', 'Feed', 'Give', 'Hold', 'Learn', 'Lift', 'Pay', 'Pray', 'Reply', 'Review',
+  'Shut', 'Stand', 'Text', 'Toss', 'Trim', 'Unsubscribe', 'Vacuum', 'Watch',
 ]);
 
 /** Words the library never uses: no diagnosis, no clinical claims, no pressure. */
@@ -26,9 +29,9 @@ const BANNED = /\b(adhd|autis\w*|diagnos\w*|disorder|symptom\w*|treat\w*|therap\
 const NEW_SHELVES: HabitCategory[] = ['sensory', 'nourish', 'connection', 'creative', 'rest'];
 
 describe('the task library', () => {
-  it('holds about ninety tasks with unique ids, the original twelve kept', () => {
-    expect(HABIT_TEMPLATES.length).toBeGreaterThanOrEqual(85);
-    expect(HABIT_TEMPLATES.length).toBeLessThanOrEqual(100);
+  it('holds about 140 tasks with unique ids, the original twelve kept', () => {
+    expect(HABIT_TEMPLATES.length).toBeGreaterThanOrEqual(130);
+    expect(HABIT_TEMPLATES.length).toBeLessThanOrEqual(160);
     const ids = HABIT_TEMPLATES.map((t) => t.id);
     expect(new Set(ids).size).toBe(ids.length);
     const titles = HABIT_TEMPLATES.map((t) => t.title.toLowerCase());

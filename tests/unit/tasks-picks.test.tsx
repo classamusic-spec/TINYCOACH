@@ -145,12 +145,14 @@ describe('the first-habits step', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
     // the button is gone, so keyboard focus moves to the first new idea
-    expect(document.activeElement).toHaveTextContent('Take my meds');
+    expect(document.activeElement).toHaveTextContent('Eat breakfast');
     for (const shelf of ['Food & meds', 'Sensory & calm', 'Rest']) expect(screen.getByRole('region', { name: shelf })).toBeInTheDocument();
     const ideas = screen.getAllByRole('button').filter((b) => b.hasAttribute('aria-pressed'));
     expect(ideas).toHaveLength(12);
-    fireEvent.click(within(screen.getByRole('region', { name: 'Food & meds' })).getByRole('button', { name: /Take my meds/ }));
-    expect(picked()).toContain('t-meds');
+    // meds are never assumed (D-169): they wait in the library, not in the suggestions
+    expect(screen.queryByRole('button', { name: /Take my meds/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole('region', { name: 'Food & meds' })).getByRole('button', { name: /Pack a snack for later/ }));
+    expect(picked()).toContain('t-snack');
   });
 
   it('"Start with a routine" opens the routines; one becomes the picks (untick any) and can be removed', () => {

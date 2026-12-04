@@ -2,7 +2,7 @@ import type { HabitCategory, HabitInput, Schedule, TimeOfDay } from '@/stores/ha
 import type { HabitSize } from '@/game/rules/economy';
 
 /**
- * A ready-made task in the library. The templates themselves (about 90, with their words) live in `library.ts`,
+ * A ready-made task in the library. The templates themselves (about 140, with their words) live in `library.ts`,
  * which only lazy screens import (onboarding, the add-habit library, the demo), so their text never rides in the
  * first load (tasks batch, 2026-12-01). This module stays small: it loads with Home (HabitRow reads the colours).
  */
@@ -32,7 +32,10 @@ export const CATEGORY_META: Record<HabitCategory, { label: string; emoji: string
   rest: { label: 'Rest', emoji: '😴', color: '#B9C3E6' },
   movement: { label: 'Movement', emoji: '🤸', color: '#F7B9A4' },
   organization: { label: 'Organization', emoji: '🗂️', color: '#C9B8F2' },
+  work: { label: 'Work & study', emoji: '💻', color: '#8FD3C9' },
+  admin: { label: 'Money & admin', emoji: '📬', color: '#C3CBD6' },
   household: { label: 'Household', emoji: '🧺', color: '#F5D78E' },
+  pets: { label: 'Pets', emoji: '🐾', color: '#DCC3A1' },
   'personal-care': { label: 'Personal care', emoji: '🛁', color: '#F3B8D0' },
   learning: { label: 'Learning', emoji: '📖', color: '#A9C8F5' },
   connection: { label: 'Connection', emoji: '💌', color: '#F6B3B9' },

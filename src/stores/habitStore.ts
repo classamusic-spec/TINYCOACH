@@ -24,7 +24,11 @@ export type HabitCategory =
   | 'nourish'
   | 'connection'
   | 'creative'
-  | 'rest';
+  | 'rest'
+  // more tasks (2026-12-03, D-169): shelves for lives that differ
+  | 'work'
+  | 'admin'
+  | 'pets';
 
 export type Schedule =
   | { kind: 'daily' }
@@ -107,6 +111,9 @@ export const HABIT_CATEGORIES: readonly HabitCategory[] = [
   'connection',
   'creative',
   'rest',
+  'work',
+  'admin',
+  'pets',
 ];
 const SIZES: readonly HabitSize[] = ['tiny', 'small', 'big'];
 const PARTS: readonly TimeOfDay[] = ['morning', 'afternoon', 'evening', 'anytime'];
