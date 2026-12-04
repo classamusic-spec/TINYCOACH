@@ -19,7 +19,7 @@ import { canopy, WIND, WORLD_TIME } from './foliage';
 import { kitShade } from './kit';
 import { puffyFlowerGeometry } from '@/game/pet/geometry';
 import { groundHeight } from './island';
-import { BUSHES, inPond, pathDistance, PET_SPOT, SEASON_NOOK, SNOWMAN, TREE_A, TREE_B } from './layout';
+import { BENCH, BUSHES, inPond, pathDistance, PET_SPOT, SNOWMAN, TREE_A, TREE_B } from './layout';
 import { noise3, seededRandom } from './noise';
 import { glslColor, REALM_FX, SEASON_UNIFORMS, type SeasonWeights } from './palette';
 import type { FallKind } from './atmosphere';
@@ -485,8 +485,19 @@ interface SeasonSet {
   total: number;
 }
 
-const NOOK = SEASON_NOOK;
 const DOOR = SNOWMAN;
+
+/**
+ * (b6) A spot by the bench nook (layout.ts SEASON_NOOK, at the bench's back-left corner) given in the bench's own
+ * frame (x along the seat, z out of its front: layout.ts BENCH): the nook's tulips, sunflowers, tall grass and leaves
+ * stand past the bench's left end and behind it, never in any bench style's footprint (they used to reach into its
+ * left end; tests/unit/bench-clear.test.ts measures every season's set against every style).
+ */
+function byBench(lx: number, lz: number): [number, number] {
+  const c = Math.cos(BENCH.rot);
+  const s = Math.sin(BENCH.rot);
+  return [BENCH.x + lx * c + lz * s, BENCH.z - lx * s + lz * c];
+}
 
 function springSet(src: SeasonSources): THREE.BufferGeometry[][] {
   const trees: THREE.BufferGeometry[] = [];
@@ -496,7 +507,7 @@ function springSet(src: SeasonSources): THREE.BufferGeometry[][] {
   trees.push(...litter(TREE_A.x, TREE_A.z, 0.3, 0.9, 34, 14, ['#ffd0df', '#ffe8ef', '#fff8fb'], 'petal'));
   const ground: THREE.BufferGeometry[] = [];
   ground.push(...tulipClump(DOOR.x, DOOR.z, 0.18, 7, 21, 1.55));
-  ground.push(...tulipClump(NOOK.x, NOOK.z, 0.15, 6, 22, 1.55));
+  ground.push(...tulipClump(...byBench(-0.55, -0.26), 0.11, 6, 22, 1.55));
   // a few blossoms on the bushes
   BUSHES.forEach(([x, z, s], i) => {
     const g = new THREE.Mesh(canopy(30 + i, 0.42, '#000', '#000', 5));
@@ -515,8 +526,8 @@ function summerSet(): THREE.BufferGeometry[][] {
     [DOOR.x - 0.07, DOOR.z - 0.05, 0.74],
     [DOOR.x + 0.1, DOOR.z + 0.04, 0.6],
     [DOOR.x - 0.02, DOOR.z + 0.12, 0.5],
-    [NOOK.x - 0.05, NOOK.z - 0.04, 0.62],
-    [NOOK.x + 0.09, NOOK.z + 0.07, 0.48],
+    [...byBench(-0.5, -0.33), 0.62],
+    [...byBench(-0.53, -0.14), 0.48],
   ];
   for (const [x, z, h] of flowers) {
     // faces turned toward the Home camera (and a touch toward home)
@@ -527,8 +538,8 @@ function summerSet(): THREE.BufferGeometry[][] {
   const tufts: [number, number, number][] = [
     [DOOR.x + 0.2, DOOR.z - 0.1, 0.3],
     [DOOR.x - 0.19, DOOR.z + 0.03, 0.24],
-    [NOOK.x - 0.17, NOOK.z + 0.1, 0.28],
-    [NOOK.x + 0.2, NOOK.z - 0.08, 0.24],
+    [...byBench(-0.62, -0.19), 0.28],
+    [...byBench(-0.38, -0.4), 0.24],
   ];
   tufts.forEach(([x, z, h], i) => ground.push(place(grassTuft(9, h, rand), x, z, i * 1.3, 1)));
   return [[], ground];
@@ -543,8 +554,8 @@ function autumnSet(): THREE.BufferGeometry[][] {
   ground.push(place(leafPile(0.2, 3), DOOR.x + 0.02, DOOR.z - 0.04, 0.4, 1));
   ground.push(place(pumpkin(0.095, rand), DOOR.x - 0.16, DOOR.z + 0.12, 0.5, 1));
   ground.push(place(pumpkin(0.07, rand), DOOR.x + 0.17, DOOR.z + 0.1, -0.6, 1));
-  ground.push(place(leafPile(0.13, 5), NOOK.x + 0.06, NOOK.z - 0.05, 1.1, 1));
-  ground.push(place(pumpkin(0.085, rand), NOOK.x - 0.08, NOOK.z + 0.09, 0.2, 1));
+  ground.push(place(leafPile(0.13, 5), ...byBench(-0.5, -0.32), 1.1, 1));
+  ground.push(place(pumpkin(0.085, rand), ...byBench(-0.54, -0.16), 0.2, 1));
   BUSHES.forEach(([x, z, s], i) => ground.push(bushCap(i, x, z, s, ['#8a9a3e', '#c4602a', '#e07a35', '#f2a13e', '#f2c64e'], 0.05)));
   return [trees, ground];
 }

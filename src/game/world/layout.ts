@@ -14,13 +14,22 @@ export const COTTAGE_YAW = -0.55;
 export const BENCH = { x: -1.05, z: -2.15, rot: 0.5 } as const;
 export const MAILBOX = { x: 1.25, z: 1.75, rot: -0.4 } as const;
 export const LANTERN = { x: 0.78, z: 2.35 } as const;
-/** Bushes around the rim: x, z, scale (the right-hand one is smaller so it frames the week bed's weekend). */
+/**
+ * Bushes around the rim: x, z, scale (the right-hand one is smaller so it frames the week bed's weekend). b6: the one
+ * behind the bench stands further back on the rim and a size smaller (it used to push through the backrest), clear
+ * of every bench style with air to spare (tests/unit/bench-clear.test.ts).
+ */
 export const BUSHES: readonly (readonly [number, number, number])[] = [
   [-2.7, 0.6, 0.85],
   [2.75, 1.25, 1.1],
-  [-0.9, -2.6, 0.85],
+  [-1.125, -2.9, 0.7],
   [2.95, -0.5, 0.86],
 ];
+/**
+ * Each bush's reach on the ground at its scale, measured from its built leaves (the walk map and the finds keep this
+ * far from its middle; tests/unit/bench-clear.test.ts measures them again, so a bush that grows must update this).
+ */
+export const BUSH_REACH: readonly number[] = [0.53, 0.63, 0.33, 0.47];
 /** The toadstool ring left of the companion's clearing. */
 export const TOADSTOOLS = { x: -1.25, z: -1.05 } as const;
 /** Winter's snowman beside the cottage door (left of the week bed, clear of the door → companion walk). */

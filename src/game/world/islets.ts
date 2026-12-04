@@ -71,9 +71,12 @@ const RIM_PROPS: readonly (readonly [number, number, number])[] = [
   [2.05, -1.95, 1.05], // the cottage and its pad (the greenhouse stands there too)
   [-2.7, 0.6, 0.6],
   [2.75, 1.25, 0.68],
-  [-0.9, -2.6, 0.48],
+  [-1.125, -2.9, 0.4],
   [2.95, -0.5, 0.55], // bushes
   [-1.05, -2.15, 0.42], // bench
+  // (b6) the back rim behind the bench's right end, where a bush stood until it moved back off the bench: the first
+  // islet's bridge keeps landing right of it, clear of the mitten and the whistle on the rim
+  [-0.9, -2.6, 0.48],
 ];
 /** The picket fence's arc on the right rim (radians). */
 const FENCE_ARC: readonly [number, number] = [-0.2, 0.74];
