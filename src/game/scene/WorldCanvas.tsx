@@ -563,10 +563,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Watch mode (flavor pass): "watch=on|off" (the real mode: the interface hides), "watchT=<seconds into the drift's
        * loop>|play" (stills), "nap=on|off|auto", "potterSeed=<n>", "watchLine=now" (its next line, now).
        * (b7 morning) Weather: "weather=clear|mist|rain|rainbow|snow|shooting-stars|aurora|auto". A QA still is
-       * reproducible: once these hooks have pinned the world, the weather is clear unless `weather=` names a kind.
+       * reproducible: once these hooks have pinned the world (any key but `weather` alone), the weather is clear unless
+       * `weather=` names a kind, and the morning reveal stands down unless asked for (`__TC_MOMENTS__.morning()`).
        */
       setState: (spec: string) => {
-        pinWeather(true);
+        if (spec.split(/[;,]/).some((part) => (part.split('=')[0] ?? '').trim() && (part.split('=')[0] ?? '').trim() !== 'weather')) pinWeather(true);
         // (the decor list may use commas, so it is read before the rest is split)
         const decor = /(?:^|;)\s*decor\s*=\s*([^;]*)/.exec(spec);
         if (decor) {

@@ -6,7 +6,8 @@
  *
  * QA (`__THREE_GAME_TEST_HOOKS__.setState('weather=rain')`, also on production builds like the other world hooks) can
  * force a kind. A QA still is reproducible: once the test hooks have pinned the world (any `setState`), the weather is
- * clear unless `weather=` names one; `weather=auto` follows the schedule again. Nothing here is saved.
+ * clear unless `weather=` names one (`weather=auto` follows the schedule again), and the morning reveal stands down
+ * unless it is asked for (`__TC_MOMENTS__.morning()`); the hooks' `clear()` lets go. Nothing here is saved.
  */
 import { create } from 'zustand';
 import { islandWeather, weatherOfKind, type IslandWeather, type WeatherKind } from '@/game/rules/weather';

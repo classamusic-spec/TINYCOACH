@@ -15,7 +15,8 @@
  * - Away 2+ days: the welcome back comes first and the reveal is set aside for the day (one hello is calmer).
  * - Never in the first-run tour, Watch mode, a cinematic, or Little Sprouts (calm.ts); a trip story in the mailbox
  *   doesn't hold it back (it points at the mailbox; the story opens on its own turn).
- * QA: `window.__TC_MOMENTS__.morning(kind?)` previews it now (nothing saved): HomeMoments.tsx.
+ * QA: `window.__TC_MOMENTS__.morning(kind?)` previews it now (nothing saved): HomeMoments.tsx. Once the world's test
+ * hooks have pinned a QA still (`__THREE_GAME_TEST_HOOKS__.setState`), it stands down by itself.
  */
 import { useEffect, useState } from 'react';
 import { findById, findWhere, type FindId } from '@/game/rules/finds';
@@ -30,7 +31,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useSeasons } from '@/stores/seasonStore';
 import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import { currentSeason, islandSeason } from '@/game/world/seasons';
-import { weatherToday } from '@/game/services/islandWeather';
+import { useWeatherOverride, weatherToday } from '@/game/services/islandWeather';
 import { setIslandFocus } from '@/game/scene/islandFocus';
 import { endMorningBeat, startMorningBeat } from '@/game/scene/morningBeat';
 import { addDays, dateKey, localHour } from '@/utils/time';
@@ -100,10 +101,13 @@ function welcomedToday(today: string): boolean {
   return p.welcomedOn === today || p.freshStartOn === today;
 }
 
-/** Due now? 'skip' sets the day aside (a return day). */
+/**
+ * Due now? 'skip' sets the day aside (a return day). (A QA still is reproducible: once the world's test hooks have
+ * pinned it, the reveal stands down unless it is asked for: `__TC_MOMENTS__.morning()`.)
+ */
 function dueNow(): 'due' | 'skip' | 'no' {
   const h = host();
-  if (h.littleSproutsActive(window.location.pathname)) return 'no';
+  if (h.littleSproutsActive(window.location.pathname) || useWeatherOverride.getState().pinned) return 'no';
   const today = h.todayKey();
   const p = useProfile.getState();
   return morningDue({

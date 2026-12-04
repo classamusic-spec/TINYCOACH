@@ -186,6 +186,9 @@ describe('today’s weather for this garden (services/islandWeather.ts)', () => 
 
   it('reads the save’s seed, the time zone’s hemisphere and the seasons setting', () => {
     expect(weatherOn('2027-01-15')).toEqual(islandWeather('2027-01-15', 'garden-seed', { timeZone: 'America/New_York', seasons: true }));
+    // the native morning note's call — islandWeather(day, progress.deckSeed) — words the same sky the world shows (north,
+    // seasons on: every day of a year)
+    for (const d of YEAR) expect(islandWeather(d, useProgress.getState().deckSeed), d).toEqual(weatherOn(d));
     useSeasons.setState({ island: false });
     expect(weatherOn('2027-01-15')).toEqual(islandWeather('2027-01-15', 'garden-seed', { timeZone: 'America/New_York', seasons: false }));
   });
