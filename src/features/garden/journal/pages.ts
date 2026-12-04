@@ -365,7 +365,7 @@ export const PLACES_MORE = 'More places open as you keep showing up.';
 export const WARDROBE_MORE = 'New pieces arrive as you keep showing up.';
 /** And when a seasonal hat you don't have is resting out of season. */
 export const WARDROBE_SEASONAL = 'Seasonal hats come back in their own season.';
-/** The landing's last line, with the companion's own name. */
+/** The landing's last line, with the companion's own name. (b7 audit: it said "keep going", a banned push: VOICE.md) */
 export function journalMore(name: string): string {
-  return `More pages appear as you and ${name.trim() || 'Mallow'} keep going.`;
+  return `More pages appear as you and ${name.trim() || 'Mallow'} spend days together.`;
 }

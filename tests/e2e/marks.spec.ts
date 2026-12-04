@@ -1,7 +1,8 @@
 /**
  * b7 marks: every tiny step leaves a permanent mark on the island; the monthly recap card plays the month back (its
  * marks appear day by day while the camera drifts, the day counter in plain words) and makes a postcard of it; the
- * Island journal does the same for any past month. Seeded saves, pinned clock (UTC).
+ * Island journal does the same for any past month. (b7 audit) While it is open, none of Mallow's lines shows over it,
+ * and none said meanwhile turns up afterwards. Seeded saves, pinned clock (UTC).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { arcEntries, daysEnding, openArc } from './arcSeed';
@@ -175,4 +176,50 @@ test('reduced motion: a few still frames that fade into each other, and no camer
   expect(seen.size).toBeLessThanOrEqual(4);
   expect(seen.has('2026-11-30')).toBe(true);
   expect(azs.every((a) => a === 0)).toBe(true);
+});
+
+test('the time-lapse is quiet: none of Mallow’s lines shows over it, and none is left over afterwards (b7 audit)', async ({ page }) => {
+  await openArc(page, markedNovember(), DEC1);
+  const card = page.getByRole('alertdialog', { name: 'Your November on the island' });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  // every frame from the tap while the layer is open: any bubble (or speech chip) of Mallow's on screen is noted, with
+  // how long the layer had been open (ms). (A line still up as it opens — here the frog's hello, on wide screens —
+  // steps out at once while the veil comes down.)
+  await page.evaluate(() => {
+    const w = window as unknown as { __bubbles: [number, string][] };
+    w.__bubbles = [];
+    let opened = 0;
+    const tick = () => {
+      const layer = !!document.querySelector('[data-testid="timelapse"]');
+      if (!layer && opened) return;
+      if (layer && !opened) opened = performance.now();
+      const live = document.querySelector('main div.fixed.inset-0.z-20 > p.sr-only[aria-live="polite"]');
+      if (layer) for (const e of live ? [...live.parentElement!.children] : []) if (e !== live && +getComputedStyle(e).opacity > 0.05) w.__bubbles.push([Math.round(performance.now() - opened), e.textContent ?? '']);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  await card.getByRole('button', { name: 'Play your month' }).click();
+  await expect(page.getByTestId('timelapse')).toBeVisible();
+  type Moments = { __TC_MOMENTS__: { say: (t: string) => void } };
+  // something says a line while it plays, and on the end card (as an idle thought or a timer's line would)
+  await page.evaluate(() => (window as unknown as Moments).__TC_MOMENTS__.say('The snail moved four pebbles.'));
+  await expect(page.getByTestId('timelapse-end')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => (window as unknown as Moments).__TC_MOMENTS__.say('I counted the clouds. Four and a half.'));
+  await page.getByRole('button', { name: 'Make a postcard' }).click();
+  await expect(page.getByTestId('timelapse-postcard')).toBeVisible({ timeout: 15_000 });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-timelapse-quiet-postcard.png` });
+  await page.getByTestId('timelapse-postcard').getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByTestId('timelapse-end').getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByTestId('timelapse')).toHaveCount(0, { timeout: 5000 });
+  const seen = await page.evaluate(() => (window as unknown as { __bubbles: [number, string][] }).__bubbles);
+  // nothing said while it was open ever showed, and a line up as it opened was gone within the veil's dip (300 ms)
+  expect(seen.filter(([, t]) => t === 'The snail moved four pebbles.' || t === 'I counted the clouds. Four and a half.')).toEqual([]);
+  expect(seen.filter(([ms]) => ms > 300)).toEqual([]);
+  // nothing said meanwhile turns up afterwards; Mallow's lines are as usual again
+  const said = page.locator('main div.fixed.inset-0.z-20 > p.sr-only[aria-live="polite"]');
+  await expect(said).toHaveText('');
+  await page.evaluate(() => (window as unknown as Moments).__TC_MOMENTS__.say('Hello. The pond is still.'));
+  await expect(said).toHaveText('Hello. The pond is still.');
 });

@@ -3,10 +3,12 @@
  * version of the task on the island (checked in the 3D world's diagnostics: the clip and its prop), the sheet closes to
  * a pill in the HUD and comes back, and "We did it" checks the task off (the full version) and puts the props away. A
  * session survives a reload (Mallow picks it up again, with its gentle timer), and "Just the tiny version" checks off
- * the tiny version.
+ * the tiny version. (b7 audit) A line of the session's that waited behind another one is never said once the session
+ * has ended.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { closePacking, expandToday, focusEntries, openFocusSeeded, saved, TODAY } from './focus-seed';
+import { allTogetherLines } from '../../src/features/home/lines/together';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -138,4 +140,38 @@ test('the sheet leaves Mallow in view (steps and all), and ticking the last step
   await closePacking(page);
   expect((await saved(page, 'tc.habits.v1')).completions[`habit:h-dish:${TODAY}`]).toMatchObject({ lowEnergy: false });
   expect((await saved(page, 'tc.habits.v1')).stepChecks[`h-dish:${TODAY}`]).toEqual(['s1', 's2', 's3']);
+});
+
+test('a line that waited never comes after the session has ended (b7 audit: the start line came over the bag’s card)', async ({ page }) => {
+  await openFocusSeeded(page, focusEntries());
+  // every line Mallow says from now on, as screen readers hear it, in order
+  await page.evaluate(() => {
+    const w = window as unknown as { __heard: string[] };
+    w.__heard = [];
+    const live = document.querySelector('main div.fixed.inset-0.z-20 > p.sr-only[aria-live="polite"]')!;
+    new MutationObserver(() => {
+      const t = live.textContent ?? '';
+      if (t && t !== w.__heard.at(-1)) w.__heard.push(t);
+    }).observe(live, { childList: true, characterData: true, subtree: true });
+  });
+  const heard = () => page.evaluate(() => (window as unknown as { __heard: string[] }).__heard);
+  const together = (lines: string[]) => lines.filter((l) => allTogetherLines().includes(l));
+  // a check: its line shows (behind its toast, then for its own time)
+  await expandToday(page);
+  await page.getByRole('button', { name: 'Complete Make the bed' }).first().click();
+  await expect.poll(async () => (await heard()).length, { timeout: 5_000 }).toBeGreaterThan(0);
+  // while it shows: do another task together, and finish it at once
+  await page.evaluate(() => window.dispatchEvent(new Event('tc:today-rest')));
+  await startTogether(page, 'Drink a glass of water');
+  const sheet = page.getByRole('dialog', { name: 'Doing Drink a glass of water together' });
+  await expect(sheet).toBeVisible();
+  // (the session's start line is waiting behind the check's line: not said yet)
+  expect(together(await heard())).toEqual([]);
+  await sheet.getByRole('button', { name: 'We did it: check off Drink a glass of water' }).click();
+  await expect(sheet).toHaveCount(0);
+  expect((await saved(page, 'tc.together.v1')).session).toBeNull();
+  // the check's line ends, the bag's card comes; the session's line never does
+  await page.waitForTimeout(14_000);
+  expect(together(await heard())).toEqual([]);
+  await closePacking(page);
 });

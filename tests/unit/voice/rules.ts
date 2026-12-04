@@ -89,6 +89,9 @@ export const BANNED: Readonly<Record<string, readonly RegExp[]>> = {
     /\blevel(ed)? up\b/i,
     /\bcheer\w*/i,
   ],
+  // b7 audit: Mallow notices; it never judges how much is enough (rule 4: "Small is enough today." graded the day). A
+  // clause that ends on "is enough" or "is plenty" (a story's quantity, "There was enough wind for a kite.", is fine).
+  evaluation: [/\b(?:is|are)\s+(?:enough|plenty)(?:\s+(?:today|for today|for now))?(?=\s*(?:[.!?…,;:]|$))/i],
   'guilt and pressure': [
     /\bmiss(ed|es|ing)?\b/i,
     /\bstreaks?\b/i,

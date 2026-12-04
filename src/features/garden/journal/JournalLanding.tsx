@@ -48,7 +48,7 @@ export function JournalLanding() {
       )}
       <MonthsOnIsland />
       <p className="mt-4 px-2 text-center text-sm font-semibold text-ink-soft hc:text-ink">
-        {tiles.length > 0 ? journalMore(name) : `Pages appear here as you and ${name} keep going.`}
+        {tiles.length > 0 ? journalMore(name) : `Pages appear here as you and ${name} spend days together.`}
       </p>
     </section>
   );

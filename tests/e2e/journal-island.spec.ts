@@ -33,7 +33,7 @@ test('a fresh save: the journal shows Plants only, and says more pages will come
   await expect(landing(page)).toBeVisible({ timeout: 30_000 });
   await expect(tiles(page)).toHaveCount(1);
   await expect(tiles(page).first()).toHaveText(/^Plants\s*3 plants$/);
-  await expect(landing(page)).toContainText('More pages appear as you and Mallow keep going.');
+  await expect(landing(page)).toContainText('More pages appear as you and Mallow spend days together.');
   // nothing locked, greyed or counted against a total
   await expect(page.locator('main')).not.toContainText(/locked|\?\?\?|of \d/i);
   await expect(page.getByRole('radiogroup', { name: 'Island section' })).toBeVisible();

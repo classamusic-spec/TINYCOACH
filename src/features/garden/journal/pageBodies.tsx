@@ -68,7 +68,7 @@ export function JournalPageBody({ id }: { id: PageId }) {
   const empty = !pageHasItems(id, counts);
   return (
     <JournalPage id={id} intro={intro ?? undefined}>
-      {empty ? <PageNote className="mt-0">Nothing here yet. This page fills in as you and {name} keep going.</PageNote> : body}
+      {empty ? <PageNote className="mt-0">Nothing here yet. This page fills in as you and {name} spend days together.</PageNote> : body}
     </JournalPage>
   );
 }

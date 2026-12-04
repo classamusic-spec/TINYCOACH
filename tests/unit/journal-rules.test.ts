@@ -95,8 +95,8 @@ describe('which journal pages show', () => {
   it('a fresh save shows Plants only, with the line about more pages', () => {
     expect(journalTiles(FRESH).map((t) => t.id)).toEqual(['plants']);
     expect(journalTiles(FRESH)[0]).toEqual({ id: 'plants', title: 'Plants', line: '3 plants' });
-    expect(journalMore('Mallow')).toBe('More pages appear as you and Mallow keep going.');
-    expect(journalMore('Mochi')).toBe('More pages appear as you and Mochi keep going.');
+    expect(journalMore('Mallow')).toBe('More pages appear as you and Mallow spend days together.');
+    expect(journalMore('Mochi')).toBe('More pages appear as you and Mochi spend days together.');
   });
 
   it('a fresh save with a note in the jar shows Memories too', () => {

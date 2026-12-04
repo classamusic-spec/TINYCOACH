@@ -212,7 +212,7 @@ describe('Today’s chip and the card', () => {
     expect(within(screen.getByRole('region', { name: 'Morning routine' })).getByText('Morning walk')).toBeInTheDocument();
   });
 
-  it('a good day brings one gentle offer, once a day: one of today’s bonus quests', async () => {
+  it('a good day brings one gentle offer, once a day: one of today’s bonus quests, shown where it is done', async () => {
     day();
     useEnergy.setState({ since: '2026-12-02' });
     ui(<TodayPanel />);
@@ -221,9 +221,32 @@ describe('Today’s chip and the card', () => {
     const offer = await screen.findByRole('alertdialog', { name: 'One extra, if you like' });
     expect(within(offer).getByTestId('energy-offer')).toHaveTextContent('A good day. Here’s one bonus quest, about a minute:');
     expect(useEnergy.getState()).toMatchObject({ days: { [DAY]: 'good' }, offered: DAY });
-    fireEvent.click(within(offer).getByRole('button', { name: 'Done' }));
-    const awards = Object.keys(useProgress.getState().awards).filter((k) => k.startsWith(questKey(DAY, '')));
-    expect(awards).toHaveLength(1);
+    const quest = within(offer).getByTestId('energy-offer').querySelectorAll('p')[1]!.textContent!;
+    const credited = () => Object.keys(useProgress.getState().awards).filter((k) => k.startsWith(questKey(DAY, '')));
+    // (b7 audit) no "Done" that counts a quest nobody has done: the offer shows it in Today, where it is done
+    expect(within(offer).queryByRole('button', { name: 'Done' })).toBeNull();
+    const opened = vi.fn();
+    window.addEventListener('tc:today-open', opened);
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 }); // (a phone: the Today sheet opens)
+    try {
+      fireEvent.click(within(offer).getByRole('button', { name: 'Show it in Today' }));
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
+      window.removeEventListener('tc:today-open', opened);
+    }
+    expect(screen.queryByRole('alertdialog', { name: 'One extra, if you like' })).toBeNull();
+    expect(credited()).toEqual([]);
+    expect(useToasts.getState().toasts).toEqual([]);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(useQuests.getState().open).toBe(true);
+    // the quest's own check in Today's Bonus quests, in reach: focus moves to it
+    const check = await screen.findByRole('button', { name: `Mark done: ${quest}` });
+    await act(async () => void vi.advanceTimersByTime(1200));
+    expect(document.activeElement).toBe(check);
+    expect(credited()).toEqual([]);
+    // it counts once the person checks it there, as every bonus quest does
+    fireEvent.click(check);
+    expect(credited()).toHaveLength(1);
     expect(useToasts.getState().toasts.at(-1)).toMatchObject({ title: expect.stringMatching(/Bonus quest done$/), actionLabel: 'Undo' });
     // never more: Good again the same day just closes
     fireEvent.click(screen.getByRole('button', { name: 'Energy: good. Change today’s energy' }));

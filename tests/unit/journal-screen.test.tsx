@@ -85,7 +85,7 @@ describe('the journal landing', () => {
     const tiles = within(landing).getAllByRole('link');
     expect(tiles.map((t) => t.textContent)).toEqual(['Plants2 plants']);
     expect(tiles[0]).toHaveAttribute('href', '/island/journal/plants');
-    expect(landing).toHaveTextContent('More pages appear as you and Mallow keep going.');
+    expect(landing).toHaveTextContent('More pages appear as you and Mallow spend days together.');
     expect(document.body.textContent).not.toMatch(/locked|of \d|\?\?\?/i);
   });
 
@@ -157,7 +157,7 @@ describe('pages', () => {
   it('a page reached before it has anything says so plainly', async () => {
     at('/island/journal/finds');
     const page = await screen.findByRole('region', { name: 'Finds' }, { timeout: 5000 });
-    expect(page).toHaveTextContent('Nothing here yet. This page fills in as you and Mallow keep going.');
+    expect(page).toHaveTextContent('Nothing here yet. This page fills in as you and Mallow spend days together.');
   });
 
   it('Firsts: only the firsts done, then the next one as one line', async () => {

@@ -131,8 +131,14 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
   away, been a while, finally, waiting for you, lonely, sad, worried, hungry, starving, sick, wilt, die / dead,
   neglect, abandon, guilt, shame, disappoint, punish.
 - **Needy:** need you, don't leave, stay with me, play with me, please come.
+- **Evaluation (b7):** a line that ends on "… is enough" or "… is plenty" ("Small is enough today.", "One small step
+  is plenty."). Mallow says what it is doing instead ("I am slow today too. I am sorting pebbles."); a calendar note
+  ends on the step as an offer ("One tiny step, when you like."). A quantity in a story is fine ("There was enough
+  wind for a kite.").
 - **Second-person commands:** you should, you need to, you have to, you must, don't forget, remember to, make sure,
-  be sure to, keep going, keep it up, don't stop, don't give up, push yourself, go for it, "time for bed".
+  be sure to, keep going, keep it up, don't stop, don't give up, push yourself, go for it, "time for bed". (b7) These
+  never appear in interface copy either: the lint reads every source file, comments aside (the Island journal said
+  "…as you and Mallow keep going"). A "Do it now" button beside "Add to today" is the person's own choice and is fine.
 - **Diagnosis and clinical words:** ADHD, autism / autistic, neurodivergent / neurotypical, executive function,
   disorder, diagnosis, depression / depressed, anxiety / anxious, OCD, bipolar, PTSD, trauma, dopamine, hyperfocus,
   stim / stimming, meltdown, shutdown, burnout, symptom, spoon theory, panic attack, therapy / therapist, clinical. (The

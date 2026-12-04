@@ -9,7 +9,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILES, otherScopePools, voicePools, type VoicePool } from './voice/pools';
-import { CAPS, lintLine, readsPlain, SAFETY_SENTENCE, SHORT_LINE, SHORT_SHARE } from './voice/rules';
+import { BANNED, CAPS, lintLine, readsPlain, SAFETY_SENTENCE, SHORT_LINE, SHORT_SHARE } from './voice/rules';
 import { plainLine, resetIdleTurns, skipIdleTurn } from '@/features/home/petLines';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { WEEK_LINES } from '@/features/home/lines/week';
@@ -150,6 +150,47 @@ describe('the lint itself', () => {
     // the safety sentence is the one place "therapist" is allowed
     expect(rules(`Hello. ${SAFETY_SENTENCE}.`, 'coach')).toEqual([]);
     expect(rules('I am your therapist.', 'coach')).toContain('diagnosis');
+  });
+
+  it('catches a line that judges how much is enough (b7 audit), not a quantity in a story', () => {
+    for (const l of ['Small is enough today.', 'One tiny step is enough.', 'One small step is plenty today.', 'Two steps are plenty, I think.'])
+      expect(rules(l), l).toContain('evaluation');
+    for (const l of ['There was enough wind for a kite.', 'It is small enough to hold.', 'Close enough.', 'Somehow there was plenty for both.', 'I am slow today too. I am sorting pebbles.'])
+      expect(rules(l), l).toEqual([]);
+  });
+});
+
+/**
+ * A source file's code and copy without its comments (block, JSX and line comments; a `//` right after a ":" is a URL's
+ * and stays). Stripping can only hide text, never make up a phrase.
+ */
+const stripComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/gm, '$1');
+
+describe('interface copy never pushes either', () => {
+  // b7 audit: the Island journal said "More pages appear as you and Mallow keep going." Interface copy is plain and
+  // literal (VOICE.md), and like Mallow it never pushes: no second-person command ("keep going", "don’t forget", "make
+  // sure"…, rules.ts) in any text the app shows. Every source file is read without its comments; code itself never
+  // holds such a phrase, so whatever matches is copy.
+  const sources = import.meta.glob(['/src/**/*.{ts,tsx}', '!/src/**/*.test.{ts,tsx}'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
+  // (a button may offer "Do it now" beside "Add to today", calm/senses.ts: the person's own choice, not a push)
+  const PUSHES = BANNED['second-person command']!.filter((re) => !re.test('Do it now'));
+
+  it('no second-person command anywhere in the app’s own text', () => {
+    expect(Object.keys(sources).length).toBeGreaterThan(300);
+    const hits: string[] = [];
+    for (const [file, raw] of Object.entries(sources)) {
+      const text = stripComments(raw);
+      for (const re of PUSHES) for (const m of text.matchAll(new RegExp(re.source, 'gi'))) hits.push(`${file}: “${m[0]}”`);
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('the check itself sees copy and skips comments', () => {
+    const find = (src: string) => PUSHES.some((re) => re.test(stripComments(src)));
+    expect(find('const more = `Pages appear as you and ${name} keep going.`;')).toBe(true);
+    expect(find('<p>Don’t forget your water.</p>')).toBe(true);
+    expect(find('// the session keeps going: other tabs keep going too\nconst a = 1;')).toBe(false);
+    expect(find('/* keep going */ const url = "https://example.com/keep";')).toBe(false);
   });
 });
 

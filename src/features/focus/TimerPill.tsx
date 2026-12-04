@@ -22,7 +22,7 @@ import { useQuickTimer } from './TimerSheet';
 import { wedgePath, shade } from './TimerDisc';
 import { openTool, useTodayTools } from './todayTools';
 import { fewerSurprisesNow } from './toolActions';
-import { sayFocusLine, toolSound } from './toolsShared';
+import { sayFocusLine, toolSound, whileTimer } from './toolsShared';
 
 /**
  * b7 fix-layout: a HUD pill (this one and "Do it together"'s): as wide as the HUD (as its card on larger screens), not a
@@ -104,7 +104,7 @@ export function TimerWatch() {
           headsUpGiven.add(id);
           toolSound('headsUp');
           haptic('light');
-          sayFocusLine('headsUp');
+          sayFocusLine('headsUp', whileTimer(id));
         }
         if (phase.remaining <= 0) settleQuick(now);
         return;

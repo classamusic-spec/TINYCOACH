@@ -24,6 +24,7 @@ import { usePet } from '@/stores/petStore';
 import { useHabits } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
 import { togetherLive } from '@/stores/togetherStore';
+import { timelapseOpen, useTimelapse } from '@/features/marks/timelapseStore';
 import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
 import { idleLine, plainLine, skipIdleTurn, type LineContext } from './petLines';
 import { seasonIdleLine } from './lines/seasonHook';
@@ -108,14 +109,15 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const cinematic = useStage((s) => s.cinematic);
 
   // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said. (b7: none while you
-  // do something together: Mallow's own rare lines take their place, features/together/actions.ts)
+  // do something together: Mallow's own rare lines take their place, features/together/actions.ts; and none while the
+  // monthly time-lapse plays, below)
   useEffect(() => {
     const first = window.setTimeout(() => {
-      if (!asleep && !togetherLive()) say(idleLine(lineContext(hour, true)), undefined, true);
+      if (!asleep && !togetherLive() && !timelapseOpen()) say(idleLine(lineContext(hour, true)), undefined, true);
     }, 2500);
     const t = window.setInterval(() => {
       // (now and then an in-season thought: features/home/lines/seasons.ts)
-      if (!asleep && !togetherLive() && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
+      if (!asleep && !togetherLive() && !timelapseOpen() && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
     }, 32_000);
     return () => {
       window.clearTimeout(first);
@@ -140,7 +142,14 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   // (b4 r2: wide screens keep one message at a time too: the bubble by Mallow's head waits while a toast is up above
   // the nav, and steps out at once when one comes, so a toast and a line never show together)
   const laneBusy = inLane ? (topLane && (anyToast || toastLeaving)) || laneTaken : anyToast || toastLeaving;
-  const wantLine = !!text && !hidden && !cinematic && (!asleep || sleepTalk) && (inLane || pos.visible);
+  // (b7 audit) The monthly time-lapse ("Play your month", its end card and postcard: features/marks) is quiet like a
+  // cinematic or Watch mode: no line shows over it, and whatever is said meanwhile (or still showing as it opens) is
+  // let go, so nothing turns up out of place afterwards either.
+  const timelapse = useTimelapse((s) => s.open);
+  useEffect(() => {
+    if (timelapse && usePetLineStore.getState().text) usePetLineStore.setState({ text: null, waiting: false });
+  }, [timelapse, id]);
+  const wantLine = !!text && !hidden && !cinematic && !timelapse && (!asleep || sleepTalk) && (inLane || pos.visible);
   const hold = laneBusy && wantLine && !ambient;
   useEffect(() => {
     if (hold) usePetLineStore.getState().wait();
@@ -175,8 +184,11 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
       <p className="sr-only" aria-live="polite">
         {text && !ambient ? text : ''}
       </p>
-      {/* (b4/home: a toast taking the lane makes the line step out at once, so the two never cross-fade over each other) */}
-      <AnimatePresence custom={laneBusy}>
+      {/* (b4/home: a toast taking the lane makes the line step out at once, so the two never cross-fade over each other.
+          b7 audit: a line another one replaces — the morning reveal's over an idle thought, say — is cut at once while
+          the new one fades in from nothing, so text never sits over text and nothing waits; so is a line showing as the
+          time-lapse opens) */}
+      <AnimatePresence custom={show || timelapse ? 'cut' : laneBusy ? 'quick' : 'out'}>
         {show && (
           <motion.div
             key={id}
@@ -186,8 +198,14 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
             animate={reduce ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
             exit="out"
             variants={{
-              out: (quick: boolean) =>
-                quick ? { opacity: 0, transition: { duration: 0.06 } } : reduce ? { opacity: 0 } : { opacity: 0, scale: 0.85, y: -6 },
+              out: (how: 'cut' | 'quick' | 'out') =>
+                how === 'cut'
+                  ? { opacity: 0, transition: { duration: 0 } }
+                  : how === 'quick'
+                    ? { opacity: 0, transition: { duration: 0.06 } }
+                    : reduce
+                      ? { opacity: 0 }
+                      : { opacity: 0, scale: 0.85, y: -6 },
             }}
             transition={reduce ? { duration: 0.2 } : { type: 'spring', stiffness: 380, damping: 24 }}
             data-lane-item={inLane || undefined}
