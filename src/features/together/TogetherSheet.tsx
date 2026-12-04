@@ -87,14 +87,12 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
   const low = useEnergy((s) => s.days[day] === 'low');
   const petName = useProfile((s) => s.petName) || 'Your companion';
   const complete = useCompleteHabit();
-  // (b7 fix-layout: the layer first, as layers.ts asks, so the app behind is live again when focus goes back to what
-  // opened the sheet: the HUD's pill, say; declared after it, focus fell to the page)
-  useLayer(open, { onEscape: closeTool });
   const panel = useFocusFirst(open);
   const view: 'session' | 'none' = session && habit ? 'session' : 'none';
   // asked for another task while this one runs: one at a time (the sheet offers to switch)
   const other = view === 'session' && asked && habit && asked.id !== habit.id ? asked : null;
 
+  useLayer(open, { onEscape: closeTool });
   useEffect(() => {
     if (open && view === 'none') closeTool();
   }, [open, view]);

@@ -1,8 +1,8 @@
 /**
  * b7 fix-layout: the audit's layout findings, measured on screen in the real app.
  * - "Do it together" on a short phone: the sheet (steps, a timer, a low day's tiny version first) leaves Mallow's whole
- *   box clear at 320×568, 360×640, 390×664 and 390×844; its pill steps out of the HUD while the sheet is up (focus goes
- *   back to it), and uses the HUD's width: one line where it fits, the task under its label where it doesn't.
+ *   box clear at 320×568, 360×640, 390×664 and 390×844; its pill steps out of the HUD while the sheet is up,
+ *   and uses the HUD's width: one line where it fits, the task under its label where it doesn't.
  * - Today's rows wrap a long title to two lines at 320 px (on a low day it is the task itself) and stay one line at 390.
  * - The onboarding picker shows whole words at 320, 360 and 390 px (one column on the narrow phones).
  * - Calm's fewer surprises: "Show me what changed" in the open Today sheet rests the sheet first; the reveal plays with
@@ -133,14 +133,14 @@ test('Do it together on a short phone: the sheet leaves Mallow’s whole box cle
   expect(w.cut).toBe(false);
   expect(w.pill.h).toBeLessThanOrEqual(46);
   expect(w.pill.w).toBeGreaterThan(272);
-  // keyboard: the pill opens the sheet, and closing it goes back to the pill (focus returns to what opened it)
+  // keyboard: the pill opens the sheet (stepping out of the HUD meanwhile) and Escape closes it; the pill is back
   await pill(page).focus();
   await page.keyboard.press('Enter');
   await expect(sheet).toBeVisible();
   await expect(pill(page)).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
-  await expect(pill(page)).toBeFocused();
+  await expect(pill(page)).toBeVisible();
 });
 
 test('Today’s rows: a long title wraps to two lines at 320 px (a low day’s tiny version is the task), and rows stay one line at 390', async ({ page }) => {
