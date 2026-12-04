@@ -186,6 +186,68 @@ export function budsWaiting(species: PlantSpecies, days: number): number {
   return c['flower-bud'] + c.berry + c.catkin + c['flower-stem'] + c['lily-bud'] + c.cattail;
 }
 
+/**
+ * What some kinds already have on the day they take root, before any rooted day's piece (the 3D plant builds exactly
+ * these): lavender's first flower stems, a moonflower's first leaves on its vine and its first bud, a reed pond's first
+ * reeds, its first lily pad and the lily bud on it.
+ */
+export const ROOTED_BASE = { lavenderStems: 5, vineLeaves: 6, moonflowerBuds: 1, reeds: 4, lilyPads: 1, lilyBuds: 1 } as const;
+
+/** One thing a plant has, counted (“11 leaves”, “1 bud”). */
+export interface PlantHas {
+  n: number;
+  one: string;
+  many: string;
+}
+
+/** “11 leaves”, “1 bud”. */
+export function hasText(h: PlantHas): string {
+  return `${h.n} ${h.n === 1 ? h.one : h.many}`;
+}
+
+/**
+ * What a plant has on a given day (its island days: rules `islandDays`), counted exactly as the island draws it, most
+ * telling first: a young plant's leaves (and its bud); a rooted plant's leaves and its buds still to open; a plant in
+ * bloom, what opened. Nothing about days missed: only what is there.
+ */
+export function plantHas(species: PlantSpecies, days: number): PlantHas[] {
+  const d = Math.max(0, Math.floor(Number.isFinite(days) ? days : 0));
+  const stage = plantStage(d);
+  if (stage === 'seedling' || stage === 'leafy') return [{ n: youngLeaves(d), one: 'leaf', many: 'leaves' }];
+  if (stage === 'bud') return [{ n: youngLeaves(d), one: 'leaf', many: 'leaves' }, { n: 1, one: 'bud', many: 'buds' }];
+  const bloom = stage === 'bloom';
+  const c = growthCounts(species, bloom ? BLOOM_DAYS - 1 : d);
+  const sprigs: PlantHas = { n: c.leaves, one: 'sprig of new leaves', many: 'sprigs of new leaves' };
+  switch (species) {
+    case 'shrub':
+      return bloom ? [{ n: c['flower-bud'], one: 'flower', many: 'flowers' }, sprigs] : [{ n: c['flower-bud'], one: 'flower bud', many: 'flower buds' }, sprigs];
+    case 'berry':
+      return bloom ? [{ n: c.berry, one: 'ripe berry', many: 'ripe berries' }, sprigs] : [{ n: c.berry, one: 'green berry', many: 'green berries' }, sprigs];
+    case 'birch':
+      return [{ n: c.catkin, one: bloom ? 'golden catkin' : 'catkin', many: bloom ? 'golden catkins' : 'catkins' }, sprigs];
+    case 'lavender':
+      return [
+        { n: ROOTED_BASE.lavenderStems + c['flower-stem'], one: bloom ? 'flower stem in bloom' : 'flower stem', many: bloom ? 'flower stems in bloom' : 'flower stems' },
+        { n: c.leaves, one: 'new leaf', many: 'new leaves' },
+      ];
+    case 'moonflower':
+      return [
+        { n: ROOTED_BASE.moonflowerBuds + c['flower-bud'], one: bloom ? 'moonflower' : 'flower bud', many: bloom ? 'moonflowers' : 'flower buds' },
+        { n: ROOTED_BASE.vineLeaves + c['vine-leaf'], one: 'leaf on its vine', many: 'leaves on its vine' },
+      ];
+    case 'reeds': {
+      const pads = ROOTED_BASE.lilyPads + c['lily-pad'];
+      const lilies = Math.min(pads, ROOTED_BASE.lilyBuds + c['lily-bud']);
+      return [
+        { n: lilies, one: bloom ? 'water lily' : 'lily bud', many: bloom ? 'water lilies' : 'lily buds' },
+        { n: ROOTED_BASE.reeds + c.reed, one: 'reed', many: 'reeds' },
+        { n: pads, one: 'lily pad', many: 'lily pads' },
+        { n: c.cattail, one: 'cattail', many: 'cattails' },
+      ].filter((h) => h.n > 0);
+    }
+  }
+}
+
 /** One done day of a plant's growth: the n-th day, its date, and what it grew. */
 export interface GrowthDay {
   n: number;
