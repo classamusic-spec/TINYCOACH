@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Tiny Coach widget's privacy manifest. No tracking, no tracking domains, no data collected: the widget reads the
+  snapshot the app wrote in their shared App Group and saves a check-in file when its button is tapped; nothing leaves
+  the phone and the widget makes no network requests.
+  Required-reason APIs: none (no UserDefaults, no file timestamps or attributes, no disk space, no boot time).
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>
