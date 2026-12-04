@@ -328,6 +328,15 @@ gameEvents.on('evolution:complete', () => {
 });
 
 /**
+ * (b7 morning) When `id` last had its turn on this visit (Date.now()), or 0: the morning reveal steps aside on a day
+ * the welcome back came first.
+ */
+export function lastTurn(id: CelebrationId): number {
+  for (let i = log.length - 1; i >= 0; i -= 1) if (log[i]![0] === id) return log[i]![1];
+  return 0;
+}
+
+/**
  * QA / diagnostics (`window.__TC_SEQUENCE__()`): quiet now, who asked lately, how long the hold, the step beat and the
  * breath still run (ms, ≤ 0 when over), and the turns given ([id, Date.now()], newest last).
  */

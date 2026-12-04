@@ -11,6 +11,8 @@
  */
 import * as THREE from 'three';
 import { CLOUD_UNIFORMS, SEASON_UNIFORMS, SKY_COLORS, SKY_SHAPE } from './palette';
+// (b7 morning) the island's weather in the sky: a rainbow, shooting stars, an aurora night, mist (weatherWorld.ts)
+import { WEATHER_SKY } from './weatherSky';
 
 /**
  * Where the full moon rises (world direction from the island): just above the horizon behind it, a little right of
@@ -50,6 +52,8 @@ export function createSky() {
     /** (b4 r3, light) Stars below the horizon (the Starlight grove) and the aurora's strength by the hour. */
     uStarsLow: SKY_SHAPE.uStarsLow,
     uAuroraK: SKY_SHAPE.uAuroraK,
+    // (b7 morning) the weather's sky (shared: weatherWorld.ts writes them)
+    ...WEATHER_SKY,
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -67,6 +71,33 @@ export function createSky() {
       varying vec3 vDir;
       uniform vec3 uTop, uHorizon, uBelow, uSunColor, uSunDir, uMoonDir, uCloud, uCloudShade;
       uniform float uStars, uNight, uTime, uDim, uAurora, uBelowReach, uBelowCurve, uMoon, uBanks, uStarsLow, uAuroraK;
+      // (b7 morning) the weather's sky
+      uniform float uRainbow, uBowR, uBowW, uMeteors, uMeteorT, uMeteorAz, uMeteorEl, uWxAurora, uWxAuroraT, uMist, uShowK;
+      uniform vec3 uBowDir, uMistColor;
+      uniform vec2 uShowT;
+      uniform vec4 uShowA;
+      // one shooting star's streak at (az, el) (ce = cos(el)): it starts at a, falls slant-wise to the side, ph seconds in
+      float tcStreak(float az, float el, float ce, vec2 a, float side, float ph){
+        if (ph < 0.0 || ph > 0.85) return 0.0;
+        float k = ph / 0.85;
+        vec2 dir = normalize(vec2(side * 0.85, -0.55));
+        vec2 head = a + dir * 0.3 * ph;
+        vec2 tail = head - dir * 0.075 * smoothstep(0.0, 0.3, k);
+        vec2 pa = vec2(atan(sin(az - tail.x), cos(az - tail.x)) * ce, el - tail.y);
+        vec2 ba = vec2((head.x - tail.x) * ce, head.y - tail.y);
+        float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+        float dist = length(pa - ba * h);
+        float fade = smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.55, 1.0, k));
+        float glow = smoothstep(0.003, 0.0, dist) + 0.3 * smoothstep(0.01, 0.0, dist);
+        return glow * h * h * fade;
+      }
+      float h11(float n){ return fract(sin(n * 127.1) * 43758.5453); }
+      // a pastel spectrum: t 0 violet (inside the bow) … 1 red (outside)
+      vec3 tcBow(float t){
+        float h = (1.0 - clamp(t, 0.0, 1.0)) * 0.78;
+        vec3 c = clamp(abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+        return mix(c, vec3(1.0), 0.3);
+      }
       float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       // (b4 r2) a row of far cloud tops along the azimuth: rounded lumps whose size swells and shrinks along the row,
       // small bumps on them (integer frequencies everywhere: no seam behind the island)
@@ -84,6 +115,8 @@ export function createSky() {
           ? mix(uHorizon, uTop, pow(clamp(y, 0.0, 1.0), 0.42))
           : mix(uHorizon, uBelow, pow(clamp(-y * uBelowReach, 0.0, 1.0), uBelowCurve));
         vec3 sd = normalize(uSunDir);
+        // (b7 morning) mist: the haze below the horizon whitens toward the mist's colour
+        if (uMist > 0.001) col = mix(col, uMistColor, uMist * 0.6 * smoothstep(0.06, -0.2, y));
         // (b4 r2) far cloud banks below the horizon: three rows of cloud tops, farther rows smaller and hazier, each
         // row wavy, its lumps swelling and shrinking, thinning out in places; tops lit (more toward the sun), bodies
         // shaded and dissolving downward into the haze between rows
@@ -117,6 +150,22 @@ export function createSky() {
             col = mix(col, c, k);
             banksCov = max(banksCov, k);
           }
+        }
+        // (b7 morning) the rainbow, over the far cloud banks (the rain it forms in is nearer than they are; they still
+        // show through a little): a pastel bow round uBowDir, red outside, violet inside, a faint second bow outside it
+        // (colours the other way round) and the sky a little brighter inside; only the bow's upper half
+        if (uRainbow > 0.001) {
+          vec3 bd = normalize(uBowDir);
+          float ang = acos(clamp(dot(d, bd), -1.0, 1.0));
+          float upper = smoothstep(bd.y - 0.01, bd.y + uBowR * 0.75, y) * smoothstep(-0.7, -0.4, y);
+          float x1 = (ang - uBowR) / uBowW;
+          float b1 = 1.0 - smoothstep(0.55, 1.0, abs(x1));
+          float x2 = (ang - uBowR * 1.22) / (uBowW * 1.3);
+          float b2 = (1.0 - smoothstep(0.5, 1.0, abs(x2))) * 0.32;
+          vec3 bow = tcBow(0.5 + 0.5 * x1) * b1 + tcBow(0.5 - 0.5 * x2) * b2;
+          float k = uRainbow * upper * (1.0 - 0.3 * banksCov);
+          col = mix(col, col * 0.72 + bow * 0.62, clamp((b1 + b2) * k * 0.85, 0.0, 1.0));
+          col *= 1.0 + 0.06 * k * smoothstep(uBowR, uBowR - 0.2, ang);
         }
         // sun / moon
         float sdot = clamp(dot(d, sd), 0.0, 1.0);
@@ -174,6 +223,44 @@ export function createSky() {
           float curtain = 0.5 + 0.5 * sin(az * 19.0 + uTime * 0.22 + sin(az * 4.0 + uTime * 0.05) * 2.5);
           vec3 ac = mix(vec3(0.3, 1.0, 0.82), vec3(0.82, 0.42, 1.0), smoothstep(0.3, 0.58, y + wave * 2.0));
           col += ac * band * (0.35 + 0.65 * curtain) * 0.5 * uAurora * uAuroraK * smoothstep(0.02, 0.16, y);
+        }
+        // (b7 morning) the island's aurora night: soft green curtains hanging low over the cloud sea (where a phone
+        // looks) and reaching up into the sky, violet at their tops; behind the far cloud banks
+        if (uWxAurora > 0.001 && y > -0.6 && y < 0.5) {
+          float az = atan(d.x, -d.z);
+          float wave = sin(az * 3.0 + uWxAuroraT * 0.05) * 0.035 + sin(az * 7.0 - uWxAuroraT * 0.04) * 0.018;
+          float up = y - (-0.39 + wave);
+          float band = smoothstep(0.0, 0.035, up) * exp(-max(up, 0.0) * 2.4);
+          float curtain = pow(0.5 + 0.5 * sin(az * 23.0 + uWxAuroraT * 0.2 + sin(az * 5.0 + uWxAuroraT * 0.07) * 2.2), 1.6);
+          float rays = 0.55 + 0.45 * pow(0.5 + 0.5 * sin(az * 61.0 + uWxAuroraT * 0.45), 2.0);
+          vec3 ac = mix(vec3(0.3, 1.0, 0.72), vec3(0.76, 0.46, 1.0), smoothstep(0.3, 0.75, up));
+          col += ac * band * (0.25 + 0.75 * curtain) * rays * 0.95 * uWxAurora * (1.0 - 0.75 * banksCov);
+        }
+        // (b7 morning) shooting stars: up to three tracks, each a short bright streak now and then, falling slant-wise
+        // through the sky the view looks at (over the cloud sea, where a phone looks, and higher up); and the morning
+        // reveal's two, where the view looks as it frames the sky
+        if ((uMeteors > 0.001 || uShowK > 0.001) && y > -0.62 && y < 0.6) {
+          float az = atan(d.x, -d.z);
+          float el = asin(clamp(y, -1.0, 1.0));
+          float ce = cos(el);
+          float m = 0.0;
+          for (int i = 0; i < 3; i++) {
+            float fi = float(i);
+            float period = 4.2 + fi * 1.7;
+            float tt = uMeteorT + fi * 1.37;
+            float cyc = floor(tt / period);
+            float ph = tt - cyc * period;
+            if (ph > 0.85) continue;
+            float r1 = h11(cyc * 7.13 + fi * 3.31);
+            float r2 = h11(cyc * 3.71 + fi * 1.17);
+            float r3 = h11(cyc * 9.37 + fi * 5.79);
+            if (r3 > 0.25 + 0.75 * uMeteors) continue;
+            vec2 a = vec2(uMeteorAz + (r1 - 0.5) * 0.42, uMeteorEl + mix(0.1, -0.12, r2));
+            m += tcStreak(az, el, ce, a, r1 < 0.5 ? -1.0 : 1.0, ph) * uMeteors;
+          }
+          m += tcStreak(az, el, ce, uShowA.xy, 1.0, uMeteorT - uShowT.x) * uShowK;
+          m += tcStreak(az, el, ce, uShowA.zw, -1.0, uMeteorT - uShowT.y) * uShowK;
+          col += vec3(0.93, 0.96, 1.0) * m * 2.2 * (1.0 - 0.8 * banksCov);
         }
         col *= 1.0 - uDim * 0.55;
         gl_FragColor = vec4(col, 1.0);

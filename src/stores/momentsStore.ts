@@ -2,15 +2,16 @@
  * Once-ever moments (`tc.moments.v1`): which collections have had their "complete" moment, which anniversaries
  * have been celebrated and whether day one's plan for tomorrow was said (rules: src/game/rules/moments.ts; cards: features/home/moments). Each list only grows, so a
  * moment never shows twice; a damaged or missing record only means a moment may show (once) again.
+ * (b7 morning) …and the day the morning reveal last showed (or was set aside on a return day), so it comes once a day.
  *
- * On-device only, no content: collection keys and day counts.
+ * On-device only, no content: collection keys, day counts and a day.
  */
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { COLLECTION_KEYS, ANNIVERSARIES, type CollectionKey } from '@/game/rules/moments';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { list, rec, simpleSpec } from '@/stores/shape';
+import { dayKey, list, rec, simpleSpec } from '@/stores/shape';
 
 export const MOMENTS_STORE_KEY = 'tc.moments.v1';
 
@@ -21,6 +22,8 @@ export interface MomentsData {
   anniversaries: number[];
   /** Day one's plan for tomorrow was said (features/home/moments/tomorrow.ts): once ever. */
   tomorrowSaid: boolean;
+  /** (b7 morning) The day the morning reveal last showed, or was set aside (a return day), or null. */
+  morningOn: string | null;
 }
 
 export interface MomentsState extends MomentsData {
@@ -28,6 +31,8 @@ export interface MomentsState extends MomentsData {
   /** Celebrate `days` (and quietly every earlier anniversary, so they never stack). */
   markAnniversary: (days: number) => void;
   markTomorrowSaid: () => void;
+  /** (b7 morning) The morning reveal showed today, or was set aside (once a day). */
+  markMorning: (day: string) => void;
   reset: () => void;
 }
 
@@ -38,6 +43,8 @@ export function normalizeMoments(raw: unknown): MomentsData {
     celebrated: [...new Set(list(s.celebrated, (k) => (COLLECTION_KEYS.includes(k as CollectionKey) ? (k as CollectionKey) : null)))],
     anniversaries: [...new Set(list(s.anniversaries, (n) => (ANNIVERSARIES.includes(n as number) ? (n as number) : null)))].sort((a, b) => a - b),
     tomorrowSaid: s.tomorrowSaid === true,
+    // (b7 morning) saves from before have none: the reveal simply comes on the next first open of a day
+    morningOn: dayKey(s.morningOn),
   };
 }
 
@@ -49,6 +56,7 @@ export const useMoments = create<MomentsState>()(
       celebrated: [],
       anniversaries: [],
       tomorrowSaid: false,
+      morningOn: null,
       markCelebrated: (keys) => {
         const fresh = [...new Set(keys)].filter((k) => !get().celebrated.includes(k));
         if (fresh.length) set({ celebrated: [...get().celebrated, ...fresh] });
@@ -60,13 +68,16 @@ export const useMoments = create<MomentsState>()(
       markTomorrowSaid: () => {
         if (!get().tomorrowSaid) set({ tomorrowSaid: true });
       },
-      reset: () => set({ celebrated: [], anniversaries: [], tomorrowSaid: false }),
+      markMorning: (day) => {
+        if (get().morningOn !== day) set({ morningOn: day });
+      },
+      reset: () => set({ celebrated: [], anniversaries: [], tomorrowSaid: false, morningOn: null }),
     }),
     {
       name: MOMENTS_PERSIST.name,
       version: MOMENTS_PERSIST.version,
       storage: safeJSONStorage(),
-      partialize: (s) => ({ celebrated: s.celebrated, anniversaries: s.anniversaries, tomorrowSaid: s.tomorrowSaid }),
+      partialize: (s) => ({ celebrated: s.celebrated, anniversaries: s.anniversaries, tomorrowSaid: s.tomorrowSaid, morningOn: s.morningOn }),
       migrate: (persisted, version) => MOMENTS_PERSIST.migrate(persisted, version) as MomentsState,
       merge: (persisted, current) => ({ ...current, ...normalizeMoments(persisted) }),
     },

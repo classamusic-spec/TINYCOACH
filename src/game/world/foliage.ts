@@ -215,6 +215,9 @@ export interface FlowerField {
   setBloom: (count: number, animate?: boolean) => THREE.Vector3[];
   update: (dt: number) => void;
   max: number;
+  /** (b7 morning) The newest flower showing (its world position), or null; `pop` plays its opening again. */
+  newest: (out: THREE.Vector3) => THREE.Vector3 | null;
+  pop: () => void;
 }
 
 const BASE_MEADOW = 36;
@@ -377,6 +380,14 @@ export function buildFlowers(max = 220): FlowerField {
       mPetal.count = mCenter.count = mStem.count = k;
       shown.value = k;
       return born;
+    },
+    newest: (out) => (mPetal.count > 0 ? out.copy(base[mPetal.count - 1]!.p) : null),
+    pop: () => {
+      const i = mPetal.count - 1;
+      if (i < 0 || pops.some((p) => p.i === i)) return;
+      pops.push({ i, t: 0 });
+      writeScale(i, 0.001);
+      mPetal.instanceMatrix.needsUpdate = mCenter.instanceMatrix.needsUpdate = mStem.instanceMatrix.needsUpdate = true;
     },
     update: (dt) => {
       if (!pops.length) return;

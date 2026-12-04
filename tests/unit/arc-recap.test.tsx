@@ -243,7 +243,8 @@ describe('the recap card on Home (through the host Home lends the moments)', () 
     usePet.getState().reset();
     useMemories.getState().reset();
     useMoments.getState().reset();
-    useMoments.setState({ anniversaries: [50, 100, 200, 365] });
+    // (b7 morning: this is about the recap: today's morning reveal has already shown)
+    useMoments.setState({ anniversaries: [50, 100, 200, 365], morningOn: '2026-12-02' });
     useVisitors.getState().reset();
     useExpeditions.getState().reset();
     useToasts.getState().clear();

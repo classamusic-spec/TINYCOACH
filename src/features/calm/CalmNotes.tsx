@@ -35,6 +35,8 @@ const SETTLE_MS = 1200;
 export const NOTE_COPY = {
   things: (name: string, n: number) => `${name} has ${n === 1 ? '1 thing' : `${n} things`} to show you.`,
   showMe: 'Show me',
+  /** (b7 morning) when the next thing waiting is the morning reveal */
+  showChanged: 'Show me what changed',
   later: 'Later',
   grow: (name: string) => `${name} is ready to grow. Watch now?`,
   watch: 'Watch now',
@@ -73,7 +75,8 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
   const [guide, setGuide] = useState<ResetId | null>(null);
 
   const eligible = (id: string) => !needsCompanion(id) || (!asleep && (id !== 'visitor' || world));
-  const count = waiting.filter(eligible).length;
+  const shown = waiting.filter(eligible);
+  const count = shown.length;
   const resting = restingAt === wake;
   const settled = useSettled(count > 0);
   const calmOk = fewer && tutorialDone && !cinematic && !resting;
@@ -115,7 +118,7 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
                 {NOTE_COPY.later}
               </Button>
               <Button size="sm" className={TIGHT} onClick={() => showNext(eligible)}>
-                {NOTE_COPY.showMe}
+                {shown[0] === 'morning' ? NOTE_COPY.showChanged : NOTE_COPY.showMe}
               </Button>
             </>
           }

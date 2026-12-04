@@ -53,6 +53,9 @@ import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/feat
 import { KIT, KIT_LEAF_DEFAULTS, KIT_RAMP_OK, KIT_TOON_DEFAULT } from '@/game/world/kit';
 // b4 light: the grade's post (saturation, bloom) follows the hour and the season (game/world/grade.ts)
 import { GRADE_POST, LOW_STIM_BLOOM, LOW_STIM_SATURATION } from '@/game/world/grade';
+// (b7 morning) the island's weather (rules/weather.ts by way of services/islandWeather.ts: this save's schedule, QA)
+import { pinWeather, setWeatherOverride, weatherToday } from '@/game/services/islandWeather';
+import { isWeatherKind, type IslandWeather } from '@/game/rules/weather';
 
 /**
  * (b4 integrate, round 2) React Three Fiber 9 builds its frame clock with `THREE.Clock`, which three deprecated in r183,
@@ -229,6 +232,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
   // touch: the companion's pointer handling, its reactions and their effects (touchBridge.ts)
   const touch = useMemo(() => createTouchBridge(director, camera), [director, camera]);
   useEffect(() => touch.install(), [touch]);
+  // (b7 morning) the morning reveal's spots ("Show me on the island" kind `spot`), from the director that is drawn
+  useEffect(() => director.morning.install(), [director]);
   useEffect(() => {
     director.controls = (controls as unknown as { target: THREE.Vector3; update: () => void } | null) ?? null;
     // Re-fit next frame so a freshly mounted studio camera aims at this evolution's centre.
@@ -238,6 +243,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
   const today = useRef(dateKey(new Date(), useSettings.getState().timeZone, useSettings.getState().dayStartHour));
   const calendarSeason = useRef<Season>('winter');
   const moments = useRef<DatedInput>({ solstice: false, fullMoon: false, grove: [] });
+  // (b7 morning) today's island weather, read once a second with the hour
+  const weather = useRef<IslandWeather | null>(null);
   const lastInput = useRef<DirectorInput | null>(null);
   const recorded = useRef<{ ids: readonly VisitorId[] | null; day: string }>({ ids: null, day: '' });
   const hourTick = useRef(0);
@@ -451,6 +458,14 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get grade() {
         return { ...director.gradeInfo(), post: quality.post ? { saturation: +(postApplied.saturation ?? 0).toFixed(3), bloom: +(postApplied.bloom ?? 0).toFixed(3) } : null };
       },
+      /**
+       * (b7 morning) The island's weather: the day's kind and strength, each kind's weight now (it eases in and out and
+       * follows the hour: mist lifts by late morning, a rainbow by day, the night events after dark), the sky's share,
+       * the reveal's beat (sky, reaction, the small change) and Mallow's last reaction.
+       */
+      get weather() {
+        return { ...director.weatherInfo(), day: weather.current?.day ?? null };
+      },
       /** b4 light: the Sunshine care moment (active, time, glow) and the face kept clear of falling particles. */
       get sunshine() {
         return director.sunshine.info();
@@ -547,8 +562,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * Touch (touchBridge.ts): "gesture=spin-left|spin-right|jump|squish|dizzy|giggle|hug|boop|content|boing".
        * Watch mode (flavor pass): "watch=on|off" (the real mode: the interface hides), "watchT=<seconds into the drift's
        * loop>|play" (stills), "nap=on|off|auto", "potterSeed=<n>", "watchLine=now" (its next line, now).
+       * (b7 morning) Weather: "weather=clear|mist|rain|rainbow|snow|shooting-stars|aurora|auto". A QA still is
+       * reproducible: once these hooks have pinned the world, the weather is clear unless `weather=` names a kind.
        */
       setState: (spec: string) => {
+        pinWeather(true);
         // (the decor list may use commas, so it is read before the rest is split)
         const decor = /(?:^|;)\s*decor\s*=\s*([^;]*)/.exec(spec);
         if (decor) {
@@ -616,12 +634,17 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'visitors') {
             testState.visitors = !v || v === 'auto' ? undefined : v === 'none' ? [] : (v.split('+').filter((x) => (VISITOR_IDS as readonly string[]).includes(x)) as VisitorId[]);
           }
+          // (b7 morning) the weather: a kind, or `auto` (the schedule; clear while the world is pinned)
+          if (k === 'weather') setWeatherOverride(isWeatherKind(v) ? v : null);
         }
         return true;
       },
       clear: () => {
         for (const k of Object.keys(testState)) delete (testState as Record<string, unknown>)[k];
         setSeasonOverride(null);
+        // (b7 morning) the weather follows the schedule again
+        setWeatherOverride(null);
+        pinWeather(false);
         clearIslandsQa();
         clearFindsQa(); // explore
         setSeasonDayOverride(null);
@@ -682,6 +705,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         fullMoon: forced ? forced.fullMoon : fullMoonAt(now.getTime()) !== null,
         grove,
       };
+      // (b7 morning) today's island weather (worked out once a day; QA can force a kind)
+      weather.current = weatherToday(now);
     }
     const progress = useProgress.getState();
     const pet = usePet.getState();
@@ -724,6 +749,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       focusAlong: testState.focusAlong ?? focusRunning(),
       // flavor pass (watch): Watch mode (features/watch)
       watching: isWatching(),
+      // (b7 morning) today's island weather
+      weather: weather.current,
     };
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;

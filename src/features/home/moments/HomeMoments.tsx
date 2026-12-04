@@ -5,7 +5,8 @@
  * - CollectionMoment: a postcard set, the album or the keepsake shelf completed;
  * - AnniversaryMoment: 50, 100, 200 and 365 days together;
  * - TomorrowLine: on the first day, after a tiny step, Mallow's plan for tomorrow (once ever);
- * - MonthRecapMoment (arc): on the first calm visit of a new month, last month's recap card (once a month).
+ * - MonthRecapMoment (arc): on the first calm visit of a new month, last month's recap card (once a month);
+ * - MorningReveal (b7 morning): on the first calm open of a day, what changed on the island overnight (once a day).
  * Each waits its turn (calm.ts). First-load pieces come from Home's `host` (host.ts). Nothing here runs in Little
  * Sprouts.
  *
@@ -14,6 +15,8 @@
  * (arc: a month's recap card, `YYYY-MM`, last month by default, shown even with fewer than 3 things). `away(days)`
  * does change the save: it reloads as if your last visit was `days` ago, with the week's card, the weekly gift and the
  * monthly fresh start all unmarked (3 → the gift and its pressed flower, 9 → Week in bloom too, 20 → "A fresh start?").
+ * (b7 morning) `morning(kind?)` previews the morning reveal now (nothing saved): what it would show today, or one kind
+ * (`weather`, `plant`, `visitor`, `find`, `mailbox`, `night`, `frost`, `dew`, `flower`); it returns what it showed.
  */
 import { useEffect, useState } from 'react';
 import { ANNIVERSARIES, COLLECTION_KEYS, type CollectionKey } from '@/game/rules/moments';
@@ -32,6 +35,8 @@ import { monthBeforeDay, type MonthRecap } from '@/features/memories/monthRecap'
 // the first-run tour with its "Show me" spotlights (not part of every first load any more)
 import { IntroNotes } from '@/features/disclosure/IntroNotes';
 import { CoachMarks } from '../CoachMarks';
+// b7 morning: the morning reveal (what changed on the island overnight)
+import { MorningReveal, previewReveal } from './MorningReveal';
 
 /** QA: edit the saved envelopes directly (no store is mid-write on a QA call), then start Home again. */
 function away(days: number, today: string) {
@@ -70,6 +75,10 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
           (r) => r && setPreview((p) => ({ ...p, recap: { recap: r.recap, Card: r.Card } })),
         ),
       away: (days: number) => away(Number(days), host.todayKey()),
+      morning: (kind?: string) => {
+        const r = previewReveal(typeof kind === 'string' ? kind : undefined);
+        return r ? { kind: r.kind, weather: r.weather ?? null, line: r.line } : null;
+      },
     };
     return () => {
       delete w.__TC_MOMENTS__;
@@ -80,6 +89,7 @@ export function HomeMoments({ host }: { host: MomentsHost }) {
   return (
     <>
       <MorningWake />
+      <MorningReveal />
       <VisitorArrivals />
       <CollectionMoment />
       <AnniversaryMoment />

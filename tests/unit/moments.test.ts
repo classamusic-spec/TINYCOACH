@@ -304,8 +304,8 @@ describe('saved shapes and migrations', () => {
 
   it('the moments store keeps known keys only', () => {
     expect(MOMENTS_PERSIST.name).toBe('tc.moments.v1');
-    expect(normalizeMoments({ celebrated: ['pond', 'pond', 'castle', 3], anniversaries: [365, 50, 51, '100'] })).toEqual({ celebrated: ['pond'], anniversaries: [50, 365], tomorrowSaid: false });
-    expect(normalizeMoments(null)).toEqual({ celebrated: [], anniversaries: [], tomorrowSaid: false });
+    expect(normalizeMoments({ celebrated: ['pond', 'pond', 'castle', 3], anniversaries: [365, 50, 51, '100'] })).toEqual({ celebrated: ['pond'], anniversaries: [50, 365], tomorrowSaid: false, morningOn: null });
+    expect(normalizeMoments(null)).toEqual({ celebrated: [], anniversaries: [], tomorrowSaid: false, morningOn: null });
     expect(normalizeMoments({ tomorrowSaid: true }).tomorrowSaid).toBe(true);
     expect(normalizeMoments({ tomorrowSaid: 'yes' }).tomorrowSaid).toBe(false);
   });
