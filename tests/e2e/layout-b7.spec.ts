@@ -221,7 +221,9 @@ test('the onboarding habit picker shows whole words at 320, 360 and 390 px: one 
 test('fewer surprises: “Show me what changed” in the open Today sheet rests the sheet first, then the reveal plays with Mallow in view; only then is it used', async ({ page }) => {
   phonesOnly();
   await page.setViewportSize({ width: 390, height: 844 });
-  await openFocusSeeded(page, garden({ ...asked, 'tc.settings.v1': env({ calm: { lowStim: false, fewerSurprises: true } }, 4) }));
+  // (the day's reveal still due: the focus seed marks it shown)
+  const revealDue = { 'tc.moments.v1': env({ celebrated: [], anniversaries: [50, 100, 200, 365] }, 1) };
+  await openFocusSeeded(page, garden({ ...asked, ...revealDue, 'tc.settings.v1': env({ calm: { lowStim: false, fewerSurprises: true } }, 4) }));
   await expandToday(page);
   const note = page.getByTestId('calm-note');
   await expect(note.getByRole('button', { name: 'Show me what changed' })).toBeVisible({ timeout: 20_000 });
