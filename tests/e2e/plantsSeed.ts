@@ -20,6 +20,10 @@ export interface PlantDiag {
   shown: number;
   wiggle: number;
   screen: { x: number; y: number; z: number };
+  /** b8 (daily growth): the done days it wears, the day's own piece, and how far that piece has grown out (1 at rest). */
+  days?: number;
+  piece?: string | null;
+  fresh?: number;
 }
 
 export interface PlantsDiag {

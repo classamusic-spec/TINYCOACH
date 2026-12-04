@@ -78,6 +78,19 @@ const FIXED_PROPS: readonly { x: number; z: number; r: number }[] = [
 
 /** A plant's reach on the ground (walk map). Its tallest point is measured from its form (`buildPlantParts`' `top`). */
 const REACH = 0.2;
+/**
+ * (b8) The height a plant counts as, by stage (the tiny-step close-up's framing, "Show me" and the walk map were tuned to
+ * these): a young plant counts its stage's height whatever its day (a seedling's 0.15–0.23, a leafy plant's, a bud's
+ * all sit within a fifth of it, and the close-up's fit of plant and name tag in a short band is tuned to exactly
+ * these); a rooted plant counts its real height, never less than this.
+ */
+const TOP_AT_LEAST: Readonly<Record<PlantStage, (s: PlantSpecies) => number>> = {
+  seedling: () => 0.189,
+  leafy: () => 0.3,
+  bud: () => 0.381,
+  rooted: (s) => ({ reeds: 0.4, birch: 0.85, lavender: 0.4, moonflower: 0.55, berry: 0.45, shrub: 0.45 })[s] * 0.86,
+  bloom: (s) => ({ reeds: 0.4, birch: 0.85, lavender: 0.4, moonflower: 0.55, berry: 0.45, shrub: 0.45 })[s],
+};
 
 /** Where the Home camera stands (tags turn to face it). */
 const CAMERA_AT = { x: 0, z: 7.5 };
@@ -904,7 +917,9 @@ export class PlantLayer {
     this.built = keep;
     this.placed = shown.map((p, i) => {
       const { x, z } = ground[i]!;
-      return { habitId: p.habitId, spot: p.spot, species: p.species, stage: p.stage, bloom: p.stage === 'bloom', x, z, top: geos[i]!.top, shown: 1, wiggle: 0, days: formDays(p.stage, p.days), piece: geos[i]!.fresh };
+      const least = TOP_AT_LEAST[p.stage](p.species);
+      const top = isYoung(p.stage) ? least : Math.max(geos[i]!.top, least);
+      return { habitId: p.habitId, spot: p.spot, species: p.species, stage: p.stage, bloom: p.stage === 'bloom', x, z, top, shown: 1, wiggle: 0, days: formDays(p.stage, p.days), piece: geos[i]!.fresh };
     });
     // (b4 r3, moment: every plant and tag first, then every plot and (b8) small piece — the shadow pass draws only the
     // first part)

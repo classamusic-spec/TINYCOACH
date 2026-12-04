@@ -106,6 +106,32 @@ test('checking a habit on Home: the plant turns leafy in the moment, says so, th
   expect(d.tend.last).toEqual({ habitId: 'h-walk', walked: true, stageUp: false });
 });
 
+test('(b8) an ordinary day grows one new piece: the island keeps the last day until the moment, then a new leaf grows out', async ({ page }) => {
+  await openSeeded(page, plantsSeed({ days: 10, stage: 3, env: 'env-meadow', habits: [{ ...WALK, done: 3 }, WATER] }));
+  await expect.poll(async () => (await plantsDiag(page)).plants.length, { timeout: 30_000 }).toBe(2);
+  const walk = async () => (await plantsDiag(page)).plants.find((p) => p.habitId === 'h-walk')!;
+  expect(await walk()).toMatchObject({ days: 3, stage: 'seedling' });
+  await checkWalk(page);
+  // held on its third day until the tiny-step moment's pop (about 1.5 s after the check)
+  expect((await walk()).days).toBe(3);
+  let least = 1;
+  let shot = false;
+  const until = Date.now() + 12_000;
+  while (Date.now() < until) {
+    const w = await walk();
+    least = Math.min(least, w.fresh ?? 1);
+    if (!shot && (w.fresh ?? 1) < 0.9 && (w.fresh ?? 1) > 0.2) {
+      shot = true;
+      await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-plant-new-leaf.png` });
+    }
+    if (w.days === 4 && least < 1 && w.fresh === 1) break;
+    await page.waitForTimeout(40);
+  }
+  // its fourth day: a new leaf, grown out of its stem in view, then at rest
+  expect(await walk()).toMatchObject({ days: 4, stage: 'seedling', piece: 'leaf', fresh: 1 });
+  expect(least).toBeLessThan(0.9);
+});
+
 test('under reduced motion there is no walk: the plant grows where it stands (a soft fade pulse)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSeeded(page, plantsSeed({ days: 10, stage: 3, env: 'env-meadow', habits: [{ ...WALK, done: 3 }, WATER] }));
