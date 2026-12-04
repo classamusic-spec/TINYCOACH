@@ -299,7 +299,9 @@ export function HomeScreen() {
       const card = !cards ? null : cardTop !== null && cardTop < frameTop ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop }) : making !== null ? cards.cardBand({ vh, hudBottom: hb, laneBottom, cardTop: making }) : null;
       setBand(
         desktop
-          ? { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw) }
+          ? // (b7 fix-layout: with the HUD's bottom, taller with a pill under its card: the tiny-step moment's glance keeps
+            // Mallow out from under it)
+            { top: 0.1, bottom: 0.94, left: 0.02, right: Math.max(0.4, (vw - WORLD_PANEL_W) / vw), hud: hb / vh }
           : (card ?? phoneBand({ vh, laneBottom, restTop: frameTop })),
       );
       // (a tall card on a short phone gives the lane's room to Mallow: lines wait until it goes)

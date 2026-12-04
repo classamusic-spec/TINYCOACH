@@ -222,6 +222,12 @@ export interface StepCameraInput {
   obstacles: readonly Pick<Obstacle, 'x' | 'z' | 'r' | 'rTop' | 'top'>[];
   /** (b4 r3) The camera now, in the follow's frame (its position, its aim, its screen focus): the glide's start. */
   from?: { pos: THREE.Vector3; aim: THREE.Vector3; focus: { x: number; y: number } } | null;
+  /** (b7 fix-layout) Wide screens: the HUD's bottom now (0..1), taller with a timer's or a session's pill under its card. */
+  hud?: number | null;
+  /** (b7 fix-layout) Mallow's crown spans (gait.ts), for its whole silhouette on screen. */
+  petCrown?: readonly number[];
+  /** (b7 fix-layout) Keep Mallow whole in the frame through the glance ("Do it together" on a wide screen): `petCap`. */
+  keepPet?: boolean;
 }
 
 /** What `plantShot` needs: the plant, the view's direction, the screen, Mallow and what stands on the island. */
@@ -241,6 +247,10 @@ export interface PlantShotInput {
    * Mallow's face under the HUD costs more (`hudTime`). Without it, no glide is judged.
    */
   from?: { pos: { x: number; y: number; z: number }; aim: { x: number; y: number; z: number }; focus: { x: number; y: number } } | null;
+  /** (b7 fix-layout) Wide screens: the HUD's bottom now (0..1), when known (else HUD_WIDE's). */
+  hud?: number | null;
+  /** (b7 fix-layout) Mallow's crown spans (gait.ts): its silhouette for `petCap`. */
+  crown?: readonly number[];
 }
 
 /** The close shot of a plant: aim (the plant's middle), the camera's offset from it, the plant's spot on screen. */
@@ -257,6 +267,8 @@ export interface PlantShot {
   hud?: number;
   /** (b4 r3) How far the look leads this glance's glide (LOOK_LEADS). */
   lead?: number;
+  /** (b7 fix-layout) How far toward this shot the glance goes (0..1; 1 unless Mallow must stay whole in the frame). */
+  cap?: number;
   /** (b6) How much of the screen the plant and its name tag still stick out of the band by (0: framed inside it). */
   tagOut?: number;
 }
@@ -329,12 +341,16 @@ function sightBlocked(cam: THREE.Vector3, aim: THREE.Vector3, o: PlantShotInput)
   return false;
 }
 
-/** The HUD's rectangle on screen (0..1, y down): phones the strip above the free band, wide screens the top-left card. */
-export function hudRect(band: FocusBand | null, portrait: boolean, out: FocusBand): FocusBand {
+/**
+ * The HUD's rectangle on screen (0..1, y down): phones the strip above the free band, wide screens the top-left card —
+ * (b7 fix-layout) down to the HUD's real bottom when it is taller (`hud`: a timer's or a "Do it together" pill under it;
+ * the glance ran Mallow's ears under the pill).
+ */
+export function hudRect(band: FocusBand | null, portrait: boolean, out: FocusBand, hud?: number | null): FocusBand {
   out.left = 0;
   out.top = 0;
   out.right = portrait ? 1 : HUD_WIDE.right;
-  out.bottom = portrait ? Math.max(0.08, (band ?? NO_BAND).top) : HUD_WIDE.bottom;
+  out.bottom = portrait ? Math.max(0.08, (band ?? NO_BAND).top) : Math.max(HUD_WIDE.bottom, hud ?? 0);
   return out;
 }
 
@@ -355,7 +371,7 @@ const simFocus = { x: 0.5, y: 0.5 };
 export function hudTime(o: PlantShotInput, aim: THREE.Vector3, offset: THREE.Vector3, fx: number, fy: number, lead: number = LOOK_LEADS[0]): number {
   const f = o.from;
   if (!f) return 0;
-  const hud = hudRect(o.band, o.portrait, hudBox);
+  const hud = hudRect(o.band, o.portrait, hudBox, o.hud);
   const P = o.pet;
   const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
   const dt = 1 / 30;
@@ -397,6 +413,86 @@ export function hudTime(o: PlantShotInput, aim: THREE.Vector3, offset: THREE.Vec
     }
   }
   return under;
+}
+
+/** (b7 fix-layout) How far toward the plant a glance that keeps Mallow whole may go: the first of these that does. */
+export const PET_CAPS = [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0.1] as const;
+/** (b7 fix-layout) …Mallow's silhouette keeping this far inside the screen's edges (share of the screen). */
+export const PET_EDGE = 0.015;
+const petBoxNow = { x0: 0, x1: 0, y0: 0, y1: 0 };
+
+/**
+ * (b7 fix-layout) Mallow's silhouette on screen through `hudProj` as it looks now (its feet, its body's reach, its crown's
+ * spans and its top, as the director's pet box has them), into `petBoxNow`.
+ */
+function petBoxSeen(o: PlantShotInput): typeof petBoxNow {
+  const P = o.pet;
+  const b = petBoxNow;
+  b.x0 = Infinity;
+  b.x1 = -Infinity;
+  b.y0 = Infinity;
+  b.y1 = -Infinity;
+  // (the camera's right, level)
+  const rx = -(simAim.z - simCam.z);
+  const rz = simAim.x - simCam.x;
+  const rl = Math.hypot(rx, rz) || 1;
+  const crown = o.crown ?? NO_CROWN;
+  const levels = 3 + crown.length;
+  for (let l = 0; l < levels; l += 1) {
+    const y = l === 0 ? 0 : l === 1 ? Math.min(P.h, 0.6) : l === levels - 1 ? P.h : Math.min(P.h, 0.75 + 0.25 * (l - 2) + 0.125);
+    const r = l < 2 ? P.r : l === levels - 1 ? 0.1 : Math.max(P.r * 0.5, crown[l - 2]!);
+    for (let side = -1; side <= 1; side += 2) {
+      const p = hudProj.project(P.x + (side * r * rx) / rl, P.y + y, P.z + (side * r * rz) / rl);
+      b.x0 = Math.min(b.x0, p.x);
+      b.x1 = Math.max(b.x1, p.x);
+      b.y0 = Math.min(b.y0, p.y);
+      b.y1 = Math.max(b.y1, p.y);
+    }
+  }
+  return b;
+}
+const NO_CROWN: readonly number[] = [];
+
+/**
+ * (b7 fix-layout) "Do it together" on a wide screen: Mallow is doing your task beside you, so the tiny-step moment's
+ * glance keeps it whole in the frame — on screen, PET_EDGE inside its edges, and out from under the HUD (its pills
+ * included) — all the way there and back, as the director glides it. The glance goes only as far toward the plant's
+ * close shot as that allows (PET_CAPS: the first that does; 0 when none: the plant grows where it stands). The camera
+ * starts where it is now (`o.from`); without it, the whole way.
+ */
+export function petCap(o: PlantShotInput, shot: PlantShot): number {
+  const f = o.from;
+  if (!f) return 1;
+  const hud = hudRect(o.band, o.portrait, hudBox, o.hud);
+  const dt = 1 / 30;
+  const k = 1 - Math.exp(-GLIDE_K * dt);
+  const ox = f.pos.x - f.aim.x;
+  const oy = f.pos.y - f.aim.y;
+  const oz = f.pos.z - f.aim.z;
+  const lead = shot.lead ?? LOOK_LEADS[0];
+  for (const cap of PET_CAPS) {
+    simCam.set(f.pos.x, f.pos.y, f.pos.z);
+    simAim.set(f.aim.x, f.aim.y, f.aim.z);
+    simFocus.x = f.focus.x;
+    simFocus.y = f.focus.y;
+    let whole = true;
+    for (let t = dt; whole && t <= GLANCE_LEN + 0.35 + 1e-6; t += dt) {
+      const w = glanceWeight(t) * cap;
+      const look = lookWeight(w, lead);
+      simTarget.set(f.aim.x + (shot.aim.x - f.aim.x) * look, f.aim.y + (shot.aim.y - f.aim.y) * look, f.aim.z + (shot.aim.z - f.aim.z) * look);
+      simDesired.set(ox + (shot.offset.x - ox) * w, oy + (shot.offset.y - oy) * w, oz + (shot.offset.z - oz) * w).add(simTarget);
+      simCam.lerp(simDesired, k);
+      simAim.lerp(simTarget, k);
+      simFocus.x += (f.focus.x + (shot.fx - f.focus.x) * look - simFocus.x) * k;
+      simFocus.y += (f.focus.y + (shot.fy - f.focus.y) * look - simFocus.y) * k;
+      hudProj.look(simCam, simAim, simFocus.x, simFocus.y, o.fov, o.aspect);
+      const b = petBoxSeen(o);
+      if (b.x0 < PET_EDGE || b.x1 > 1 - PET_EDGE || b.y0 < PET_EDGE || b.y1 > 1 - PET_EDGE) whole = false;
+      else if (b.x0 < hud.right && b.x1 > hud.left && b.y0 < hud.bottom && b.y1 > hud.top) whole = false;
+    }
+    if (whole) return cap;
+  }
+  return 0;
 }
 
 /** (b6) Scratch for the plant's frame: the name tag's corners and foot, the extent on screen, the fit. */
@@ -964,6 +1060,9 @@ export class StepMoment {
     i.pet.h = o.petHeight;
     i.pet.r = o.petRadius;
     i.obstacles = o.obstacles;
+    // (b7 fix-layout) the HUD as tall as it is now, and Mallow's crown for its whole silhouette
+    i.hud = o.hud ?? null;
+    i.crown = o.petCrown;
     // (b4 r3: the glide starts from the camera now, in world space; the cut never glides)
     if (this.glancing && o.from) {
       this.fromW.pos.copy(o.from.pos).add(o.follow);
@@ -973,6 +1072,8 @@ export class StepMoment {
       i.from = this.fromW;
     } else i.from = null;
     plantShot(i, this.shot);
+    // (b7 fix-layout) "Do it together" on a wide screen: only as far toward the plant as keeps Mallow whole in the frame
+    this.shot.cap = this.glancing && o.keepPet ? petCap(i, this.shot) : 1;
     this.shotReady = true;
   }
 
@@ -1006,10 +1107,11 @@ export class StepMoment {
       return this.out;
     }
     this.readyShot(o, offset);
-    const w = glanceWeight(this.glanceT);
+    const s = this.shot;
+    // (b7 fix-layout: `cap`, how far toward the plant this glance goes: all the way unless Mallow must stay whole)
+    const w = glanceWeight(this.glanceT) * (s.cap ?? 1);
     // the look leads the move: it turns to the plant early on the way in and stays on it while the camera pulls back
     // (so nothing between the plant and Mallow — the mailbox, a lantern — sweeps across the lens)
-    const s = this.shot;
     const look = lookWeight(w, s.lead);
     // (aimed in the follow's frame: the director adds the follow on top)
     target.lerp(this.v1.copy(s.aim).sub(o.follow), look);
@@ -1112,7 +1214,7 @@ export class StepMoment {
       glances: this.stats.glances,
       cuts: this.stats.cuts,
       last: this.stats.last ? { ...this.stats.last } : null,
-      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, hud: +(this.shot.hud ?? 0).toFixed(2), lead: this.shot.lead ?? LOOK_LEADS[0], dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3), tagOut: +(this.shot.tagOut ?? 0).toFixed(3) } : null,
+      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, hud: +(this.shot.hud ?? 0).toFixed(2), lead: this.shot.lead ?? LOOK_LEADS[0], dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3), tagOut: +(this.shot.tagOut ?? 0).toFixed(3), cap: this.shot.cap ?? 1 } : null,
     };
   }
 }
