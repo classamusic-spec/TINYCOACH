@@ -231,7 +231,13 @@ test.describe('1. a toast arriving over the row keyboard focus is on moves clear
         await page.waitForTimeout(300);
         expect(await target.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
         await pushToast(page);
-        await page.waitForTimeout(700);
+        // (once the toast has come in: its own entrance can lag on a busy machine)
+        await expect
+          .poll(async () => {
+            const m = await rowAndToasts(page);
+            return m.toasts.length === 1 && m.toasts.every((t) => overlap(t, m.row) <= 0.5);
+          }, { timeout: 5000 })
+          .toBe(true);
         const m = await rowAndToasts(page);
         expect(m.toasts.length, JSON.stringify(m)).toBe(1);
         for (const t of m.toasts) expect(overlap(t, m.row), JSON.stringify(m)).toBeLessThanOrEqual(0.5);
@@ -256,6 +262,7 @@ test.describe('1. a toast arriving over the row keyboard focus is on moves clear
       await page.keyboard.press('Tab');
       await target.focus();
       await pushToast(page);
+      await expect.poll(async () => (await rowAndToasts(page)).toasts.length, { timeout: 5000 }).toBe(1);
       await page.waitForTimeout(700);
       const m = await rowAndToasts(page);
       expect(m.toasts.length, JSON.stringify(m)).toBe(1);
