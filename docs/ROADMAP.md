@@ -155,14 +155,33 @@ Owner request: everything on the audit's retention list, forms that take about a
   crystals' look and the triangle count on budget Android phones).
 - **Phones' modal cards and sheets (round 4):** they still rest over the bottom nav, which is inert behind them;
   lifting them above it would take about 76 px from Mallow's band.
-- **The independent review's next pass (round 4; none blocks the premium bar):** the plant close-up's soil, and the
-  habit's sign at the frame's edge (Materials 2 → 2.5); care props larger on phones, and a prop for tuck-in (care props
-  2 → 2.5); on a keyboard check the XP toast covers part of the focused row (reduced motion, 390×844); cards could
-  reframe Mallow before they slide in (up to 0.3 s over its face in a 900×800 window); at 1280×800 and 1440×900 the
-  docked growth details overlap the care dock; on phones the brain dump opens over the expanded Today sheet; reduced
-  motion's list cross-fade passes through ghosted text.
-- **First load:** 258.2 KB gz (+3.2 KB for the batch since 255.0; round 3 +0.2, round 4 +0.5). Round 3's 3D work is in
-  the lazy 3D chunk (159.6 KB gz at round 3), and round 4's sheet logic in the card watch's lazy chunk.
+- **The independent review's next pass (round 4):** done in the review polish (D-171…D-174): the plant close-up,
+  care props on phones and the quilt, the keyboard toast, the brain dump, the docked growth details and reduced
+  motion's fades. Still open: cards could reframe Mallow before they slide in (up to 0.3 s over its face in a
+  900×800 window).
+- **First load:** 262.3 KB gz after b7 (review polish 259.3; the come-back batch 258.2, +3.2 KB since 255.0).
+  The lazy 3D chunk is 184.7 KB gz after b7 (159.6 at round 3); round 4's sheet logic is in the card watch's lazy
+  chunk.
+
+## Come back for the island (b7, 4 Dec)
+Five reasons to open that are not chores (owner-approved): doing a task together (D-175), the island's own weather
+and the morning reveal (D-176), days shaped by energy (D-177), the iPhone widget and island news (D-178), and an
+island that keeps every step (D-179). Then a code review and an app audit, both fixed (D-180, D-181).
+
+**Open after b7:**
+- **A landscape phone layout.** At 667×375 (an iPhone SE held sideways) the peek still covers Mallow's face; the
+  fix is the Today sheet beside the island, as on wide screens (844×390 and 932×430 are fixed).
+- **Focus after the together or timer sheet closes** goes to the page, not to what opened it. A restore that doesn't
+  scroll the resting Today list is a design-system change in `layers.ts`.
+- **The first open of a day, starting at once:** the bag card waits about 12–16 s behind the morning reveal (the
+  order is the brief's). The reveal could step aside once the person is busy.
+- **"Speak anyway" fallbacks** remain in the bonus quests, feeding and the visitor's hello (which now holds its turn
+  while its line is up); the focus helpers and touch let a line go instead.
+- **The desktop together glance** stops short of the full plant close-up, to keep Mallow whole.
+- **Voice:** "Slow is fine. The snail agrees." gives permission rather than saying what Mallow is doing; worth a look.
+- **The widget on a real iPhone** (owner: signing, the App Group, a device).
+- **First load:** the bundler split the design system's preloaded chunk in two after the b7 merge (+0.6 KB gz);
+  a chunk group for `src/design-system` could fold it back (check the lazy chunks after).
 
 ## Week by week
 | Week | Focus | Notes |
@@ -190,6 +209,7 @@ Owner request: everything on the audit's retention list, forms that take about a
    permission before anything reaches an AI (App Review 5.1.2(i)).
 5. **Legal review after Little Sprouts (D-098):** the terms and privacy drafts lost their children's sections; decide
    whether to state an 18+ age and have them reviewed before any store launch.
-6. **The app's name:** "Tiny Coach" reads as coaching; "Mallow" is taken in the same space (MyMallow, mallow – no buy
-   tracker). Pick a name around the island, after a trademark check; the phone apps use the placeholder id
-   `app.tinycoach.mobile` until then.
+6. **The app's name:** "Tiny Coach" reads as coaching and is now taken in the App Store (a home-workout app);
+   "Mallow" is taken in the same space (MyMallow, mallow – no buy tracker). Clear on a US App Store and web search
+   (2026-12-03): Skygrove (recommended), Fernling, Isle of Small Things, Floatling. Pick one after a USPTO and
+   EUIPO trademark search; the phone apps use the placeholder id `app.tinycoach.mobile` until then.

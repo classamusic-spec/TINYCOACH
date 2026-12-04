@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Come back for the island (2026-12-04)
+- **Do it together.** Start any task "together" and Mallow does a small version of it beside you (sips from a cup while
+  you drink water, sweeps its doorstep while you tidy), with a gentle timer if you like, or just company.
+- **The island has weather.** Misty mornings, soft rain, a rainbow after rain, snow in winter, and rare nights of
+  shooting stars or an aurora. It's the island's own weather, never yours.
+- **What changed overnight.** The first time you open the app each day, Mallow shows you one thing that changed on
+  the island while you were away.
+- **How's your energy today?** One tap. On a low day, the tiny version of each task becomes the task.
+- **The island keeps every step.** Each check-off leaves a small mark: pebbles along the path, clover, petals,
+  fireflies at night. Play your month back from the monthly recap, and make a postcard to share.
+- **On iPhone (the app):** a Home Screen and Lock Screen widget with Mallow and your next step (check it off right
+  there on iOS 17), and an optional morning note when the island's weather is special.
+- **Fixes from the app's review.** Doing a task together on a small phone keeps Mallow in view; Mallow's lines never
+  talk over each other or arrive after the moment has passed; task names are no longer cut off on narrow phones; and
+  the good day's offer opens in Today, where you check it off.
+
 ## Unreleased — Polish from the review (2026-12-04)
 - **The bench stands clear.** The bush behind the garden bench moved back, so it no longer pokes through the bench, in
   any bench style or season.
