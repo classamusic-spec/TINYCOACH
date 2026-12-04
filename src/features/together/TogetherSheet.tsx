@@ -70,7 +70,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 const chip =
-  'flex min-h-11 min-w-0 flex-col items-center justify-center rounded-[1rem] px-1.5 py-0.5 text-center leading-tight font-bold ring-1 transition active:scale-[0.97]';
+  'flex min-h-11 min-w-0 flex-col items-center justify-center rounded-[1rem] px-1 py-0.5 text-center leading-tight font-bold ring-1 transition active:scale-[0.97]';
 const chipOff = 'bg-surface-2 text-ink ring-line hover:bg-surface-3 dark:bg-surface-3';
 const chipOn = 'bg-[#e9f6da] text-[#2f6a2a] ring-2 ring-[#8cc46a] dark:bg-[#2d4d35] dark:text-lime dark:ring-lime/60 hc:ring-ink';
 
@@ -209,11 +209,12 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
               <p className="text-[0.8rem] font-extrabold text-ink-soft">
                 {phase.kind === 'timer-done' ? `The timer is done. ${petName} is still here.` : 'A gentle timer, if you like'}
               </p>
-              {/* one row at every width: "Just company" over two columns, then the minutes (a number, "min" under it) */}
-              <div className="mt-1.5 grid grid-cols-6 gap-1.5">
+              {/* one row at every width: "Just company", then the minutes (a number, "min" under it); each minute at least
+                  44 px wide at 320 px, even at 130 % text (the panel's padding and the gap shrink a little at 360 px and below) */}
+              <div className="mt-1.5 grid grid-cols-[1.8fr_repeat(4,minmax(0,1fr))] gap-1 min-[361px]:gap-1.5">
                 <button
                   type="button"
-                  className={clsx(chip, 'col-span-2 text-[0.84rem]', phase.kind === 'company' ? chipOn : chipOff)}
+                  className={clsx(chip, 'text-[0.84rem]', phase.kind === 'company' ? chipOn : chipOff)}
                   aria-pressed={phase.kind === 'company'}
                   aria-label="No timer, just company"
                   onClick={() => phase.kind !== 'company' && chooseTimer(null)}
@@ -258,7 +259,7 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
             aria-label={`Doing ${habit.title} together`}
             aria-describedby={titleId}
             tabIndex={-1}
-            className="relative z-10 max-h-[calc(100dvh-var(--safe-top,0px)-96px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[2rem] bg-surface px-5 pt-3 pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none lg:mr-6 lg:mb-6 lg:w-[420px] lg:rounded-[2rem] lg:pb-5"
+            className="relative z-10 max-h-[calc(100dvh-var(--safe-top,0px)-96px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[2rem] bg-surface px-4 pt-3 min-[361px]:px-5 pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none lg:mr-6 lg:mb-6 lg:w-[420px] lg:rounded-[2rem] lg:pb-5"
             initial={reduce ? { opacity: 0 } : { y: '100%' }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: '100%' }}

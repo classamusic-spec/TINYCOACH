@@ -289,10 +289,15 @@ describe('the actions and the watcher', () => {
     usePet.setState({ asleep: false, wokeAt: 0 });
     beginTogether(water);
     expect(usePet.getState().wokeAt).toBe(Date.now());
-    // 25 minutes on (past the 20-minute grace): the watcher keeps it awake while you work
-    vi.setSystemTime(Date.now() + 25 * 60_000);
+    // 19 minutes on (the 20-minute grace nearly over): the watcher tops it up before Mallow could doze off
+    const woke = usePet.getState().wokeAt!;
+    vi.setSystemTime(Date.now() + 10 * 60_000);
+    tickTogether();
+    expect(usePet.getState().wokeAt).toBe(woke);
+    vi.setSystemTime(Date.now() + 9 * 60_000);
     tickTogether();
     expect(Date.now() - usePet.getState().wokeAt!).toBeLessThan(1000);
+    expect(mimicNow()).not.toBeNull();
     // tucked in on purpose: left asleep
     usePet.setState({ asleep: true });
     vi.setSystemTime(Date.now() + 2 * 60_000);

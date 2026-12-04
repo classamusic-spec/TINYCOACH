@@ -20,7 +20,7 @@ import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { energyOn } from '@/stores/energyStore';
-import { companionAsleep } from '@/game/rules/care';
+import { companionAsleep, isBedtime, WAKE_GRACE_MS } from '@/game/rules/care';
 import { mimicWant, type MimicWant } from '@/game/rules/together';
 import { todayKey } from '@/game/services/progression';
 import { littleSproutsActive } from '@/game/services/loopMetrics';
@@ -33,7 +33,8 @@ import { askFor, BACK_AFTER_MS, endOutcome, isStale, lineKind, nextLineAt, phase
 
 /** A timer end noticed within this long of the moment it ran out is "now" (a chime); later, it ended while away. */
 const LIVE_END_MS = 5_000;
-/** How often the watcher keeps Mallow awake through a bedtime nap while you work (ms). */
+/** How often the watcher looks at Mallow's after-wake grace at bedtime while you work (ms); it tops the grace up when
+ * less than two of these are left, so Mallow never dozes off mid-session. */
 const AWAKE_EVERY_MS = 60_000;
 
 /** Memory only: the lines said in this session (the start line is the first), the timer ends noticed, the last wake. */
@@ -169,10 +170,13 @@ export function tickTogether(now = Date.now()): void {
       }
     }
   }
-  // bedtime: Mallow stays up while you work (a tuck-in is respected)
-  if (home && !usePet.getState().asleep && now - awakeAt > AWAKE_EVERY_MS) {
+  // bedtime: Mallow stays up while you work — its after-wake grace is topped up before it runs out (a tuck-in is
+  // respected: then it stays asleep)
+  const pet = usePet.getState();
+  if (home && !pet.asleep && now - awakeAt > AWAKE_EVERY_MS) {
     awakeAt = now;
-    if (asleepNow(now)) usePet.getState().setAsleep(false);
+    const st = useSettings.getState();
+    if (isBedtime(localHour(new Date(now), st.timeZone), st.bedtimeHour, st.wakeHour) && now - (pet.wokeAt ?? 0) > WAKE_GRACE_MS - 2 * AWAKE_EVERY_MS) pet.setAsleep(false);
   }
   if (!home || asleepNow(now) || isWatching()) return;
   // a session picked up again (a reload, or another session's lines): its lines start over from now
