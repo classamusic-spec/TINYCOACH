@@ -269,6 +269,7 @@ describe('the morning reveal’s rules (moments/morningRules.ts)', () => {
     expect(revealOfKind('frost', BASE)?.kind).toBe('frost');
     expect(revealOfKind('night', BASE)?.kind).toBe('night');
     expect(revealOfKind('weather', { ...BASE, weather: weatherOfKind(BASE.day, 'aurora') })).toMatchObject({ kind: 'weather', weather: 'aurora' });
+    expect(revealOfKind('weather', { ...BASE, hour: 16, weather: weatherOfKind(BASE.day, 'mist') })).toMatchObject({ kind: 'weather', weather: 'mist' });
     expect(isDark(22)).toBe(true);
     expect(isDark(12)).toBe(false);
   });

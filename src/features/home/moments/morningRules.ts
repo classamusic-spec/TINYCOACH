@@ -118,8 +118,13 @@ export function pickReveal(i: RevealInput): Reveal {
 export function revealOfKind(kind: RevealKind, i: RevealInput): Reveal | null {
   const base: RevealInput = { ...i, grown: [], visitors: [], find: null, story: false, weather: { ...i.weather, kind: 'clear', strength: 0, night: false } };
   switch (kind) {
-    case 'weather':
-      return i.weather.kind === 'clear' ? null : pickReveal({ ...base, weather: i.weather, hour: i.weather.night ? 23 : i.hour, dark: i.weather.night ? 1 : i.dark });
+    case 'weather': {
+      // (at an hour it shows: mist in the morning, a rainbow by day, the night events after dark)
+      const k = i.weather.kind;
+      if (k === 'clear') return null;
+      const hour = i.weather.night ? 23 : k === 'mist' ? 8 : k === 'rainbow' ? 12 : i.hour;
+      return pickReveal({ ...base, weather: i.weather, hour, dark: i.weather.night ? 1 : k === 'mist' || k === 'rainbow' ? 0 : i.dark });
+    }
     case 'plant':
       return i.grown.length ? pickReveal({ ...base, grown: i.grown }) : null;
     case 'visitor':
