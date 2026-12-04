@@ -4,8 +4,8 @@
  * 1. Never a task that is already done.
  * 2. This part of the day and Anytime come first; then what is still open from earlier today; a later part of the
  *    day only when nothing else is left.
- * 3. On a low-energy day (a tired or heavy check-in today, a gentle week, or a tiny version already used today),
- *    tiny tasks come first within that group.
+ * 3. On a low-energy day (a tired or heavy check-in today, a gentle week, a tiny version already used today, or — b7
+ *    energy — "Low" as today's energy), tiny tasks come first within that group.
  * 4. Otherwise the order is a stable shuffle of the day and the pick's round (`seed`), so "Another one" moves on and
  *    the same round always gives the same answer.
  */
@@ -59,18 +59,25 @@ export function rankPicks({ habits, isDone, part, lowEnergy, exclude = [], seed 
 
 export const pickOne = (input: PickInput): Habit | null => rankPicks(input)[0] ?? null;
 
-/** A low-energy day: today's latest check-in was tired or heavy, a gentle week is on, or a tiny version was used. */
+/**
+ * A low-energy day: today's latest check-in was tired or heavy, a gentle week is on, a tiny version was used, or (b7
+ * energy) today's energy is low.
+ */
 export function lowEnergyDay({
   day,
   moods,
   gentleUntil,
   completions,
+  energy = null,
 }: {
   day: string;
   moods: readonly MoodEntry[];
   gentleUntil: string | null;
   completions: Record<string, Completion>;
+  /** b7 energy: today's answer (stores/energyStore.ts). */
+  energy?: 'low' | 'okay' | 'good' | null;
 }): boolean {
+  if (energy === 'low') return true;
   const latest = moods.filter((m) => m.dateKey === day).sort((a, b) => (a.at < b.at ? 1 : -1))[0];
   if (latest && LOW_MOODS.includes(latest.mood)) return true;
   if (gentleUntil && gentleUntil >= day) return true;

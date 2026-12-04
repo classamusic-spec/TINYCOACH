@@ -21,6 +21,8 @@ import { useProgress } from '@/stores/progressStore';
 import { useSeasons } from '@/stores/seasonStore';
 import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
 import { useVisitors } from '@/stores/visitorStore';
+// b7 energy: the month's low-energy days
+import { useEnergy } from '@/stores/energyStore';
 import { dateKey } from '@/utils/time';
 import { monthRecap, seasonBeganIn, type MonthKey, type MonthRecap, type RecapKind } from '@/features/memories/monthRecap';
 import { recapLine } from '@/features/home/lines/recap';
@@ -68,12 +70,14 @@ export function buildRecap(month: MonthKey): MonthRecap {
     notes: useMemories.getState().notes,
     // (the season line only when the island wears its seasons: the "Seasons on the island" setting)
     seasonBegan: useSeasons.getState().island ? seasonBeganIn(month, (d) => seasonFor(d, tz)) : null,
+    lowDays: Object.entries(useEnergy.getState().days).flatMap(([d, e]) => (e === 'low' ? [d] : [])),
   });
 }
 
 /** A small drawn mark for each kind of observation (the app's own lucide icons, decorative). */
 const DOT: Record<RecapKind, string> = {
   days: '#7bc043',
+  energy: '#9fd468',
   form: '#f5b829',
   islet: '#5fa8e8',
   rooted: '#5fae4e',

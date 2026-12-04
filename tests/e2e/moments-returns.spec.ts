@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { addDays, buildSave, nyAt, openSeeded, saved, TZ } from './momentsSeed';
 import { openIsland } from './island-nav';
-import { openToday } from './helpers';
+import { energyAskedOn, openToday } from './helpers';
 
 test.use({ timezoneId: TZ, locale: 'en-US' });
 
@@ -128,6 +128,7 @@ test('the Today reminder card in Simplified mode, on at most three days', async 
   await page.evaluate((s) => {
     for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v);
   }, save);
+  await energyAskedOn(page, next); // (b7: the day's energy question, asked)
   await page.clock.setSystemTime(later);
   await page.reload();
   // (b4/home: on phones Simplified mode's Done! is on the open sheet's card; at rest the sheet peeks one row)

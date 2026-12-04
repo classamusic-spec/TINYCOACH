@@ -794,6 +794,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       together: null,
       // flavor pass (watch): Watch mode (features/watch)
       watching: isWatching(),
+      // b7 energy: today's energy is low: Mallow takes it slow (pet/slowDay.ts)
+      lowEnergy: energyOn(today.current) === 'low',
     };
     // b7 together (after the rest of the input: it reads the view, the stage and whether it sleeps)
     input.together = togetherFor(

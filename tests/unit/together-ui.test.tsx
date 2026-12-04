@@ -190,7 +190,10 @@ describe('"Do it together" from a Today row', () => {
     useEnergy.getState().setEnergy(DAY, 'low');
     day();
     home(<TodayPanel />);
-    const sheet = await together('Make the bed');
+    // (b7 energy: on a low day the row is the tiny version, so it opens by that name; the session still names the habit)
+    fireEvent.click(screen.getAllByRole('button', { name: /^Straighten the pillow, the tiny version of Make the bed — show options/ })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Do it together: Make the bed' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Doing Make the bed together' });
     const tiny = within(sheet).getByRole('button', { name: 'Just the tiny version: Straighten the pillow' });
     const full = within(sheet).getByRole('button', { name: 'We did it: check off Make the bed' });
     expect(tiny.compareDocumentPosition(full) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -54,6 +54,8 @@ import { createTouchRig, TOUCH_ACTIONS, touchCarry, touchHold, type TouchRig } f
 import { STEP_ACTIONS } from './stepClips';
 // b7 together: Mallow's small version of your task (mimicClips.ts), played like a stroll's held activity
 import { isMimicClip, MIMIC_ACTIONS, type MimicAction } from './mimicClips';
+// b7 energy: a slow day's calmer idle (slowDay.ts)
+import { SLOW_IDLE } from './slowDay';
 import { isTouchClip } from '@/game/rules/touch';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
@@ -990,6 +992,8 @@ export class PetRig {
   private lookW = 1;
   /** May the rig play its own idle bits (look around, a hop…)? Off while strolling. */
   private chatter = true;
+  /** b7 energy: a slow day (today's energy is low): its idle bits come less often, and only the quiet ones. */
+  private slowDay = false;
   /** Ground under the companion (the contact shadow lies on it). */
   private groundN = new THREE.Vector3(0, 1, 0);
   private shadowYawQ = new THREE.Quaternion();
@@ -2002,6 +2006,11 @@ export class PetRig {
     this.reducedMotion = v;
   }
 
+  /** b7 energy: a slow day (today's energy is low): calmer idle bits (slowDay.ts). */
+  setSlowDay(v: boolean): void {
+    this.slowDay = v;
+  }
+
   /** Height of the eyes on the body (local units, before the stage scale): the camera aims here. */
   get faceY(): number {
     return this.facePivotY;
@@ -2269,8 +2278,10 @@ export class PetRig {
       a.def.apply(k, s, p, a.duration);
       if (k >= 1) this.action = null;
     } else if (this.base === 'idle' && t > this.nextIdle && !this.reducedMotion && this.chatter) {
-      this.nextIdle = t + 7 + Math.random() * 8;
-      const pick = Math.random();
+      // (b7 energy: a slow day's are rarer and quiet — a look around or a small wiggle, never a hop: slowDay.ts)
+      const [a, b] = this.slowDay ? SLOW_IDLE.every : ([7, 15] as const);
+      this.nextIdle = t + a + Math.random() * (b - a);
+      const pick = Math.random() * (this.slowDay ? SLOW_IDLE.quiet : 1);
       if (pick < 0.35) this.lookTarget.set((Math.random() - 0.5) * 1.6, (Math.random() - 0.3) * 0.8);
       else if (pick < 0.6) this.kickAppendages(2.5);
       else if (pick < 0.8) this.play('curious');

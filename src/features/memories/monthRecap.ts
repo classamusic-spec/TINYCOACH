@@ -5,7 +5,8 @@
  * features/home/moments/MonthRecapMoment.tsx, its line pool features/home/lines/recap.ts.
  *
  * - Only what happened: days showed up and tiny steps, a form, an islet, a plant that took root or bloomed, the
- *   season arriving, postcards, finds, first-time visitors, notes in the jar, the step done most often. A zero is
+ *   season arriving, postcards, finds, first-time visitors, notes in the jar, the step done most often, and (b7
+ *   energy) the days answered "Low" for energy, with the ones showed up on among them. A zero is
  *   left out; there is never a score, a comparison with another month, a total to reach, a missed day or anything
  *   about time away.
  * - It comes on the first open of a new month (the last day you were here moves into a later month: `tc.memories.v1`
@@ -82,7 +83,7 @@ export function recapDecision(i: RecapWhen): RecapDecision {
 
 /* ------------------------------------------------------------------ what */
 
-export type RecapKind = 'days' | 'form' | 'islet' | 'rooted' | 'bloomed' | 'season' | 'habit' | 'postcards' | 'finds' | 'visitors' | 'notes';
+export type RecapKind = 'days' | 'energy' | 'form' | 'islet' | 'rooted' | 'bloomed' | 'season' | 'habit' | 'postcards' | 'finds' | 'visitors' | 'notes';
 
 export interface RecapLine {
   kind: RecapKind;
@@ -107,6 +108,8 @@ export interface RecapInput {
   notes: readonly { day: DateKey }[];
   /** The season that began on the 1st of this month on this person's island (`Winter`), or null. */
   seasonBegan: string | null;
+  /** b7 energy: the days whose energy was answered "Low" (stores/energyStore.ts). */
+  lowDays?: readonly DateKey[];
 }
 
 export interface MonthRecap {
@@ -146,6 +149,9 @@ export function monthRecap(i: RecapInput): MonthRecap {
       text: steps.length > 0 ? `You showed up on ${plural(days, 'day', 'days')} and did ${plural(steps.length, 'tiny step', 'tiny steps')}.` : `You showed up on ${plural(days, 'day', 'days')}.`,
     });
   }
+  // b7 energy: the low-energy days, plainly, and how many of them you showed up on (never "0 of them")
+  const energy = lowDaysLine([...new Set((i.lowDays ?? []).filter(inMonth))], new Set(i.showedUpDays));
+  if (energy) out.push({ kind: 'energy', text: energy });
 
   // what changed on the island
   // (the hatch, if it was this month, and the last form grown: two at most, so the line stays short)
@@ -199,6 +205,20 @@ export function monthRecap(i: RecapInput): MonthRecap {
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * b7 energy: "You had 6 low-energy days and showed up on 5 of them." — a plain fact: no score, no comparison, and a
+ * month with none says nothing.
+ */
+export function lowDaysLine(lowDays: readonly DateKey[], showedUp: ReadonlySet<DateKey>): string | null {
+  const n = lowDays.length;
+  if (n === 0) return null;
+  const on = lowDays.filter((d) => showedUp.has(d)).length;
+  const had = `You had ${plural(n, 'low-energy day', 'low-energy days')}`;
+  if (on === 0) return `${had}.`;
+  if (on === n) return n === 1 ? `${had} and showed up on it.` : `${had} and showed up on all ${n}.`;
+  return `${had} and showed up on ${on} of them.`;
+}
 
 /** Enough to say for a card? */
 export const recapWorthShowing = (r: Pick<MonthRecap, 'lines'>): boolean => r.lines.length >= RECAP_MIN;

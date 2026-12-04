@@ -20,6 +20,8 @@ import { useMood } from '@/stores/moodStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { usePrefs } from '@/stores/prefsStore';
+// b7 energy: a low day picks tiny ones first
+import { useEnergyOn } from '@/stores/energyStore';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { useToday } from '@/features/home/useToday';
 import type { DayPart } from './nowNext';
@@ -44,7 +46,8 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
   const shortSteps = usePrefs((s) => s.shortSteps);
   // "Timers help me": Start opens a 2-minute timer first.
   const timersFirst = usePrefs((s) => s.timers);
-  const low = shortSteps || lowEnergyDay({ day: today.day, moods, gentleUntil, completions });
+  const energy = useEnergyOn(today.day);
+  const low = shortSteps || lowEnergyDay({ day: today.day, moods, gentleUntil, completions, energy });
   const part = today.part as DayPart;
   // The picks shown so far in this round (the newest is the one on the card).
   const [shown, setShown] = useState<string[]>([]);

@@ -50,6 +50,8 @@ import { WATCH_LINES } from '@/features/home/lines/watch';
 import { RECAP_LINES } from '@/features/home/lines/recap';
 // native (b4): the phone app's hellos (notification bodies)
 import { HABIT_HELLO_LINES, ISLAND_NOTE_FALLBACK, ISLAND_NOTE_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
+// b7 energy: the day's energy (the answer's line, and a low day's idle thoughts)
+import { ENERGY_LINES, LOW_DAY_LINES } from '@/features/home/lines/energy';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -165,6 +167,9 @@ export function voicePools(): VoicePool[] {
     pool('coach.replies', 'game/services/coachService.ts', 'coach', [...coachReplies(), NO_NEW_HABIT_REPLY]),
     // arc batch: the monthly recap card's line ({month} filled with the longest month name)
     pool('recap.RECAP_LINES', `${LINES}recap.ts`, 'spoken', RECAP_LINES.map((l) => l.replace('{month}', 'September'))),
+    // b7 energy: Mallow's line for each answer, and its slow-day thoughts
+    ...entries(ENERGY_LINES).map(([k, v]) => pool(`energy.ENERGY_LINES.${k}`, `${LINES}energy.ts`, 'spoken', v)),
+    pool('energy.LOW_DAY_LINES', `${LINES}energy.ts`, 'spoken', LOW_DAY_LINES),
   ];
 }
 
@@ -226,7 +231,7 @@ export function otherScopePools(): VoicePool[] {
 }
 
 /** The `lines/*.ts` modules and what they hold; the lint fails for one that isn't here. */
-export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'native' | 'no lines'>> = {
+export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'native' | 'energy' | 'no lines'>> = {
   'care.ts': 'voice',
   'focus.ts': 'voice',
   // b7 together (registered in voicePools above)
@@ -244,6 +249,8 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'recap.ts': 'arc',
   // native (b4)
   'notifications.ts': 'native',
+  // b7 energy
+  'energy.ts': 'energy',
 };
 
 export { CAPS };

@@ -128,3 +128,12 @@ export async function restToday(page: Page) {
   await expect(handle).toHaveAttribute('aria-label', 'Expand today');
   await page.waitForTimeout(500);
 }
+
+/**
+ * b7 energy: the day's energy question comes on the first calm open of a day, from the day after this device first knew
+ * it. A spec that moves on to a new day and isn't about the question records it as already asked that day (before the
+ * reload), so it stays about its own subject; the question's own spec is energy-day.spec.ts.
+ */
+export async function energyAskedOn(page: Page, day: string) {
+  await page.evaluate((d) => localStorage.setItem('tc.energy.v1', JSON.stringify({ state: { days: {}, asked: d, since: null, offered: null }, version: 1 })), day);
+}

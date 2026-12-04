@@ -17,6 +17,9 @@ import { MoodFace } from './MoodFace';
 import { INTENSITY_LABELS, MOODS } from './moods';
 // calm: the optional sensory check-in after a mood check-in (features/calm)
 import { SenseCheck } from '@/features/calm/SenseCheck';
+// b7 energy: the day's energy, as a plain fact beside the day's check-ins
+import { useEnergy } from '@/stores/energyStore';
+import { ENERGY_WORDS } from '@/features/energy/actions';
 
 type Tab = 'checkin' | 'history';
 
@@ -305,6 +308,12 @@ function History() {
   const [cursor, setCursor] = useState(() => ({ y: Number(today.slice(0, 4)), m: Number(today.slice(5, 7)) - 1 }));
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'all' | MoodEntry | null>(null);
+  const energyDays = useEnergy((s) => s.days);
+  /** b7 energy: "Energy: low" for a day with an answer (a fact, never a score). */
+  const energyOf = (day: string) => {
+    const e = energyDays[day];
+    return e ? `Energy: ${ENERGY_WORDS[e].toLowerCase()}` : null;
+  };
 
   const byDay = useMemo(() => {
     const map = new Map<string, MoodEntry>();
@@ -353,7 +362,7 @@ function History() {
                 type="button"
                 disabled={!e}
                 onClick={() => setSelectedDay(sel ? null : day)}
-                aria-label={`${day}${e ? `: ${MOODS[e.mood].label}` : ': no check-in'}`}
+                aria-label={`${day}${e ? `: ${MOODS[e.mood].label}` : ': no check-in'}${e && energyOf(day) ? `, ${energyOf(day)!.toLowerCase()}` : ''}`}
                 className={clsx(
                   'relative grid aspect-square place-items-center rounded-xl transition',
                   e ? 'hover:bg-surface-2' : 'cursor-default',
@@ -398,6 +407,11 @@ function History() {
                   <p className="text-sm text-ink-soft">
                     {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone }).format(new Date(e.at))}
                   </p>
+                  {energyOf(e.dateKey) && (
+                    <p className="text-sm text-ink-soft" data-testid="mood-energy">
+                      {energyOf(e.dateKey)}
+                    </p>
+                  )}
                   {e.note && (
                     <p className="mt-1.5 flex gap-1.5 rounded-xl bg-surface-2 px-3 py-2 text-[0.95rem] text-ink">
                       <Lock size={14} className="mt-1 shrink-0 text-ink-faint" />

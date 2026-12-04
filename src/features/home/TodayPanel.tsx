@@ -19,11 +19,11 @@ import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { sound } from '@/sound/soundEngine';
 import { useProgress } from '@/stores/progressStore';
-import { useHabits, TIME_OF_DAY_LABEL, type Habit } from '@/stores/habitStore';
+import { completionKey, useHabits, TIME_OF_DAY_LABEL, type Habit } from '@/stores/habitStore';
 import { greetingForHour, prettyDayKey } from '@/utils/time';
 import { useProfile } from '@/stores/profileStore';
 import { useStage } from '@/game/scene/stageStore';
-import { HABIT_DEW, HABIT_XP } from '@/game/rules/economy';
+import { HABIT_DEW, HABIT_XP, LOW_ENERGY_XP } from '@/game/rules/economy';
 import { HabitRow, useCompleteHabit } from './HabitRow';
 import { BigCheck, RewardChips, SunbeamTrail } from './TodayBits';
 import { useToday } from './useToday';
@@ -39,6 +39,10 @@ import { todayExtras } from '@/features/focus/todayTools';
 import { BrainDumpButton, Extra } from '@/features/focus/TodaySlots';
 // flavor pass (shell): Week in bloom and bonus quests appear from the third day showed up (features/disclosure)
 import { useShown } from '@/features/disclosure/unlocks';
+// b7 energy: the day's energy chip, and on a low day the tiny version is the task (features/energy)
+import { EnergyChip } from '@/features/energy/EnergyChip';
+import { taskShown } from '@/features/energy/rules';
+import { useEnergyOn } from '@/stores/energyStore';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -96,6 +100,10 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
     complete(habit, el, lowEnergy);
   };
   const card = held ?? rec;
+  // b7 energy: a low day shows the tiny version as the task (the full one a tap away); a held card shows what was done
+  const energy = useEnergyOn(today.day);
+  const heldDone = useHabits((s) => (held ? (s.completions[completionKey(held.id, today.day)] ?? null) : null));
+  const task = card ? taskShown(card, energy, held ? heldDone : null) : null;
   // Now / Next / Later: All by default (the list exactly as before); a segment filters it. Not saved.
   const [filter, setFilter] = useState<DayFilter>('all');
   const part = today.part as DayPart;
@@ -121,17 +129,21 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
               dump and "+" fit on the right without the header growing (focus batch), so the next step still rests
               above the nav. The greeting is never cut short (a long name wraps onto a second line, taking the date with
               it). Desktop shows the greeting in the HUD card already. */}
-          <p className="text-[0.82rem] font-extrabold break-words text-ink-soft max-lg:col-span-2">
-            <span className="lg:hidden">
-              {greetingForHour(worldHour ?? today.hour)}
-              {name ? `, ${name}` : ''}
-            </span>
-            <span className="whitespace-nowrap lg:hidden">
-              <span aria-hidden>{' · '}</span>
-              {shortDay(today.day)}
-            </span>
-            <span className="hidden lg:inline">{prettyDayKey(today.day)}</span>
-          </p>
+          {/* b7 energy: the day's energy chip shares the top line (under the greeting when the line is full) */}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 max-lg:col-span-2">
+            <p className="min-w-0 text-[0.82rem] font-extrabold break-words text-ink-soft">
+              <span className="lg:hidden">
+                {greetingForHour(worldHour ?? today.hour)}
+                {name ? `, ${name}` : ''}
+              </span>
+              <span className="whitespace-nowrap lg:hidden">
+                <span aria-hidden>{' · '}</span>
+                {shortDay(today.day)}
+              </span>
+              <span className="hidden lg:inline">{prettyDayKey(today.day)}</span>
+            </p>
+            <EnergyChip day={today.day} />
+          </div>
           <div className="min-w-0">
             {gentleUntil && gentleUntil >= today.day && (
               <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#e9f6da] py-0.5 pr-2 pl-1 text-[0.72rem] font-extrabold text-[#3f7a2a] max-lg:mt-0 dark:bg-[#22392a] dark:text-[#bfe69a]">
@@ -195,7 +207,8 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
           <PeekNote stage={stage} title="Everything bloomed today" sub={ALL_DONE[new Date().getDate() % ALL_DONE.length]} />
         ) : peek ? (
           card &&
-          (held || !today.isRestDay) && <PeekStep id={card.id} emoji={card.emoji} title={card.title} held={!!held} onDone={(el) => finish(card, el)} />
+          task &&
+          (held || !today.isRestDay) && <PeekStep id={card.id} emoji={card.emoji} title={task.title} held={!!held} onDone={(el) => finish(card, el, task.tiny)} />
         ) : today.total === 0 && hasHabits ? (
           // Habits exist, just none due today (a weekday habit on a weekend, every weekly goal met): a calm note,
           // never the first-habit card.
@@ -240,6 +253,7 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
           </motion.div>
         ) : (
           card &&
+          task &&
           (held || !today.isRestDay) && (
             <section
               id="tc-next-step"
@@ -276,27 +290,30 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
                     <HabitIcon emoji={card.emoji} size={44} />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="font-display text-[1.16rem] leading-snug font-semibold text-ink">{card.title}</p>
+                    <p className="font-display text-[1.16rem] leading-snug font-semibold text-ink">{task.title}</p>
+                    {/* b7 energy: on a low day, which task this is the tiny version of */}
+                    {task.tiny && <p className="mt-0.5 text-[0.8rem] leading-snug font-bold text-ink-soft">The tiny version of “{task.full}”</p>}
                     {/* b4/home: fewer numbers on Home — the rewards show once it's done (the row's options say them before) */}
-                    {held && <RewardChips className="mt-1.5" xp={HABIT_XP[card.size]} dew={HABIT_DEW[card.size]} done />}
+                    {held && <RewardChips className="mt-1.5" xp={task.tiny ? LOW_ENERGY_XP : HABIT_XP[card.size]} dew={task.tiny ? HABIT_DEW.tiny : HABIT_DEW[card.size]} done />}
                   </div>
                   <BigCheck
                     done={!!held}
                     size={54}
-                    label={`Complete ${card.title}`}
+                    label={`Complete ${task.title}`}
                     className="bg-white shadow-[0_8px_20px_-10px_rgba(47,94,42,0.8)] dark:bg-[#2f5238] dark:text-lime dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.8),inset_0_1px_0_rgba(255,255,255,0.12)]"
-                    onClick={(e) => finish(card, e.currentTarget)}
+                    onClick={(e) => finish(card, e.currentTarget, task.tiny)}
                   />
                 </div>
+                {/* the other version, a tap away: the tiny one (b7 energy: on a low day, the full one: the tiny one is above) */}
                 {card.lowEnergy && (
                   <button
                     type="button"
-                    onClick={(e) => finish(card, e.currentTarget, true)}
+                    onClick={(e) => finish(card, e.currentTarget, !task.tiny)}
                     className="mt-2.5 flex min-h-11 w-full items-center gap-2 rounded-2xl bg-white/60 px-3 py-1.5 text-left text-[0.82rem] font-bold text-ink-soft transition hover:bg-white/80 active:scale-[0.98] dark:bg-white/5 dark:hover:bg-white/10"
                   >
-                    <BatteryLow size={18} className="shrink-0" />
+                    {!task.tiny && <BatteryLow size={18} className="shrink-0" />}
                     <span className="flex-1">
-                      Low energy? Tiny version: <span className="text-ink">{card.lowEnergy}</span>
+                      {task.tiny ? 'Full version' : 'Low energy? Tiny version'}: <span className="text-ink">{task.tiny ? task.full : card.lowEnergy}</span>
                     </span>
                     <ChevronRight size={18} />
                   </button>
