@@ -38,6 +38,8 @@ import { endMorningBeat, startMorningBeat } from '@/game/scene/morningBeat';
 import { addDays, dateKey, localHour } from '@/utils/time';
 import { awake, useWhenCalm } from './calm';
 import { host } from './host';
+import { islandCovered } from './islandCovered';
+import { showingWaiting } from '@/features/calm/momentGate';
 import { grownOvernight, morningDue, pickReveal, revealOfKind, type Reveal, type RevealInput, type RevealKind } from './morningRules';
 import { visitorsToday } from './VisitorArrivals';
 import { hatchDayKey } from './AnniversaryMoment';
@@ -182,6 +184,7 @@ export function MorningReveal() {
     active,
     () => {
       setActive(false);
+      // (b7 fix-layout: asked for, it plays only once the island is in view — the wait below — so it is used as it is seen)
       useMoments.getState().markMorning(h.todayKey());
       playReveal(pickReveal(revealInput()));
     },
@@ -201,6 +204,12 @@ export function MorningReveal() {
           return false;
         }
         if (!awake()) return false;
+        // (b7 fix-layout: asked for with "Show me what changed" from the open Today sheet: the sheet rests first
+        // (CalmNotes), and the reveal waits for it, keeping its place)
+        if (showingWaiting() && islandCovered()) {
+          h.celebrationWaiting('morning');
+          return false;
+        }
         // (a line still showing: it keeps its place in the order meanwhile, so the energy question never goes first)
         if (lineShowing()) {
           h.celebrationWaiting('morning');

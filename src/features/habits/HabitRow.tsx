@@ -71,7 +71,8 @@ export function HabitRow({
           <span className="min-w-0 flex-1">
             <span
               className={clsx(
-                'line-clamp-2 block font-display text-[1.05rem] leading-snug font-semibold',
+                // (b7 fix-layout: no `block` beside the clamp: it took the clamp's display, so a title ran on with no end)
+                'line-clamp-2 font-display text-[1.05rem] leading-snug font-semibold break-words',
                 done ? 'text-forest dark:text-lime' : 'text-ink',
               )}
             >

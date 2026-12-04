@@ -252,7 +252,8 @@ function AllView({ onOpen }: { onOpen: (id: string) => void }) {
           <button type="button" onClick={() => onOpen(h.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <HabitTile emoji={h.emoji} color={CATEGORY_META[h.category].color} />
             <span className="min-w-0">
-              <span className="block truncate font-display text-[1.05rem] font-semibold text-ink">{h.title}</span>
+              {/* (b7 fix-layout: two lines before it is cut short, as on Today) */}
+              <span className="line-clamp-2 font-display text-[1.05rem] leading-snug font-semibold break-words text-ink">{h.title}</span>
               <span className="block truncate text-sm text-ink-soft">
                 {TIME_OF_DAY_LABEL[h.timeOfDay]} · {scheduleLabel(h.schedule)} · +{HABIT_XP[h.size]} XP
               </span>

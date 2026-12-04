@@ -183,7 +183,7 @@ export function HabitsStep({
         </section>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className={clsx('mt-3', PICK_GRID)}>
         {options.map((id) => {
           const t = templateById(id);
           return t ? card(t, suggested.includes(id)) : null;
@@ -195,7 +195,7 @@ export function HabitsStep({
           more.map((g) => (
             <section key={g.category} aria-label={CATEGORY_META[g.category].label} className="mt-3">
               <h3 className="mb-1.5 px-1 text-[0.7rem] font-extrabold tracking-[0.1em] text-ink-soft uppercase">{CATEGORY_META[g.category].label}</h3>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={PICK_GRID}>
                 {g.ids.map((id) => {
                   const t = templateById(id);
                   return t ? card(t) : null;
@@ -264,6 +264,14 @@ export function HabitsStep({
   );
 }
 
+/**
+ * b7 fix-layout: the ideas sit two to a row only where each card has room for the widest word of any task's title
+ * ("Unsubscribe", 80 px in the card's type; a card is 4.25 rem of tile and padding around its words), so a word is never
+ * cut: one column on a 320 or 360 px phone, two from about 375 px. The minimum is in rem, so larger text takes one column
+ * sooner; it is never less than half the row either, so a wide panel keeps two columns.
+ */
+const PICK_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(max(9.4rem,calc(50%_-_0.25rem)),1fr))] gap-2';
+
 /** One idea: its sticker, title and "Morning · 1 min"; pressed when picked; a "Suggested" tag on the gentle three. */
 function PickCard({ t, on, suggested, onToggle }: { t: HabitTemplate; on: boolean; suggested: boolean; onToggle: () => void }) {
   return (
@@ -290,7 +298,7 @@ function PickCard({ t, on, suggested, onToggle }: { t: HabitTemplate; on: boolea
         <HabitIcon emoji={t.emoji} size={28} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 block text-[0.82rem] leading-tight font-bold text-ink">{t.title}</span>
+        <span className="block text-[0.82rem] leading-tight font-bold break-words text-ink">{t.title}</span>
         <span className="mt-0.5 block text-[0.7rem] font-bold text-ink-faint">{habitPickMeta(t)}</span>
       </span>
       <AnimatePresence>

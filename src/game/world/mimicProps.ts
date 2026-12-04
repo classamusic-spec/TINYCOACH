@@ -15,7 +15,8 @@
  *   already running when the app opens builds them at once.
  * - **Held** props follow the hands: the arm tips on the forms with arms, a point in front of the body on the seed and
  *   the Sprout (the cup lifts toward the mouth with the clip). **Ground** props stand beside it on the grass, turned
- *   with it, sized for the form (beyond its widest point) and grown a little on phones (the care props' rule).
+ *   with it, sized for the form (beyond its widest point). Every prop grows on phones by the care props' rule (b7
+ *   fix-layout: all of it, up to 1.5×, as the care props do; it was 60 % of it).
  * - They scale in (0.25 s) when a mimic starts and out when anything else plays (a touch reaction, the tiny-step
  *   moment's beat) or the session ends. Reduced motion has no clip and no props; the seed has no props.
  * Diagnostics: `info()` (WorldCanvas `__THREE_GAME_DIAGNOSTICS__.together`). No per-frame allocation.
@@ -70,6 +71,10 @@ export const MIMIC_PROP_IDS = [...new Set(Object.values(MIMIC_PROPS).flat())] as
 export const MIMIC_AHEAD = 2;
 /** Seconds the props take to scale in or out. */
 export const MIMIC_PROP_IN = 0.25;
+/** (b7 fix-layout) While props are out, Mallow's size on screen is measured again this often (s)… */
+const PROP_MEASURE_S = 0.5;
+/** …and their scale eases to it at this rate (1/s: most of the way in about a second). */
+const PROP_EASE = 2.5;
 /** Seconds one play of the reduced-motion pose lasts (it only changes the face). */
 export const MIMIC_STILL_SECONDS = 8;
 /** The props' ink (local units, before their size below), a little under the care props' at their size. */
@@ -97,6 +102,12 @@ export const PROP_SIZE: Readonly<Record<MimicPropId, number>> = {
   pen: 2.2,
   brush: 2.2,
 };
+
+/**
+ * (b7 fix-layout) How far a held prop reaches above the point it is held at, at its most tipped (local units, before its
+ * size): the cup's rim and dewdrop as it tips to sip, the berry's leaves. Grown on phones, it is held lower by the extra.
+ */
+const HELD_REACH = { cup: 0.08, berry: 0.09 } as const;
 
 /* ------------------------------------------------------------------ geometry */
 
@@ -368,8 +379,20 @@ export class MimicKit {
   /** 0..1 how far the props are in, and the variant whose props are out. */
   private shown = 0;
   private outFor: MimicVariant | null = null;
-  /** The phone's prop scale, measured as each play starts (care props' rule, a little less: they stand beside it). */
+  /**
+   * The phone's prop scale, measured as each play starts: the care props' rule (careProps.ts `carePropScale`, Mallow's
+   * height on screen against a desktop's, at most 1.5×). (b7 fix-layout: it took 60 % of that, and on a phone the cup,
+   * the broom and the pebbles read small beside Mallow.) Held props stay as far out in front of the skin as they grow;
+   * ground props stand as much further out.
+   */
   private propK = 1;
+  /**
+   * (b7 fix-layout) The scale the props ease toward, measured again twice a second while they are out (Mallow's size on
+   * screen changes as the opening shot settles, or as Home frames it above a card): a play that began under the opening
+   * shot (a session already running as the app opens) had them sized for a much bigger Mallow until the next play.
+   */
+  private propTarget = 1;
+  private measureIn = 0;
   /**
    * Mallow's height on screen right now (CSS px; the director's pet box, as for the care props), read as each play
    * starts. Unset (tests): 1.
@@ -397,6 +420,13 @@ export class MimicKit {
   constructor() {
     this.material = propMaterial({ roughness: 0.55 });
     this.group.name = 'mimic-props';
+  }
+
+  /** (b7 fix-layout) The care props' scale for Mallow's size on screen now (kept when there is no view to measure). */
+  private remeasure(): void {
+    const px = this.measure ? this.measure() : 0;
+    if (px > 0 && Number.isFinite(px)) this.propTarget = carePropScale(px);
+    this.measureIn = PROP_MEASURE_S;
   }
 
   /** Build every prop (once). */
@@ -467,7 +497,8 @@ export class MimicKit {
     this.plays += 1;
     this.playingClip = clip;
     this.playingVariant = want.variant;
-    this.propK = 1 + (carePropScale(this.measure ? this.measure() : 0) - 1) * 0.6;
+    this.remeasure();
+    if (this.shown <= 0) this.propK = this.propTarget;
   }
 
   /**
@@ -504,6 +535,12 @@ export class MimicKit {
     // shown while it mimics (and in the calm pause between plays), never while anything else plays
     const mimicking = isMimicClip(pet.clip) || (!pet.busy && this.plays > 0);
     const wanted = variant && MIMIC_PROPS[variant].length > 0 && mimicking ? variant : null;
+    // (b7 fix-layout) while props are out, their scale follows Mallow's size on screen, gently (unseen: at once)
+    if (this.outFor || wanted) {
+      this.measureIn -= dt;
+      if (this.measureIn <= 0) this.remeasure();
+      this.propK = this.shown <= 0 ? this.propTarget : this.propK + (this.propTarget - this.propK) * (1 - Math.exp(-dt * PROP_EASE));
+    }
     if (this.outFor !== wanted) {
       // the props out now go first (they scale out), then the wanted ones come in
       if (this.outFor && this.shown > 0) {
@@ -637,11 +674,17 @@ export class MimicKit {
         const lift = playing ? sipLift(k) : 0;
         const size = PROP_SIZE[id];
         const margin = (id === 'cup' ? 0.075 : 0.06) * size * this.propK;
+        // (b7 fix-layout: grown on phones from its top down: held a little lower by as much as it grew, so it reaches no
+        // higher than on a desktop, under the eyes on every form; centred where it was, it covered the Sprout's eyes)
+        const drop = (this.propK - 1) * HELD_REACH[id] * size;
         this.hands(pet, lift, margin);
         // in its hands (between them, a little above), drawn up toward the mouth as it lifts
         m.position.copy(this.hL).add(this.hR).multiplyScalar(0.5);
-        m.position.y += 0.03 * size;
-        const fy = pet.faceBottom - 0.015;
+        m.position.y += 0.03 * size - drop;
+        // (b7 fix-layout: out in front of the skin itself, as each hand is: midway between two hands at the sides of a
+        // round body is inside it, and between sips the cup sank into the chest; grown on phones it stuck half out)
+        this.inFront(pet, m.position, margin);
+        const fy = pet.faceBottom - 0.015 - drop;
         this.v1.set(0, fy, 0);
         this.inFront(pet, this.v1, margin);
         m.position.lerp(this.v1, (this.armL ? 0.55 : 0.2) * lift);
@@ -682,7 +725,9 @@ export class MimicKit {
         this.v1.set(0.03 * wide * Math.sin(t * 15) * burst, 0, 0.02 * wide * Math.sin(t * 7.5) * burst).applyQuaternion(page.quaternion).multiplyScalar(S * PROP_SIZE[pageId]);
         this.v1.add(page.position);
         const P = pet.root.position;
-        this.v2.set(this.v1.x - P.x, 0, this.v1.z - P.z).normalize().multiplyScalar(0.55);
+        // (b7 fix-layout: a form with no arms — the Sprout, whose face is low — has no hand to lean it toward: it leans out,
+        // away from the face; leaning in, it stood in front of the Sprout's eye, and grown on phones over it)
+        this.v2.set(this.v1.x - P.x, 0, this.v1.z - P.z).normalize().multiplyScalar(this.armL ? 0.55 : -1.0);
         this.v2.y = -1;
         this.v2.normalize();
         m.quaternion.setFromUnitVectors(DOWN, this.v2);
@@ -769,6 +814,8 @@ export class MimicKit {
       tris,
       draws: out.length,
       built: this.built,
+      // (b7 fix-layout) the props' scale now (carePropScale for Mallow's size on screen: phones grow them)
+      scale: +this.propK.toFixed(3),
     };
   }
 

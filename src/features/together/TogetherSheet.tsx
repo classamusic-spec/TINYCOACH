@@ -128,7 +128,7 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
           size="md"
           variant={first ? 'primary' : 'secondary'}
           block
-          className={first ? undefined : 'px-2'}
+          className={clsx(!first && 'px-2', '[@media(max-height:600px)]:min-h-11')}
           icon={<Check size={19} strokeWidth={3} />}
           onClick={(e) => finish('done', e.currentTarget)}
           aria-label={`We did it: check off ${habit.title}`}
@@ -141,10 +141,10 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
           size="md"
           variant={first ? 'sun' : 'secondary'}
           block
-          icon={first ? <BatteryLow size={19} /> : undefined}
+          icon={first ? <BatteryLow size={19} className="[@media(max-height:600px)]:hidden" /> : undefined}
           onClick={(e) => finish('tiny', e.currentTarget)}
           aria-label={habit.lowEnergy ? `Just the tiny version: ${habit.lowEnergy}` : 'Just the tiny version'}
-          className={clsx('min-w-0 flex-col !gap-0 py-1 leading-tight', !first && 'px-2 text-[0.92rem]')}
+          className={clsx('min-w-0 flex-col !gap-0 py-1 leading-tight [@media(max-height:600px)]:min-h-11 [@media(max-height:600px)]:py-0.5', !first && 'px-2 text-[0.92rem]')}
         >
           <span className="max-w-full truncate">{first ? 'Just the tiny version' : 'Tiny version'}</span>
           {habit.lowEnergy && <span className="max-w-full truncate text-[0.76rem] font-bold opacity-80">{habit.lowEnergy}</span>}
@@ -160,16 +160,16 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
             </Button>
           </div>
         )}
-        <p className="mt-1.5 text-[0.92rem] font-bold text-ink-soft" aria-live="polite">
+        <p className="mt-1.5 text-[0.92rem] font-bold text-ink-soft [@media(max-height:600px)]:mt-1 [@media(max-height:600px)]:text-[0.86rem]" aria-live="polite">
           {doing}
         </p>
         {step && (
-          <div className="mt-2.5 flex items-center gap-2 rounded-[1.25rem] bg-[linear-gradient(160deg,#ecf8dc,#d9efbf)] py-2 pr-2 pl-3.5 ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:ring-[#335239]">
+          <div className="mt-2.5 flex items-center gap-2 rounded-[1.25rem] bg-[linear-gradient(160deg,#ecf8dc,#d9efbf)] py-2 pr-2 pl-3.5 [@media(max-height:600px)]:mt-2 [@media(max-height:600px)]:py-1 ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:ring-[#335239]">
             <div className="min-w-0 flex-1">
               <p className="text-[0.78rem] font-extrabold text-[#3f7a2a] dark:text-lime">
                 {stepLead(i, steps.length)} · step {i + 1} of {steps.length}
               </p>
-              <p className="font-display text-[1.12rem] leading-tight font-semibold break-words text-ink" aria-live="polite">
+              <p className="font-display text-[1.12rem] leading-tight font-semibold break-words text-ink [@media(max-height:600px)]:text-[1.02rem]" aria-live="polite">
                 {step.title}
               </p>
             </div>
@@ -193,7 +193,7 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
             </Button>
           </div>
         )}
-        <div className="mt-2.5" role="group" aria-label="A gentle timer">
+        <div className="mt-2.5 [@media(max-height:600px)]:mt-2" role="group" aria-label="A gentle timer">
           {phase.kind === 'timing' ? (
             <div className="flex items-center gap-3">
               <TimerDisc fraction={phase.fraction} color={color} size={52} />
@@ -211,7 +211,7 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
               </p>
               {/* one row at every width: "Just company", then the minutes (a number, "min" under it); each minute at least
                   44 px wide at 320 px, even at 130 % text (the panel's padding and the gap shrink a little at 360 px and below) */}
-              <div className="mt-1.5 grid grid-cols-[1.8fr_repeat(4,minmax(0,1fr))] gap-1 min-[361px]:gap-1.5">
+              <div className="mt-1.5 grid grid-cols-[1.8fr_repeat(4,minmax(0,1fr))] gap-1 min-[361px]:gap-1.5 [@media(max-height:600px)]:mt-1">
                 <button
                   type="button"
                   className={clsx(chip, 'text-[0.84rem]', phase.kind === 'company' ? chipOn : chipOff)}
@@ -231,11 +231,11 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
             </>
           )}
         </div>
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-3 flex flex-col gap-2 [@media(max-height:600px)]:mt-2 [@media(max-height:600px)]:gap-1.5">
           {finishButton(order[0]!, true)}
           <div className="grid grid-cols-2 gap-2">
             {finishButton(order[1]!, false)}
-            <Button size="md" variant="ghost" className="px-2" onClick={() => finish('not-now', document.body)} aria-label="Not now: stop doing it together">
+            <Button size="md" variant="ghost" className="px-2 [@media(max-height:600px)]:min-h-11" onClick={() => finish('not-now', document.body)} aria-label="Not now: stop doing it together">
               Not now
             </Button>
           </div>
@@ -259,22 +259,22 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
             aria-label={`Doing ${habit.title} together`}
             aria-describedby={titleId}
             tabIndex={-1}
-            className="relative z-10 max-h-[calc(100dvh-var(--safe-top,0px)-96px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[2rem] bg-surface px-4 pt-3 min-[361px]:px-5 pb-[max(16px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none lg:mr-6 lg:mb-6 lg:w-[420px] lg:rounded-[2rem] lg:pb-5"
+            className="relative z-10 max-h-[calc(100dvh-var(--safe-top,0px)-96px)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-[2rem] bg-surface px-4 pt-3 min-[361px]:px-5 pb-[max(16px,var(--safe-bottom))] [@media(max-height:600px)]:pt-2.5 [@media(max-height:600px)]:pb-[max(12px,var(--safe-bottom))] shadow-[0_-20px_60px_-20px_rgba(0,0,0,0.35)] outline-none lg:mr-6 lg:mb-6 lg:w-[420px] lg:rounded-[2rem] lg:pb-5"
             initial={reduce ? { opacity: 0 } : { y: '100%' }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: '100%' }}
             transition={{ type: 'spring', stiffness: 260, damping: 30 }}
           >
             <div className="mx-auto h-1.5 w-11 rounded-full bg-ink-faint/40 lg:hidden" aria-hidden />
-            <div className="mt-2 flex items-start gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-[0.9rem]" style={{ background: `${CATEGORY_META[habit.category].color}55` }} aria-hidden>
-                <HabitIcon emoji={habit.emoji} size={34} />
+            <div className="mt-2 flex items-start gap-3 [@media(max-height:600px)]:mt-1.5 [@media(max-height:600px)]:items-center [@media(max-height:600px)]:gap-2.5">
+              <span className="grid size-11 shrink-0 place-items-center rounded-[0.9rem] [@media(max-height:600px)]:size-9" style={{ background: `${CATEGORY_META[habit.category].color}55` }} aria-hidden>
+                <HabitIcon emoji={habit.emoji} size={34} className="[@media(max-height:600px)]:size-[29px]" />
               </span>
               <div className="min-w-0 flex-1">
                 <p id={titleId} className="text-[0.78rem] font-extrabold text-ink-soft">
                   Doing it together
                 </p>
-                <h2 className="font-display text-[1.2rem] leading-snug font-semibold break-words text-ink">{habit.title}</h2>
+                <h2 className="font-display text-[1.2rem] leading-snug font-semibold break-words text-ink [@media(max-height:600px)]:text-[1.05rem] [@media(max-height:600px)]:leading-tight">{habit.title}</h2>
               </div>
               <button
                 type="button"

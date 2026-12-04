@@ -112,7 +112,7 @@ export interface DirectorInput {
   cinematic: null | { kind: 'evolve' | 'hatch'; from: number; to: number; startedAt: number };
   hatchProgress: number;
   /** (b4 r2 home: `card` while a card rests under the band on a phone's Home: stageStore.band) */
-  band?: { top: number; bottom: number; left: number; right: number; card?: boolean } | null;
+  band?: { top: number; bottom: number; left: number; right: number; card?: boolean; hud?: number } | null;
   /** Onboarding-only framing hint (see stageStore.CameraHint); superseded by `onboardingProgress` when set. */
   cameraHint?: 'wide' | 'medium' | 'close' | null;
   /** How far through onboarding (0 intro … 1 hatch), null outside it: the camera dollies in and the seed glows. */
@@ -1596,7 +1596,9 @@ export class WorldDirector {
       fx = (b.left + b.right) / 2;
       fy = b.top + (b.bottom - b.top) * 0.56;
       const h = Math.max(0.8, this.pet.height * this.stageScale());
-      const frac = portrait ? Math.max(0.13, (b.bottom - b.top) * 0.46) : 0.3;
+      // (b7 fix-layout: wide views never take more than 0.8 of the band: on a phone held sideways the band is a fifth of
+      // the screen, and a third of the screen's height put Mallow's face behind the Today peek; a desktop's is unchanged)
+      const frac = portrait ? Math.max(0.13, (b.bottom - b.top) * 0.46) : Math.min(0.3, (b.bottom - b.top) * 0.8);
       const dist = h / (2 * frac * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)));
       offset.setLength(THREE.MathUtils.clamp(dist, 3.4, 15));
       target.y = h * 0.46;
@@ -1685,6 +1687,11 @@ export class WorldDirector {
     sc.petHeight = this.pet.height * this.stageScale();
     // (moment, b4 r2: the glance's close shot keeps its line of sight clear of props and of the companion)
     sc.petRadius = gaitFor(this.pet.stage).body;
+    // (b7 fix-layout) the HUD's real height on wide screens, Mallow's crown, and "Do it together" on a wide screen: the
+    // glance keeps Mallow whole in the frame (stepMoment.ts petCap)
+    sc.hud = input.band?.hud ?? null;
+    sc.petCrown = gaitFor(this.pet.stage).crown;
+    sc.keepPet = !portrait && togetherHome(input);
     sc.obstacles = this.wander.walkMap.obstacles;
     // (b4 r3, moment: where the glide starts, so the glance picks a way there and back that keeps the face from the HUD)
     sc.from = this.focusFrom;

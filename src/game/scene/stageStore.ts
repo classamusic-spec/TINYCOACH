@@ -49,8 +49,10 @@ export interface StageState {
   /**
    * Free screen band (normalized 0..1, y from top) the UI leaves for the companion. (b4 r2 home: `card` while a card
    * rests under it on a phone's Home: the camera frames the companion alone there, bigger, and reframes quickly.)
+   * (b7 fix-layout: `hud`, wide screens: the HUD's bottom, 0..1 — taller with a pill under its card — for the tiny-step
+   * moment's glance, which keeps Mallow's face out from under it.)
    */
-  band: { top: number; bottom: number; left: number; right: number; card?: boolean } | null;
+  band: { top: number; bottom: number; left: number; right: number; card?: boolean; hud?: number } | null;
   setBand: (b: StageState['band']) => void;
   cameraHint: CameraHint | null;
   setCameraHint: (h: CameraHint | null) => void;
@@ -129,7 +131,7 @@ export const useStage = create<StageState>((set, get) => ({
   },
   setBand: (band) => {
     const b = get().band;
-    if (b && band && !b.card === !band.card && Math.abs(b.top - band.top) < 0.002 && Math.abs(b.bottom - band.bottom) < 0.002 && Math.abs(b.right - band.right) < 0.002 && Math.abs(b.left - band.left) < 0.002) return;
+    if (b && band && !b.card === !band.card && Math.abs((b.hud ?? 0) - (band.hud ?? 0)) < 0.002 && Math.abs(b.top - band.top) < 0.002 && Math.abs(b.bottom - band.bottom) < 0.002 && Math.abs(b.right - band.right) < 0.002 && Math.abs(b.left - band.left) < 0.002) return;
     set({ band });
   },
   setView: (view) => set({ view }),

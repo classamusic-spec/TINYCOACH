@@ -24,6 +24,16 @@ import { openTool, useTodayTools } from './todayTools';
 import { fewerSurprisesNow } from './toolActions';
 import { sayFocusLine, toolSound } from './toolsShared';
 
+/**
+ * b7 fix-layout: a HUD pill (this one and "Do it together"'s): as wide as the HUD (as its card on larger screens), not a
+ * fixed 17 rem. Its label and the task share a line when they fit; otherwise the task goes under the label (the pill
+ * keeps its 44 px), and only a task too long for a line of its own is cut short.
+ */
+export const HUD_PILL =
+  'glass pointer-events-auto flex min-h-11 max-w-full items-center gap-2 rounded-full py-1 pr-4 text-left font-display text-[0.95rem] font-semibold text-ink transition active:scale-95 sm:max-w-[22rem]';
+export const HUD_PILL_TEXT = 'flex min-w-0 flex-wrap items-baseline gap-x-2 leading-tight';
+export const HUD_PILL_TASK = 'max-w-full min-w-0 truncate text-[0.82rem] font-bold text-ink-soft';
+
 export function TimerPill() {
   const navigate = useNavigate();
   const { now, phase, habit } = useQuickTimer(1000);
@@ -53,7 +63,7 @@ export function TimerPill() {
       type="button"
       aria-label={name}
       onClick={() => (phase.kind === 'other' ? navigate('/focus') : openTool({ kind: 'timer', habitId: null }))}
-      className="glass pointer-events-auto flex h-11 max-w-[min(17rem,calc(100vw-7rem))] items-center gap-2 rounded-full pr-4 pl-2 font-display text-[0.95rem] font-semibold text-ink transition active:scale-95"
+      className={`${HUD_PILL} pl-2`}
     >
       {phase.kind === 'ended' ? (
         <Hourglass size={20} className="ml-1 shrink-0" aria-hidden />
@@ -63,8 +73,10 @@ export function TimerPill() {
           <path d={wedgePath(fraction, r - 1.5, r, r)} fill={color} />
         </svg>
       )}
-      <span className="tabular whitespace-nowrap">{label}</span>
-      {habit && <span className="min-w-0 truncate text-[0.82rem] font-bold text-ink-soft">{habit.title}</span>}
+      <span className={HUD_PILL_TEXT}>
+        <span className="tabular whitespace-nowrap">{label}</span>
+        {habit && <span className={HUD_PILL_TASK}>{habit.title}</span>}
+      </span>
     </button>
   );
 }

@@ -1,7 +1,8 @@
 /**
  * Seeded saves for the focus specs: a Blossom on day 12 with six habits across the day (one with steps), loaded into
  * localStorage once per tab before the app starts, with the clock pinned (UTC, 10:00 on Thursday 3 Dec 2026). The
- * once-ever moments a save of this age would bring (anniversaries, winter's arrival) are marked as already seen.
+ * once-ever moments a save of this age would bring (anniversaries, winter's arrival) and the day's morning reveal are
+ * marked as already seen.
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -73,7 +74,8 @@ export function focusEntries({ experience = 'standard' }: { experience?: 'standa
       version: 1,
     },
     'tc.memories.v1': { state: { notes: [], themes: [], weekCardWeek: monday }, version: 1 },
-    // (b7: today's morning reveal was already shown — these specs are about the focus tools, not the morning)
+    // (b7: and today's morning reveal already shown — due, it played mid-flow and the day's bag card waited behind it,
+    // sometimes past a spec's 15 s; the reveal has its own specs)
     'tc.moments.v1': { state: { celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, version: 1 },
     // winter's arrival was already said (its toast would sit over the sheet)
     'tc.seasons.v1': { state: { island: true, arrivals: ['2026-winter'], solstices: [], fullMoons: [], trees: [] }, version: 1 },
