@@ -5,40 +5,100 @@
  * lazy chunk: it loads when the question is due or the chip is tapped, never with the first load.
  *
  * - The answer is saved at once (stores/energyStore.ts), and Mallow says one line about it as the card leaves
- *   (lines/energy.ts): "Small is enough today." on a low day. Escape, the scrim or "Skip for today" leave no answer.
+ *   (lines/energy.ts), in its own voice: "I am slow today too. I am sorting pebbles." on a low day. The line holds the
+ *   day's one order of celebrations while it shows (b7 audit: moments/sequence.ts), so the next turn never lands on it.
+ *   Escape, the scrim or "Skip for today" leave no answer.
  * - **Good:** as usual, plus one gentle offer, once a day and never more: one of today's bonus quests (when the bonus
- *   quests are shown and not hidden), with Done or Not now. Done is the bonus quest's own tiny step
- *   (game/services/quests.ts), with the card's toast and Undo.
+ *   quests are shown and not hidden), with "Show it in Today" or "Not now". (b7 audit: it used to say "Done", which
+ *   counted a quest nobody had done yet.) "Show it in Today" opens Today's Bonus quests with it in view and its check
+ *   in reach; like every bonus quest (features/quests/BonusQuests.tsx), it counts only once it is checked there.
  * Interface copy (plain, literal); Mallow's line follows docs/design/VOICE.md. On Home it's one of Home's cards (it
  * rests at the bottom and the island stays in view above it).
  */
 import { useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { Button, Dialog, focusQuietly, haptic, toast } from '@/design-system';
+import { Button, Dialog, focusQuietly, haptic } from '@/design-system';
 import { EnergySticker } from '@/design-system/stickers/energy';
-import { HabitIcon, habitToastIcon } from '@/design-system/stickers/HabitIcon';
-import { QUEST_XP } from '@/game/rules/economy';
+import { HabitIcon } from '@/design-system/stickers/HabitIcon';
 import { questById, type Quest } from '@/game/rules/questPool';
 import { questsFor } from '@/game/rules/quests';
-import { completeQuest, questDone, undoQuest } from '@/game/services/quests';
+import { questDone } from '@/game/services/quests';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { energyLine } from '@/features/home/lines/energy';
-import { questLine } from '@/features/home/lines/tasks';
+import { TODAY_OPEN_EVENT } from '@/features/home/homeLayout';
+import { claimCelebration } from '@/features/home/moments/sequence';
 import { isUnlocked } from '@/features/disclosure/unlocks';
 import { sound } from '@/sound/soundEngine';
 import { energyOn, useEnergy, type Energy } from '@/stores/energyStore';
 import { useProgress } from '@/stores/progressStore';
 import { useQuests } from '@/stores/questStore';
-import { useSettings } from '@/stores/settingsStore';
+import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import type { DateKey } from '@/utils/time';
 import { answerEnergy, ENERGIES, ENERGY_WORDS, markOffered } from './actions';
 
 export type EnergyCardMode = 'ask' | 'change';
 
 /** Mallow's line waits for the card to leave (its exit is ~0.2 s), so it never shows under the scrim. */
-const LINE_AFTER_MS = 450;
+export const LINE_AFTER_MS = 450;
+/** How long the line shows (ms): a reply's usual time (ThoughtBubble.tsx). */
+export const LINE_MS = 4200;
 
-const sayLater = (line: string) => window.setTimeout(() => usePetLineStore.getState().say(line), LINE_AFTER_MS);
+/** While the line is up, its claim is renewed this often (ms), for at most HOLD_MAX_MS. */
+const HOLD_EVERY_MS = 250;
+const HOLD_MAX_MS = 20_000;
+
+/**
+ * Mallow's line about the answer, as the card leaves. (b7 audit) A reply like this celebrates, so it holds the day's one
+ * order of celebrations while it shows (moments/sequence.ts `claimCelebration`): the next turn (a visitor's hello, the
+ * day's bag) waits for the line and the calm gap after it, instead of landing on it a second in. The claim is renewed
+ * for as long as the line is up, so a line that waits behind a toast (its time paused) still holds its place.
+ */
+function sayLater(line: string): void {
+  claimCelebration('energy', LINE_AFTER_MS + LINE_MS);
+  window.setTimeout(() => {
+    const lines = usePetLineStore;
+    lines.getState().say(line, LINE_MS);
+    const said = lines.getState().id;
+    const until = Date.now() + HOLD_MAX_MS;
+    const hold = () => {
+      const s = lines.getState();
+      if (s.id !== said || !s.text || Date.now() > until) return;
+      claimCelebration('energy', HOLD_EVERY_MS + 100);
+      window.setTimeout(hold, HOLD_EVERY_MS);
+    };
+    claimCelebration('energy', LINE_MS);
+    window.setTimeout(hold, HOLD_EVERY_MS);
+  }, LINE_AFTER_MS);
+}
+
+/** "Show it in Today": the quest's check is looked for from this long after the card leaves (the sheet opens
+ * meanwhile), for up to FIND_FOR_MS more. */
+const FIND_AFTER_MS = 650;
+const FIND_FOR_MS = 2500;
+
+/**
+ * "Show it in Today" (b7 audit): Today's Bonus quests open with the offered quest in view and its check in reach (focus
+ * moves to it, quietly unless the keyboard is in use). Nothing is credited here: like every bonus quest, it counts once
+ * the person checks it off there (features/quests/BonusQuests.tsx).
+ */
+export function showQuestInToday(q: Quest): void {
+  useQuests.getState().setOpen(true);
+  // phones: the Today sheet opens (the bonus quests are at the end of its list, past the resting peek); wide screens
+  // show the list beside the island already
+  if (window.innerWidth < 1024) window.dispatchEvent(new Event(TODAY_OPEN_EVENT));
+  const label = `Mark done: ${q.text}`;
+  const until = Date.now() + FIND_AFTER_MS + FIND_FOR_MS;
+  const look = () => {
+    const check = [...document.querySelectorAll<HTMLElement>('button[aria-label]')].find((b) => b.getAttribute('aria-label') === label);
+    if (!check) {
+      if (Date.now() < until) window.setTimeout(look, 150);
+      return;
+    }
+    check.scrollIntoView({ block: 'center', behavior: prefersReducedMotion(useSettings.getState().motion) ? 'auto' : 'smooth' });
+    focusQuietly(check, { preventScroll: true });
+  };
+  window.setTimeout(look, FIND_AFTER_MS);
+}
 
 /** A good day's one offer: the first of today's bonus quests not done yet, if the bonus quests are shown and kept. */
 export function goodDayOffer(day: DateKey): Quest | null {
@@ -55,14 +115,14 @@ export function goodDayOffer(day: DateKey): Quest | null {
 export function EnergyCard({ day, mode, open, onClose }: { day: DateKey; mode: EnergyCardMode; open: boolean; onClose: () => void }) {
   const current = useEnergy((s) => s.days[day] ?? null);
   const [offer, setOffer] = useState<Quest | null>(null);
-  const doneRef = useRef<HTMLButtonElement>(null);
+  const showRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) setOffer(null);
   }, [open]);
   // the offer replaces the three answers: focus moves to its first choice (quietly: no ring unless the keyboard is in use)
   useEffect(() => {
-    if (offer) focusQuietly(doneRef.current);
+    if (offer) focusQuietly(showRef.current);
   }, [offer]);
 
   const choose = (energy: Energy) => {
@@ -80,21 +140,11 @@ export function EnergyCard({ day, mode, open, onClose }: { day: DateKey; mode: E
     if (before !== energy) sayLater(energyLine(energy));
   };
 
-  const doQuest = (q: Quest) => {
+  // (b7 audit) the quest is shown where it is done, never counted here
+  const showIt = (q: Quest) => {
     onClose();
-    if (!completeQuest(q.id, day)) return;
-    sound.play(useSettings.getState().calm?.lowStim ? 'ui_toggle_on' : 'success_soft_chime');
-    haptic('success');
-    sayLater(questLine());
-    toast({
-      title: `+${QUEST_XP} XP · Bonus quest done`,
-      body: q.text,
-      icon: habitToastIcon(q.emoji),
-      actionLabel: 'Undo',
-      onAction: () => {
-        if (undoQuest(q.id, day)) sound.play('habit_undo');
-      },
-    });
+    sayLater(energyLine('good'));
+    showQuestInToday(q);
   };
 
   const notNow = () => {
@@ -110,8 +160,8 @@ export function EnergyCard({ day, mode, open, onClose }: { day: DateKey; mode: E
         title="One extra, if you like"
         actions={
           <>
-            <Button ref={doneRef} block onClick={() => doQuest(offer)} sfx={false}>
-              Done
+            <Button ref={showRef} block onClick={() => showIt(offer)}>
+              Show it in Today
             </Button>
             <Button block variant="ghost" onClick={notNow}>
               Not now

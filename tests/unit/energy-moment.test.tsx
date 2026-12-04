@@ -8,6 +8,8 @@
  *   after its card has gone; the day's order is morning, then energy, then the rest (a story).
  * - It waits for Mallow (tucked in: until the morning wake, and a moment more), for the first day to pass, and with
  *   fewer surprises (Calm mode) behind the Today note's "Show me".
+ * - (b7 audit) Mallow's line about the answer holds the order while it is up (kept waiting behind a toast included):
+ *   the next turn comes after it and the calm gap. A skip says nothing and holds nothing.
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
@@ -16,13 +18,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { __resetLayers, useLayer, useToasts } from '@/design-system';
 import { __resetMomentGate, showNext, useMomentGate } from '@/features/calm/momentGate';
 import { AFTER_MS, AFTER_WAKE_MS, EnergyMoment } from '@/features/energy/EnergyMoment';
+import { LINE_AFTER_MS, LINE_MS } from '@/features/energy/EnergyCard';
 import { useWhenCalm } from '@/features/home/moments/calm';
 import { setHost } from '@/features/home/moments/host';
-import { GAP_MS, sequenceInfo } from '@/features/home/moments/sequence';
+import { GAP_MS, sequenceInfo, type CelebrationId } from '@/features/home/moments/sequence';
 import { MOMENTS_HOST } from '@/features/home/momentsHost';
 import { extraIdle } from '@/features/home/petLines';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
-import { LOW_DAY_LINES } from '@/features/home/lines/energy';
+import { ENERGY_LINES, LOW_DAY_LINES } from '@/features/home/lines/energy';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from '@/game/scene/stageStore';
 import { useEnergy } from '@/stores/energyStore';
@@ -57,6 +60,14 @@ const firstQuestion = async (ms: number) => {
   return question() ? Date.now() : 0;
 };
 const turns = () => sequenceInfo().log.map(([id]) => id);
+/** Step the clock until `id` has had its turn (at most `ms`): when (Date.now()), or 0. */
+const firstTurn = async (id: CelebrationId, ms: number) => {
+  for (let t = 0; t < ms; t += 250) {
+    if (turns().includes(id)) return Date.now();
+    await wait(250);
+  }
+  return turns().includes(id) ? Date.now() : 0;
+};
 /** The sequencer sees a card leave on its next tick (200 ms) and the gap counts from the last tick that saw it. */
 const TICK = 250;
 
@@ -81,10 +92,10 @@ function MorningCard() {
   useLayer(true, { modal: true });
   return <div role="dialog" aria-label="What changed overnight" />;
 }
-/** A story due the same day (`story` comes after `energy`). */
-function StoryStandIn() {
+/** A story due the same day (`story` comes after `energy`), from `after` ms. */
+function StoryStandIn({ after = 0 }: { after?: number }) {
   const [shown, setShown] = useState(false);
-  useWhenCalm(!shown, () => setShown(true), { settleMs: 1200, seq: 'story' });
+  useWhenCalm(!shown, () => setShown(true), { afterMs: after, settleMs: 1200, seq: 'story' });
   return shown ? <MorningCard /> : null;
 }
 
@@ -186,11 +197,13 @@ describe('with a morning moment due, the question comes after it', () => {
     expect(at).toBeGreaterThan(0);
     expect(at - seen.closedAt).toBeGreaterThanOrEqual(GAP_MS - TICK);
     expect(at - seen.closedAt).toBeLessThan(GAP_MS + 1500);
-    // the story waits for the question
+    // the story waits for the question, and for Mallow's line about the answer (b7 audit) and the gap after it
     expect(turns()).toEqual(['morning', 'energy']);
     fireEvent.click(within(question()!).getByRole('button', { name: 'Okay energy' }));
-    await wait(GAP_MS + 2500);
+    const answered = Date.now();
+    const storyAt = await firstTurn('story', LINE_AFTER_MS + LINE_MS + GAP_MS + 2500);
     expect(turns()).toEqual(['morning', 'energy', 'story']);
+    expect(storyAt - answered).toBeGreaterThanOrEqual(LINE_AFTER_MS + LINE_MS + GAP_MS - TICK);
   });
 
   it('a morning moment that lists itself a little later still goes first', async () => {
@@ -202,6 +215,53 @@ describe('with a morning moment due, the question comes after it', () => {
     const at = await firstQuestion(10_000);
     expect(at - seen.closedAt).toBeGreaterThanOrEqual(GAP_MS - TICK);
     expect(turns()).toEqual(['morning', 'energy']);
+  });
+});
+
+describe('Mallow’s line about the answer holds the day’s order (b7 audit)', () => {
+  it('the next turn waits for the whole line and the calm gap after it, instead of landing on it', async () => {
+    home(<EnergyMoment key="e" />, <StoryStandIn key="s" after={AFTER_MS + 500} />);
+    expect(await firstQuestion(AFTER_MS + 4000)).toBeGreaterThan(0);
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Low energy' }));
+    const answered = Date.now();
+    // the line comes as the card leaves (in Mallow's own words), and shows its whole time with nothing on top
+    await wait(LINE_AFTER_MS + 250);
+    expect(ENERGY_LINES.low).toContain(usePetLineStore.getState().text);
+    expect(usePetLineStore.getState().ambient).toBe(false);
+    await wait(LINE_MS - 500);
+    expect(usePetLineStore.getState().text).toBeTruthy();
+    expect(turns()).toEqual(['energy']); // (it used to be ['energy', 'story'] a gap after the card, 1.3 s into the line)
+    expect(screen.queryByRole('dialog', { name: 'What changed overnight' })).toBeNull();
+    // then the calm gap, then the next turn
+    const storyAt = await firstTurn('story', GAP_MS + 3000);
+    expect(storyAt - answered).toBeGreaterThanOrEqual(LINE_AFTER_MS + LINE_MS + GAP_MS - TICK);
+    expect(screen.getByRole('dialog', { name: 'What changed overnight' })).toBeInTheDocument();
+  });
+
+  it('a line kept waiting (behind a toast, its time paused) holds the order for as long as it is up', async () => {
+    home(<EnergyMoment key="e" />, <StoryStandIn key="s" after={AFTER_MS + 500} />);
+    expect(await firstQuestion(AFTER_MS + 4000)).toBeGreaterThan(0);
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Low energy' }));
+    await wait(LINE_AFTER_MS + 250);
+    act(() => usePetLineStore.getState().wait()); // (ThoughtBubble pauses a line while a toast has the lane)
+    await wait(LINE_MS + GAP_MS + 3000);
+    expect(usePetLineStore.getState().text).toBeTruthy();
+    expect(turns()).toEqual(['energy']);
+    act(() => usePetLineStore.getState().go()); // the lane is free: the line shows its whole time
+    const back = Date.now();
+    const storyAt = await firstTurn('story', LINE_MS + GAP_MS + 3000);
+    expect(storyAt - back).toBeGreaterThanOrEqual(LINE_MS + GAP_MS - TICK);
+  });
+
+  it('skipping says nothing and holds nothing: the next turn comes after the usual gap', async () => {
+    home(<EnergyMoment key="e" />, <StoryStandIn key="s" after={AFTER_MS + 500} />);
+    expect(await firstQuestion(AFTER_MS + 4000)).toBeGreaterThan(0);
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Skip for today' }));
+    const skipped = Date.now();
+    const storyAt = await firstTurn('story', GAP_MS + 4000);
+    expect(storyAt).toBeGreaterThan(0);
+    expect(storyAt - skipped).toBeLessThan(LINE_AFTER_MS + LINE_MS);
+    expect(usePetLineStore.getState().text).toBeNull();
   });
 });
 
