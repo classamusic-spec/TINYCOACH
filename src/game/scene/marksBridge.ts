@@ -58,6 +58,22 @@ let shownN = -2;
 const pet = { x: 0, z: 0, r: 0.4 };
 
 /** Once a frame (WorldCanvas, after the director's update): the marks for this place, the replay, the camera. */
+/**
+ * Where a month's replay is (a day number, fractional while it plays, and its progress 0–1): from just before the 1st
+ * (nothing of the month yet) to just past the last day (its marks have popped in), never into the next month — a mark
+ * laid on the next month's 1st must not pop in at the end (b7 audit), so the day stops short of it.
+ */
+export function replayDay(d0: number, count: number, t: { hold: number | null; playFrom: number | null; playS: number }, now: number): { day: number; progress: number } {
+  const span = count + 1.2;
+  const lastShown = d0 + count - 1 + 0.99;
+  if (t.hold !== null) return { day: Math.min(t.hold, lastShown), progress: clamp01((t.hold - (d0 - 0.6)) / span) };
+  if (t.playFrom !== null) {
+    const progress = clamp01((now - t.playFrom) / (Math.max(0.5, t.playS) * 1000));
+    return { day: Math.min(d0 - 0.6 + progress * span, lastShown), progress };
+  }
+  return { day: d0 - 0.6, progress: 0 };
+}
+
 export function marksFrame(director: WorldDirector, dt: number, input: DirectorInput): void {
   let first = false;
   if (!layer || layerOf !== director) {
@@ -83,20 +99,7 @@ export function marksFrame(director: WorldDirector, dt: number, input: DirectorI
     }
     const m = monthMemo;
     const d0 = m.d0;
-    // from just before the 1st (nothing of the month yet) to just past the last day (its marks have popped in)
-    const span = m.count + 1.2;
-    let day: number;
-    let progress: number;
-    if (t.hold !== null) {
-      day = t.hold;
-      progress = clamp01((day - (d0 - 0.6)) / span);
-    } else if (t.playFrom !== null) {
-      progress = clamp01((performance.now() - t.playFrom) / (Math.max(0.5, t.playS) * 1000));
-      day = d0 - 0.6 + progress * span;
-    } else {
-      day = d0 - 0.6;
-      progress = 0;
-    }
+    const { day, progress } = replayDay(d0, m.count, t, performance.now());
     layer.setDay(day, t.month);
     // (the counter's day, worked out only when it changes)
     const n = day < d0 ? -1 : Math.min(d0 + m.count - 1, Math.floor(day));

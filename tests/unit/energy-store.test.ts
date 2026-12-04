@@ -177,6 +177,21 @@ describe('when Home asks “How’s your energy today?”', () => {
     expect(energyQuestionDue({ ...base, asked: DAY })).toBe(false); // never twice a day (answered or skipped)
     expect(energyQuestionDue({ ...base, answer: 'okay' })).toBe(false); // Today's chip answered it
     expect(energyQuestionDue({ ...base, asked: null })).toBe(true);
+    // b7 audit: when the day moves back (a later day start, a zone further west, a backup from a device ahead), a skip
+    // made on the later day still holds: the question doesn't come back after every skip
+    expect(energyQuestionDue({ ...base, asked: addDays(base.today, 1) })).toBe(false);
+  });
+
+  it('a skip on a day that is ahead of today holds: skipping never brings the question straight back (b7 audit)', () => {
+    const ahead = '2026-12-10';
+    const today = '2026-12-09';
+    markAsked(ahead);
+    for (let i = 0; i < 3; i += 1) {
+      expect(energyQuestionDue({ today, since: '2026-12-01', asked: useEnergy.getState().asked, answer: null })).toBe(false);
+      markAsked(today); // what a skip does
+    }
+    expect(useEnergy.getState().asked).toBe(ahead);
+    expect(energyQuestionDue({ today: '2026-12-11', since: '2026-12-01', asked: useEnergy.getState().asked, answer: null })).toBe(true);
   });
 });
 

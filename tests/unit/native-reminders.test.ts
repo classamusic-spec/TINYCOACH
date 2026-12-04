@@ -354,11 +354,13 @@ describe('the scheduler: the phone’s pending hellos follow the plan', () => {
     localStorage.clear();
     useSettings.getState().reset();
     useSettings.getState().set({ timeZone: 'UTC' });
-    useSettings.getState().setNotifications({ enabled: true, habitReminders: true, dailyCheckin: false });
+    // (b7: the island's news is off here, so these count the hellos alone; native-island-notes and
+    // native-island-weather-agree test the island note. A fixed seed keeps the plan the same on every run.)
+    useSettings.getState().setNotifications({ enabled: true, habitReminders: true, dailyCheckin: false, island: false });
     useProfile.setState({ onboarded: true, petName: 'Pip' });
     useHabits.setState({ habits: [habit('Stretch', { reminder: '09:00' })], completions: {}, restDays: [] });
     useExpeditions.setState({ current: null });
-    useProgress.setState({ sunbeam: {} });
+    useProgress.setState({ sunbeam: {}, deckSeed: 'scheduler-test-seed' });
     sched = await import('@/native/reminders/scheduler');
   });
 

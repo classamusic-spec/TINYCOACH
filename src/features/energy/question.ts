@@ -17,7 +17,11 @@ export interface QuestionWhen {
   answer: Energy | null;
 }
 
-/** Is today's question due (the moment still waits for a calm Home and its turn)? */
+/**
+ * Is today's question due (the moment still waits for a calm Home and its turn)? Only once the last day it came is
+ * behind today: when the day moves back (a later day start, a zone further west, a flight, a backup from a device that
+ * was ahead) `asked` can be ahead of today, and a skip must still hold until that day has passed (b7 audit).
+ */
 export function energyQuestionDue({ today, since, asked, answer }: QuestionWhen): boolean {
-  return since !== null && since < today && asked !== today && answer === null;
+  return since !== null && since < today && (asked === null || asked < today) && answer === null;
 }

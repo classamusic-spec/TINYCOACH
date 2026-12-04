@@ -545,8 +545,10 @@ describe('the morning reveal on Home (moments/MorningReveal.tsx)', () => {
     waitMs(1000);
     expect(usePet.getState().asleep).toBe(false); // MorningWake
     expect(lastTurn('morning')).toBe(0);
-    waitMs(9000);
+    // (b7 lead: sampled as the turn starts, not at a fixed time — the reveal is a glance now, its line 3.8 s)
+    for (let waited = 0; lastTurn('morning') === 0 && waited < 12_000; waited += 250) waitMs(250);
     expect(lastTurn('morning')).toBeGreaterThan(0);
+    waitMs(600); // the line starts as the camera arrives (at once in a still frame)
     expect(ALL_LINES).toContain(usePetLineStore.getState().text);
   });
 

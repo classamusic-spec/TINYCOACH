@@ -410,3 +410,22 @@ describe('marks: the postcard', () => {
     expect(postcardFileName('2026-11', 'November')).toBe('tiny-coach-november-2026.jpg');
   });
 });
+
+describe('the month replay never reaches into the next month (b7 audit)', () => {
+  it('ends just past the last day: its marks are in, the next month’s 1st is not', async () => {
+    const { replayDay } = await import('@/game/scene/marksBridge');
+    const d0 = 1000; // the 1st (a day number)
+    const count = 31; // October
+    const last = d0 + count - 1;
+    const play = { hold: null, playFrom: 0, playS: 8 };
+    expect(replayDay(d0, count, play, 0).day).toBeLessThan(d0); // nothing of the month yet
+    for (const ms of [4000, 7900, 8000, 9000]) {
+      const { day } = replayDay(d0, count, play, ms);
+      expect(day).toBeLessThan(d0 + count); // never the next month's 1st
+    }
+    const end = replayDay(d0, count, play, 8000);
+    expect(end.progress).toBe(1);
+    expect(end.day).toBeGreaterThanOrEqual(last); // the last day's marks have popped in
+    expect(replayDay(d0, count, { hold: last, playFrom: null, playS: 8 }, 0).day).toBe(last);
+  });
+});

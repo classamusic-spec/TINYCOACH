@@ -175,6 +175,16 @@ const RAIN_TOP = 7;
 const RAIN_SPAN = 8;
 /** Units a second a drop falls. */
 const RAIN_SPEED = 6.2;
+/**
+ * Each drop falls at one of RAIN_SPEED_STEPS speeds (0.85 + 0.3·j/16); the fall wraps at RAIN_WRAP, where every one of
+ * them has moved a whole number of spans (1280 × (0.85 + 0.01875·j) = 1088 + 24·j, a multiple of 8), so the wrap is
+ * seamless and the value stays small for good (b7 audit: a wrap at 1000 made the whole field jump every ~161 s).
+ */
+export const RAIN_SPEED_STEPS = 16;
+export const RAIN_WRAP = 1280;
+/** A drop's speed factor for its speed step `j` (0 … RAIN_SPEED_STEPS − 1). */
+export const rainDropSpeed = (j: number) => 0.85 + (0.3 * j) / RAIN_SPEED_STEPS;
+export { RAIN_SPAN };
 
 /**
  * The island's soft rain: short pale streaks (one Points draw while it rains, no triangles), drawn as sprites so they
@@ -211,7 +221,7 @@ function buildRain(): { points: THREE.Points; uniforms: Record<string, { value: 
       ${FACE_CLEAR_GLSL}
       void main(){
         vec3 p = position;
-        float h = mod(p.y + uFall * (0.85 + 0.3 * aSeed), ${RAIN_SPAN.toFixed(1)});
+        float h = mod(p.y + uFall * (0.85 + 0.3 * floor(aSeed * ${RAIN_SPEED_STEPS.toFixed(1)}) / ${RAIN_SPEED_STEPS.toFixed(1)}), ${RAIN_SPAN.toFixed(1)});
         p.y = ${RAIN_TOP.toFixed(1)} - h;
         p.x -= 0.08 * h;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -313,7 +323,7 @@ export class WeatherWorld {
     this.rain.visible = rk > 0.005;
     if (this.rain.visible) {
       const u = this.rainU as { uFall: { value: number }; uShare: { value: number }; uOpacity: { value: number }; uColor: { value: THREE.Color } };
-      u.uFall.value = (u.uFall.value + dt * RAIN_SPEED * (f.reduced ? 0.3 : 1)) % 1000;
+      u.uFall.value = (u.uFall.value + dt * RAIN_SPEED * (f.reduced ? 0.3 : 1)) % RAIN_WRAP;
       u.uShare.value = (RAIN_DROPS[0] + (RAIN_DROPS[1] - RAIN_DROPS[0]) * Math.min(1, rk)) * atmosphere.density;
       u.uOpacity.value = Math.min(1, rk / 0.5) * (0.92 - 0.32 * f.night);
       u.uColor.value.copy(RAIN_DAY).lerp(RAIN_NIGHT, f.night);
