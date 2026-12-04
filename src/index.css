@@ -215,11 +215,13 @@
   }
 }
 /* b4 r4 (home): a sheet on a wide screen's Home (the growth details, the brain dump, a habit's steps) docks in the
-   right-hand column like Home's cards, over the Today panel, Mallow in view to its left (it covered Mallow's face) */
+   right-hand column like Home's cards, over the Today panel, Mallow in view to its left (it covered Mallow's face).
+   b6 (ui): exactly over the Today panel (its 16 px inset, its 440 px), so it never reaches the care dock's column just
+   left of the panel (a 4 % inset covered 5–31 px of the dock from 1280 to 1920 px wide) */
 .sheet-dock {
   align-items: center;
   justify-content: flex-end;
-  padding: 1.5rem 4% 1.5rem 1.5rem;
+  padding: 1.5rem 1rem 1.5rem 1.5rem;
 }
 .sheet-dock > [role='dialog'] {
   max-width: 440px;
@@ -231,6 +233,28 @@
 .home-card-rest > .card-soft {
   max-height: calc(100dvh - 1.5rem);
   padding: 1.25rem;
+}
+/* b6 (ui): below 64rem (phones, and a narrow window, which uses the phone layout) a Home card waits a beat before it
+   shows. The camera starts framing Mallow in the band above it as it mounts (cardWatch.ts reads where it will rest),
+   and takes about 0.3 s to get there: a card that showed at once sat over Mallow's face meanwhile (the independent
+   review: up to 0.3 s in a 900×800 window). It fades in once the camera is mostly there, rising its last few pixels
+   (`translate`, beside the card's own motion transform). Reduced motion: the camera cuts and the rule above ends every
+   animation at once, so the card shows at once. */
+@media (width < 64rem) {
+  [data-home-card] {
+    animation: tc-card-beat 0.42s ease-out;
+  }
+}
+@keyframes tc-card-beat {
+  0%,
+  55% {
+    opacity: 0;
+    translate: 0 14px;
+  }
+  100% {
+    opacity: 1;
+    translate: 0 0;
+  }
 }
 @utility home-card-scrim {
   position: absolute;

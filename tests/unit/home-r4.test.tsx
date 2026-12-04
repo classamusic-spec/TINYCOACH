@@ -40,7 +40,7 @@ describe('sheetRest (b4 r4): every input makes way, and the moment waits for the
     r.tapCheck();
     expect(r.holds).toEqual([true]); // (before habitService's `pet:react` starts the moment)
     vi.advanceTimersByTime(SETTLE_MS + 100);
-    expect(r.calls).toEqual([{ rest: 'peek', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'peek' }]);
     expect(r.holds).toEqual([true]); // (moving: still held)
     r.ctl.rested();
     expect(r.holds).toEqual([true, false]);
@@ -83,7 +83,7 @@ describe('sheetRest (b4 r4): every input makes way, and the moment waits for the
     vi.advanceTimersByTime(20);
     expect(r.ways).toEqual([GEO.vh / 2]); // (about half the screen: this layout leaves room for the row and for the moment)
     vi.advanceTimersByTime(SETTLE_MS);
-    expect(r.calls).toEqual([{ rest: 'way', fade: false }]);
+    expect(r.calls).toEqual([{ rest: 'way' }]);
     expect(r.ways.at(-1)).toBe(GEO.vh / 2);
     r.ctl.rested();
     expect(r.holds).toEqual([true, false]);
@@ -111,8 +111,8 @@ describe('sheetRest (b4 r4): every input makes way, and the moment waits for the
     r.ctl.card(false);
     vi.advanceTimersByTime(QUEUE_GAP_MS + 300);
     expect(r.calls).toEqual([
-      { rest: 'peek', fade: false },
-      { rest: null, fade: false },
+      { rest: 'peek' },
+      { rest: null },
     ]); // down once, up once
     r.ctl.stop();
   });

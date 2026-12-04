@@ -2,10 +2,10 @@
  * Progress + overlay primitives: ProgressRing, ProgressBar, Sheet, Dialog,
  * Toasts. Built on `motion` with reduced-motion fallbacks.
  */
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useLayer } from './layers';
-import { focusQuietly } from './focus';
+import { focusQuietly, lastInputModality } from './focus';
 import { AnimatePresence, motion, useReducedMotion, useIsPresent } from 'motion/react';
 import clsx from 'clsx';
 import { create } from 'zustand';
@@ -418,6 +418,123 @@ export const useToastSlot = create<ToastSlotState>((set, get) => ({
   },
 }));
 
+type Box = { top: number; bottom: number; left: number; right: number };
+
+/** Room kept between a toast and the row it moves away from, and at the screen's edge or the nav (px). */
+export const TOAST_AVOID_GAP = 8;
+
+/**
+ * b6 (ui): how far the toast stack moves (px, y down; 0: stay) so it doesn't cover `avoid`, the row with keyboard focus.
+ * `stack` is where the stack rests unmoved; it may move between `min` and `max` (the screen's top and the nav). It moves
+ * the least it can: just above the row or just below it, whichever fits. When neither fits whole, the one that leaves
+ * the least of the row covered.
+ */
+export function toastShift(stack: Box, avoid: Box | null, min: number, max: number, gap = TOAST_AVOID_GAP): number {
+  if (!avoid) return 0;
+  const crosses = stack.left < avoid.right && stack.right > avoid.left && stack.top < avoid.bottom && stack.bottom > avoid.top;
+  if (!crosses) return 0;
+  const up = avoid.top - gap - stack.bottom;
+  const down = avoid.bottom + gap - stack.top;
+  const fitsUp = stack.top + up >= min;
+  const fitsDown = stack.bottom + down <= max;
+  if (fitsUp && fitsDown) return Math.round(-up <= down ? up : down);
+  if (fitsUp) return Math.round(up);
+  if (fitsDown) return Math.round(down);
+  // neither fits: as far as it can go either way, whichever covers less of the row
+  const lo = min - stack.top;
+  const hi = max - stack.bottom;
+  const left = (dy: number) => Math.max(0, Math.min(stack.bottom + dy, avoid.bottom) - Math.max(stack.top + dy, avoid.top));
+  return Math.round(left(lo) <= left(hi) ? lo : hi);
+}
+
+/**
+ * The row keyboard focus is on (its list row, or the control itself when the row is tall), or null: no focus, focus in
+ * the stack itself (its Undo), or focus without its ring (a tap's: the toast's Undo never moves under a finger).
+ */
+function keyboardRow(stack: HTMLElement): HTMLElement | null {
+  const f = document.activeElement;
+  if (!(f instanceof HTMLElement) || f === document.body || stack.contains(f) || f.hasAttribute('data-quiet-focus')) return null;
+  let ring: boolean;
+  try {
+    ring = f.matches(':focus-visible');
+  } catch {
+    ring = lastInputModality() === 'keyboard';
+  }
+  if (!ring) return null;
+  const row = f.closest<HTMLElement>('li, [role="row"]');
+  return row && row.offsetHeight <= window.innerHeight * 0.35 ? row : f;
+}
+
+/**
+ * b6 (ui, the independent review: "with the keyboard, the XP message covers part of the checked row"): while toasts
+ * show, the stack keeps clear of the row keyboard focus is on, on every screen: it moves just above the row or just
+ * below it (`toastShift`), within the screen and above the nav, and goes back once focus leaves or the last toast has
+ * gone. Checked once a frame while a toast shows with keyboard focus somewhere (the row may move with the Today sheet),
+ * not at all otherwise. Written straight to the stack's style, so its toasts' own enter and layout animations are left
+ * alone.
+ */
+function useToastsAvoidFocus(ref: RefObject<HTMLDivElement | null>, showing: boolean) {
+  const shift = useRef(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let frame = 0;
+    const apply = (dy: number) => {
+      if (Math.abs(dy - shift.current) < 1) return;
+      shift.current = dy;
+      el.style.transform = dy ? `translateY(${dy}px)` : '';
+    };
+    const check = () => {
+      frame = 0;
+      // (a toast leaving still counts: the stack stays clear until it has gone)
+      const row = el.childElementCount > 0 ? keyboardRow(el) : null;
+      if (!row) return apply(0);
+      const r = el.getBoundingClientRect();
+      const a = row.getBoundingClientRect();
+      const nav = document.querySelector('nav[aria-label="Main"] > div')?.getBoundingClientRect();
+      const floor = nav && nav.height > 0 && nav.top < window.innerHeight - 20 ? nav.top : window.innerHeight;
+      // (where its toasts rest, unmoved: their layout boxes down the stack, a leaving one popped out of the flow too,
+      // without their own enter and leave motion; across, only as wide as they are, centred in their slot)
+      let top = r.top;
+      let bottom = r.bottom;
+      let left = r.right;
+      let right = r.left;
+      for (const t of el.children) {
+        const c = t as HTMLElement;
+        const q = c.getBoundingClientRect();
+        top = Math.min(top, r.top + c.offsetTop);
+        bottom = Math.max(bottom, r.top + c.offsetTop + c.offsetHeight);
+        left = Math.min(left, q.left);
+        right = Math.max(right, q.right);
+      }
+      const stack = { top: top - shift.current, bottom: bottom - shift.current, left, right };
+      apply(a.height > 0 ? toastShift(stack, a, TOAST_AVOID_GAP, floor - TOAST_AVOID_GAP) : 0);
+      frame = requestAnimationFrame(check);
+    };
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    // (after a click, or a key's, the app's own frame work for it — a list scrolled to keep the row in view, a sheet
+    // set off — is queued first, then this check: the stack is placed against where the row is drawn in that frame,
+    // not where it was the frame before)
+    const requeue = () => {
+      if (!frame) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(check);
+    };
+    wake();
+    document.addEventListener('focusin', wake);
+    window.addEventListener('click', requeue);
+    window.addEventListener('keyup', requeue);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('focusin', wake);
+      window.removeEventListener('click', requeue);
+      window.removeEventListener('keyup', requeue);
+    };
+  }, [ref, showing]);
+}
+
 export function ToastViewport() {
   const toasts = useToasts((s) => s.toasts);
   const dismiss = useToasts((s) => s.dismiss);
@@ -428,6 +545,7 @@ export function ToastViewport() {
   const shown = slot?.single ? toasts.slice(-1) : toasts;
   // A narrow slot (beside Home's care dock on a phone) gets a slimmer toast: no art, smaller type, a two-line message.
   const narrow = !!slot && typeof window !== 'undefined' && window.innerWidth - slot.left - slot.right < 320;
+  useToastsAvoidFocus(ref, shown.length > 0);
 
   // Tell the companion's thought bubble where a top stack ends, so it can sit just below it. (b4 r2: a screen's bottom
   // stack is measured too: Home's wide layout keeps one message at a time, so its bubble waits until a toast has gone)

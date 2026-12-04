@@ -25,7 +25,8 @@
  *   open for that queue (no rest for its cards) until the queue is over. A pull down closes it. Keyboard focus is never
  *   moved: keyboard focus arriving in a sheet resting at its peek lowers it to "make way" instead (`focus`), and when
  *   it comes back with keyboard focus inside, Home keeps the focused row in view.
- * - Reduced motion: Home fades it out, moves it and fades it in (FADE_MS each way) instead of sliding it.
+ * - Reduced motion (b6): Home moves it in one step, no slide and no fade. (Round 3's fade out and in left the open
+ *   list half-transparent over Mallow for a few frames, the independent review's "ghosted text".)
  *
  * Rides in the card watch's chunk (cardWatch.ts re-exports it), fetched as Home opens. Nothing runs per frame: a
  * TICK_MS timer only while a rest is planned, under way or kept. What it reads from the rest of the app comes from Home
@@ -48,8 +49,6 @@ export const QUEUE_GAP_MS = 1500;
 export const QUEUE_MAX_MS = 12_000;
 /** The moment may run past the sequencer's beat (its own end, up to about 3.6 s): the sheet waits for it this long at most (ms). */
 export const STEP_OVER_MS = 2000;
-/** Reduced motion: the fade out (and the fade in) of a move Home makes (ms). */
-export const FADE_MS = 160;
 /** A move Home never hears the end of counts as done after this long (ms; the longest, Calm's, takes 0.8 s). */
 export const MOVE_MAX_MS = 1200;
 const TICK_MS = 100;
@@ -69,10 +68,8 @@ export interface SheetRestHost {
   open: () => boolean;
   /** A Home card is up (the card watch's report). */
   card: () => boolean;
-  /** Reduced motion (the app's setting as well as the OS's). */
-  reduce: () => boolean;
-  /** Rest the open sheet (`peek` or `way`) or let it come back (null); `fade`: fade it out where it is first. */
-  set: (rest: RestKind | null, fade: boolean) => void;
+  /** Rest the open sheet (`peek` or `way`) or let it come back (null). */
+  set: (rest: RestKind | null) => void;
   /** b4 r4: where "make way" rests it (px), from the moment it is planned (Home frames Mallow above it), or null. */
   way: (top: number | null) => void;
   /** b4 r4: the layout as it is now (Home measures it). */
@@ -137,9 +134,8 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
   /** idle; a rest planned (waiting for the person to pause); moving there; resting; kept open by the person for the queue. */
   let phase: Phase = 'idle';
   let kind: RestKind = 'peek';
-  /** What Home shows now (null: open), and a reduced-motion fade under way. */
+  /** What Home shows now (null: open). */
   let shown: RestKind | null = null;
-  let fading = false;
   /** We hold the moment (since `holdAt`). */
   let held = false;
   let holdAt = 0;
@@ -159,7 +155,6 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
   let fingers = false;
   let mouse = false;
   let timer = 0;
-  let fadeTimer = 0;
   let frame = 0;
   /** b4 r4: the list's place when the rest began (−1: none), the last control clicked in the sheet (a keyboard's
    * Space clicks too), and the list's scroll following a move: from the sheet's top `from` to `to`, `s0` to `s1`. */
@@ -225,23 +220,15 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     d.hold(false);
     if (checked) momentEnd = Math.max(momentEnd, d.now() + d.stepMs);
   };
-  /** Move it (under reduced motion: fade out where it is, then move and fade in). */
+  /** Move it (Home slides it; under reduced motion it moves in one step). */
   const go = (rest: RestKind | null) => {
-    window.clearTimeout(fadeTimer);
     movedAt = d.now();
-    const to = () => {
-      const g = h.geo();
-      const top = rest === 'way' ? wayNow() : rest ? g.restTop : g.openTop;
-      if (rest === 'way') h.way(top);
-      plan(rest, top);
-      fading = false;
-      shown = rest;
-      h.set(rest, false);
-    };
-    if (!h.reduce() || rest === shown) return to();
-    fading = true;
-    h.set(shown, true);
-    fadeTimer = window.setTimeout(to, FADE_MS);
+    const g = h.geo();
+    const top = rest === 'way' ? wayNow() : rest ? g.restTop : g.openTop;
+    if (rest === 'way') h.way(top);
+    plan(rest, top);
+    shown = rest;
+    h.set(rest);
   };
   /** It has rested where it was sent: the moment may start (Home has published the band for this place). */
   const arrive = () => {
@@ -268,12 +255,10 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
       release();
       idle();
       ready(false);
-      window.clearTimeout(fadeTimer);
       shown = null;
-      fading = false;
       follow = null;
       kept = -1;
-      if (was) h.set(null, false);
+      if (was) h.set(null);
       return;
     }
     // (the moment never waits longer than HOLD_MAX_MS for the sheet)
@@ -294,7 +279,7 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     }
     if (phase === 'moving') {
       // (Home says when it has rested; a move it never hears the end of counts as done)
-      if (!fading && now - movedAt > MOVE_MAX_MS) arrive();
+      if (now - movedAt > MOVE_MAX_MS) arrive();
       return;
     }
     if (phase !== 'resting' && phase !== 'kept') return;
@@ -416,8 +401,6 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     cancel(opening = false) {
       const queue = phase !== 'idle';
       release();
-      window.clearTimeout(fadeTimer);
-      fading = false;
       ready(false);
       // (reopened from a rest: the list comes back to exactly where it was as the sheet opens)
       if (opening && shown) plan(null, h.geo().openTop);
@@ -431,12 +414,16 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
       } else idle();
     },
     rested() {
-      if (phase === 'moving' && !fading && shown === kind) arrive();
+      if (phase === 'moving' && shown === kind) arrive();
     },
     frame(top) {
       const f = follow;
       const el = f ? list() : null;
       if (!f || !el) return;
+      // b6: Home's motion reports each frame's top before it draws it. The sheet takes it now, so the list is laid out
+      // at its new height before it scrolls: a scroll past its old end was cut short (after a move in one step, under
+      // reduced motion, the focused row stayed ~100 px low, under the check's toast)
+      h.sheet.style.top = `${top}px`;
       const p = Math.min(1, Math.max(0, (top - f.from) / (f.to - f.from)));
       el.scrollTop = Math.round(f.s0 + (f.s1 - f.s0) * p);
       if (p >= 1) follow = null;
@@ -463,7 +450,6 @@ export function watchSheetRest(h: SheetRestHost, d: SheetRestDeps): SheetRest {
     stop() {
       release();
       idle();
-      window.clearTimeout(fadeTimer);
       cancelAnimationFrame(frame);
       offCheck();
       s.removeEventListener('click', onClick, true);

@@ -75,3 +75,15 @@ export function fanOffsets(n: number, roomUp = Infinity, roomLeft = Infinity): {
   if (up !== null) return along(up).map((d) => ({ x: 0, y: -d }));
   return along(fit(roomLeft) ?? FAN.minSpace).map((d) => ({ x: -d, y: 0 }));
 }
+
+/**
+ * How the Today sheet moves on phones (its `top`, and its fade in Watch mode or an evolution): the person's own pulls
+ * keep a spring; a move Home makes for them (`auto`: a rest, "make way", coming back) eases in and out, gentler and
+ * longer in Calm mode. b6: under reduced motion every move, Home's too, happens in one step, with no slide and no fade
+ * (round 3 faded a rest out and in, and the open list showed half-transparent over Mallow for a few frames).
+ */
+export function sheetMove({ reduce, auto, calm }: { reduce: boolean; auto: boolean; calm: boolean }) {
+  if (reduce) return { duration: 0 } as const;
+  if (auto) return { duration: calm ? 0.8 : 0.5, ease: calm ? ([0.45, 0, 0.25, 1] as const) : ([0.4, 0, 0.2, 1] as const) };
+  return { type: 'spring', stiffness: 240, damping: 30 } as const;
+}

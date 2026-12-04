@@ -54,8 +54,12 @@ export function BrainDumpSheet({ open }: { open: boolean }) {
   const toSort = items.filter((x) => !x.kept);
   const kept = items.filter((x) => x.kept);
 
+  // b6 (ui, the independent review: "on phones, the brain dump opens over the open Today list"): not a tall sheet, so on a
+  // phone's Home it is one of Home's cards, like a habit's steps: the open Today sheet rests at its peek under it and
+  // comes back after (sheetRest.ts), and the camera frames Mallow in the band above it (cardRest.ts), no two panels
+  // stacked. Wide screens dock it in the right-hand column as before; elsewhere (Focus) it is a sheet as before.
   return (
-    <Sheet open={open} onClose={closeTool} title={DUMP_COPY.title} tall>
+    <Sheet open={open} onClose={closeTool} title={DUMP_COPY.title}>
       <p className="text-[0.95rem] text-ink-soft">{DUMP_COPY.intro}</p>
       <label htmlFor={fieldId} className="sr-only">
         A thought (one per line)

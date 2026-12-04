@@ -10,7 +10,7 @@ export const STEP_MS = 2600;
 /** A 390×664 phone: the open sheet's top, its peek's, the nav and the lane (px). */
 export const GEO: SheetGeo = { vh: 664, navTop: 588, laneBottom: 134, openTop: 72, restTop: 477 };
 
-export function rig(o: { reduce?: boolean; open?: boolean } = {}) {
+export function rig(o: { open?: boolean } = {}) {
   document.body.innerHTML =
     '<section id="sheet"><div id="tc-today-scroll"><ul><li><button id="check">Complete</button></li><li><button id="other">Other</button></li></ul></div></section>';
   const sheet = document.getElementById('sheet')!;
@@ -23,10 +23,9 @@ export function rig(o: { reduce?: boolean; open?: boolean } = {}) {
     stepping: false,
     toast: false,
     input: 'pointer' as 'pointer' | 'keyboard' | 'none',
-    reduce: !!o.reduce,
   };
   /** What Home was told: rests (`set`), the "make way" top (`way`) and the moment's hold. */
-  const calls: { rest: RestKind | null; fade: boolean }[] = [];
+  const calls: { rest: RestKind | null }[] = [];
   const ways: (number | null)[] = [];
   const holds: boolean[] = [];
   const deps: SheetRestDeps = {
@@ -45,8 +44,7 @@ export function rig(o: { reduce?: boolean; open?: boolean } = {}) {
       sheet,
       open: () => state.open,
       card: () => state.card,
-      reduce: () => state.reduce,
-      set: (rest, fade) => void calls.push({ rest, fade }),
+      set: (rest) => void calls.push({ rest }),
       way: (top) => void ways.push(top),
       geo: () => GEO,
     },
