@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Polish from the review (2026-12-04)
+- **The bench stands clear.** The bush behind the garden bench moved back, so it no longer pokes through the bench, in
+  any bench style or season.
+- **A finished plant close-up.** When a habit takes root, its soil looks soft and its name sign stays whole in the
+  frame.
+- **Care you can see on phones.** The watering can, ball and snack are larger on phones, and Tuck in brings a
+  patchwork quilt.
+- **Nothing in the way.** With the keyboard, the XP message no longer covers the row you just checked; on phones the
+  brain dump no longer opens over the Today list; on computers the growth details no longer overlap the care buttons;
+  and with reduced motion, text no longer fades across Mallow.
+
 ## Unreleased — A private preview (2026-12-03)
 - **A tidier care menu.** On phones, the care buttons now pop straight up in one evenly spaced column instead of a
   curve.
