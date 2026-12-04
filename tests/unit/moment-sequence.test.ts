@@ -58,6 +58,10 @@ describe('the order', () => {
     expect(ORDER.indexOf('level')).toBeLessThan(ORDER.indexOf('trip'));
     expect(ORDER.indexOf('story')).toBeLessThan(ORDER.indexOf('trip'));
     expect(ORDER.at(-1)).toBe('reminder');
+    // b7: the day opens with what changed overnight, then the energy question, before the rest of the day's news
+    expect(ORDER.indexOf('morning')).toBe(ORDER.indexOf('welcome') + 1);
+    expect(ORDER.indexOf('energy')).toBe(ORDER.indexOf('morning') + 1);
+    expect(ORDER.indexOf('energy')).toBeLessThan(ORDER.indexOf('story'));
   });
 
   it('moments due together take their turns in order, each after a calm gap', () => {

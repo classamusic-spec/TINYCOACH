@@ -28,6 +28,8 @@
  * | place | "Welcome to …": the move into the new form's place |
  * | level | the level-up banner (wide screens) or toast (phones) |
  * | welcome | welcome back after a break (a wave, a line, the gift) or a fresh start |
+ * | morning | b7: the morning reveal, what changed on the island overnight (the first calm open of a day) |
+ * | energy | b7: "How's your energy today?", one tap that shapes the day |
  * | story | a trip's story home, opening by itself (the first week of stories) |
  * | trip | the day's bag: the packing card, the postcard riding along, the classic Sunbeam postcard |
  * | week | Week in bloom |
@@ -61,6 +63,9 @@ export const ORDER = [
   'place',
   'level',
   'welcome',
+  // batch b7: the first calm open of a day — what changed overnight, then how much energy there is today
+  'morning',
+  'energy',
   'story',
   'trip',
   'week',
