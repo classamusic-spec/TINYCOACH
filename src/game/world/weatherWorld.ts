@@ -13,7 +13,8 @@
  *   only a quarter of the flakes. A soft white-grey sky.
  * - **shooting stars** and an **aurora** (after dark): in the sky shader too (no draw), low over the cloud sea where a
  *   phone looks as well as higher up; stars below the horizon on those nights; the aurora tints the night a little.
- * Calm's low stimulation keeps a third of the drops and flakes (the atmosphere's density) and fewer shooting stars;
+ * Calm's low stimulation keeps a third of the drops and flakes (the atmosphere's density), fewer and dimmer shooting
+ * stars and a softer bow and aurora;
  * reduced motion slows the meteors right down and holds the aurora's curtains nearly still. Weights ease in and out
  * (2.5 s; at once on the first frame). Pure three.js maths otherwise: nothing allocated per frame.
  */
@@ -324,15 +325,17 @@ export class WeatherWorld {
     // the sky: the bow (where this screen sees sky), the meteors, the aurora
     if (W.rainbow > 0.005) this.placeBow(dt, f.camera, !!f.hold);
     else this.bowAz = NaN;
-    WEATHER_SKY.uRainbow.value = W.rainbow;
+    // (Calm's low stimulation: softer sky shows and fewer, dimmer shooting stars)
     const calmK = f.lowStim ? 0.55 : 1;
+    const softK = f.lowStim ? 0.75 : 1;
+    WEATHER_SKY.uRainbow.value = W.rainbow * softK;
     WEATHER_SKY.uMeteors.value = W['shooting-stars'] * calmK;
     // (reduced motion: the streaks crawl rather than flash past; the aurora's curtains nearly hold still)
     this.meteorT += dt * (f.reduced ? 0.25 : 1);
     this.auroraT += dt * (f.reduced ? 0.15 : 1);
     WEATHER_SKY.uMeteorT.value = this.meteorT;
     WEATHER_SKY.uWxAuroraT.value = this.auroraT;
-    WEATHER_SKY.uWxAurora.value = W.aurora;
+    WEATHER_SKY.uWxAurora.value = W.aurora * softK;
     if (W['shooting-stars'] > 0.005) {
       // (around the sky high in the view: a phone's is the haze over the cloud sea)
       const p = this.skyAt(f.camera, 0.5, 0.2);
