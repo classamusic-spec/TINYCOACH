@@ -20,7 +20,8 @@
     "validate:sounds": "vitest run tests/unit/sound",
     "build:native": "tsc -p tsconfig.json --noEmit && vite build --config vite.native.config.ts",
     "cap:sync": "npm run build:native && CI=1 cap sync",
-    "native:assets": "node scripts/render-native-assets.mjs"
+    "native:assets": "node scripts/render-native-assets.mjs",
+    "native:portraits": "node scripts/render-widget-portraits.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.6.3",

@@ -28,3 +28,21 @@ export const MAILBOX_LINES: Readonly<Record<'trip' | 'dream', readonly string[]>
 
 /** Settings → "Send a test hello". */
 export const TEST_HELLO_LINE = 'Hello. This is what a hello from me looks like.';
+
+/**
+ * b7 native: the island note, a morning hello when the island's own weather is special (rules/weather.ts
+ * `SPECIAL_WEATHER`), on the first day of it. The companion's name is the title. Rainbows and snow show by day; shooting
+ * stars and the aurora show after dark, so their notes say "tonight". A special kind added later without its own lines
+ * uses the fallback for its time of day (`night`).
+ */
+export const ISLAND_NOTE_LINES: Readonly<Record<'rainbow' | 'snow' | 'shooting-stars' | 'aurora', readonly string[]>> = {
+  rainbow: ['A rainbow came out over the pond this morning.', 'There is a rainbow this morning. I counted the colors twice.'],
+  snow: ['It snowed on the island. The pebbles have white hats.', 'Snow this morning. I made one small footprint.'],
+  'shooting-stars': ['Shooting stars tonight. I am going to count them.', 'There will be shooting stars tonight. I checked the sky twice.'],
+  aurora: ['Tonight the sky over the island has colored lights in it.', 'Colored lights in the sky tonight. I will watch from the bench.'],
+};
+
+export const ISLAND_NOTE_FALLBACK: Readonly<Record<'day' | 'night', readonly string[]>> = {
+  day: ['Something new in the sky this morning. I looked twice.'],
+  night: ['Something new in the sky tonight. I will look up.'],
+};

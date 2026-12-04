@@ -3,6 +3,7 @@
  * no server and no push. Re-planned whenever something it depends on changes (habits and their check-ins, reminder
  * settings, the time zone and day start, today's steps, the trip on its way, the companion's name) and when the app
  * comes back to the front. Only the difference reaches the phone: hellos whose time and words are unchanged stay.
+ * The island note (b7) reads the island's weather from the save's seed (progress `deckSeed`).
  *
  * Permission is asked only when the person turns hellos on (Settings, or day one's "Want a hello tomorrow?"), never by
  * itself. Without it nothing is scheduled, and any hello of ours still pending is removed.
@@ -92,6 +93,7 @@ export function currentPlan(now: number = Date.now()): PlannedReminder[] {
     trip: useExpeditions.getState().current,
     sleep: { bedtimeHour: s.bedtimeHour, wakeHour: s.wakeHour },
     petName: useProfile.getState().petName,
+    weatherSeed: useProgress.getState().deckSeed,
   });
 }
 
@@ -114,7 +116,7 @@ function toSchema(r: PlannedReminder): LocalNotificationSchema {
 
 function kindOf(n: PendingLocalNotificationSchema): ReminderKind {
   const k = (n.extra as { kind?: unknown } | undefined)?.kind;
-  return k === 'habit' || k === 'daily' || k === 'mailbox' || k === 'test' ? k : 'daily';
+  return k === 'habit' || k === 'daily' || k === 'mailbox' || k === 'island' || k === 'test' ? k : 'daily';
 }
 
 function atOf(n: PendingLocalNotificationSchema): number {
@@ -208,7 +210,7 @@ export function installReminders(): () => void {
     void LocalNotifications.createChannel({
       id: CHANNEL_ID,
       name: 'Hellos',
-      description: 'A hello at your habit times, and when a story is in the mailbox.',
+      description: 'A hello at your habit times, when a story is in the mailbox, and island news.',
       importance: 3,
       visibility: 1,
       vibration: false,
@@ -228,7 +230,7 @@ export function installReminders(): () => void {
     watch(useSettings, (s) => [s.notifications, s.timeZone, s.dayStartHour, s.bedtimeHour, s.wakeHour]),
     watch(useHabits, (s) => [s.habits, s.completions, s.restDays]),
     watch(useExpeditions, (s) => [s.current]),
-    watch(useProgress, (s) => [s.sunbeam]),
+    watch(useProgress, (s) => [s.sunbeam, s.deckSeed]),
     watch(useProfile, (s) => [s.petName, s.onboarded]),
   ];
   void rescheduleNow();

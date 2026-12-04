@@ -12,15 +12,22 @@
  * - **Mailbox** (`mailbox`): when a trip or a dream is home with its story, at the first moment the app would bring it
  *   home (`isDueHome` in game/services/expeditions.ts), never earlier. A bag not yet set off counts from the start of
  *   the next day (always true). Inside quiet hours it waits for their end.
+ * - **Island note** (`island`, b7): a morning note in the companion's voice when the island's own weather is special
+ *   that day (rules/weather.ts `islandWeather` and `SPECIAL_WEATHER`: a rainbow, snow, shooting stars, an aurora), only
+ *   on the first day of it (three snowy days are one note), ISLAND_NOTE_AFTER_WAKE_MIN after the person's wake-up hour;
+ *   inside quiet hours it waits for their end, and a note that would come at noon or later isn't sent (it is a morning
+ *   note). Never for today (the app is open: the island is right there), never near another hello (MERGE_WINDOW_MIN),
+ *   and at most one a day. Seeded by the save (`weatherSeed`, the same seed the island uses), never real weather.
  * - **Quiet hours** (`quietStart`–`quietEnd`): no hello inside them (a hello there is skipped).
  * - **Caps:** at most `maxPerDay`, and never more than HARD_DAILY_CAP ("a couple") on any day. When a day has more,
- *   habit hellos come first (times the person set), then the mailbox, then the daily hello.
+ *   habit hellos come first (times the person set), then the mailbox, then the daily hello, then the island note.
  * - Planned PLAN_DAYS ahead (so an app left closed stops saying hello after two weeks); ids are stable per day and
  *   slot, so re-planning only touches what changed. iOS keeps at most 64 pending notifications: this uses ≤ 29.
  */
 import { REMINDER_LINES } from '@/features/settings/reminderIcs';
-import { HABIT_HELLO_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
+import { HABIT_HELLO_LINES, ISLAND_NOTE_FALLBACK, ISLAND_NOTE_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
 import { isBedtime } from '@/game/rules/care';
+import { islandWeather, SPECIAL_WEATHER, type IslandWeather } from '@/game/rules/weather';
 import { MORNING_FROM_HOUR, RETURN_AFTER_MS } from '@/game/services/expeditions';
 import { completionKey, isExpectedOn, type Completion, type Habit } from '@/stores/habitStore';
 import { addDays, dateKey, diffDays, weekdayOfKey, zonedParts, type DateKey } from '@/utils/time';
@@ -35,14 +42,19 @@ const LEAD_MS = 60_000;
 /** The mailbox notice comes this long after the story is ready (the clock check is never a hair early). */
 const MAILBOX_MARGIN_MS = 60_000;
 
-/** Notification ids (Android needs 32-bit ints): hellos by day and slot, one mailbox notice, one test hello. */
-export const IDS = { helloBase: 1_000_000, mailbox: 1_990_000, test: 1_999_999 } as const;
+/** The island note comes this long after the person's wake-up hour (Settings → Wake up). */
+export const ISLAND_NOTE_AFTER_WAKE_MIN = 30;
+/** …and only in the morning: a note pushed to this hour or later (by quiet hours) isn't sent. */
+export const ISLAND_NOTE_BEFORE_HOUR = 12;
+
+/** Notification ids (Android needs 32-bit ints): hellos by day and slot, island notes by day, one mailbox notice, one test hello. */
+export const IDS = { helloBase: 1_000_000, islandBase: 1_900_000, mailbox: 1_990_000, test: 1_999_999 } as const;
 /** Every id this app uses (anything else pending isn't ours to touch). */
 export const isOurId = (id: number): boolean => id >= IDS.helloBase && id <= IDS.test;
 
 const ID_EPOCH: DateKey = '2026-01-01';
 
-export type ReminderKind = 'habit' | 'daily' | 'mailbox' | 'test';
+export type ReminderKind = 'habit' | 'daily' | 'mailbox' | 'island' | 'test';
 
 export interface ReminderPrefs {
   enabled: boolean;
@@ -50,6 +62,8 @@ export interface ReminderPrefs {
   dailyCheckin: boolean;
   /** Absent (older saves): on. */
   mailbox?: boolean;
+  /** The island note (b7). Absent: on. */
+  island?: boolean;
   reminderTime?: string;
   quietStart: string;
   quietEnd: string;
@@ -80,8 +94,10 @@ export interface PlanInput {
   stepsToday: number;
   trip: TripForPlan | null;
   sleep: { bedtimeHour: number; wakeHour: number };
-  /** The companion's name (titles of the daily hello and the mailbox notice). */
+  /** The companion's name (titles of the daily hello, the mailbox notice and the island note). */
   petName: string;
+  /** The save's seed for the island's weather (progress `deckSeed`, as the island itself uses); absent: no island notes. */
+  weatherSeed?: string;
   days?: number;
 }
 
@@ -182,6 +198,7 @@ interface Candidate {
   kind: Exclude<ReminderKind, 'test'>;
   at: number;
   habits?: Habit[];
+  weather?: IslandWeather;
 }
 
 const dayNumber = (day: DateKey) => ((diffDays(day, ID_EPOCH) % 10_000) + 10_000) % 10_000;
@@ -199,6 +216,19 @@ export function habitsTitle(habits: readonly Pick<Habit, 'title'>[]): string {
   if (names.length <= 1) return names[0] ?? 'Tiny habit';
   if (names.length === 2) return `${names[0]} and ${names[1]}`;
   return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+/** The island's weather on `day` when it is news: special, and not the same as the day before (null otherwise). */
+export function islandNews(day: DateKey, seed: string): IslandWeather | null {
+  const w = islandWeather(day, seed);
+  if (!SPECIAL_WEATHER.includes(w.kind)) return null;
+  return islandWeather(addDays(day, -1), seed).kind === w.kind ? null : w;
+}
+
+/** The island note's words for this weather (its own lines, or the fallback for its time of day). */
+export function islandNoteLine(w: IslandWeather, n: number): string {
+  const own = (ISLAND_NOTE_LINES as Readonly<Record<string, readonly string[] | undefined>>)[w.kind];
+  return pick(own ?? ISLAND_NOTE_FALLBACK[w.night ? 'night' : 'day'], n);
 }
 
 /** Habit hellos within MERGE_WINDOW_MIN of the first in a group become one, at the first one's time. */
@@ -262,7 +292,19 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
 
     if (mailbox && mailbox.day === day) cands.push({ kind: 'mailbox', at: mailbox.at });
 
-    const rank = { habit: 0, mailbox: 1, daily: 2 } as const;
+    if (prefs.island !== false && input.weatherSeed !== undefined && d > 0) {
+      const weather = islandNews(day, input.weatherSeed);
+      if (weather) {
+        const minutes = Math.max(sleep.wakeHour * 60 + ISLAND_NOTE_AFTER_WAKE_MIN, dayStartHour * 60);
+        const at = afterQuietHours(logicalEpoch(day, minutes, timeZone, dayStartHour), prefs, timeZone);
+        const hour = zonedParts(new Date(at), timeZone).hour;
+        const morning = hour < ISLAND_NOTE_BEFORE_HOUR && dateKey(new Date(at), timeZone, dayStartHour) === day;
+        const near = cands.some((c) => Math.abs(c.at - at) <= MERGE_WINDOW_MIN * 60_000);
+        if (at >= soonest && morning && !isBedtime(hour, sleep.bedtimeHour, sleep.wakeHour) && !near) cands.push({ kind: 'island', at, weather });
+      }
+    }
+
+    const rank = { habit: 0, mailbox: 1, daily: 2, island: 3 } as const;
     const chosen = cands
       .sort((a, b) => rank[a.kind] - rank[b.kind] || a.at - b.at)
       .slice(0, cap)
@@ -274,6 +316,10 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
       if (c.kind === 'mailbox') {
         const lines = MAILBOX_LINES[trip!.kind];
         out.push({ id: IDS.mailbox, at: c.at, kind: 'mailbox', title: petName, body: pick(lines, hashOf(trip!.id)), day });
+        continue;
+      }
+      if (c.kind === 'island') {
+        out.push({ id: IDS.islandBase + n, at: c.at, kind: 'island', title: petName, body: islandNoteLine(c.weather!, n), day });
         continue;
       }
       const id = IDS.helloBase + n * 10 + slot;

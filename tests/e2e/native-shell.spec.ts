@@ -72,7 +72,8 @@ test.beforeEach(async ({ page }) => {
 test('the web build is untouched: no native code is requested, Settings keeps the calendar reminders', async ({ page }) => {
   const native: string[] = [];
   page.on('request', (r) => {
-    if (/\/src\/native\/(?!platform|slots)|nativeBoot|@capacitor/.test(r.url())) native.push(r.url());
+    // (shareImage.ts is the shared contract the web's postcard calls: its native path is registered by nativeBoot)
+    if (/\/src\/native\/(?!platform|slots|shareImage)|nativeBoot|tinyCoachPlugin|@capacitor/.test(r.url())) native.push(r.url());
   });
   await seedGarden(page);
   await page.goto('/settings');

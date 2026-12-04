@@ -44,6 +44,8 @@ export interface NotificationPrefs {
    * before it, and the web, which never sends one) means on.
    */
   mailbox?: boolean;
+  /** native (b7): the phone app's "Island news" note, when the island's weather is special. Absent means on. */
+  island?: boolean;
 }
 
 /** The Today reminder card shows on at most this many different days, ever. */
@@ -215,6 +217,7 @@ function normalizeNotifications(raw: unknown): NotificationPrefs {
   const nudgeDays = dayList(n.calendarNudgeDays).slice(0, CALENDAR_NUDGE_DAYS);
   if (nudgeDays.length) out.calendarNudgeDays = nudgeDays;
   if (typeof n.mailbox === 'boolean') out.mailbox = n.mailbox; // native (b4)
+  if (typeof n.island === 'boolean') out.island = n.island; // native (b7)
   return out;
 }
 

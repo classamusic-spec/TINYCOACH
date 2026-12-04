@@ -3,6 +3,7 @@
  * platform check, no Home Screen note in the app, native haptics, the daily hello that schedules a notification
  * instead of a calendar file (Today's card and Settings), Settings → Reminders and Your data inside the app, the
  * restore offer on a new install, "Delete all data" reaching the app's own copies, and the saved `mailbox` switch.
+ * b7: the "Island news" switch, and Delete all data reaching the iPhone widget's data.
  */
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { createElement } from 'react';
@@ -33,6 +34,7 @@ const fake = vi.hoisted(() => ({
   disk: new Map<string, string>(),
   haptics: [] as string[],
   restored: [] as unknown[],
+  widgetErased: 0,
 }));
 
 vi.mock('@capacitor/local-notifications', () => ({
@@ -72,6 +74,20 @@ vi.mock('@capacitor/filesystem', () => ({
     rmdir: vi.fn(async ({ directory, path }: { directory: string; path: string }) => {
       for (const k of [...fake.disk.keys()]) if (k.startsWith(`${directory}/${path}/`)) fake.disk.delete(k);
     }),
+  },
+}));
+// b7: the app's own plugin (the iPhone widget's data, the share sheet) and the app's lifecycle events.
+vi.mock('@capacitor/app', () => ({ App: { addListener: vi.fn(async () => ({ remove: async () => undefined })), minimizeApp: vi.fn(async () => undefined) } }));
+vi.mock('@/native/tinyCoachPlugin', () => ({
+  TinyCoachNative: {
+    writeSnapshot: vi.fn(async () => ({ written: true })),
+    readSnapshot: vi.fn(async () => ({ json: null })),
+    readPending: vi.fn(async () => ({ checks: [] })),
+    clearPending: vi.fn(async () => undefined),
+    eraseWidget: vi.fn(async () => {
+      fake.widgetErased += 1;
+    }),
+    shareFile: vi.fn(async () => ({ result: 'shared' })),
   },
 }));
 vi.mock('@capacitor/haptics', () => ({
@@ -119,6 +135,7 @@ beforeEach(() => {
   fake.disk.clear();
   fake.haptics = [];
   fake.restored = [];
+  fake.widgetErased = 0;
   localStorage.clear();
   __resetSafeStorage();
   useSettings.getState().reset();
@@ -236,6 +253,9 @@ describe('Settings inside the app', () => {
     expect(within(card).getByText(/1 habit has a time/)).toBeInTheDocument();
     fireEvent.click(within(card).getByRole('switch', { name: /^Mailbox/ }));
     expect(useSettings.getState().notifications.mailbox).toBe(false);
+    expect(within(card).getByRole('switch', { name: /^Island news/ })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(card).getByRole('switch', { name: /^Island news/ }));
+    expect(useSettings.getState().notifications.island).toBe(false);
     fireEvent.click(within(card).getByRole('radio', { name: '1' }));
     expect(useSettings.getState().notifications.maxPerDay).toBe(1);
     const { rescheduleNow } = await import('@/native/reminders/scheduler');
@@ -275,6 +295,7 @@ describe('Settings inside the app', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('/welcome'));
     expect([...fake.disk.keys()]).toEqual([]);
     expect(fake.pending.size).toBe(0);
+    expect(fake.widgetErased).toBe(1); // b7: the widget's snapshot and its waiting check-ins
     loc.mockRestore();
   });
 });
@@ -333,6 +354,14 @@ describe('saved settings: the Mailbox switch', () => {
     expect('mailbox' in before.notifications).toBe(false);
     expect(normalizeSettings({ notifications: { ...before.notifications, mailbox: false } }).notifications.mailbox).toBe(false);
     expect(normalizeSettings({ notifications: { ...before.notifications, mailbox: 'yes' } }).notifications.mailbox).toBeUndefined();
+  });
+
+  it('b7: the Island news switch, the same way (absent = on; only a real choice is kept)', () => {
+    const before = normalizeSettings({ notifications: { enabled: true, habitReminders: true, dailyCheckin: true, focusReminders: false, quietStart: '21:30', quietEnd: '08:00', maxPerDay: 2, mailbox: false } });
+    expect('island' in before.notifications).toBe(false);
+    expect(before.notifications.mailbox).toBe(false);
+    expect(normalizeSettings({ notifications: { ...before.notifications, island: false } }).notifications.island).toBe(false);
+    expect(normalizeSettings({ notifications: { ...before.notifications, island: 1 } }).notifications.island).toBeUndefined();
   });
 });
 
