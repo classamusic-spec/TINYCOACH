@@ -15,6 +15,7 @@ import { ENERGY_WORDS } from './actions';
 
 export function EnergyChipButton({ day, className }: { day: DateKey; className?: string }) {
   const energy = useEnergy((s) => s.days[day] ?? null);
+  const word = energy ? ENERGY_WORDS[energy].toLowerCase() : null;
   const [open, setOpen] = useState(false);
   // (once opened, the card stays mounted, so it can slide away)
   const [used, setUsed] = useState(false);
@@ -23,7 +24,8 @@ export function EnergyChipButton({ day, className }: { day: DateKey; className?:
       <button
         type="button"
         aria-haspopup="dialog"
-        aria-label={energy ? `Energy today: ${ENERGY_WORDS[energy]}. Change it` : 'How’s your energy today?'}
+        // (its name starts with what it shows, for voice control)
+        aria-label={word ? `Energy: ${word}. Change today’s energy` : undefined}
         onClick={() => {
           setUsed(true);
           setOpen(true);
@@ -43,7 +45,7 @@ export function EnergyChipButton({ day, className }: { day: DateKey; className?:
           )}
         >
           {energy && <EnergySticker energy={energy} size={22} className="block shrink-0" />}
-          {energy ? `Energy: ${ENERGY_WORDS[energy].toLowerCase()}` : 'How’s your energy?'}
+          {word ? `Energy: ${word}` : 'How’s your energy?'}
         </span>
       </button>
       {used && <EnergyCard day={day} mode="change" open={open} onClose={() => setOpen(false)} />}

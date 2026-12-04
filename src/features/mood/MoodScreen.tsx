@@ -406,14 +406,12 @@ function History() {
                   </p>
                   <p className="text-sm text-ink-soft">
                     {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone }).format(new Date(e.at))}
-                    {energyOf(e.dateKey) && (
-                      <span className="whitespace-nowrap" data-testid="mood-energy">
-                        <span aria-hidden>{' · '}</span>
-                        <span className="sr-only">, </span>
-                        {energyOf(e.dateKey)}
-                      </span>
-                    )}
                   </p>
+                  {energyOf(e.dateKey) && (
+                    <p className="text-sm text-ink-soft" data-testid="mood-energy">
+                      {energyOf(e.dateKey)}
+                    </p>
+                  )}
                   {e.note && (
                     <p className="mt-1.5 flex gap-1.5 rounded-xl bg-surface-2 px-3 py-2 text-[0.95rem] text-ink">
                       <Lock size={14} className="mt-1 shrink-0 text-ink-faint" />

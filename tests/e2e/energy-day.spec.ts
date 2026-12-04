@@ -38,7 +38,7 @@ test('first open: the question, then Low: tiny versions are the tasks, a check i
   await expect(morning.getByRole('button', { name: 'Complete Take one sip' })).toBeVisible();
   await expect(morning.getByRole('button', { name: 'Complete Straighten the pillow' })).toBeVisible();
   await expect(morning.getByText('Drink a glass of water')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Energy today: Low. Change it' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Energy: low. Change today’s energy' })).toBeVisible();
 
   // check the tiny version: saved with the existing low-energy flag
   await morning.getByRole('button', { name: 'Complete Take one sip' }).click();
@@ -71,7 +71,7 @@ test('Skip for today leaves no answer and never asks twice; the chip answers lat
 
   // later, from Today's header
   await expandToday(page);
-  await page.getByRole('button', { name: 'How’s your energy today?' }).click();
+  await page.getByRole('button', { name: 'How’s your energy?' }).click();
   await expect(question(page)).toBeVisible();
   await question(page).getByRole('button', { name: 'Good energy' }).click();
   const offer = page.getByRole('alertdialog', { name: 'One extra, if you like' });

@@ -183,7 +183,7 @@ describe('Today’s chip and the card', () => {
     again.unmount();
     useEnergy.setState({ since: '2026-12-02' });
     ui(<TodayPanel />);
-    const chip = await screen.findByRole('button', { name: 'How’s your energy today?' });
+    const chip = await screen.findByRole('button', { name: 'How’s your energy?' });
     expect(chip).toHaveTextContent('How’s your energy?');
     fireEvent.click(chip);
     const dialog = await screen.findByRole('alertdialog', { name: 'How’s your energy today?' });
@@ -195,7 +195,7 @@ describe('Today’s chip and the card', () => {
     expect(ENERGY_LINES.low).toContain(usePetLineStore.getState().text);
     // the rows follow at once, and the chip says it
     expect(within(screen.getByRole('region', { name: 'Morning routine' })).getByText('Step outside')).toBeInTheDocument();
-    const said = screen.getByRole('button', { name: 'Energy today: Low. Change it' });
+    const said = screen.getByRole('button', { name: 'Energy: low. Change today’s energy' });
     expect(said).toHaveTextContent('Energy: low');
     // change it: the current answer is marked
     fireEvent.click(said);
@@ -210,7 +210,7 @@ describe('Today’s chip and the card', () => {
     day();
     useEnergy.setState({ since: '2026-12-02' });
     ui(<TodayPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'How’s your energy today?' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'How’s your energy?' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Good energy' }));
     const offer = await screen.findByRole('alertdialog', { name: 'One extra, if you like' });
     expect(within(offer).getByTestId('energy-offer')).toHaveTextContent('A good day. Here’s one bonus quest, about a minute:');
@@ -220,9 +220,9 @@ describe('Today’s chip and the card', () => {
     expect(awards).toHaveLength(1);
     expect(useToasts.getState().toasts.at(-1)).toMatchObject({ title: expect.stringMatching(/Bonus quest done$/), actionLabel: 'Undo' });
     // never more: Good again the same day just closes
-    fireEvent.click(screen.getByRole('button', { name: 'Energy today: Good. Change it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Energy: good. Change today’s energy' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Low energy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Energy today: Low. Change it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Energy: low. Change today’s energy' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Good energy' }));
     await act(async () => void vi.advanceTimersByTime(400));
     expect(screen.queryByRole('alertdialog', { name: 'One extra, if you like' })).toBeNull();
@@ -233,7 +233,7 @@ describe('Today’s chip and the card', () => {
     useEnergy.setState({ since: '2026-12-02' });
     useQuests.getState().setHidden(true);
     ui(<TodayPanel />);
-    fireEvent.click(await screen.findByRole('button', { name: 'How’s your energy today?' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'How’s your energy?' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Good energy' }));
     await act(async () => void vi.advanceTimersByTime(400));
     expect(screen.queryByRole('alertdialog', { name: 'One extra, if you like' })).toBeNull();
@@ -243,7 +243,7 @@ describe('Today’s chip and the card', () => {
       __resetDisclosure({ origin: 'new' }); // a new garden's first days: bonus quests aren't shown yet
       useEnergy.getState().setEnergy(DAY, null);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'How’s your energy today?' }));
+    fireEvent.click(screen.getByRole('button', { name: 'How’s your energy?' }));
     fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Good energy' }));
     await act(async () => void vi.advanceTimersByTime(400));
     expect(screen.queryByRole('alertdialog', { name: 'One extra, if you like' })).toBeNull();
@@ -253,7 +253,7 @@ describe('Today’s chip and the card', () => {
     day();
     useEnergy.setState({ since: '2026-12-02', days: { [DAY]: 'low' } });
     ui(<SimplifiedToday />);
-    expect(await screen.findByRole('button', { name: 'Energy today: Low. Change it' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Energy: low. Change today’s energy' })).toBeInTheDocument();
   });
 });
 
