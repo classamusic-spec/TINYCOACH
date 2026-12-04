@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — A private preview (2026-12-03)
+- **The island comes first.** In a fresh Home Screen app, "Already growing a garden?" (paste your transfer code) now
+  opens just after the camera lands on the island, instead of covering the whole zoom in. The phone app's "Bring …
+  back?" offer waits the same way.
+- **The web preview has a password.** tinycoach.vercel.app asks for it once on each device and remembers it for 180
+  days. The app itself is unchanged.
+
 ## Unreleased — Come back for a year (2026-12-03)
 - **Mallow grows over a year.** Budling comes after 3 days you show up, Blossom after 30, Starbloom after 120 and the
   Prism Guardian after 300. Forms you already have are kept.
