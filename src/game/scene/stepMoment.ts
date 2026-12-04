@@ -40,7 +40,7 @@ import { GLAD_CLIPS, STEP_STYLE, type StepClip } from '@/game/pet/stepClips';
 import { wrapAngle } from '@/game/pet/wander';
 import { groundHeight } from '@/game/world/island';
 import type { Obstacle } from '@/game/world/walkMap';
-import { plantTagAz } from '@/game/world/rooted';
+import { plantTagAz, plantTagFaceAz, plantTagPoints } from '@/game/world/rooted';
 import { gameEvents } from '@/game/core/events';
 import { stepHeld, useStage } from './stageStore';
 import { sound } from '@/sound/soundEngine';
@@ -84,12 +84,39 @@ export const MIN_PLANT_SHARE = 0.12;
 /** The shot's distance limits (world units). */
 const SHOT_NEAR = 1.2;
 const SHOT_FAR = 6.5;
+/** (b6) …and how far it may step back to frame a tall plant and its tag in a small band (the Today sheet half up). */
+const FIT_FAR = 9;
 /** Look-down angles tried, gentlest first (radians: ≈ 37°, 49°, 62°): over the lawn's grass, never under the rim. */
 const SHOT_ELEVS = [0.64, 0.86, 1.08] as const;
 /** Extra turns tried around the shot's own direction (radians), smallest first. */
 const SHOT_TURNS = [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9] as const;
 /** The plant's name tag reads best beside it: between these angles (radians) from the camera's side. */
 const TAG_SIDE = [0.85, 2.0] as const;
+/**
+ * (b6) …and only from the front: the board faces the Home camera, turned a little toward this close-up's side (rooted.ts
+ * `plantTagFaceAz`), so a view more than this far round from the way it faces (radians, ≈ 54°) costs FACE_COST per
+ * radian (edge on, the name was a sliver).
+ */
+export const TAG_FACE = 0.95;
+const FACE_COST = 6;
+/**
+ * (b6) The plant's name tag and its foot keep this much of the screen clear inside the free band (share of its height,
+ * of its width); the plant's top (at its height: the pop stretches it a moment further) keeps inside the band.
+ */
+export const FRAME_MARGIN = { y: 0.035, x: 0.04 } as const;
+const FRAME_TOP = 1;
+/** (b6) Phones: the care button's column on the right of the band; wide screens: the care dock along its right edge. */
+const CARE_COLUMN = 0.2;
+const DOCK_LANE = 0.07;
+/** (b6) Wide screens: the toast and the nav bar sit in the band's lowest part, below this. */
+const WIDE_LOW = 0.78;
+/** (b6) A shot whose plant and tag can't be framed in the band costs this much per screen share they stick out. */
+const OVER_COST = 20;
+/**
+ * (b6) …and one that has to step back to frame them costs this much per share of its distance it adds (a small band —
+ * the Today sheet half up — prefers the view where the tag stands beside the plant, so the plant stays big).
+ */
+const ZOOM_COST = 3;
 /** From the view's direction the shot turns toward the plant's own side of the island by this share, at most SWING_MAX. */
 const SWING_K = 0.55;
 const SWING_MAX = 0.65;
@@ -108,8 +135,11 @@ const NO_BAND: FocusBand = { top: 0.08, bottom: 0.92, left: 0, right: 1 };
  * Phones: the HUD and the message lane span the top, down to the band's top.
  */
 export const HUD_WIDE = { right: 0.32, bottom: 0.2 } as const;
-/** A view whose glide runs Mallow's face under the HUD costs this much per second it does. */
-const HUD_COST = 6;
+/**
+ * A view whose glide runs Mallow's face under the HUD costs this much per second it does (b6: 8, was 6 — with the name
+ * tag's side and face now judged too, a readable view must not win by running the face under the HUD's card).
+ */
+const HUD_COST = 8;
 /** A check within this long of the last one is part of a quick series: no new glance (seconds). */
 const SERIES_S = 1.2;
 const TRAIL_S = 0.3;
@@ -227,6 +257,8 @@ export interface PlantShot {
   hud?: number;
   /** (b4 r3) How far the look leads this glance's glide (LOOK_LEADS). */
   lead?: number;
+  /** (b6) How much of the screen the plant and its name tag still stick out of the band by (0: framed inside it). */
+  tagOut?: number;
 }
 
 const sp = { x: 0, y: 0, depth: 0 };
@@ -367,6 +399,80 @@ export function hudTime(o: PlantShotInput, aim: THREE.Vector3, offset: THREE.Vec
   return under;
 }
 
+/** (b6) Scratch for the plant's frame: the name tag's corners and foot, the extent on screen, the fit. */
+const tagPts = Array.from({ length: 5 }, () => new THREE.Vector3());
+const extent = { x0: 0, x1: 0, y0: 0, y1: 0 };
+const fitted = { dist: 0, fx: 0, fy: 0, over: 0 };
+const dirV = new THREE.Vector3();
+
+/**
+ * (b6) The plant (its foot and its top) and its name tag (`tagPts`, filled by the caller) on screen, for the camera at
+ * `cam` (the basis in fwdV / rightV / upV) lens-shifted to (fx, fy).
+ */
+function frameExtent(o: PlantShotInput, gy: number, h: number, cam: THREE.Vector3, fx: number, fy: number, tanV: number): typeof extent {
+  extent.x0 = Infinity;
+  extent.y0 = Infinity;
+  extent.x1 = -Infinity;
+  extent.y1 = -Infinity;
+  const add = (x: number, y: number, z: number) => {
+    const p = shotProject(x, y, z, cam, fx, fy, tanV, o.aspect);
+    extent.x0 = Math.min(extent.x0, p.x);
+    extent.x1 = Math.max(extent.x1, p.x);
+    extent.y0 = Math.min(extent.y0, p.y);
+    extent.y1 = Math.max(extent.y1, p.y);
+  };
+  add(o.plant.x, gy, o.plant.z);
+  for (const p of tagPts) add(p.x, p.y, p.z);
+  // (the plant's top may come right up to the band's top: the margin is the name tag's and the foot's)
+  const top = shotProject(o.plant.x, gy + h * FRAME_TOP, o.plant.z, cam, fx, fy, tanV, o.aspect);
+  extent.y0 = Math.min(extent.y0, top.y + FRAME_MARGIN.y);
+  extent.x0 = Math.min(extent.x0, top.x);
+  extent.x1 = Math.max(extent.x1, top.x);
+  return extent;
+}
+
+/**
+ * (b6) The part of the screen the plant and its name tag keep to: the free band less FRAME_MARGIN all round, less the
+ * care button's column on phones, and on wide screens less the care dock and the lane the toast and the nav sit in.
+ */
+export function frameBox(band: FocusBand | null, portrait: boolean, out: FocusBand = { top: 0, bottom: 0, left: 0, right: 0 }): FocusBand {
+  const b = band ?? NO_BAND;
+  out.top = b.top + FRAME_MARGIN.y;
+  out.bottom = (portrait ? b.bottom : Math.min(b.bottom, WIDE_LOW)) - FRAME_MARGIN.y;
+  out.left = b.left + FRAME_MARGIN.x;
+  out.right = b.right - (portrait ? CARE_COLUMN : DOCK_LANE);
+  return out;
+}
+const box: FocusBand = { top: 0, bottom: 0, left: 0, right: 0 };
+
+/**
+ * (b6) Frames the plant and its name tag inside `frameBox`: from farther away when they don't fit (the camera along
+ * `dir`, the unit way from the aim to it), then moved across or up the band just enough (a lens shift moves everything
+ * on screen alike; centred if it is still too big). Leaves the camera in camV; returns its distance, the screen focus
+ * and how much still sticks out (0 when it all fits).
+ */
+function fitFrame(o: PlantShotInput, gy: number, h: number, aim: THREE.Vector3, dist: number, fx: number, fy: number, tanV: number): typeof fitted {
+  frameBox(o.band, o.portrait, box);
+  const H = box.bottom - box.top;
+  const W = box.right - box.left;
+  let d = dist;
+  camV.copy(dirV).multiplyScalar(d).add(aim);
+  let e = frameExtent(o, gy, h, camV, fx, fy, tanV);
+  const k = Math.max((e.y1 - e.y0) / H, (e.x1 - e.x0) / W);
+  if (k > 1) {
+    d = Math.min(FIT_FAR, d * k * 1.03);
+    camV.copy(dirV).multiplyScalar(d).add(aim);
+    e = frameExtent(o, gy, h, camV, fx, fy, tanV);
+  }
+  const dy = e.y1 - e.y0 > H ? (box.top + box.bottom - e.y0 - e.y1) / 2 : Math.max(0, box.top - e.y0) + Math.min(0, box.bottom - e.y1);
+  const dx = e.x1 - e.x0 > W ? (box.left + box.right - e.x0 - e.x1) / 2 : Math.max(0, box.left - e.x0) + Math.min(0, box.right - e.x1);
+  fitted.dist = d;
+  fitted.fx = fx + dx;
+  fitted.fy = fy + dy;
+  fitted.over = Math.max(0, e.y1 - e.y0 - H) + Math.max(0, e.x1 - e.x0 - W);
+  return fitted;
+}
+
 /**
  * b4 r2: the close shot of a plant for the tiny-step moment's glance (pure apart from its reused scratch vectors). The
  * camera turns from the view's direction part of the way toward the plant's own side of the island (so the island,
@@ -374,53 +480,66 @@ export function hudTime(o: PlantShotInput, aim: THREE.Vector3, offset: THREE.Vec
  * tries a few turns and look-down angles (gentlest first) for a line of sight clear of props and of Mallow, preferring
  * one where Mallow doesn't stand right behind the plant on screen — and (b4 r3) one whose glide there and back never
  * runs Mallow's face under the HUD (`hudTime`, when `o.from` is given). Writes `out` and returns it.
+ * (b6, Materials) The name tag is part of the shot: the view keeps within TAG_FACE of the way the board faces (seen
+ * from the side its name was a sliver), and the plant and the board are framed inside the free band with a margin
+ * (`fitFrame`: a small band, the Today sheet half up, takes the shot from farther away; nothing covers the board).
  */
 export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
   const gy = groundHeight(o.plant.x, o.plant.z);
   const h = Math.max(0.12, o.plant.top);
   out.aim.set(o.plant.x, gy + h * 0.5, o.plant.z);
+  plantTagPoints(o.plant.x, o.plant.z, gy, tagPts);
   const b = o.band ?? NO_BAND;
-  const fy = b.top + (b.bottom - b.top) * SHOT_Y;
-  out.fy = fy;
+  const fy0 = b.top + (b.bottom - b.top) * SHOT_Y;
+  out.fy = fy0;
   const tanV = Math.tan(THREE.MathUtils.degToRad(o.fov / 2));
   const share = o.portrait ? PLANT_SHARE.portrait : PLANT_SHARE.wide;
   const azOut = Math.atan2(o.plant.x, o.plant.z);
   const base = o.viewAz + Math.max(-SWING_MAX, Math.min(SWING_MAX, wrapAngle(azOut - o.viewAz) * SWING_K));
   const tagAz = plantTagAz(o.plant.x, o.plant.z);
+  const faceAz = plantTagFaceAz(o.plant.x, o.plant.z);
   let best = Infinity;
   out.fx = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X.wide);
   out.clear = false;
   out.petBehind = false;
   out.hud = 0;
   out.lead = LOOK_LEADS[0];
+  out.tagOut = 0;
   const off = offV;
   // (b4 r3) wide screens may set the plant a little further right in the band (still clear of the care dock), which
   // moves Mallow's way out of the frame right of the HUD's card; only judged when there is a glide to judge
   const xs = o.portrait || !o.from ? 1 : SHOT_X_WIDE.length;
   for (let xi = 0; xi < xs; xi += 1) {
-    const fx = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X_WIDE[xi]!);
+    const fx0 = b.left + (b.right - b.left) * (o.portrait ? SHOT_X.portrait : SHOT_X_WIDE[xi]!);
     const xCost = o.portrait ? 0 : SHOT_X_COST[xi]!;
     if (xCost >= best) break;
     for (let e = 0; e < SHOT_ELEVS.length; e += 1) {
       const elev = SHOT_ELEVS[e]!;
       // (a plant seen from above is foreshortened: come closer the steeper the look)
-      const dist = Math.max(SHOT_NEAR, Math.min(SHOT_FAR, (h * Math.cos(elev)) / (2 * share * tanV)));
+      const dist0 = Math.max(SHOT_NEAR, Math.min(SHOT_FAR, (h * Math.cos(elev)) / (2 * share * tanV)));
       let found = false;
       for (let k = 0; k < SHOT_TURNS.length; k += 1) {
         const turn = SHOT_TURNS[k]!;
         const az = base + turn;
-        // (its name tag beside it, not standing in front of it nor seen from behind)
+        // (its name tag beside it, not standing in front of it nor seen from behind; b6: nor edge on)
         const tag = Math.abs(wrapAngle(az - tagAz));
-        const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]);
+        const face = Math.abs(wrapAngle(az - faceAz));
+        const tagCost = Math.max(0, TAG_SIDE[0] - tag) * 2.5 + Math.max(0, tag - TAG_SIDE[1]) + Math.max(0, face - TAG_FACE) * FACE_COST;
         const cheap = xCost + e * 1.5 + Math.abs(turn) * 1.2 + tagCost;
         // (no better than the view already found, whatever its line of sight: skip the costly part)
         if (cheap >= best) continue;
-        camV.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev)).multiplyScalar(dist).add(out.aim);
+        dirV.set(Math.sin(az) * Math.cos(elev), Math.sin(elev), Math.cos(az) * Math.cos(elev));
+        camV.copy(dirV).multiplyScalar(dist0).add(out.aim);
         if (sightBlocked(camV, out.aim, o)) continue;
-        // is Mallow right behind the plant on screen? (its box against the plant's, the pop's stretch included)
         fwdV.copy(out.aim).sub(camV).normalize();
         rightV.crossVectors(fwdV, UP).normalize();
         upV.crossVectors(rightV, fwdV);
+        // (b6) the plant and its name tag inside the band, with a margin (farther back if the band is small)
+        const fit = fitFrame(o, gy, h, out.aim, dist0, fx0, fy0, tanV);
+        if (fit.dist > dist0 && sightBlocked(camV, out.aim, o)) continue;
+        const fx = fit.fx;
+        const fy = fit.fy;
+        // is Mallow right behind the plant on screen? (its box against the plant's, the pop's stretch included)
         const P = o.pet;
         let behind = false;
         const pb = shotProject(o.plant.x, gy, o.plant.z, camV, fx, fy, tanV, o.aspect);
@@ -433,7 +552,7 @@ export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
           const petHalfW = P.r / (pp.depth * tanV * o.aspect) / 2;
           behind = Math.abs(pp.x - fx) < petHalfW + half / o.aspect && pp.y + petHalfH > plantTop && pp.y - petHalfH < plantBottom;
         }
-        let score = cheap + (behind ? 1 : 0);
+        let score = cheap + (behind ? 1 : 0) + fit.over * OVER_COST + (fit.dist / dist0 - 1) * ZOOM_COST;
         // (b4 r3) the glide there and back keeps Mallow's face out from under the HUD: the leading look first, then
         // the others (each a little dearer) when it doesn't
         let hud = 0;
@@ -458,10 +577,12 @@ export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
           best = score;
           out.offset.copy(camV).sub(out.aim);
           out.fx = fx;
+          out.fy = fy;
           out.clear = true;
           out.petBehind = behind;
           out.hud = hud;
           out.lead = lead;
+          out.tagOut = fit.over;
           found = true;
         }
       }
@@ -469,10 +590,19 @@ export function plantShot(o: PlantShotInput, out: PlantShot): PlantShot {
     }
   }
   if (!out.clear) {
-    // nowhere clear: from right above it, the steepest look down
+    // nowhere clear: from right above it, the steepest look down (b6: still framing the plant and its tag in the band)
     const elev = SHOT_ELEVS[SHOT_ELEVS.length - 1]!;
     const dist = Math.max(SHOT_NEAR, Math.min(SHOT_FAR, (h * Math.cos(elev)) / (2 * share * tanV)));
-    out.offset.set(Math.sin(base) * Math.cos(elev), Math.sin(elev), Math.cos(base) * Math.cos(elev)).multiplyScalar(dist);
+    dirV.set(Math.sin(base) * Math.cos(elev), Math.sin(elev), Math.cos(base) * Math.cos(elev));
+    camV.copy(dirV).multiplyScalar(dist).add(out.aim);
+    fwdV.copy(out.aim).sub(camV).normalize();
+    rightV.crossVectors(fwdV, UP).normalize();
+    upV.crossVectors(rightV, fwdV);
+    const fit = fitFrame(o, gy, h, out.aim, dist, out.fx, fy0, tanV);
+    out.offset.copy(camV).sub(out.aim);
+    out.fx = fit.fx;
+    out.fy = fit.fy;
+    out.tagOut = fit.over;
   }
   return out;
 }
@@ -935,8 +1065,10 @@ export class StepMoment {
   /**
    * QA: a plant's size on screen right now through the live camera — the moment's plant, or the last one shown —
    * its middle (0..1, y down) and its height as a share of the screen's, at its current size (the pop included).
+   * (b6) `tag`: its name tag's box on screen (0..1, y down: the board's corners and the stake's foot), and `facing`,
+   * how squarely the board faces the lens (1 = straight on, 0 = edge on).
    */
-  measure(d: WorldDirector, habitId?: string): { habitId: string; x: number; y: number; share: number } | null {
+  measure(d: WorldDirector, habitId?: string): { habitId: string; x: number; y: number; share: number; tag: { x0: number; x1: number; y0: number; y1: number }; facing: number } | null {
     const id = habitId ?? this.plantId ?? this.lastPlant;
     // (info() brings each plant's size up to date: the pop's stretch)
     const p = id ? (d.islands.plants.info().find((q) => q.habitId === id) ?? null) : null;
@@ -945,7 +1077,19 @@ export class StepMoment {
     const v = this.v1.set(p.x, gy + p.top * 0.5, p.z).project(this.camera);
     const x = (v.x + 1) / 2;
     const y = (1 - v.y) / 2;
-    return { habitId: id, x: +x.toFixed(4), y: +y.toFixed(4), share: +this.share(p.x, gy, p.z, p.top * (p.size ?? 1)).toFixed(4) };
+    const tag = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const q of plantTagPoints(p.x, p.z, gy, tagPts)) {
+      const s = this.v1.copy(q).project(this.camera);
+      tag.x0 = Math.min(tag.x0, (s.x + 1) / 2);
+      tag.x1 = Math.max(tag.x1, (s.x + 1) / 2);
+      tag.y0 = Math.min(tag.y0, (1 - s.y) / 2);
+      tag.y1 = Math.max(tag.y1, (1 - s.y) / 2);
+    }
+    for (const k of ['x0', 'x1', 'y0', 'y1'] as const) tag[k] = +tag[k].toFixed(4);
+    const az = plantTagFaceAz(p.x, p.z);
+    const c = this.camera.position;
+    const facing = Math.max(0, (Math.sin(az) * (c.x - p.x) + Math.cos(az) * (c.z - p.z)) / (Math.hypot(c.x - p.x, c.z - p.z) || 1));
+    return { habitId: id, x: +x.toFixed(4), y: +y.toFixed(4), share: +this.share(p.x, gy, p.z, p.top * (p.size ?? 1)).toFixed(4), tag, facing: +facing.toFixed(3) };
   }
 
   /** QA / diagnostics: the moment's time, its clip and mode, the glance or cut, what's due, and counts. */
@@ -968,7 +1112,7 @@ export class StepMoment {
       glances: this.stats.glances,
       cuts: this.stats.cuts,
       last: this.stats.last ? { ...this.stats.last } : null,
-      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, hud: +(this.shot.hud ?? 0).toFixed(2), lead: this.shot.lead ?? LOOK_LEADS[0], dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3) } : null,
+      shot: this.shotReady ? { clear: this.shot.clear, petBehind: this.shot.petBehind, hud: +(this.shot.hud ?? 0).toFixed(2), lead: this.shot.lead ?? LOOK_LEADS[0], dist: +this.shot.offset.length().toFixed(3), fx: +this.shot.fx.toFixed(3), fy: +this.shot.fy.toFixed(3), tagOut: +(this.shot.tagOut ?? 0).toFixed(3) } : null,
     };
   }
 }

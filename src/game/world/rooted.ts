@@ -89,13 +89,69 @@ export function plantTop(species: PlantSpecies, stage: PlantStage): number {
 const CAMERA_AT = { x: 0, z: 7.5 };
 /** The name tag's place beside the plant, in the plant's own frame (it faces CAMERA_AT): right and in front. */
 const TAG_AT = { x: 0.11, z: 0.17 } as const;
+/** The tag's board (plant frame): its width and height, the height of its middle, its lean back (radians about x). */
+const TAG_BOARD = { w: 0.2, h: 0.1, y: 0.12, tilt: -0.32 } as const;
 
 /**
  * moment (b4 r2): the direction (azimuth, radians, atan2(x, z)) from a plant standing at (x, z) to its name tag, so the
  * tiny-step moment's close shot can keep the tag beside the plant rather than in front of it.
  */
 export function plantTagAz(x: number, z: number): number {
-  return Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z) + Math.atan2(TAG_AT.x, TAG_AT.z);
+  return plantTagFaceAz(x, z) + Math.atan2(TAG_AT.x, TAG_AT.z);
+}
+
+/**
+ * (b6, moment) How far a plant's name board is turned on its stake (radians about y, from facing the Home camera):
+ * half way toward the plant's own side of the island, where the tiny-step close-up looks from (stepMoment.ts swings
+ * its view 0.55 of the way there, at most 0.65), at most TAG_TURN_MAX. Home still reads it (≤ 29° off), and the
+ * close-up sees its face rather than its edge.
+ */
+const TAG_TURN_MAX = 0.5;
+export function plantTagTurn(x: number, z: number): number {
+  const home = Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z);
+  const close = Math.max(-0.65, Math.min(0.65, Math.atan2(x, z) * 0.55));
+  const d = Math.atan2(Math.sin(close - home), Math.cos(close - home));
+  return Math.max(-TAG_TURN_MAX, Math.min(TAG_TURN_MAX, d * 0.5));
+}
+
+/**
+ * (b6, moment) The way a plant's name board faces (azimuth, radians, atan2(x, z)): toward the Home camera, as the plant
+ * does, turned by `plantTagTurn`. The close-up stays within a readable angle of it (from the side, the name is a sliver).
+ */
+export function plantTagFaceAz(x: number, z: number): number {
+  return Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z) + plantTagTurn(x, z);
+}
+
+/**
+ * (b6, moment) The name tag's four board corners and its stake's foot, in world space, for a plant standing at (x, z)
+ * on ground height `gy` (as `buildPlantParts` places them): the close-up frames all five inside the free band. Writes
+ * the first five vectors of `out` and returns it.
+ */
+export function plantTagPoints(x: number, z: number, gy: number, out: THREE.Vector3[]): THREE.Vector3[] {
+  const yaw = Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z);
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  const turn = plantTagTurn(x, z);
+  const tc = Math.cos(turn);
+  const ts = Math.sin(turn);
+  for (let k = 0; k < 5; k += 1) {
+    let bx = 0;
+    // (the stake's foot where it meets the ground)
+    let ly = 0.01;
+    let bz = 0;
+    if (k < 4) {
+      // (the board's corner, leaned back about x by its tilt, then turned on the stake)
+      const u = k === 1 || k === 2 ? 0.5 : -0.5;
+      const v = k >= 2 ? 0.5 : -0.5;
+      bx = u * TAG_BOARD.w;
+      ly = TAG_BOARD.y + v * TAG_BOARD.h * Math.cos(TAG_BOARD.tilt);
+      bz = v * TAG_BOARD.h * Math.sin(TAG_BOARD.tilt);
+    }
+    const lx = TAG_AT.x + bx * tc + bz * ts;
+    const lz = TAG_AT.z - bx * ts + bz * tc;
+    out[k]!.set(x + lx * c + lz * s, gy - 0.01 + ly, z - lx * s + lz * c);
+  }
+  return out;
 }
 
 export interface PlantView {
@@ -160,74 +216,95 @@ const LEAF_DARK = '#4f9a45';
 
 /**
  * b4 r3 (moment, Materials 2 → 2.5+): the habit's plot is what the tiny-step moment's close-up lands on, so it is
- * finished for close range: a low dome of crumbly tilled soil (an uneven outline and clods, lighter dry crumbs on top),
- * a darker turned rim where the soil was heaped, moss creeping in from the lawn round its foot, a few pebbles and a
- * ring of small leaves at its edge. The kit's world-anchored painterly noise (the plants' material) runs over it too.
- * 196 triangles; it casts no shadow (the plant layer draws only the plants and tags into the shadow map).
+ * finished for close range. b6 (Materials, "the soil looks rough"): soft, finished garden soil in the world's soil
+ * browns (the week bed's and the flower beds'): a smooth tilled dome (more rings, smooth shading, no faceted mottling,
+ * only a gentle hand-dug wobble), a softly rolled rim a shade darker where the soil was heaped, the lawn's moss creeping
+ * up its outer slope, two small rounded pebbles bedded in it and a ring of small leaves at its edge; up close the shader
+ * adds fine crumbs, a few shallow furrows and a faint crumb relief in the light (`SOIL_CRUMBS`, `SOIL_RELIEF`). The
+ * kit's world-anchored painterly noise (the plants' material) runs over it too. About 200 triangles; it casts no shadow
+ * (the plant layer draws only the plants and tags into the shadow map).
  */
 export const PLOT_R = 0.185;
-const SOIL = new THREE.Color('#714a30');
-const SOIL_DRY = new THREE.Color('#9c7049');
-const SOIL_DEEP = new THREE.Color('#553520');
-const SOIL_RIM = new THREE.Color('#432817');
+const SOIL_TOP = new THREE.Color('#8b6140');
+const SOIL = new THREE.Color('#7a5236');
+const SOIL_DEEP = new THREE.Color('#694530');
+const SOIL_RIM = new THREE.Color('#5c3c27');
 const MOSS_EDGE = new THREE.Color('#5f9440');
-const PEBBLES = ['#cbbda5', '#b3a48c', '#d9cdb8'] as const;
+const PEBBLES = ['#cdbfa6', '#b8a68b'] as const;
 const RING_LEAVES = ['#4f9a45', '#6fbf54', '#3f8a3c'] as const;
 /**
  * The soil's texel in the name-tag atlas's white strip (the plants sample (0.5, 0.08)): the plant shader knows the soil
  * by it and gives it crumbs up close (`SOIL_CRUMBS`).
  */
 const SOIL_UV: readonly [number, number] = [0.5, 0.03];
+const SOIL_TEST = `vMapUv.y < ${((SOIL_UV[1] + 0.08) / 2).toFixed(3)}`;
 /**
- * The soil up close (the plant shader, on the soil's texel only): crumbs at two sizes and a few shallow furrows, from the
- * kit's world-anchored noise (`vKitW`, `tcKitNoise`), fading out by Home's distance so far plots never shimmer. No
- * triangles: the close-up's texture is all in the shader.
+ * The soil up close (the plant shader, on the soil's texel only): fine crumbs at two sizes and a few shallow furrows,
+ * from the kit's world-anchored noise (`vKitW`, `tcKitNoise`), fading out by Home's distance so far plots never
+ * shimmer. b6: gentler (±10 %, was ±22 %), so the soil reads soft rather than rough. No triangles: the close-up's
+ * texture is all in the shader.
  */
 const SOIL_CRUMBS = /* glsl */ `
-          if (vMapUv.y < ${((SOIL_UV[1] + 0.08) / 2).toFixed(3)}) {
+          if (${SOIL_TEST}) {
             vec2 tcSq = vKitW.xz;
-            float tcSc = tcKitNoise(tcSq * 58.0) * 0.55 + tcKitNoise(tcSq * 131.0 + 4.1) * 0.45;
-            float tcSr = smoothstep(0.6, 1.0, 0.5 + 0.5 * sin(dot(tcSq, vec2(0.83, 0.56)) * 78.0 + tcKitNoise(tcSq * 9.0) * 2.4));
+            float tcSc = tcKitNoise(tcSq * 64.0) * 0.6 + tcKitNoise(tcSq * 150.0 + 4.1) * 0.4;
+            float tcSr = smoothstep(0.65, 1.0, 0.5 + 0.5 * sin(dot(tcSq, vec2(0.83, 0.56)) * 70.0 + tcKitNoise(tcSq * 9.0) * 2.4));
             float tcNear = 1.0 - smoothstep(2.4, 5.5, distance(vKitW, cameraPosition));
-            diffuseColor.rgb *= mix(1.0, 0.78 + 0.44 * tcSc - 0.14 * tcSr, tcNear);
+            diffuseColor.rgb *= mix(1.0, 0.92 + 0.18 * tcSc - 0.07 * tcSr, tcNear);
           }`;
-/** Radial segments of the soil and its rings (radius share of PLOT_R, height share of the dome). */
-const PLOT_SEGS = 20;
-const PLOT_RINGS: readonly (readonly [number, number])[] = [
-  [0.5, 0.9],
-  [0.8, 0.78],
-  [1, 0],
-];
+/**
+ * (b6) The soil's faint crumb relief up close: its normal tilted a little by the crumbs' slope (the same world-anchored
+ * noise, in view space), so the light catches a soft grain instead of flat paint (fading with distance like the
+ * crumbs); and its edge, where the mound turns away from the lens, a shade deeper: a soft sticker edge like the kit's
+ * ink outlines, at no cost in triangles.
+ */
+const SOIL_RELIEF = /* glsl */ `
+          if (${SOIL_TEST}) {
+            vec2 tcRq = vKitW.xz * 64.0;
+            float tcR0 = tcKitNoise(tcRq);
+            vec3 tcRg = vec3(tcKitNoise(tcRq + vec2(0.4, 0.0)) - tcR0, 0.0, tcKitNoise(tcRq + vec2(0.0, 0.4)) - tcR0);
+            float tcRn = 1.0 - smoothstep(2.4, 5.5, distance(vKitW, cameraPosition));
+            float tcEdge = smoothstep(0.62, 0.97, 1.0 - abs(dot(normal, normalize(vViewPosition))));
+            diffuseColor.rgb *= 1.0 - 0.32 * tcEdge;
+            normal = normalize(normal - (viewMatrix * vec4(tcRg, 0.0)).xyz * 0.55 * tcRn);
+          }`;
+/**
+ * Radial segments of the soil and its rings (radius share of PLOT_R): the dome, the rolled rim's crest, its outer slope,
+ * the foot (b6: 18 × 4, smooth-shaded; with one pebble fewer the plot keeps its old triangle count, about 200).
+ */
+const PLOT_SEGS = 18;
+const PLOT_RINGS: readonly number[] = [0.55, 0.8, 0.92, 1];
 
-/** The turned rim's lip above the dome's line (world units). */
+/** The rolled rim's lip above the dome's line (world units). */
 const plotLip = (dome: number) => 0.012 + dome * 0.12;
 
-/** The soil's height at a share `rk` of the plot's radius (the dome's profile, without the clods). */
+/** The soil's height at a share `rk` of the plot's radius (the dome's profile, without the hand-dug wobble). */
 export function plotHeight(rk: number, dome: number): number {
-  const prof: readonly (readonly [number, number])[] = [[0, dome], [0.5, dome * 0.9], [0.8, dome * 0.78 + plotLip(dome)], [1, -0.006]];
+  const lip = plotLip(dome);
+  const prof: readonly (readonly [number, number])[] = [[0, dome], [0.55, dome * 0.88], [0.8, dome * 0.76 + lip], [0.92, dome * 0.36 + lip * 0.5], [1, -0.006]];
   if (rk >= 1) return -0.006;
   let i = 1;
   while (i < prof.length - 1 && rk > prof[i]![0]) i += 1;
   const [r0, h0] = prof[i - 1]!;
   const [r1, h1] = prof[i]!;
-  return h0 + ((h1 - h0) * (Math.max(0, rk) - r0)) / (r1 - r0);
+  // (eased between rings: a smooth dome and a rounded rim, not straight facets)
+  const u = (Math.max(0, rk) - r0) / (r1 - r0);
+  return h0 + (h1 - h0) * u * u * (3 - 2 * u);
 }
 
-/** The soil's dome: a centre point and three rings (the crest at 80 % of the radius, the foot at the lawn). */
+/** The soil's dome: a centre point and four rings (the rolled rim's crest at 80 % of the radius, the foot at the lawn). */
 function soilDome(dome: number, seed: number): THREE.BufferGeometry {
   const pos: number[] = [0, dome, 0];
-  for (const [rk, hk] of PLOT_RINGS) {
+  for (const rk of PLOT_RINGS) {
     for (let i = 0; i < PLOT_SEGS; i += 1) {
       const a = (i / PLOT_SEGS) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // an uneven outline (hand-dug, never a lathe's circle) and clods on top
-      const wob = 1 + (noise3(ca * 1.7 + 3, sa * 1.7, seed * 0.37, seed) - 0.5) * 0.22;
+      // a gently uneven outline (hand-dug, never a lathe's circle) and the softest of clods
+      const wob = 1 + (noise3(ca * 1.7 + 3, sa * 1.7, seed * 0.37, seed) - 0.5) * 0.12;
       const r = PLOT_R * rk * wob;
-      // (the crest is the turned rim: a little lip above the dome's line)
-      const lip = rk === 0.8 ? plotLip(dome) : 0;
-      const clod = rk < 1 ? (noise3(ca * 4.1, sa * 4.1, seed * 0.71, seed + 7) - 0.5) * 0.014 : 0;
-      pos.push(ca * r, dome * hk + lip + clod - (rk === 1 ? 0.006 : 0), sa * r);
+      const clod = rk < 0.9 ? (noise3(ca * 3.1, sa * 3.1, seed * 0.71, seed + 7) - 0.5) * 0.005 : 0;
+      pos.push(ca * r, plotHeight(rk, dome) + clod, sa * r);
     }
   }
   const idx: number[] = [];
@@ -247,7 +324,7 @@ function soilDome(dome: number, seed: number): THREE.BufferGeometry {
   return g;
 }
 
-/** A small rounded pebble resting at height `y` (smooth normals: a vinyl-toy pebble, not a faceted lump). */
+/** A small rounded pebble bedded at height `y` (smooth normals: a vinyl-toy pebble, not a faceted lump). */
 function plotPebble(r: number, x: number, y: number, z: number, yaw: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 0);
   const p = g.getAttribute('position');
@@ -257,7 +334,7 @@ function plotPebble(r: number, x: number, y: number, z: number, yaw: number): TH
     const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1;
     n.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l);
   }
-  return g.scale(r * 1.25, r * 0.62, r).rotateY(yaw).translate(x, y + r * 0.22, z);
+  return g.scale(r * 1.2, r * 0.7, r).rotateY(yaw).translate(x, y + r * 0.12, z);
 }
 
 /** A small leaf lying at the plot's edge, pointing out: a diamond folded along its midrib (four triangles). */
@@ -289,22 +366,24 @@ function plot(p: Parts, seed: number, dome: number): number {
   const c = new THREE.Color();
   p.add(soilDome(dome, seed), (v) => {
     const r = Math.hypot(v.x, v.z) / PLOT_R;
-    // crumbly tilled soil: lighter dry crumbs in patches on top, deeper in the low places
-    const crumbs = THREE.MathUtils.smoothstep(noise3(v.x * 23, v.y * 23, v.z * 23, seed + 3), 0.45, 0.75);
-    c.copy(SOIL).lerp(SOIL_DEEP, THREE.MathUtils.smoothstep(r, 0.35, 0.6) * 0.35).lerp(SOIL_DRY, crumbs * 0.55 * (1 - r));
-    // the turned rim: darker, heaped soil
-    c.lerp(SOIL_RIM, THREE.MathUtils.smoothstep(r, 0.62, 0.8) * 0.75);
+    // soft tilled soil: lighter where the top catches the sun, a shade deeper down the slope, a gentle crumbly mottle
+    const mottle = (noise3(v.x * 17, v.y * 17, v.z * 17, seed + 3) - 0.5) * 0.1;
+    c.copy(SOIL_TOP).lerp(SOIL, THREE.MathUtils.smoothstep(r, 0.2, 0.62)).lerp(SOIL_DEEP, THREE.MathUtils.smoothstep(r, 0.84, 0.98) * 0.7);
+    // the rolled rim: a shade darker just inside it, where the soil was heaped, and its crest catching the light
+    c.lerp(SOIL_RIM, (1 - Math.min(1, Math.abs(r - 0.66) / 0.12)) * 0.4);
+    c.lerp(SOIL_TOP, (1 - Math.min(1, Math.abs(r - 0.8) / 0.07)) * 0.45);
+    c.offsetHSL(0, 0, mottle * 0.5);
     // the foot: the lawn's moss creeps up the rim's outer slope, in patches
-    const moss = THREE.MathUtils.smoothstep(r, 0.84, 1.0) * THREE.MathUtils.smoothstep(noise3(v.x * 9, 1.3, v.z * 9, seed + 11), 0.22, 0.5);
+    const moss = THREE.MathUtils.smoothstep(r, 0.88, 1.0) * THREE.MathUtils.smoothstep(noise3(v.x * 9, 1.3, v.z * 9, seed + 11), 0.22, 0.5);
     return c.lerp(MOSS_EDGE, moss);
-  }, { jitter: 0.035, seed: seed + 5 });
+  });
   const soilVerts = p.list[p.list.length - 1]!.getAttribute('position').count;
-  // a few pebbles turned up with the soil, on the far side and the sides (the name tag stands front right)
-  for (let i = 0; i < 3; i += 1) {
-    const a = Math.PI * (0.45 + i * 0.52) + (rnd() - 0.5) * 0.4;
-    const rk = 0.58 + rnd() * 0.2;
+  // two small pebbles turned up with the soil, bedded on the far side and the left (the name tag stands front right)
+  for (let i = 0; i < 2; i += 1) {
+    const a = Math.PI * (0.55 + i * 0.6) + (rnd() - 0.5) * 0.4;
+    const rk = 0.5 + rnd() * 0.18;
     const r = PLOT_R * rk;
-    p.add(plotPebble(0.019 + rnd() * 0.01, Math.cos(a) * r, plotHeight(rk, dome), Math.sin(a) * -r, rnd() * 6), PEBBLES[i % PEBBLES.length]!, { jitter: 0.04, seed: seed + i });
+    p.add(plotPebble(0.017 + rnd() * 0.008, Math.cos(a) * r, plotHeight(rk, dome), Math.sin(a) * -r, rnd() * 6), PEBBLES[i % PEBBLES.length]!, { jitter: 0.02, seed: seed + i });
   }
   // small leaves round the foot (clover and chickweed in from the lawn), tucked under the soil's edge and lying out on
   // the lawn, leaving the tag's corner clear
@@ -731,22 +810,25 @@ class TagAtlas {
   }
 }
 
-/** The tag: a stake, a board and the board's painted front (atlas cell `k`). Local: in front of the plant. */
-function tagParts(k: number): THREE.BufferGeometry[] {
+/**
+ * The tag: a stake, a board and the board's painted front (atlas cell `k`). Local: in front of the plant. (b6) The
+ * board is turned on its stake by `turn` (`plantTagTurn`).
+ */
+function tagParts(k: number, turn = 0): THREE.BufferGeometry[] {
   const out: THREE.BufferGeometry[] = [];
-  const tilt = -0.32;
+  const tilt = TAG_BOARD.tilt;
   const at = new THREE.Vector3(TAG_AT.x, 0, TAG_AT.z);
   const stake = bakePart(post(0.008, 0.007, 0.13, [at.x, -0.02, at.z], 5), '#8a5a36');
   out.push(uvConst(stake));
-  const W = 0.2;
-  const H = 0.1;
-  const board = new THREE.BoxGeometry(W, H, 0.012).rotateX(tilt).translate(at.x, 0.12, at.z);
+  const W = TAG_BOARD.w;
+  const H = TAG_BOARD.h;
+  const board = new THREE.BoxGeometry(W, H, 0.012).rotateX(tilt).rotateY(turn).translate(at.x, TAG_BOARD.y, at.z);
   out.push(uvConst(bakePart(board, TAG_WOOD)));
   const face = new THREE.PlaneGeometry(W * 0.985, H * 0.97);
   const { u0, u1, v0, v1 } = cellUv(k);
   const uv = face.getAttribute('uv');
   for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) > 0.5 ? u1 : u0, uv.getY(i) > 0.5 ? v1 : v0);
-  face.rotateX(tilt).translate(at.x, 0.12, at.z).translate(0, Math.sin(-tilt) * 0.0065, Math.cos(tilt) * 0.0065);
+  face.rotateX(tilt).translate(0, Math.sin(-tilt) * 0.0065, Math.cos(tilt) * 0.0065).rotateY(turn).translate(at.x, TAG_BOARD.y, at.z);
   const faceUv = face.getAttribute('uv').clone();
   const baked = bakePart(face, '#ffffff');
   // (bakePart keeps position + normal; put the cell's UVs back, unrolled like the triangles)
@@ -806,7 +888,7 @@ export function buildPlantParts(view: PlantView, x: number, z: number): { cast: 
   const local = parts.merge();
   if (isYoung(view.stage)) local.scale(YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage]);
   uvConst(local);
-  const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT);
+  const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT, plantTagTurn(x, z));
   const cast = mergeGeometries([local, ...tags], false) ?? emptyGeometry();
   local.dispose();
   for (const t of tags) t.dispose();
@@ -900,11 +982,12 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
           diffuseColor.rgb = mix(diffuseColor.rgb, ${glslColor('#f4f8ff')}, uFrost * smoothstep(0.6, 0.95, vTcUp) * (1.0 - vTcGlow) * 0.55);
           ${SOIL_CRUMBS}`,
         )
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${SOIL_RELIEF}`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * (vTcGlow * uGlowK + vTcLift * 0.55);`);
     // world kit (batch 4): the kit's toon ramp and painterly noise, look only (growth is untouched; no ink shells)
     kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'rooted-plants-v4|kit';
+  material.customProgramCacheKey = () => 'rooted-plants-v5|kit';
   material.userData.kitFade = true; // world (b4 r2): plants fade between the camera and the companion's face
   return { material, uniforms };
 }
