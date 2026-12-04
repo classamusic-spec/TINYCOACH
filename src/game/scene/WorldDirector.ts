@@ -778,7 +778,8 @@ export class WorldDirector {
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
     const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK, sw, this.dated.moon, this.firstLight);
     // ---- (b7 morning) the island's weather leans the hour's look and drives the rain, the snowfall's share and the
-    // sky's rainbow, meteors and aurora (world/weatherWorld.ts); the bow holds still while the reveal frames the sky
+    // sky's rainbow, meteors and aurora (world/weatherWorld.ts); while the reveal frames the sky, the bow and the
+    // meteors keep up with the camera
     const wx = this.weather.update(
       dt,
       { weather: input.weather ?? null, hour: this.hourSmoothed, night: pal.night, winter: this.winterK, reduced: input.reduced, lowStim: !!input.lowStim, camera: this.camera, hold: this.skyBeat.active },
