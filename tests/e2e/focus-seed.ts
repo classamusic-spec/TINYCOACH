@@ -73,7 +73,8 @@ export function focusEntries({ experience = 'standard' }: { experience?: 'standa
       version: 1,
     },
     'tc.memories.v1': { state: { notes: [], themes: [], weekCardWeek: monday }, version: 1 },
-    'tc.moments.v1': { state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 },
+    // (b7: today's morning reveal was already shown — these specs are about the focus tools, not the morning)
+    'tc.moments.v1': { state: { celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, version: 1 },
     // winter's arrival was already said (its toast would sit over the sheet)
     'tc.seasons.v1': { state: { island: true, arrivals: ['2026-winter'], solstices: [], fullMoons: [], trees: [] }, version: 1 },
   };

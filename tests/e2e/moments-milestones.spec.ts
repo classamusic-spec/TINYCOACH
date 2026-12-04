@@ -39,7 +39,10 @@ test('a visitor’s first arrival: the frog (water on two days) gets a line and 
 test('Mallow wakes up in the morning: tucked in last night, Home at 08:30', async ({ page }) => {
   const today = '2026-12-09';
   const now = nyAt(today, 8, 30);
-  await openSeeded(page, now, buildSave({ today, now, asleep: { tuckHoursAgo: 10 } }));
+  const save = buildSave({ today, now, asleep: { tuckHoursAgo: 10 } });
+  // (b7: today's morning reveal already shown — after the wake, its line would follow the good morning one)
+  save['tc.moments.v1'] = JSON.stringify({ state: { celebrated: [], anniversaries: [], morningOn: today }, version: 1 });
+  await openSeeded(page, now, save);
   await expect.poll(async () => (await saved(page, 'tc.pet.v1')).asleep, { timeout: 20_000 }).toBe(false);
   await expect(page.locator('p[aria-live="polite"]').filter({ hasText: /morning/i })).toBeAttached({ timeout: 10_000 });
   await expect(await careButton(page, 'tuck')).toBeVisible(); // awake: the care buttons offer a tuck-in, not "Wake"
