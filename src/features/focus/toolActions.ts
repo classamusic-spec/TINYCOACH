@@ -30,6 +30,18 @@ export function startTimerFor(habitId: string, minutes: number): void {
   });
 }
 
+/**
+ * (b7) A row's or the pick card's "Do it together": Mallow starts its small version of the task at once and the
+ * session's sheet shows (features/together/actions.ts `beginTogether`; another task's session is never replaced
+ * without asking: the sheet offers to switch).
+ */
+export function startTogether(habitId: string): void {
+  void todayTools.load().then((m) => {
+    m?.beginTogether(habitId);
+    openTool({ kind: 'together', habitId });
+  });
+}
+
 export function editSteps(habitId: string | null): void {
   useTodayTools.setState({ editing: habitId });
   if (habitId) void todayTools.load();

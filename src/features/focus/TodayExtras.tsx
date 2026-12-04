@@ -1,20 +1,22 @@
 /**
  * Today's helpers (focus batch), the small chunk that comes with Home (right after the app's first load): the
- * list's header ("Pick one for me" and Now / Next / Later), a row's helpers (its steps, a timer) and Simplified
- * mode's lines under its card. The sheets and the pick card wait in the larger chunk (TodayHelpers.tsx).
+ * list's header ("Pick one for me" and Now / Next / Later), a row's helpers (b7's "Do it together" first, then its
+ * steps and a timer) and Simplified mode's lines under its card. The sheets and the pick card wait in the larger chunk
+ * (TodayHelpers.tsx).
  */
 import clsx from 'clsx';
 import { ListChecks, ListPlus, Pencil, Timer } from 'lucide-react';
 import { sound } from '@/sound/soundEngine';
 import { haptic } from '@/design-system';
 import type { Habit } from '@/stores/habitStore';
+import { useProgress } from '@/stores/progressStore';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { NowNextBar } from './NowNextBar';
 import { bucketOf, type DayBucket, type DayFilter, type DayPart } from './nowNext';
 
 export { inFilter } from './nowNext';
 import { openTool, todayTools, useTodayTools } from './todayTools';
-import { editSteps, startPick, startTimerFor } from './toolActions';
+import { editSteps, startPick, startTimerFor, startTogether } from './toolActions';
 import { StepsEditor } from './StepsEditor';
 
 /** "Pick one for me": the card (from the helpers' chunk), in place of what asked for it. */
@@ -106,15 +108,46 @@ export function ListHeader({
   );
 }
 
+/**
+ * (b7) "Do it together", the headline helper: Mallow does a small version of the task beside you while you do it
+ * (features/together). A leaf-green pill with Mallow's portrait, 44 px tall.
+ */
+export function TogetherButton({ habit, className }: { habit: Habit; className?: string }) {
+  const stage = useProgress((s) => (s.hatched ? s.stage : 0));
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        tap();
+        startTogether(habit.id);
+      }}
+      aria-label={`Do it together: ${habit.title}`}
+      className={clsx(
+        'flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#e6f4d4] px-4 font-display text-[0.98rem] font-semibold text-[#2c5a20] ring-1 ring-[#bcdf9c] transition hover:bg-[#dcefc6] active:scale-[0.98] dark:bg-[#24402b] dark:text-lime dark:ring-[#3b5f40] hc:ring-2 hc:ring-ink',
+        className,
+      )}
+    >
+      <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full bg-white/85 dark:bg-white/10" aria-hidden>
+        <StagePortrait stage={Math.max(1, stage)} size={24} />
+      </span>
+      Do it together
+    </button>
+  );
+}
+
 /** A row's helpers (focus batch): small pill buttons in its open panel. */
 const toolChip =
   'inline-flex min-h-11 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[0.84rem] font-bold text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-[0.97] dark:bg-black/20';
 
-/** In an open row: break it down (step by step, or write the steps right here) and a quick timer (one tap starts it). */
+/**
+ * In an open row: (b7) do it together, break it down (step by step, or write the steps right here) and a quick timer
+ * (one tap starts it).
+ */
 export function RowTools({ habit }: { habit: Habit }) {
   const editing = useTodayTools((s) => s.editing === habit.id);
   return (
     <div className="flex flex-col gap-2 px-2.5 pb-2.5">
+      <TogetherButton habit={habit} className="w-full" />
       {editing ? (
         <StepsEditor habitId={habit.id} />
       ) : (
@@ -153,10 +186,11 @@ export function RowTools({ habit }: { habit: Habit }) {
 const toolPill =
   'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[0.86rem] font-bold text-ink ring-1 ring-line transition hover:bg-surface-3 active:scale-[0.97] dark:bg-surface-3';
 
-/** Simplified mode, under the card: its steps or a 2-minute timer, what's next, and "Pick one for me". */
+/** Simplified mode, under the card: (b7) do it together, its steps or a 2-minute timer, what's next, and "Pick one for me". */
 export function SimplifiedExtras({ current, upNext, open, stage }: { current: Habit; upNext: Habit | null; open: number; stage: number }) {
   return (
     <div className="-mt-1 flex flex-col gap-2.5">
+      <TogetherButton habit={current} className="w-full" />
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"

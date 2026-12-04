@@ -7,8 +7,15 @@
 import { create } from 'zustand';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 
-/** A helper drawn over Today (one at a time). `timer` with no habit shows the running timer. */
-export type TodayTool = { kind: 'steps'; habitId: string } | { kind: 'timer'; habitId: string | null } | { kind: 'dump' };
+/**
+ * A helper drawn over Today (one at a time). `timer` with no habit shows the running timer; (b7) `together` with no
+ * habit shows the running "Do it together" session (features/together).
+ */
+export type TodayTool =
+  | { kind: 'steps'; habitId: string }
+  | { kind: 'timer'; habitId: string | null }
+  | { kind: 'dump' }
+  | { kind: 'together'; habitId: string | null };
 
 interface TodayToolsState {
   open: TodayTool | null;

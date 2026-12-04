@@ -22,6 +22,9 @@ import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
 import { CareProps, Sunshine } from '@/game/world/careProps';
 // (b6 care) the tuck-in quilt, pulled up to the chin while the companion sleeps on the island
 import { TuckQuilt } from '@/game/world/tuckQuilt';
+// b7 together: Mallow's small version of your task while you do it (the mimic clips and their props)
+import { MimicKit } from '@/game/world/mimicProps';
+import type { MimicWant } from '@/game/rules/together';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
@@ -138,10 +141,17 @@ export interface DirectorInput {
   focusAlong?: boolean;
   /** flavor pass (watch): Watch mode is on (features/watch): the camera drifts and the companion potters. */
   watching?: boolean;
+  /**
+   * b7 together: a "Do it together" session (features/together): Mallow goes home and does a small version of your
+   * task (rules/together.ts `mimicWant`: null with no session, off Home, in Watch mode or the first-run tour).
+   */
+  together?: MimicWant | null;
 }
 
 /** Focus batch: working alongside a timer on Home (awake). */
 const alongHome = (input: DirectorInput) => !!input.focusAlong && input.view === 'home' && !input.asleep;
+/** b7 together: doing something together on Home (awake); it takes the place of the focus pose. */
+const togetherHome = (input: DirectorInput) => !!input.together && input.view === 'home' && !input.asleep;
 
 const NO_WEEK: readonly boolean[] = [false, false, false, false, false, false, false];
 const NO_VISITORS: readonly VisitorId[] = [];
@@ -290,6 +300,8 @@ export class WorldDirector {
   readonly care: CareProps;
   /** (b6 care) The tuck-in quilt (world/tuckQuilt.ts): on the companion while it sleeps on the island. */
   readonly quilt = new TuckQuilt();
+  /** b7 together: the mimic clips and their props (world/mimicProps.ts). */
+  readonly mimic = new MimicKit();
   /** Islets and rooted plants (two merged meshes, never batched). */
   readonly islands: IslandsLayer;
   /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
@@ -599,6 +611,9 @@ export class WorldDirector {
       return (b.bottom - b.top) * vh;
     };
     this.root.add(this.vfx.points);
+    // b7 together: the mimic props (a phone's smaller Mallow grows them a little, as for the care props)
+    this.root.add(this.mimic.group);
+    this.mimic.measure = () => this.care.measure?.() ?? 0;
     // moment batch: the tiny-step moment (its plant pops let plantsBridge's held stage go, and tell Home about it)
     this.step = new StepMoment(camera, { release: releasePlantHold, grew: (id, up) => plantGrew(this, id, up) });
     this.stepCam = { band: null, portrait: false, fov: 30, aspect: 1, follow: this.followNow, pet: this.pet.root.position, petHeight: 1, petRadius: 0.4, obstacles: [] };
@@ -623,6 +638,11 @@ export class WorldDirector {
   private onRigEvent(name: string) {
     // care: the toy ball and the snack's toss, bites, gulp and hearts (world/careProps.ts)
     if (this.care.rigEvent(name, this.pet, this.vfx)) {
+      this.onEvent?.({ type: 'rig', name });
+      return;
+    }
+    // b7 together: the mimic clips' small effects (dew, notes, dust, a heart; no sounds)
+    if (this.mimic.rigEvent(name, this.pet, this.vfx)) {
       this.onEvent?.({ type: 'rig', name });
       return;
     }
@@ -806,8 +826,8 @@ export class WorldDirector {
     const shouldSleep = !this.cine.active && input.view !== 'focus' && (input.asleep || this.napping) && (this.pet.stage > 0 || input.view === 'onboarding');
     const base = this.pet.getBase();
     const atHome = this.wander.frame.atHome;
-    // (focus batch: a quick timer on Home keeps the focus pose too)
-    if (input.view === 'focus' || (alongHome(input) && !this.cine.active)) {
+    // (focus batch: a quick timer on Home keeps the focus pose too; b7: not while doing something together)
+    if (input.view === 'focus' || (alongHome(input) && !togetherHome(input) && !this.cine.active)) {
       if (atHome && base !== 'focus') this.pet.setBase('focus');
       else if (!atHome && base !== 'idle') this.pet.setBase('idle');
     } else if (shouldSleep && base !== 'sleep') {
@@ -841,7 +861,12 @@ export class WorldDirector {
     this.updateCinematic(dt, input);
 
     // ---- companion (and the outgoing form while a reduced-motion crossfade runs)
+    // b7 together: its small version of your task — at home, on the idle base, outside a cinematic and the tiny-step
+    // moment (the props follow this frame's hands, after the rig's update)
+    const mimicOk = togetherHome(input) && !this.cine.active && !this.step.active && this.wander.frame.atHome && this.pet.getBase() === 'idle';
+    this.mimic.drive(dt, this.pet, togetherHome(input) ? input.together! : null, mimicOk);
     this.pet.update(dt);
+    this.mimic.update(dt, this.pet, { idle: !this.cine.active && !input.cinematic, ground: groundHeight });
     this.updateCrossfade(dt);
     this.vfx.update(dt);
     // the tap target walks with it
@@ -933,8 +958,8 @@ export class WorldDirector {
     c.cinematic = !!input.cinematic || this.cine.active;
     // (flavor pass, watch: a Watch-mode nap goes home like bedtime)
     c.asleep = input.asleep || this.napping;
-    // (focus batch: no strolls while it works alongside a quick timer: it walks home and stays)
-    c.roam = alongHome(input) ? false : input.roam;
+    // (focus batch: no strolls while it works alongside a quick timer: it walks home and stays; b7: nor while together)
+    c.roam = alongHome(input) || togetherHome(input) ? false : input.roam;
     c.force = input.wander ?? null;
     c.preview = input.preview;
     const w = this.wanderIn;

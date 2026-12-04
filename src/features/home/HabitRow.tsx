@@ -186,8 +186,8 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
                 When it’s done: <RewardChips xp={xp} dew={HABIT_DEW[habit.size]} />
               </p>
             )}
-            {/* focus batch: break it down (its steps) and a quick timer */}
-            {!done && <Extra name="RowTools" props={{ habit }} h={106} />}
+            {/* focus batch: break it down (its steps) and a quick timer; (b7) "Do it together" first */}
+            {!done && <Extra name="RowTools" props={{ habit }} h={158} />}
             {!done && habit.lowEnergy && (
               <div className="px-2.5 pb-2.5">
                 <button

@@ -23,6 +23,7 @@ import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
 import { useHabits } from '@/stores/habitStore';
 import { useSettings } from '@/stores/settingsStore';
+import { togetherLive } from '@/stores/togetherStore';
 import { dateKey, dayPartForHour, diffDays } from '@/utils/time';
 import { idleLine, plainLine, skipIdleTurn, type LineContext } from './petLines';
 import { seasonIdleLine } from './lines/seasonHook';
@@ -106,14 +107,15 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
   const pos = useStage((s) => s.petScreen);
   const cinematic = useStage((s) => s.cinematic);
 
-  // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said.
+  // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said. (b7: none while you
+  // do something together: Mallow's own rare lines take their place, features/together/actions.ts)
   useEffect(() => {
     const first = window.setTimeout(() => {
-      if (!asleep) say(idleLine(lineContext(hour, true)), undefined, true);
+      if (!asleep && !togetherLive()) say(idleLine(lineContext(hour, true)), undefined, true);
     }, 2500);
     const t = window.setInterval(() => {
       // (now and then an in-season thought: features/home/lines/seasons.ts)
-      if (!asleep && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
+      if (!asleep && !togetherLive() && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
     }, 32_000);
     return () => {
       window.clearTimeout(first);
