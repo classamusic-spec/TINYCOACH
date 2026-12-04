@@ -72,14 +72,24 @@ function sayLater(line: string): void {
 }
 
 /** "Show it in Today": the quest's check is looked for from this long after the card leaves (the sheet opens
- * meanwhile), for up to FIND_FOR_MS more. */
-const FIND_AFTER_MS = 650;
-const FIND_FOR_MS = 2500;
+ * meanwhile), every FIND_EVERY_MS for up to FIND_FOR_MS more. */
+const FIND_AFTER_MS = 400;
+const FIND_EVERY_MS = 150;
+const FIND_FOR_MS = 3000;
+
+/** The element is on screen, inside the list that scrolls it (Today's sheet or panel) if there is one. */
+function inView(el: HTMLElement): boolean {
+  const r = el.getBoundingClientRect();
+  const box = el.closest('#tc-today-scroll')?.getBoundingClientRect();
+  return r.height > 0 && r.top >= Math.max(0, box?.top ?? 0) && r.bottom <= Math.min(window.innerHeight, box?.bottom ?? window.innerHeight);
+}
 
 /**
  * "Show it in Today" (b7 audit): Today's Bonus quests open with the offered quest in view and its check in reach (focus
  * moves to it, quietly unless the keyboard is in use). Nothing is credited here: like every bonus quest, it counts once
- * the person checks it off there (features/quests/BonusQuests.tsx).
+ * the person checks it off there (features/quests/BonusQuests.tsx). On phones the sheet comes back from resting under
+ * the card, and Home brings its list back to where it was as it opens (sheetRest.ts), so the quest is kept in view
+ * until it has stayed there (or FIND_FOR_MS has passed).
  */
 export function showQuestInToday(q: Quest): void {
   useQuests.getState().setOpen(true);
@@ -88,14 +98,21 @@ export function showQuestInToday(q: Quest): void {
   if (window.innerWidth < 1024) window.dispatchEvent(new Event(TODAY_OPEN_EVENT));
   const label = `Mark done: ${q.text}`;
   const until = Date.now() + FIND_AFTER_MS + FIND_FOR_MS;
+  let focused = false;
+  let still = 0;
   const look = () => {
     const check = [...document.querySelectorAll<HTMLElement>('button[aria-label]')].find((b) => b.getAttribute('aria-label') === label);
-    if (!check) {
-      if (Date.now() < until) window.setTimeout(look, 150);
-      return;
+    if (check) {
+      if (!focused) {
+        focusQuietly(check, { preventScroll: true });
+        focused = true;
+      }
+      if (!inView(check)) {
+        still = 0;
+        check.scrollIntoView({ block: 'center', behavior: prefersReducedMotion(useSettings.getState().motion) ? 'auto' : 'smooth' });
+      } else if ((still += 1) >= 3) return;
     }
-    check.scrollIntoView({ block: 'center', behavior: prefersReducedMotion(useSettings.getState().motion) ? 'auto' : 'smooth' });
-    focusQuietly(check, { preventScroll: true });
+    if (Date.now() < until) window.setTimeout(look, FIND_EVERY_MS);
   };
   window.setTimeout(look, FIND_AFTER_MS);
 }
