@@ -116,14 +116,17 @@ export function HabitRow({ habit, done, day }: { habit: Habit; done: boolean; da
         <PlantChipSlot habit={habit} />
         <button
           type="button"
-          className="min-w-0 flex-1 py-1 text-left"
+          className="min-w-0 flex-1 py-[5px] text-left"
           onClick={() => expandable && setOpen((v) => !v)}
           aria-expanded={expandable ? open : undefined}
           aria-label={expandable ? `${task.tiny ? `${task.title}, the tiny version of ${habit.title}` : habit.title} — ${open ? 'hide' : 'show'} options` : undefined}
         >
+          {/* (b7 fix-layout: up to two lines, then cut short: on a low day this is the tiny version, the task itself, and a
+              narrow phone cut it mid-sentence. One line where it fits, as tall as before: the snug lines' 2 px are in the
+              button's padding) */}
           <p
             className={clsx(
-              'truncate font-display text-[1.02rem] font-semibold transition-colors',
+              'line-clamp-2 font-display text-[1.02rem] leading-snug font-semibold break-words transition-colors',
               done ? 'text-ink-soft line-through decoration-[#7bc043]/70 decoration-2' : 'text-ink',
             )}
           >
