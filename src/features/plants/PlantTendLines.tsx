@@ -38,7 +38,7 @@ export function lineForTend(t: Tended, calm: boolean): string | null {
     if (line) return line;
   }
   if (calm || !t.walked || !tendSpeaks(t)) return null;
-  return tendLine(t.name, t.species, t.stage, t.n);
+  return tendLine(t.name, t.species, t.stage, t.n, t.days, !!t.grew);
 }
 
 export function PlantTendLines({ say, lineBusy, lineHeld = () => false }: { say: (text: string) => void; lineBusy: () => boolean; lineHeld?: () => boolean }) {

@@ -6,9 +6,10 @@
  */
 import * as THREE from 'three';
 import { isletOrder } from '@/game/rules/islets';
-import { daysDoneByHabit, islandStage, plantName, PLANT_STAGES, PLANT_SPOTS, stageRank, type PlantSpecies, type PlantStage } from '@/game/rules/rooted';
+import { daysDoneByHabit, plantName, plantStage, PLANT_STAGES, PLANT_SPOTS, type PlantSpecies, type PlantStage } from '@/game/rules/rooted';
+import { islandDays } from '@/game/rules/growth';
 // plants: Mallow tends a checked habit's plant; "Show me on the island" requests (QA)
-import { heldStage, plantHoldVersion, plantsDiagnostics, pollPlants, qaTend } from './plantsBridge';
+import { heldDays, plantHoldVersion, plantsDiagnostics, pollPlants, qaTend } from './plantsBridge';
 import { setIslandFocus, type FocusKind } from './islandFocus';
 import { useHabits } from '@/stores/habitStore';
 import { useIslandMoments, useIslands } from '@/stores/islandStore';
@@ -18,9 +19,14 @@ import type { PlantView } from '@/game/world/rooted';
 import { groundHeight } from '@/game/world/island';
 import type { WorldDirector } from './WorldDirector';
 
-/** QA overrides (cleared by the hooks' `clear()`). `mix`: rooted and in bloom by turns; `mixed`: every stage by turns. */
-type SampleMode = 'mix' | 'mixed' | PlantStage;
+/**
+ * QA overrides (cleared by the hooks' `clear()`). `mix`: rooted and in bloom by turns; `mixed`: every stage by turns;
+ * (b8) a number: every sample plant on that many done days; `grow`: a spread of days, one per plant.
+ */
+type SampleMode = 'mix' | 'mixed' | 'grow' | PlantStage | number;
 const qa: { islets?: number; plants?: { n: number; mode: SampleMode } } = {};
+/** b8: `grow`'s days, plant by plant: a seedling, leafy, a bud, then rooted days, then in bloom. */
+const GROW_DAYS = [2, 9, 17, 21, 30, 40, 50, 60, 65, 66];
 let qaVersion = 0;
 
 const SAMPLE_SPECIES: readonly PlantSpecies[] = ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'];
@@ -40,13 +46,12 @@ const SAMPLE_NAMES = [
 ];
 
 function samplePlants(n: number, mode: SampleMode): PlantView[] {
-  return Array.from({ length: Math.min(PLANT_SPOTS, n) }, (_, i) => ({
-    habitId: `qa-${i}`,
-    name: SAMPLE_NAMES[i % SAMPLE_NAMES.length]!,
-    species: SAMPLE_SPECIES[i % SAMPLE_SPECIES.length]!,
-    spot: i,
-    stage: mode === 'mix' ? (i % 2 === 1 ? 'bloom' : 'rooted') : mode === 'mixed' ? PLANT_STAGES[i % PLANT_STAGES.length]! : mode,
-  }));
+  return Array.from({ length: Math.min(PLANT_SPOTS, n) }, (_, i) => {
+    // (b8: a number or `grow` sets the days; a stage alone wears its fullest day)
+    const days = typeof mode === 'number' ? mode : mode === 'grow' ? GROW_DAYS[i % GROW_DAYS.length]! : undefined;
+    const stage: PlantStage = days !== undefined ? plantStage(days) : mode === 'mix' ? (i % 2 === 1 ? 'bloom' : 'rooted') : mode === 'mixed' ? PLANT_STAGES[i % PLANT_STAGES.length]! : (mode as PlantStage);
+    return { habitId: `qa-${i}`, name: SAMPLE_NAMES[i % SAMPLE_NAMES.length]!, species: SAMPLE_SPECIES[i % SAMPLE_SPECIES.length]!, spot: i, stage, days };
+  });
 }
 
 const memo: { deps: unknown[]; value: IslandsInput } = { deps: [null, null, null, null, null, null, -1, -1], value: { islets: [], plants: [] } };
@@ -67,31 +72,33 @@ export function islandsInput(): IslandsInput {
 }
 
 /**
- * plants: every plant with a spot, in the stage it wears on the island (rooting and blooming wait for their card; a
- * plant Mallow is on its way to tend keeps its old stage until it gets there).
+ * plants: every plant with a spot, in the stage and (b8) on the days it wears on the island (rooting and blooming wait
+ * for their card; a plant just checked on Home keeps its last day until the tiny-step moment's pop).
  */
 function livePlants(rooted: ReturnType<typeof useIslands.getState>['plants'], young: ReturnType<typeof useIslands.getState>['young'], habits: ReturnType<typeof useHabits.getState>['habits'], completions: ReturnType<typeof useHabits.getState>['completions']): PlantView[] {
   const days = daysDoneByHabit(completions);
   const live = new Map(habits.map((x) => [x.id, x]));
   const out: PlantView[] = [];
-  const held = (id: string, stage: PlantStage): PlantStage => {
-    const hs = heldStage(id);
-    return hs && stageRank(hs) < stageRank(stage) ? hs : stage;
+  const held = (id: string, d: number): number => {
+    const h = heldDays(id);
+    return h !== null && h < d ? h : d;
   };
   for (const p of rooted) {
     if (p.spot < 0) continue;
-    out.push({ habitId: p.habitId, name: plantName(p, habits), species: p.species, spot: p.spot, stage: islandStage(days.get(p.habitId) ?? 0, p) });
+    const d = held(p.habitId, islandDays(days.get(p.habitId) ?? 0, p));
+    out.push({ habitId: p.habitId, name: plantName(p, habits), species: p.species, spot: p.spot, stage: plantStage(d), days: d });
   }
   for (const y of young) {
     const habit = live.get(y.habitId);
     if (y.spot < 0 || !habit || habit.archived) continue;
-    out.push({ habitId: y.habitId, name: plantName(y, habits), species: y.species, spot: y.spot, stage: held(y.habitId, islandStage(days.get(y.habitId) ?? 0, null)) });
+    const d = held(y.habitId, islandDays(days.get(y.habitId) ?? 0, null));
+    out.push({ habitId: y.habitId, name: plantName(y, habits), species: y.species, spot: y.spot, stage: plantStage(d), days: d });
   }
   return out;
 }
 
 /**
- * QA (`__THREE_GAME_TEST_HOOKS__.setState`): `islets=0…6|auto` (this person's order), `isletReveal=<slot>` (play its arrival again), `isletSlots=x:z:top:r/…` (try slot positions live), `plants=<n>|<n>:<stage>|<n>:mixed|auto` (sample plants on the first n
+ * QA (`__THREE_GAME_TEST_HOOKS__.setState`): `islets=0…6|auto` (this person's order), `isletReveal=<slot>` (play its arrival again), `isletSlots=x:z:top:r/…` (try slot positions live), `plants=<n>|<n>:<stage>|<n>:mixed|<n>:<days>|<n>:grow|auto` (sample plants on the first n
  * spots; plain n mixes rooted and blooming; a stage is seedling, leafy, bud, rooted or bloom; mixed takes every stage by
  * turns), `plantGrow=<spot>`; plants: `focus=plant:<habitId>|find:<id>|off` ("Show me on the island"), `tend=<habitId>`
  * (as if checked on Home: Mallow walks over, or the plant only sparkles). Returns true when the key was one of these.
@@ -110,7 +117,9 @@ export function islandsQa(director: WorldDirector, k: string, v: string | undefi
       else {
         const [n, mode] = v.split(':');
         const stage = (PLANT_STAGES as readonly string[]).includes(mode ?? '') ? (mode as PlantStage) : null;
-        qa.plants = { n: Math.max(0, Math.floor(Number(n) || 0)), mode: stage ?? (mode === 'mixed' ? 'mixed' : 'mix') };
+        // (b8: `plants=6:30` puts every sample plant on day 30; `plants=10:grow` spreads the days)
+        const days = mode && /^\d+$/.test(mode) ? Math.min(400, Number(mode)) : null;
+        qa.plants = { n: Math.max(0, Math.floor(Number(n) || 0)), mode: days ?? stage ?? (mode === 'mixed' ? 'mixed' : mode === 'grow' ? 'grow' : 'mix') };
       }
       break;
     }

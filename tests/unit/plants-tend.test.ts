@@ -27,7 +27,8 @@ async function setup(o: { want?: WanderWant; reduced?: boolean; days?: number[] 
   const { buildWalkMap } = await import('@/game/world/walkMap');
   const { WanderBrain } = await import('@/game/pet/wander');
   const { gaitFor } = await import('@/game/pet/gait');
-  const { islandStage } = await import('@/game/rules/rooted');
+  const { plantStage } = await import('@/game/rules/rooted');
+  const { islandDays } = await import('@/game/rules/growth');
   const { StepMoment } = await import('@/game/scene/stepMoment');
 
   useSettings.setState({ motion: o.reduced ? 'reduced' : 'full', calm: { lowStim: false, fewerSurprises: false } });
@@ -50,7 +51,8 @@ async function setup(o: { want?: WanderWant; reduced?: boolean; days?: number[] 
         name: y.name,
         species: y.species,
         spot: y.spot,
-        stage: bridge.heldStage(y.habitId) ?? islandStage(Object.values(useHabits.getState().completions).filter((c) => c.habitId === y.habitId).length),
+        // (b8: the days it wears, held until the moment's pop)
+        ...((d: number) => ({ stage: plantStage(d), days: d }))(bridge.heldDays(y.habitId) ?? islandDays(Object.values(useHabits.getState().completions).filter((c) => c.habitId === y.habitId).length, null)),
       })),
       'env-meadow',
       [],
@@ -236,13 +238,45 @@ describe('Mallow tends a checked habit’s plant', () => {
     s.check(0); // the 7th day: leafy
     s.frame();
     expect(s.layer.info().find((p) => p.habitId === s.habits[0]!.id)!.stage).toBe('seedling');
-    expect(s.bridge.plantsDiagnostics().held).toEqual([{ habitId: s.habits[0]!.id, stage: 'seedling' }]);
+    expect(s.bridge.plantsDiagnostics().held).toEqual([{ habitId: s.habits[0]!.id, days: 6, stage: 'seedling' }]);
     for (let i = 0; i < 30; i += 1) s.frame();
     expect(s.layer.info().find((p) => p.habitId === s.habits[0]!.id)!.stage).toBe('seedling'); // (1 s: not yet)
     for (let i = 0; i < 18; i += 1) s.frame();
     expect(s.layer.info().find((p) => p.habitId === s.habits[0]!.id)!.stage).toBe('leafy');
     expect(s.bridge.plantsDiagnostics().held).toEqual([]);
     expect(s.useTended.getState().last).toMatchObject({ stageUp: true, stage: 'leafy' });
+  });
+
+  it('(b8) an ordinary check keeps the plant on its last day until the moment’s pop; then the day’s new leaf grows out', async () => {
+    const s = await setup({ days: [3, 3] });
+    const me = () => s.layer.info().find((p) => p.habitId === s.habits[0]!.id)!;
+    s.check(0); // the 4th day: a new leaf
+    s.frame();
+    expect(me().days).toBe(3);
+    expect(s.bridge.plantsDiagnostics().held).toEqual([{ habitId: s.habits[0]!.id, days: 3, stage: 'seedling' }]);
+    let least = 1;
+    for (let i = 0; i < 30 * 2; i += 1) {
+      s.frame();
+      least = Math.min(least, me().fresh ?? 1);
+    }
+    expect(me()).toMatchObject({ days: 4, piece: 'leaf' });
+    expect(least).toBeLessThan(0.6);
+    for (let i = 0; i < 30; i += 1) s.frame();
+    expect(me().fresh).toBe(1);
+    expect(s.bridge.plantsDiagnostics().held).toEqual([]);
+  });
+
+  it('(b8) under reduced motion the day’s new leaf is simply there at the pop', async () => {
+    const s = await setup({ days: [3, 3], reduced: true });
+    const me = () => s.layer.info().find((p) => p.habitId === s.habits[0]!.id)!;
+    s.check(0);
+    let least = 1;
+    for (let i = 0; i < 30 * 3; i += 1) {
+      s.frame();
+      least = Math.min(least, me().fresh ?? 1);
+    }
+    expect(me().days).toBe(4);
+    expect(least).toBe(1);
   });
 
   it('an Undo before the pop takes the growth back, and the walk with it', async () => {

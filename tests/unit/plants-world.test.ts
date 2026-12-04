@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { buildPlant, PlantLayer, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
+import { buildPlant, buildPlantParts, PlantLayer, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
 import { PLANT_STAGES, type PlantSpecies, type PlantStage } from '@/game/rules/rooted';
 import { resolveFocus } from '@/game/scene/islandFocus';
 import { bridgeEnds, ISLET_SLOTS } from '@/game/world/islets';
@@ -49,15 +49,20 @@ const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
 const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
 
 describe('young plants in 3D', () => {
-  // (b4 r3, moment: the plot that replaced the mound adds 146 triangles and the seedling's close-up leaves ~110, so the
-  // limits are 850 young and 1.3k rooted)
-  it('stay light: a seedling, a leafy plant and a bud of every kind ≤ 850 triangles with plot and tag; rooted ≤ 1.3k', () => {
+  // (b4 r3, moment: the plot that replaced the mound adds 146 triangles and the seedling's close-up leaves ~110; b8: a
+  // young plant grows to eleven leaves and a bud, the leaves above its first five a coarser outline, so a young plant on
+  // its fullest day is ≤ 1.1k and costs ≤ 2k drawn with its shadow)
+  it('stay light: every stage of every kind on its fullest day, with plot and tag; young ≤ 1.1k, rooted ≤ 1.5k', () => {
     for (const species of SPECIES) {
       for (const stage of PLANT_STAGES) {
         const g = buildPlant(view('h', 0, stage, species), 1.7, 2.2);
-        expect(tris(g), `${species} ${stage}`).toBeLessThanOrEqual(stage === 'rooted' || stage === 'bloom' ? 1300 : 850);
+        expect(tris(g), `${species} ${stage}`).toBeLessThanOrEqual(stage === 'rooted' || stage === 'bloom' ? 1500 : 1100);
         expect(g.getAttribute('aPlant')).toBeTruthy();
         expect(g.getAttribute('uv')).toBeTruthy();
+        expect(g.getAttribute('aFresh')).toBeTruthy();
+        const parts = buildPlantParts(view('h', 0, stage, species), 1.7, 2.2);
+        // drawn: the main pass, plus the shadow map's pass over what casts
+        expect(tris(parts.cast) * 2 + tris(parts.plot) + tris(parts.small), `${species} ${stage} drawn`).toBeLessThanOrEqual(2100);
       }
     }
   });

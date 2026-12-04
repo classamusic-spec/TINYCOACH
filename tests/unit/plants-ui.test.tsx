@@ -12,8 +12,9 @@ import { PlantHeader } from '@/features/plants/PlantHeader';
 import { lineForTend, PlantTendLines, tendSpeaks } from '@/features/plants/PlantTendLines';
 import { publishTended, type Tended } from '@/features/plants/tendState';
 import { RootedHabits } from '@/features/garden/RootedHabits';
-import { stageUpLine, tendLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, bloomLine, rootedLine, SPOKEN_CAP } from '@/features/home/lines/islands';
-import { BLOOM_PARTS, PLANT_SPOTS, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
+import { grewLine, stageUpLine, tendLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, bloomLine, rootedLine, SPOKEN_CAP } from '@/features/home/lines/islands';
+import { PLANT_SPOTS, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
+import { GROWN_DAYS, hasText, plantHas } from '@/game/rules/growth';
 import { useIslandFocus } from '@/game/scene/islandFocus';
 import { useHabits, type Habit, type HabitInput } from '@/stores/habitStore';
 import { useIslands } from '@/stores/islandStore';
@@ -139,6 +140,9 @@ describe('Mallow’s lines about plants (VOICE.md)', () => {
     ...NAMES.flatMap((n) =>
       species.flatMap((s) => [rootedLine(n, s), bloomLine(n, s), stageUpLine(n, s, 'leafy')!, stageUpLine(n, s, 'bud')!, ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine(n, s, st, k)))]),
     ),
+    // b8: what each done day grew, for every kind and every day up to the bloom (and the counts after)
+    ...NAMES.flatMap((n) => species.flatMap((s) => Array.from({ length: GROWN_DAYS + 3 }, (_, d) => grewLine(n, s, d)).filter((l): l is string => !!l))),
+    ...NAMES.flatMap((n) => species.flatMap((s) => [0, 3, 9, 13].map((d) => tendLine(n, s, d < 7 ? 'seedling' : 'leafy', 0, d, false)))),
   ];
 
   it('fit the speech chip for any name: at most 56 characters (most 45 or fewer), one “!”, typographic quotes', () => {
@@ -152,7 +156,14 @@ describe('Mallow’s lines about plants (VOICE.md)', () => {
     }
     // the lines without a name are short (45 or fewer); a template's own words are about 30 characters plus the name
     for (const line of [...Object.values(ISLET_LINES), ISLETS_LINE, ROOTED_MANY_LINE]) expect(line.length, line).toBeLessThanOrEqual(45);
-    const templates = species.flatMap((s) => [rootedLine('X', s), bloomLine('X', s), stageUpLine('X', s, 'leafy')!, stageUpLine('X', s, 'bud')!, ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine('X', s, st, k)))]);
+    const templates = species.flatMap((s) => [
+      rootedLine('X', s),
+      bloomLine('X', s),
+      stageUpLine('X', s, 'leafy')!,
+      stageUpLine('X', s, 'bud')!,
+      ...PLANT_STAGES.flatMap((st) => [0, 1, 2].map((k) => tendLine('X', s, st, k))),
+      ...Array.from({ length: GROWN_DAYS }, (_, d) => grewLine('X', s, d + 1)).filter((l): l is string => !!l),
+    ]);
     for (const line of templates) expect(line.length - '“X”'.length, line).toBeLessThanOrEqual(32);
   });
 
@@ -165,15 +176,39 @@ describe('Mallow’s lines about plants (VOICE.md)', () => {
   it('name the plant after its habit, in quotes; a name too long for the chip falls back to the plant’s kind', () => {
     expect(stageUpLine('Morning walk', 'birch', 'leafy')).toBe('“Morning walk” has five leaves now.');
     expect(rootedLine('Drink a glass of water', 'reeds')).toBe('“Drink a glass of water” has roots now.');
-    expect(tendLine('Put the clean laundry away before dinner, one basket', 'berry', 'bloom', 0)).toBe('I counted eleven berries on the berry bush.');
+    expect(tendLine('Put the clean laundry away before dinner, one basket', 'berry', 'bloom', 0)).toBe('I counted 22 berries on the berry bush.');
     expect(stageUpLine('Call Mom\'s friend', 'shrub', 'bud')).toBe('“Call Mom’s friend” has a bud now. It is closed.');
   });
 
-  it('quote the real counts the island draws (a bloom’s catkins, stems, flowers and berries)', () => {
-    expect(tendLine('Walk', 'birch', 'bloom', 0)).toBe('I counted seven catkins on “Walk”.');
-    expect(BLOOM_PARTS).toEqual({ reeds: 1, birch: 7, lavender: 9, moonflower: 3, berry: 11, shrub: 5 });
+  it('quote the real counts the island draws (a bloom’s catkins, stems, flowers and berries; b8: every bud it grew)', () => {
+    expect(tendLine('Walk', 'birch', 'bloom', 0)).toBe('I counted 22 catkins on “Walk”.');
+    expect(hasText(plantHas('birch', 66)[0]!)).toBe('22 golden catkins');
+    expect(tendLine('Breathe', 'lavender', 'bloom', 0)).toBe(`I counted ${plantHas('lavender', 66)[0]!.n} stems on “Breathe”.`);
+    expect(tendLine('Moon', 'moonflower', 'bloom', 0)).toBe('I counted twelve flowers on “Moon”.');
+    expect(tendLine('Pond', 'reeds', 'bloom', 1)).toBe('Done. I told “Pond”.');
+    expect(tendLine('Pond', 'reeds', 'bloom', 0)).toBe('“Pond” has six lilies open.');
     expect(stageUpLine('Breathe', 'lavender', 'leafy')).toBe('“Breathe” has five leaves now.');
     expect(stageUpLine('Drink water', 'reeds', 'rooted')).toBeNull(); // rooting and blooming have their own cards
+  });
+
+  it('(b8) say the one thing the plant grew that day, with its real count; nothing for a plant waiting for its card', () => {
+    expect(grewLine('Read', 'birch', 4)).toBe('New leaf on “Read”. The fourth one.');
+    expect(grewLine('Read', 'birch', 10)).toBe('New leaf on “Read”. The eighth one.');
+    expect(grewLine('Read', 'birch', 3)).toBe('“Read” is a little taller today.');
+    expect(grewLine('Read', 'birch', 17)).toBe('The bud on “Read” is bigger today.');
+    expect(grewLine('Breathe', 'lavender', 23)).toBe('A new stem on “Breathe”. Six now.');
+    expect(grewLine('Breathe', 'lavender', 24)).toBe('New leaves on “Breathe”. Very small.');
+    expect(grewLine('Drink water', 'reeds', 22)).toBe('A new reed on “Drink water”. Five now.');
+    expect(grewLine('Drink water', 'reeds', 23)).toBe('A new lily pad on “Drink water”. It floats.');
+    expect(grewLine('Eat fruit', 'berry', 23)).toBe('One more green berry on “Eat fruit”.');
+    // a stage's first day has its own line or card; nothing grows after the bloom
+    for (const d of [0, 7, 14, 21, 66, 80]) expect(grewLine('Read', 'birch', d)).toBeNull();
+    // a check that didn't grow it (held for its card) says a stage line, with the real count
+    expect(tendLine('Read', 'birch', 'leafy', 0, 12, false)).toBe('I counted the leaves on “Read”. Ten.');
+    const t = (o: Partial<Tended>): Tended => ({ n: 3, habitId: 'h', name: 'Read', species: 'birch', stage: 'seedling', stageUp: false, walked: true, days: 4, grew: true, ...o });
+    const speaking = Array.from({ length: 30 }, (_, n) => t({ n })).find((x) => lineForTend(x, false));
+    expect(lineForTend(speaking!, false)).toBe('New leaf on “Read”. The fourth one.');
+    expect(lineForTend({ ...speaking!, grew: false }, false)).not.toMatch(/new leaf/);
   });
 
   it('a new stage always gets its line; an ordinary tend now and then; Calm mode keeps only the stage lines', () => {

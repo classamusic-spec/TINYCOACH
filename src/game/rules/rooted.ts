@@ -65,13 +65,12 @@ export const STAGE_LABEL: Readonly<Record<PlantStage, string>> = {
 };
 
 /**
- * What each stage shows, counted on the 3D plant and the stickers (world/rooted.ts and stickers/plants.tsx build
- * exactly these, and Mallow's lines quote them): a seedling's first leaves, a leafy plant's leaves, and what the
- * plant in bloom carries.
+ * What a young plant starts with (the 3D plant and the stickers draw these, and Mallow's lines quote them): a seedling's
+ * first two leaves, and the five a leafy plant has on its first day. b8 (daily growth): after that, every done day
+ * grows one more piece (rules/growth.ts: `youngLeaves`; what a plant carries in bloom is `plantHas`).
  */
 export const SEEDLING_LEAVES = 2;
 export const LEAFY_LEAVES = 5;
-export const BLOOM_PARTS: Readonly<Record<PlantSpecies, number>> = { reeds: 1, birch: 7, lavender: 9, moonflower: 3, berry: 11, shrub: 5 };
 
 /**
  * Each kind's young look (the 3D plant and its stickers): the leaves and their shade, the closed bud and its tip, and

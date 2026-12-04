@@ -22,7 +22,8 @@
  */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BLOOM_PARTS, LEAFY_LEAVES, PLANT_SPOTS as SPOT_COUNT, SEEDLING_LEAVES, stageRank, YOUNG_COLORS, type PlantSpecies, type PlantStage } from '@/game/rules/rooted';
+import { PLANT_SPOTS as SPOT_COUNT, stageRank, type PlantSpecies, type PlantStage } from '@/game/rules/rooted';
+import { type GrowthPiece } from '@/game/rules/growth';
 // plants: "Show me on the island" — this layer says where a habit's plant stands
 import { registerFocusResolver, type FocusTarget } from '@/game/scene/islandFocus';
 import { WIND, WORLD_TIME } from './foliage';
@@ -32,7 +33,9 @@ import { noise3, seededRandom } from './noise';
 import { kitShade, shadowPass } from './kit';
 import { setLawnPlots } from './lawnClear';
 import { glslColor, SEASON_UNIFORMS } from './palette';
-import { ball, bakePart, bloomHead, emptyGeometry, Parts, post, puff, tube, vgrad } from './islandsKit';
+import { bakePart, emptyGeometry, Parts, post } from './islandsKit';
+// b8 (daily growth): what each plant looks like on its day (young stages, the six kinds, their blooms)
+import { buildForm, formDays, freshAttr, isYoung, PlantParts, YOUNG_SCALE } from './plantForms';
 import type { Piece } from './walkMap';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 
@@ -73,17 +76,8 @@ const FIXED_PROPS: readonly { x: number; z: number; r: number }[] = [
   }),
 ];
 
-/** A plant's reach on the ground (walk map) and its tallest point, by species and bloom (young plants by stage). */
+/** A plant's reach on the ground (walk map). Its tallest point is measured from its form (`buildPlantParts`' `top`). */
 const REACH = 0.2;
-const TOP: Record<PlantSpecies, number> = { reeds: 0.4, birch: 0.85, lavender: 0.4, moonflower: 0.55, berry: 0.45, shrub: 0.45 };
-const YOUNG_TOP: Record<'seedling' | 'leafy' | 'bud', number> = { seedling: 0.14, leafy: 0.24, bud: 0.34 };
-/** Young plants are drawn a little larger than life (their tag is not), so a seedling still reads next to its tag. */
-const YOUNG_SCALE: Record<'seedling' | 'leafy' | 'bud', number> = { seedling: 1.35, leafy: 1.25, bud: 1.12 };
-const isYoung = (s: PlantStage): s is 'seedling' | 'leafy' | 'bud' => s === 'seedling' || s === 'leafy' || s === 'bud';
-/** How tall a plant stands in this stage (walk map, diagnostics, the camera's framing). */
-export function plantTop(species: PlantSpecies, stage: PlantStage): number {
-  return isYoung(stage) ? YOUNG_TOP[stage] * YOUNG_SCALE[stage] : TOP[species] * (stage === 'bloom' ? 1 : 0.86);
-}
 
 /** Where the Home camera stands (tags turn to face it). */
 const CAMERA_AT = { x: 0, z: 7.5 };
@@ -161,6 +155,11 @@ export interface PlantView {
   spot: number;
   /** plants: the stage it wears on the island (rules `islandStage`). */
   stage: PlantStage;
+  /**
+   * b8 (daily growth): the done days it wears on the island (rules `islandDays`): each one grows one piece. Missing
+   * (QA's sample plants, older tests): the stage's fullest day.
+   */
+  days?: number;
 }
 
 /**
@@ -206,11 +205,6 @@ function nearPath(x: number, z: number): boolean {
   if (z > 0.4 && Math.abs(x - pathX(z)) < 0.55) return true;
   return inPond(x, z, 0.3);
 }
-
-/* ------------------------------------------------------------------ species (local: origin on the ground, +z to camera) */
-
-const LEAF = '#6fbf54';
-const LEAF_DARK = '#4f9a45';
 
 /* ------------------------------------------------------------------ the plot (moment, b4 r3: Materials) */
 
@@ -405,275 +399,6 @@ function plotDome(species: PlantSpecies, stage: PlantStage): number {
   return species === 'reeds' ? 0.006 : 0.032;
 }
 
-function reeds(p: Parts, bloom: boolean, rand: () => number): void {
-  // a little pool with a lily pad or two, reeds behind it
-  p.add(new THREE.CylinderGeometry(0.15, 0.16, 0.02, 12).translate(0, 0.015, 0.02), '#7cc6e4', { glow: 0.02 });
-  p.add(new THREE.TorusGeometry(0.155, 0.018, 3, 14).rotateX(Math.PI / 2).translate(0, 0.022, 0.02), '#b7a891', { flat: true, jitter: 0.08 });
-  for (const [x, z, r] of [
-    [-0.05, 0.06, 0.055],
-    [0.07, -0.02, 0.045],
-  ] as const) {
-    p.add(new THREE.CylinderGeometry(r, r, 0.008, 10, 1, false, 0.4, Math.PI * 2 - 0.5).translate(x, 0.03, z), '#5fb24e');
-  }
-  const n = bloom ? 6 : 5;
-  for (let i = 0; i < n; i += 1) {
-    const x = -0.1 + i * 0.045 + (rand() - 0.5) * 0.02;
-    const z = -0.11 + (rand() - 0.5) * 0.04;
-    const h = 0.24 + rand() * 0.14;
-    const lean = (rand() - 0.5) * 0.05;
-    p.add(tube([new THREE.Vector3(x, 0, z), new THREE.Vector3(x + lean * 0.4, h * 0.55, z), new THREE.Vector3(x + lean, h, z)], 0.0085, 4, 3), i % 2 ? '#78b84e' : '#5c9e45', { sway: 0.8 });
-    if (bloom && i % 2 === 0) p.add(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 6).translate(x + lean * 0.95, h - 0.02, z), '#8a5a36', { sway: 0.9 });
-  }
-  if (bloom) {
-    // a pink water lily open on the first pad
-    for (let i = 0; i < 8; i += 1) {
-      const a = (i / 8) * Math.PI * 2;
-      const petal = new THREE.IcosahedronGeometry(0.022, 0).scale(0.7, 0.35, 1.6).translate(0, 0, 0.026).rotateX(-0.45).rotateY(a).translate(-0.05, 0.045, 0.06);
-      p.add(petal, i % 2 ? '#ffb7cd' : '#ff9fbf');
-    }
-    p.add(ball(0.016, [-0.05, 0.052, 0.06], [1, 0.7, 1], 0), '#ffd23f');
-  } else {
-    p.add(ball(0.018, [0.07, 0.042, -0.02], [1, 1.3, 1], 0), '#f6c4d4');
-  }
-}
-
-function birch(p: Parts, bloom: boolean, rand: () => number): void {
-  const h = bloom ? 0.66 : 0.56;
-  // a slim white trunk with the birch's dark marks
-  const trunk = new THREE.CylinderGeometry(0.024, 0.038, h, 8, 7).translate(0, h / 2, 0);
-  p.add(trunk, (v) => {
-    const mark = Math.sin(v.y * 47 + Math.atan2(v.z, v.x) * 2) > 0.82 ? 1 : 0;
-    return new THREE.Color(mark ? '#3d3630' : v.y < 0.04 ? '#8a7a66' : '#f3efe6');
-  });
-  p.add(tube([new THREE.Vector3(0, h * 0.62, 0), new THREE.Vector3(0.08, h * 0.74, 0.02), new THREE.Vector3(0.13, h * 0.82, 0.02)], 0.011, 4, 3), '#efe9df');
-  // a light, fresh canopy (the meadow's canopy helper)
-  const crown = puff(61 + Math.floor(rand() * 9), bloom ? 0.24 : 0.2, 4, '#cdf09a', '#7cbf5a', 2);
-  crown.translate(0.02, h + 0.06, 0);
-  p.add(crown, null, { sway: 0.25 });
-  if (bloom) {
-    const n = BLOOM_PARTS.birch;
-    for (let i = 0; i < n; i += 1) {
-      const a = (i / n) * Math.PI * 2 + rand() * 0.3;
-      const r = 0.17 + rand() * 0.04;
-      p.add(new THREE.CylinderGeometry(0.008, 0.011, 0.06, 4).translate(Math.cos(a) * r, h - 0.03 + rand() * 0.05, Math.sin(a) * r * 0.85), '#e8c25a', { sway: 0.6 });
-    }
-  }
-}
-
-function lavender(p: Parts, bloom: boolean, rand: () => number): void {
-  p.add(new THREE.IcosahedronGeometry(0.1, 1).scale(1.2, 0.45, 1).translate(0, 0.035, 0), vgrad('#a8c4a0', '#6f8f6a', 0, 0.08));
-  const stems = bloom ? BLOOM_PARTS.lavender : 7;
-  for (let i = 0; i < stems; i += 1) {
-    const a = (i / stems) * Math.PI * 2 + rand() * 0.4;
-    const spread = 0.04 + rand() * 0.07;
-    const h = (bloom ? 0.3 : 0.22) + rand() * 0.08;
-    const tip = new THREE.Vector3(Math.cos(a) * spread * 1.6, h, Math.sin(a) * spread * 1.6);
-    p.add(tube([new THREE.Vector3(Math.cos(a) * 0.02, 0.03, Math.sin(a) * 0.02), new THREE.Vector3(Math.cos(a) * spread, h * 0.55, Math.sin(a) * spread), tip], 0.0055, 3, 3), '#8fae8a', { sway: 0.7 });
-    const buds = bloom ? 4 : 3;
-    for (let k = 0; k < buds; k += 1) {
-      const t = k / buds;
-      p.add(ball(bloom ? 0.018 - t * 0.005 : 0.012, [tip.x * (1 + t * 0.06), tip.y - 0.005 + t * (bloom ? 0.07 : 0.035), tip.z * (1 + t * 0.06)], [1, 1.25, 1], 0), bloom ? (k % 2 ? '#a585e0' : '#8e6fd2') : '#a8a3c4', { sway: 0.9 });
-    }
-  }
-}
-
-function moonflower(p: Parts, bloom: boolean): void {
-  // a little bent-willow hoop for the vine to climb
-  p.add(new THREE.TorusGeometry(0.16, 0.011, 4, 14, Math.PI).translate(0, 0.17, -0.04), '#a8794e');
-  p.add(post(0.011, 0.011, 0.17, [-0.16, 0, -0.04], 5), '#a8794e');
-  p.add(post(0.011, 0.011, 0.17, [0.16, 0, -0.04], 5), '#a8794e');
-  // the vine winding up one side and over
-  const vine = Array.from({ length: 10 }, (_, k) => {
-    const t = k / 9;
-    const a = Math.PI - t * Math.PI;
-    const r = 0.16 + Math.sin(t * 18) * 0.012;
-    return new THREE.Vector3(Math.cos(a) * r, 0.02 + (t < 0.15 ? t * 1.1 : 0.17 + Math.sin(a) * r), -0.04 + Math.sin(t * 9) * 0.015);
-  });
-  p.add(tube(vine, 0.007, 14, 3), '#4f9a45', { sway: 0.3 });
-  // heart-shaped leaves along it
-  for (let i = 0; i < 7; i += 1) {
-    const v = vine[1 + i]!;
-    const leaf = new THREE.IcosahedronGeometry(0.032, 0).scale(1, 0.28, 0.9).rotateX(0.6 * (i % 2 ? 1 : -1)).translate(v.x, v.y, v.z + 0.02);
-    p.add(leaf, i % 2 ? LEAF : LEAF_DARK, { sway: 0.5 });
-  }
-  const spots = [vine[3]!, vine[5]!, vine[7]!].slice(0, BLOOM_PARTS.moonflower);
-  spots.forEach((v, i) => {
-    if (bloom) {
-      // a moon-white trumpet that glows softly at night
-      const trumpet = new THREE.LatheGeometry(
-        [new THREE.Vector2(0.004, 0), new THREE.Vector2(0.012, 0.025), new THREE.Vector2(0.024, 0.05), new THREE.Vector2(0.05, 0.068), new THREE.Vector2(0.058, 0.072)],
-        8,
-      )
-        .rotateX(Math.PI / 2 - 0.3)
-        .rotateY((i - 1) * 0.5)
-        .translate(v.x, v.y, v.z + 0.025);
-      p.add(trumpet, vgrad('#fcfcff', '#d9f0c8', 0.0, 0.07), { glow: 0.55, sway: 0.5 });
-      p.add(ball(0.009, [v.x, v.y, v.z + 0.05], [1, 1, 1], 0), '#fff6b8', { glow: 0.8, sway: 0.5 });
-    } else {
-      p.add(new THREE.ConeGeometry(0.014, 0.05, 6).rotateX(Math.PI / 2 - 0.4).translate(v.x, v.y + 0.01, v.z + 0.025), '#e6f2d6', { sway: 0.5 });
-    }
-  });
-}
-
-function roundBush(p: Parts, bloom: boolean, rand: () => number, light: string, dark: string, fruit: readonly string[], fruitCount: number, unripe: string): void {
-  const crown = puff(83 + Math.floor(rand() * 9), bloom ? 0.24 : 0.21, 3, light, dark, 2);
-  crown.translate(0, 0.17, 0);
-  p.add(crown, null, { sway: 0.08 });
-  const n = bloom ? fruitCount : 4;
-  for (let i = 0; i < n; i += 1) {
-    const a = rand() * Math.PI * 2;
-    const y = 0.12 + rand() * 0.16;
-    const r = 0.2 + rand() * 0.03;
-    const toward = 0.6 + 0.4 * Math.max(0, Math.sin(a)); // more on the side facing the camera
-    p.add(ball(bloom ? 0.024 : 0.017, [Math.cos(a) * r, y, Math.sin(a) * r * toward + 0.03], [1, 1, 1], 0), bloom ? fruit[i % fruit.length]! : unripe, { sway: 0.08 });
-  }
-}
-
-function berry(p: Parts, bloom: boolean, rand: () => number): void {
-  roundBush(p, bloom, rand, '#7cc35a', '#3f8f45', ['#ef4f5f', '#5a6fd8', '#e8364f'], BLOOM_PARTS.berry, '#b5dc86');
-  if (bloom) {
-    for (let i = 0; i < 3; i += 1) {
-      const a = 0.6 + i * 0.9;
-      const head = bloomHead(0.018, 5, [Math.cos(a) * 0.15, 0.36, Math.sin(a) * 0.12 + 0.04]);
-      p.add(head.petals, '#ffffff', { sway: 0.1 });
-      p.add(head.eye, '#ffd23f', { sway: 0.1 });
-    }
-  }
-}
-
-function shrub(p: Parts, bloom: boolean, rand: () => number): void {
-  roundBush(p, bloom, rand, '#9ad66c', '#4f9a45', [], 0, '#cde8a8');
-  if (bloom) {
-    const colors = ['#ffd0e0', '#fff4e0', '#c9b3f2', '#ffe27a'];
-    for (let i = 0; i < BLOOM_PARTS.shrub; i += 1) {
-      const a = rand() * Math.PI * 2;
-      const y = 0.18 + rand() * 0.18;
-      const r = 0.21 + rand() * 0.02;
-      const head = bloomHead(0.022, 5, [Math.cos(a) * r, y, Math.sin(a) * r * (0.6 + 0.4 * Math.max(0, Math.sin(a))) + 0.03]);
-      p.add(head.petals, colors[i % colors.length]!, { sway: 0.1 });
-      p.add(head.eye, '#ffcf3a', { sway: 0.1 });
-    }
-  }
-}
-
-const SPECIES: Record<PlantSpecies, (p: Parts, bloom: boolean, rand: () => number) => void> = { reeds, birch, lavender, moonflower, berry, shrub };
-
-/* ------------------------------------------------------------------ young plants (seedling, leafy, bud) */
-
-/** plants: each kind's young leaves and its closed bud (rules YOUNG_COLORS: the stickers use the same). */
-const YOUNG_LOOK = YOUNG_COLORS;
-
-/**
- * (b4 r3, moment) A leaf seen up close: a finer outline, a little curl toward the tip, and its own colours — darker at
- * the base, lighter toward the tip, a pale midrib down the middle. The tiny-step moment's close-up mostly lands on a
- * seedling, whose two leaves fill the frame.
- */
-export interface LeafLook {
-  segs: number;
-  rings: number;
-  curl: number;
-  leaf: string;
-  dark: string;
-}
-
-/** A rounded leaf (an ellipsoid pinched to a soft tip, a little cupped), its base at the origin, lying along +z. */
-function leafShape(len: number, w: number, look?: LeafLook): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(1, look?.segs ?? 8, look?.rings ?? 5);
-  const p = g.getAttribute('position');
-  const col = look ? new Float32Array(p.count * 3) : null;
-  const light = look ? new THREE.Color(look.leaf) : null;
-  const dark = look ? new THREE.Color(look.dark) : null;
-  const rib = new THREE.Color('#eaf7c6');
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i += 1) {
-    const x = p.getX(i);
-    const y = p.getY(i);
-    const z = p.getZ(i);
-    const tip = Math.max(0, z);
-    const back = Math.max(0, -z);
-    const narrow = (1 - 0.62 * tip * tip) * (1 - 0.45 * back * back);
-    const along = (z + 1) / 2;
-    p.setXYZ(i, x * w * narrow, y * w * 0.2 + 0.18 * w * (1 - x * x) + (look?.curl ?? 0) * w * along * along, along * len);
-    if (col && light && dark) {
-      c.copy(dark).lerp(light, THREE.MathUtils.smoothstep(along, 0.05, 0.75));
-      // the pale midrib on top, fading out toward the tip
-      if (y > 0) c.lerp(rib, (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.08, 0.45)) * 0.38 * (1 - along * 0.6));
-      col.set([c.r, c.g, c.b], i * 3);
-    }
-  }
-  g.deleteAttribute('normal');
-  if (col) g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return g;
-}
-
-/** A leaf on the stem at height `y`, turned `yaw` around it and lifted `pitch` from flat. */
-function leafAt(len: number, w: number, y: number, yaw: number, pitch: number, out = 0.006, look?: LeafLook): THREE.BufferGeometry {
-  return leafShape(len, w, look)
-    .rotateX(-pitch)
-    .translate(0, 0, out)
-    .rotateY(yaw)
-    .translate(0, y, 0);
-}
-
-/** A gently curved green stem from the ground to `h`. */
-function stem(p: Parts, h: number, r: number, color: string, lean = 0.015): void {
-  p.add(tube([new THREE.Vector3(0, -0.01, 0), new THREE.Vector3(lean * 0.4, h * 0.5, 0), new THREE.Vector3(lean, h, 0.004)], r, 5, 4), color, { sway: 0.35 });
-}
-
-/** A seedling: a short stem with its first two round leaves held up like hands, a nub of a shoot between them. */
-function seedling(p: Parts, species: PlantSpecies): void {
-  const look = YOUNG_LOOK[species];
-  const h = 0.085;
-  stem(p, h, 0.008, look.dark, 0.006);
-  // (b4 r3, moment: the close-up's leaves — a finer outline, a curl and a midrib; ~110 more triangles, young plants only)
-  const close: LeafLook = { segs: 12, rings: 6, curl: 0.55, leaf: look.leaf, dark: look.dark };
-  for (let i = 0; i < SEEDLING_LEAVES; i += 1) {
-    const yaw = Math.PI / 2 + (i % 2 ? Math.PI : 0) + 0.25;
-    p.add(leafAt(0.075, 0.042, h - 0.004, yaw, 0.55, 0.006, close), null, { sway: 0.6 });
-  }
-  p.add(ball(0.011, [0.006, h + 0.012, 0.004], [1, 1.5, 1], 1), look.leaf, { sway: 0.6 });
-}
-
-/** A leafy young plant: its stem and LEAFY_LEAVES leaves, turning up it, smaller toward the top. */
-function leafyPlant(p: Parts, species: PlantSpecies, h: number, scale: number): void {
-  const look = YOUNG_LOOK[species];
-  stem(p, h, 0.0095, look.dark);
-  for (let i = 0; i < LEAFY_LEAVES; i += 1) {
-    const t = i / (LEAFY_LEAVES - 1);
-    const y = h * (0.28 + 0.62 * t);
-    const yaw = 0.4 + i * 2.39; // the golden angle: no leaf hides another
-    const len = (look.long ? 0.1 : 0.085) * scale * (1 - 0.35 * t);
-    const w = (look.long ? 0.034 : 0.042) * scale * (1 - 0.3 * t);
-    p.add(leafAt(len, w, y, yaw, 0.35 + 0.35 * t), vgrad(look.leaf, look.dark, y + 0.03, y - 0.02), { sway: 0.55 + 0.3 * t });
-  }
-}
-
-/** Leafy: a small plant with five leaves. */
-function leafy(p: Parts, species: PlantSpecies): void {
-  leafyPlant(p, species, 0.16, 1);
-}
-
-/** In bud: taller and fuller, with a closed bud at the top in its kind's colour, held in two green sepals. */
-function budding(p: Parts, species: PlantSpecies): void {
-  const look = YOUNG_LOOK[species];
-  const h = 0.24;
-  leafyPlant(p, species, h, 1.18);
-  const top = new THREE.Vector3(0.015, h, 0.004);
-  const bud = new THREE.SphereGeometry(1, 9, 7);
-  const bp = bud.getAttribute('position');
-  for (let i = 0; i < bp.count; i += 1) {
-    const y = bp.getY(i);
-    const k = y > 0 ? 1 - 0.55 * y * y : 1;
-    bp.setXYZ(i, bp.getX(i) * k, y * (look.long ? 1.9 : 1.35), bp.getZ(i) * k);
-  }
-  bud.deleteAttribute('normal');
-  bud.scale(0.026, 0.026, 0.026).translate(top.x, top.y + 0.024, top.z);
-  p.add(bud, vgrad(look.budTip, look.bud, top.y + 0.06, top.y + 0.01), { sway: 0.8 });
-  for (const yaw of [0.3, 0.3 + Math.PI]) p.add(leafAt(0.032, 0.016, top.y + 0.002, yaw, 1.05, 0.004).translate(top.x, 0, top.z), look.dark, { sway: 0.8 });
-}
-
-const YOUNG: Record<'seedling' | 'leafy' | 'bud', (p: Parts, species: PlantSpecies) => void> = { seedling, leafy, bud: budding };
-
 
 /* ------------------------------------------------------------------ name tags (a small text atlas) */
 
@@ -863,55 +588,91 @@ function uvConst(g: THREE.BufferGeometry): THREE.BufferGeometry {
 /* ------------------------------------------------------------------ one plant, placed */
 
 /**
- * One plant in world space at (x, z), facing the Home camera: its mound, the plant in its stage (young, rooted or in
+ * One plant in world space at (x, z), facing the Home camera: its plot, the plant on its day (young, rooted or in
  * bloom) and its tag (atlas cell = its spot). Every vertex carries `aPlant` (spot), `aBase` (the plant's foot, for
- * growing in and wiggling) and a uv.
+ * growing in and wiggling), `aFresh` (b8: the day's own piece) and a uv.
  */
 export function buildPlant(view: PlantView, x: number, z: number): THREE.BufferGeometry {
-  const { cast, plot } = buildPlantParts(view, x, z);
-  const all = mergeGeometries([cast, plot], false) ?? emptyGeometry(['aPlant']);
-  cast.dispose();
-  plot.dispose();
+  const { cast, plot, small } = buildPlantParts(view, x, z);
+  const all = mergeGeometries([cast, plot, small], false) ?? emptyGeometry(['aPlant']);
+  for (const g of [cast, plot, small]) g.dispose();
   return all;
 }
 
+/** One plant in its three pieces, with what the layer needs to know about it. */
+export interface PlantPieces {
+  /** What casts a shadow: the plant's body and its name tag. */
+  cast: THREE.BufferGeometry;
+  /** Its plot: the soil, pebbles and edge leaves (no shadow). */
+  plot: THREE.BufferGeometry;
+  /** b8: its small pieces (sprigs, buds, berries, flowers, catkins, reeds, pads), which cast no shadow either. */
+  small: THREE.BufferGeometry;
+  /** b8: its tallest point above its foot (world units; the plant, not its tag). */
+  top: number;
+  /** b8: the day's own piece (null: none), and the share of its size it grows from. */
+  fresh: GrowthPiece | null;
+  freshFrom: number;
+}
+
+/** Scale a part about the plant's foot, its fresh anchors with it. */
+function scaleAll(g: THREE.BufferGeometry, k: number): void {
+  g.scale(k, k, k);
+  const a = g.getAttribute('aFresh') as THREE.BufferAttribute;
+  for (let i = 0; i < a.count; i += 1) if (a.getW(i) > 0.5) a.setXYZ(i, a.getX(i) * k, a.getY(i) * k, a.getZ(i) * k);
+}
+
+const anchorV = new THREE.Vector3();
+/** Move the fresh anchors with the plant (its placing matrix). */
+function anchorsBy(g: THREE.BufferGeometry, m: THREE.Matrix4): void {
+  const a = g.getAttribute('aFresh') as THREE.BufferAttribute;
+  for (let i = 0; i < a.count; i += 1) {
+    if (a.getW(i) < 0.5) continue;
+    anchorV.set(a.getX(i), a.getY(i), a.getZ(i)).applyMatrix4(m);
+    a.setXYZ(i, anchorV.x, anchorV.y, anchorV.z);
+  }
+}
+
 /**
- * (b4 r3, moment) One plant in two pieces: what casts a shadow (the plant and its name tag) and its plot (the soil,
- * pebbles and edge leaves, which cast none). The layer merges every plant's first piece before every plot, so the
- * shadow pass draws only the first part of the one mesh (no new draws).
+ * (b4 r3, moment) One plant in pieces: what casts a shadow (the plant's body and its name tag), its plot (the soil,
+ * pebbles and edge leaves) and (b8) its small pieces, which cast none. The layer merges every plant's first piece before
+ * every plot and small piece, so the shadow pass draws only the first part of the one mesh (no new draws).
  */
-export function buildPlantParts(view: PlantView, x: number, z: number): { cast: THREE.BufferGeometry; plot: THREE.BufferGeometry } {
-  const parts = new Parts();
-  const rand = seededRandom(1000 + view.spot * 31 + view.species.length);
-  if (isYoung(view.stage)) YOUNG[view.stage](parts, view.species);
-  else SPECIES[view.species](parts, view.stage === 'bloom', rand);
-  const local = parts.merge();
-  if (isYoung(view.stage)) local.scale(YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage], YOUNG_SCALE[view.stage]);
-  uvConst(local);
-  const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT, plantTagTurn(x, z));
-  const cast = mergeGeometries([local, ...tags], false) ?? emptyGeometry();
-  local.dispose();
+export function buildPlantParts(view: PlantView, x: number, z: number): PlantPieces {
+  const parts = new PlantParts();
+  const form = buildForm(parts, view, 1000 + Math.max(0, view.spot) * 31 + view.species.length);
+  const { body, small } = parts.merge();
+  if (isYoung(view.stage)) for (const g of [body, small]) scaleAll(g, YOUNG_SCALE[view.stage]);
+  uvConst(body);
+  uvConst(small);
+  let top = 0;
+  for (const g of [body, small]) {
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i += 1) top = Math.max(top, pos.getY(i));
+  }
+  const tags = tagParts(Math.max(0, view.spot) % SPOT_COUNT, plantTagTurn(x, z)).map((t) => freshAttr(t));
+  const cast = mergeGeometries([body, ...tags], false) ?? emptyGeometry();
+  body.dispose();
   for (const t of tags) t.dispose();
-  // the plot keeps its size through the young stages (the plant on it grows; the soil doesn't jump)
+  // the plot keeps its size through every stage (the plant on it grows; the soil doesn't jump)
   const plotParts = new Parts();
   const soilVerts = plot(plotParts, Math.max(0, view.spot) + 1, plotDome(view.species, view.stage));
-  const soil = uvConst(plotParts.merge());
+  const soil = freshAttr(uvConst(plotParts.merge()));
   // (the soil first: its own texel, so the shader gives it crumbs up close)
   const suv = soil.getAttribute('uv');
   for (let i = 0; i < soilVerts; i += 1) suv.setXY(i, SOIL_UV[0], SOIL_UV[1]);
-  const scale = view.stage === 'rooted' ? 0.86 : 1;
   const y = groundHeight(x, z) - 0.01;
   const yaw = Math.atan2(CAMERA_AT.x - x, CAMERA_AT.z - z);
-  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(scale, scale, scale));
-  for (const g of [cast, soil]) {
+  const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(1, 1, 1));
+  for (const g of [cast, soil, small]) {
     g.applyMatrix4(m);
+    anchorsBy(g, m);
     const n = g.getAttribute('position').count;
     g.setAttribute('aPlant', new THREE.BufferAttribute(new Float32Array(n).fill(Math.max(0, view.spot)), 1));
     const base = new Float32Array(n * 3);
     for (let i = 0; i < n; i += 1) base.set([x, y, z], i * 3);
     g.setAttribute('aBase', new THREE.BufferAttribute(base, 3));
   }
-  return { cast, plot: soil };
+  return { cast, plot: soil, small, top, fresh: form.fresh, freshFrom: form.freshFrom };
 }
 
 /* ------------------------------------------------------------------ material + layer */
@@ -925,6 +686,8 @@ interface PlantUniforms {
   uWiggle: { value: number[] };
   /** (b4 r3, moment) reduced motion's growth: a soft glow per spot (0 at rest), instead of a pop. */
   uLift: { value: number[] };
+  /** b8 (daily growth): the day's own piece grows out of its anchor, per spot (1 at rest). */
+  uFresh: { value: number[] };
   uGlowK: { value: number };
   uSwayK: { value: number };
 }
@@ -936,6 +699,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     uShow: { value: new Array(SPOT_COUNT).fill(1) },
     uWiggle: { value: new Array(SPOT_COUNT).fill(0) },
     uLift: { value: new Array(SPOT_COUNT).fill(0) },
+    uFresh: { value: new Array(SPOT_COUNT).fill(1) },
     uGlowK: { value: 0.3 },
     uSwayK: { value: 1 },
   };
@@ -943,13 +707,15 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms, { uTime: WORLD_TIME, uWind: WIND, uFrost: SEASON_UNIFORMS.uFrost });
     shader.vertexShader =
-      `attribute float aPlant;\nattribute vec3 aBase;\nattribute float aGlow;\nattribute float aSway;\n` +
+      `attribute float aPlant;\nattribute vec3 aBase;\nattribute float aGlow;\nattribute float aSway;\nattribute vec4 aFresh;\nuniform float uFresh[${SPOT_COUNT}];\n` +
       `uniform float uGrow[${SPOT_COUNT}];\nuniform float uPop[${SPOT_COUNT}];\nuniform float uShow[${SPOT_COUNT}];\nuniform float uWiggle[${SPOT_COUNT}];\nuniform float uLift[${SPOT_COUNT}];\nuniform float uTime;\nuniform float uWind;\nuniform float uSwayK;\n` +
       `varying float vTcShow;\nvarying float vTcGlow;\nvarying float vTcUp;\nvarying float vTcLift;\n` +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         int tcP = int(aPlant + 0.5);
+        // (b8: the day's own piece grows out of where it starts — a leaf from its stem, a bud from its last size)
+        if (aFresh.w > 0.5) transformed = aFresh.xyz + (transformed - aFresh.xyz) * max(0.0001, uFresh[tcP]);
         float tcH = max(0.0, transformed.y - aBase.y);
         transformed.x += sin(uTime * 1.6 + aBase.x * 1.7 + aBase.z) * 0.035 * tcH * aSway * uWind * uSwayK;
         transformed.z += cos(uTime * 1.3 + aBase.z * 1.3) * 0.02 * tcH * aSway * uWind * uSwayK;
@@ -987,7 +753,7 @@ function plantMaterial(map: THREE.Texture): { material: THREE.MeshStandardMateri
     // world kit (batch 4): the kit's toon ramp and painterly noise, look only (growth is untouched; no ink shells)
     kitShade(shader, { ink: false });
   };
-  material.customProgramCacheKey = () => 'rooted-plants-v5|kit';
+  material.customProgramCacheKey = () => 'rooted-plants-v6|kit';
   material.userData.kitFade = true; // world (b4 r2): plants fade between the camera and the companion's face
   return { material, uniforms };
 }
@@ -1013,6 +779,11 @@ export interface PlantInfo {
   bursts?: number;
   /** (b4 r3, moment, QA) reduced motion's growth glow now (0 at rest). */
   lift?: number;
+  /** b8 (daily growth): the done days it wears, and the day's own piece (null: none). */
+  days: number;
+  piece: GrowthPiece | null;
+  /** b8 (QA): how far the day's piece has grown out (1 at rest). */
+  fresh?: number;
 }
 
 const GROW_S = 1.1;
@@ -1023,6 +794,8 @@ const FADE_S = 0.9;
 export const LIFT_S = 1.2;
 /** A tended plant's wiggle (seconds). */
 const WIGGLE_S = 1.5;
+/** b8 (daily growth): the day's own piece growing out (seconds). */
+export const FRESH_S = 0.9;
 /**
  * moment batch: the tiny-step moment's growth pop (seconds): a dip, a stretch up past its size, a settle. Low
  * stimulation takes it gentler and slower, with a smaller leaf burst; reduced motion glows it instead (b4 r3: a soft
@@ -1061,8 +834,15 @@ export class PlantLayer {
   private uniforms: PlantUniforms;
   private key = '';
   private seen = false;
-  /** What each plant last showed (its stage and spot): a new stage pops, a new plant (or a new spot) grows in. */
-  private shown = new Map<string, { stage: PlantStage; spot: number }>();
+  /**
+   * What each plant last showed (its stage, spot and days): a new stage pops, a new plant (or a new spot) grows in, and
+   * (b8) a new day in the same stage grows its own piece out.
+   */
+  private shown = new Map<string, { stage: PlantStage; spot: number; days: number }>();
+  /** b8 (daily growth): the day's own piece growing out, per spot (t < 0 at rest; from: the size it starts at). */
+  private freshes: { t: number; from: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, from: 0 }));
+  /** b8: each plant's pieces as last built (by spot, kind, stage, days and ground), so a new day rebuilds one plant. */
+  private built = new Map<string, PlantPieces>();
   private anims: { t: number; calm: boolean; from: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, calm: false, from: 0 }));
   private wiggles: { t: number; amp: number }[] = Array.from({ length: SPOT_COUNT }, () => ({ t: -1, amp: 1 }));
   /**
@@ -1108,34 +888,52 @@ export class PlantLayer {
     const names = new Array<string>(SPOT_COUNT).fill('');
     for (const p of shown) names[p.spot] = p.name;
     this.atlas.set(names);
-    const key = `${env}|${shown.map((p) => `${p.habitId}:${p.spot}:${p.species}:${p.stage}`).join(',')}`;
+    const key = `${env}|${shown.map((p) => `${p.habitId}:${p.spot}:${p.species}:${p.stage}:${formDays(p.stage, p.days)}`).join(',')}`;
     if (key === this.key) return;
     this.key = key;
-    this.placed = shown.map((p) => {
-      const { x, z } = placeSpot(p.spot, pieces);
-      return { habitId: p.habitId, spot: p.spot, species: p.species, stage: p.stage, bloom: p.stage === 'bloom', x, z, top: plantTop(p.species, p.stage), shown: 1, wiggle: 0 };
+    const ground = shown.map((p) => placeSpot(p.spot, pieces));
+    // (b8: a plant whose spot, kind, stage, days and ground are unchanged keeps its pieces: a new day rebuilds one plant)
+    const keep = new Map<string, PlantPieces>();
+    const geos = shown.map((p, i) => {
+      const { x, z } = ground[i]!;
+      const k = `${p.spot}|${p.species}|${p.stage}|${formDays(p.stage, p.days)}|${x.toFixed(4)}|${z.toFixed(4)}`;
+      const g = keep.get(k) ?? this.built.get(k) ?? buildPlantParts(p, x, z);
+      keep.set(k, g);
+      return g;
     });
-    // (b4 r3, moment: every plant and tag first, then every plot — the shadow pass draws only the first part)
-    const geos = shown.map((p, i) => buildPlantParts(p, this.placed[i]!.x, this.placed[i]!.z));
-    const list = [...geos.map((g) => g.cast), ...geos.map((g) => g.plot)];
+    this.built = keep;
+    this.placed = shown.map((p, i) => {
+      const { x, z } = ground[i]!;
+      return { habitId: p.habitId, spot: p.spot, species: p.species, stage: p.stage, bloom: p.stage === 'bloom', x, z, top: geos[i]!.top, shown: 1, wiggle: 0, days: formDays(p.stage, p.days), piece: geos[i]!.fresh };
+    });
+    // (b4 r3, moment: every plant and tag first, then every plot and (b8) small piece — the shadow pass draws only the
+    // first part)
+    const list = [...geos.map((g) => g.cast), ...geos.map((g) => g.plot), ...geos.map((g) => g.small)];
     const merged = list.length ? (mergeGeometries(list, false) ?? emptyGeometry(['aPlant'])) : emptyGeometry(['aPlant']);
     this.castCount = geos.reduce((n, g) => n + g.cast.getAttribute('position').count, 0);
-    for (const g of list) g.dispose();
     setLawnPlots(this.placed);
     merged.computeBoundingSphere();
     this.mesh.geometry.dispose();
     this.mesh.geometry = merged;
     this.mesh.visible = shown.length > 0;
     this.version += 1;
-    // first sight: simply there; later a new plant grows in and a new stage pops up (both fade with reduced motion)
-    for (const p of shown) {
+    // first sight: simply there; later a new plant grows in, a new stage pops up (both fade with reduced motion) and
+    // (b8) a new day's own piece grows out of where it starts (reduced motion: it is simply there)
+    shown.forEach((p, i) => {
       const was = this.shown.get(p.habitId);
+      const days = formDays(p.stage, p.days);
+      const f = this.freshes[p.spot]!;
+      if (this.seen && was && was.spot === p.spot && was.stage === p.stage && days > was.days && geos[i]!.fresh) this.freshen(p.spot, reduced, geos[i]!.freshFrom);
+      else if (f.t >= 0 && (!was || was.spot !== p.spot || was.days !== days)) {
+        f.t = -1;
+        this.uniforms.uFresh.value[p.spot] = 1;
+      }
       if (this.seen) {
         if (!was || was.spot !== p.spot) this.play(p.spot, reduced);
         else if (stageRank(p.stage) > stageRank(was.stage)) this.play(p.spot, reduced, STAGE_FROM);
       }
-      this.shown.set(p.habitId, { stage: p.stage, spot: p.spot });
-    }
+      this.shown.set(p.habitId, { stage: p.stage, spot: p.spot, days });
+    });
     this.seen = true;
   }
 
@@ -1153,6 +951,23 @@ export class PlantLayer {
       this.vfx.burst('sparkle', this.at.set(info.x, groundHeight(info.x, info.z) + 0.25, info.z), { count: from > 0 ? 8 : 12, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.1, size: 0.09, life: 1.0 });
       this.vfx.burst('leaf', this.at, { count: from > 0 ? 3 : 5, color: ['#9ad66c', '#c8ec8a'], speed: 0.8, size: 0.07, life: 1.1 });
     }
+  }
+
+  /**
+   * b8 (daily growth): the day's own piece at spot `k` grows out of where it starts (from nothing, or from its last size
+   * `from`), with a small overshoot as it settles. Reduced motion: it is simply there (the moment's glow says it grew).
+   */
+  freshen(k: number, reduced: boolean, from = 0): void {
+    const f = this.freshes[k];
+    if (!f) return;
+    if (reduced) {
+      f.t = -1;
+      this.uniforms.uFresh.value[k] = 1;
+      return;
+    }
+    f.t = 0;
+    f.from = THREE.MathUtils.clamp(from, 0, 1);
+    this.uniforms.uFresh.value[k] = Math.max(0.0001, f.from);
   }
 
   /**
@@ -1234,6 +1049,15 @@ export class PlantLayer {
     u.uGlowK.value = 0.2 + THREE.MathUtils.smoothstep(night, 0.15, 0.7) * 1.4;
     u.uSwayK.value = reduced ? 0 : 1;
     for (let k = 0; k < SPOT_COUNT; k += 1) {
+      // b8: the day's own piece grows out (an ease with a small overshoot, then rest)
+      const f = this.freshes[k]!;
+      if (f.t >= 0) {
+        f.t += dt;
+        const x = Math.min(1, f.t / FRESH_S);
+        const e = 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
+        u.uFresh.value[k] = reduced || x >= 1 ? 1 : Math.max(0.0001, f.from + (1 - f.from) * e);
+        if (reduced || x >= 1) f.t = -1;
+      }
       const w = this.wiggles[k]!;
       if (w.t >= 0) {
         w.t += dt;
@@ -1289,6 +1113,7 @@ export class PlantLayer {
       p.size = +((this.uniforms.uGrow.value[p.spot] ?? 1) * (this.uniforms.uPop.value[p.spot] ?? 1)).toFixed(3);
       p.popping = this.pops[p.spot]!.t >= 0;
       p.lift = +(this.uniforms.uLift.value[p.spot] ?? 0).toFixed(3);
+      p.fresh = +(this.uniforms.uFresh.value[p.spot] ?? 1).toFixed(3);
     }
     return this.placed;
   }

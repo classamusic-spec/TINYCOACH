@@ -18,6 +18,9 @@ export interface Tended {
   stageUp: boolean;
   /** Mallow walked over (false: the plant only sparkled — reduced motion, asleep, Watch mode…). */
   walked: boolean;
+  /** b8 (daily growth): the done days it wears on the island now, and whether this check grew it a piece. */
+  days?: number;
+  grew?: boolean;
 }
 
 export const useTended = create<{ last: Tended | null }>(() => ({ last: null }));

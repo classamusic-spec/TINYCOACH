@@ -460,6 +460,9 @@ const NO_CROWN: readonly number[] = [];
  * close shot as that allows (PET_CAPS: the first that does; 0 when none: the plant grows where it stands). The camera
  * starts where it is now (`o.from`); without it, the whole way.
  */
+/** (b8) The air petCap keeps round the HUD (a share of the screen). */
+const HUD_AIR = 0.012;
+
 export function petCap(o: PlantShotInput, shot: PlantShot): number {
   const f = o.from;
   if (!f) return 1;
@@ -488,7 +491,9 @@ export function petCap(o: PlantShotInput, shot: PlantShot): number {
       hudProj.look(simCam, simAim, simFocus.x, simFocus.y, o.fov, o.aspect);
       const b = petBoxSeen(o);
       if (b.x0 < PET_EDGE || b.x1 > 1 - PET_EDGE || b.y0 < PET_EDGE || b.y1 > 1 - PET_EDGE) whole = false;
-      else if (b.x0 < hud.right && b.x1 > hud.left && b.y0 < hud.bottom && b.y1 > hud.top) whole = false;
+      // (b8: a little air round the HUD — this walk is at 30 frames a second, the screen's often twice that, and a taller
+      // plant's shot can graze the HUD between two of these steps)
+      else if (b.x0 < hud.right + HUD_AIR && b.x1 > hud.left - HUD_AIR && b.y0 < hud.bottom + HUD_AIR && b.y1 > hud.top - HUD_AIR) whole = false;
     }
     if (whole) return cap;
   }
@@ -1025,10 +1030,13 @@ export class StepMoment {
     this.lawn.w = 0;
   }
 
-  /** The plant grows now: its new stage pops up (the hold lets go), or a growth pop; a soft growth sound. */
+  /**
+   * The plant grows now: the hold lets go, so its new stage pops up, or (b8) the day's own piece grows out under a growth
+   * pop; a soft growth sound.
+   */
   private popNow(d: WorldDirector, pop: Pop, o: { reduced: boolean; lowStim?: boolean }, heard = true): void {
-    if (pop.stageUp) this.hooks.release(pop.habitId);
-    else d.islands.plants.grow(pop.habitId, { reduced: o.reduced, lowStim: !!o.lowStim });
+    this.hooks.release(pop.habitId);
+    if (!pop.stageUp) d.islands.plants.grow(pop.habitId, { reduced: o.reduced, lowStim: !!o.lowStim });
     if (heard && this.mode !== 'asleep') sound.play('plant_grow');
     this.stats.pops += 1;
     this.hooks.grew(pop.habitId, pop.stageUp);

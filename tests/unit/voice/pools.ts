@@ -42,7 +42,7 @@ import { TRIP_COPY } from '@/features/home/lines/trips';
 import { FIND_COPY, FINDS, SEED_GROWN } from '@/game/rules/finds';
 import { STORY_TEXT } from '@/game/rules/expeditionStoryText';
 // …and plants' island lines
-import { bloomLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine, stageUpLine, tendLine } from '@/features/home/lines/islands';
+import { bloomLine, grewLine, ISLET_LINES, ISLETS_LINE, ROOTED_MANY_LINE, rootedLine, stageUpLine, tendLine } from '@/features/home/lines/islands';
 import { PLANT_SPECIES, PLANT_STAGES, type PlantSpecies } from '@/game/rules/rooted';
 // …and Watch mode's ambient lines
 import { WATCH_LINES } from '@/features/home/lines/watch';
@@ -211,6 +211,8 @@ export function otherScopePools(): VoicePool[] {
           rootedLine(habit, species),
           bloomLine(habit, species),
           ...PLANT_STAGES.flatMap((stage) => [stageUpLine(habit, species, stage), ...[0, 1, 2, 3].map((pick) => tendLine(habit, species, stage, pick))]),
+          // b8: what each done day grew, every kind, every day to the bloom
+          ...Array.from({ length: 67 }, (_, d) => grewLine(habit, species, d)),
         ]).filter((l): l is string => !!l),
       ),
     ),

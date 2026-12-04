@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { bridgeEnds, buildIslet, IsletLayer, ISLET_SLOTS, MAX_ISLETS, type IsletUniforms } from '@/game/world/islets';
-import { buildPlant, PlantLayer, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
+import { buildPlant, buildPlantParts, PlantLayer, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
 import { ISLET_IDS } from '@/game/rules/islets';
 import { PLANT_SPOTS as SPOT_COUNT, type PlantSpecies } from '@/game/rules/rooted';
 import { BENCH, BUSHES, HOUSE, ISLAND_R, LANTERN, MAILBOX, PET_SPOT, POND, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, pathDistance } from '@/game/world/layout';
@@ -157,15 +157,25 @@ describe('rooted plants in 3D', () => {
   });
 
   // (b4 r3, moment: the plot — soil, pebbles, edge leaves, 196 triangles that cast no shadow — replaced the 50-triangle
-  // mound, so the limit is 1.3k; ten plants in bloom add ~1.4k to the main pass and ~0.5k less to the shadow map)
-  it('stay light: every species, rooted or in bloom, ≤ 1.3k triangles with its plot and name tag', () => {
+  // mound. b8, daily growth: a plant on the day before it blooms and in bloom carries every piece it grew — up to 44 —
+  // and those small pieces cast no shadow, so each is ≤ 1.5k and costs ≤ 2.1k drawn with its shadow, and the ten-plant
+  // QA island in bloom costs less than before (18,236 drawn))
+  it('stay light: every species, full grown (day 65) and in bloom, ≤ 1.5k triangles with its plot and name tag', () => {
+    const drawn = (g: ReturnType<typeof buildPlantParts>) => tris(g.cast) * 2 + tris(g.plot) + tris(g.small);
     for (const species of ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'] as PlantSpecies[]) {
       for (const bloom of [false, true]) {
-        const g = buildPlant({ habitId: 'h', name: 'Drink water', species, spot: 0, stage: bloom ? 'bloom' : 'rooted' }, 1.7, 2.2);
-        expect(tris(g), `${species} ${bloom}`).toBeLessThanOrEqual(1300);
+        const v = { habitId: 'h', name: 'Drink water', species, spot: 0, stage: bloom ? 'bloom' : 'rooted', days: bloom ? 66 : 65 } as const;
+        const g = buildPlant(v, 1.7, 2.2);
+        expect(tris(g), `${species} ${bloom}`).toBeLessThanOrEqual(1500);
         expect(g.getAttribute('uv')).toBeTruthy(); // the name tag samples the atlas; plants its white corner
+        expect(drawn(buildPlantParts(v, 1.7, 2.2)), `${species} ${bloom} drawn`).toBeLessThanOrEqual(2100);
       }
     }
+    // the QA island the budget spec measures (`plants=10:bloom`: the six kinds by turns, in bloom)
+    const kinds: PlantSpecies[] = ['reeds', 'birch', 'lavender', 'moonflower', 'berry', 'shrub'];
+    let total = 0;
+    for (let i = 0; i < 10; i += 1) total += drawn(buildPlantParts({ habitId: `q${i}`, name: 'Q', species: kinds[i % 6]!, spot: i, stage: 'bloom' }, 1.7, 2.2));
+    expect(total).toBeLessThan(18_236);
   });
 
   it('grow in when they take root (fade in under reduced motion); on first sight they are simply there', () => {

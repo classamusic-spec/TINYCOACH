@@ -239,7 +239,7 @@ describe('the habit’s plot reads as soft, finished soil (world/rooted.ts, b6)'
     expect(relief).toBeLessThan(fs.indexOf('#include <lights_fragment_begin>'));
     // its edge a shade deeper, like the kit's ink outlines
     expect(fs).toContain('1.0 - 0.32 * tcEdge');
-    expect(mat.customProgramCacheKey()).toContain('rooted-plants-v5');
+    expect(mat.customProgramCacheKey()).toContain('rooted-plants-v6');
     layer.dispose();
   });
 });

@@ -15,13 +15,16 @@
  * - One stroll at a time: checks made while one is on its way grow their plants in their own moments, with no walk.
  * - Otherwise (reduced motion, asleep, a cinematic, the tour, focus, Watch mode) no walk: the moment's growth is all.
  * - A check that brings a young plant to a new stage (leafy at 7 days, a bud at 14) keeps the old look on the island
- *   until the moment's pop (`releasePlantHold`), then it pops up into the new stage.
+ *   until the moment's pop (`releasePlantHold`), then it pops up into the new stage. b8 (daily growth): every check
+ *   on Home holds the plant's last day the same way, so the day's own piece (a new leaf, a bud a little bigger) grows
+ *   out at the pop, in view.
  * - Each growth and each tend is published (features/plants/tendState.ts) for Home, which may say a line about it.
  */
 import * as THREE from 'three';
 import { gameEvents } from '@/game/core/events';
 import { groundHeight } from '@/game/world/island';
-import { islandStage, plantName, stageRank, type PlantStage } from '@/game/rules/rooted';
+import { plantName, plantStage, stageRank, type PlantStage } from '@/game/rules/rooted';
+import { islandDays } from '@/game/rules/growth';
 import { tendSpot, TEND_SPOT } from '@/game/world/plantTend';
 import { modalLayerOpen } from '@/design-system/layers';
 import { isWatching } from '@/features/watch/watchStore';
@@ -81,9 +84,14 @@ interface Tend {
 
 const checks: Check[] = [];
 let tend: Tend | null = null;
-/** The stage a plant keeps on the island until its moment's pop (a new stage pops then), and since when (s). */
-const holds = new Map<string, PlantStage>();
+/**
+ * The days a plant keeps on the island until its moment's pop (a new stage pops then; b8: a new day's piece grows out
+ * then), and since when (s).
+ */
+const holds = new Map<string, number>();
 const holdsSince = new Map<string, number>();
+/** b8: whether a habit's last check grew its plant a piece (a plant waiting for its card doesn't grow), for Home's line. */
+const grewOnCheck = new Map<string, boolean>();
 let holdVersion = 0;
 /** Why the last tend ended without a walk (QA): it couldn't stroll then, it waited too long, no spot, lost its way. */
 type NoWalk = 'one-at-a-time' | 'no-stroll' | 'waited' | 'no-spot' | 'sent-elsewhere' | 'walk-timeout' | 'undone';
@@ -96,25 +104,32 @@ const stats = {
   lost: null as null | Record<string, unknown>,
 };
 
-/** What a habit's plant shows on the island from its live days (and its rooted record). */
-function stageNow(habitId: string, extraDays = 0): PlantStage {
+/** The days a habit's plant wears on the island from its live days (and its rooted record): rules `islandDays`. */
+function daysNow(habitId: string, extraDays = 0): number {
   let days = extraDays;
   for (const c of Object.values(useHabits.getState().completions)) if (c.habitId === habitId) days += 1;
   const rooted = useIslands.getState().plants.find((p) => p.habitId === habitId) ?? null;
-  return islandStage(Math.max(0, days), rooted);
+  return islandDays(Math.max(0, days), rooted);
+}
+
+/** What a habit's plant shows on the island from its live days (and its rooted record). */
+function stageNow(habitId: string, extraDays = 0): PlantStage {
+  return plantStage(daysNow(habitId, extraDays));
 }
 
 gameEvents.on('habit:completed', ({ habitId }) => {
-  const after = stageNow(habitId);
-  const before = stageNow(habitId, -1);
+  const after = daysNow(habitId);
+  const before = daysNow(habitId, -1);
   const home = useStage.getState().view === 'home';
-  // (held from this very moment, so the island never shows the new stage for a frame before Mallow gets there)
-  if (home && stageRank(after) > stageRank(before)) {
+  // (held from this very moment, so the island never shows the new stage — b8: or the day's new piece — for a frame
+  // before the moment gets there)
+  if (home && after > before) {
     holds.set(habitId, before);
     holdsSince.set(habitId, performance.now() / 1000);
     holdVersion += 1;
   }
-  checks.push({ habitId, home, before, after });
+  grewOnCheck.set(habitId, after > before);
+  checks.push({ habitId, home, before: plantStage(before), after: plantStage(after) });
 });
 
 gameEvents.on('habit:undone', ({ habitId }) => {
@@ -146,11 +161,11 @@ function publish(director: WorldDirector, habitId: string, walked: boolean, stag
   const isl = useIslands.getState();
   const record = isl.young.find((y) => y.habitId === habitId) ?? isl.plants.find((p) => p.habitId === habitId);
   const name = record ? plantName(record, useHabits.getState().habits) : '';
-  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked });
+  if (info) publishTended({ habitId, name, species: info.species, stage: record ? stageNow(habitId) : info.stage, stageUp, walked, days: record ? daysNow(habitId) : info.days, grew: grewOnCheck.get(habitId) ?? false });
 }
 
-/** The stage the island should show for this habit while its tend is on the way (else null). */
-export function heldStage(habitId: string): PlantStage | null {
+/** The days the island should show for this habit until its moment's pop (else null). */
+export function heldDays(habitId: string): number | null {
   return holds.get(habitId) ?? null;
 }
 
@@ -290,6 +305,6 @@ export function plantsDiagnostics() {
     last: stats.last ? { ...stats.last } : null,
     noWalk: stats.noWalk,
     lost: stats.lost,
-    held: [...holds.entries()].map(([habitId, stage]) => ({ habitId, stage })),
+    held: [...holds.entries()].map(([habitId, days]) => ({ habitId, days, stage: plantStage(days) })),
   };
 }
