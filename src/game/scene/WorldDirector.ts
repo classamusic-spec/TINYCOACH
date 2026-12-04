@@ -882,6 +882,7 @@ export class WorldDirector {
       reduced: input.reduced,
       calm: input.reduced || !!input.lowStim,
       snap: this.time < 1.2,
+      idle: !this.cine.active && !input.cinematic,
       vfx: this.vfx,
     });
     // (b4 light) Sunshine follows the companion; calm (reduced motion or low stimulation) holds its rays still

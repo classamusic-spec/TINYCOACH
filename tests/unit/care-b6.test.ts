@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { PetRig } from '@/game/pet/PetRig';
 import { CARE_PROP_MAX, CARE_REF_PET_PX, CareProps, buildWateringCan, carePropScale, snackScale } from '@/game/world/careProps';
-import { QUILT_FADE_IN, QUILT_FADE_OUT, QUILT_IN, QUILT_OUT, TuckQuilt, buildQuilt, fitQuilt } from '@/game/world/tuckQuilt';
+import { QUILT_AHEAD, QUILT_FADE_IN, QUILT_FADE_OUT, QUILT_IN, QUILT_OUT, TuckQuilt, buildQuilt, fitQuilt } from '@/game/world/tuckQuilt';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 
 const getContext = HTMLCanvasElement.prototype.getContext;
@@ -147,6 +147,45 @@ describe('the phone scale rule', () => {
   });
 });
 
+describe('the props compile ahead', () => {
+  it('compiles every prop’s program once, about a second after the world first draws (the quilt’s too)', () => {
+    const care = new CareProps(new THREE.PerspectiveCamera());
+    const quilt = new TuckQuilt();
+    const calls: THREE.Object3D[] = [];
+    const renderer = { compileAsync: (o: THREE.Object3D) => (calls.push(o), Promise.resolve()) } as unknown as THREE.WebGLRenderer;
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera();
+    for (let f = 0; f < 60; f += 1) care.warm(renderer, scene, cam, [quilt.mesh.material as THREE.Material]);
+    expect(calls.length).toBe(0);
+    for (let f = 0; f < 200; f += 1) care.warm(renderer, scene, cam, [quilt.mesh.material as THREE.Material]);
+    expect(calls.length).toBe(1);
+    const meshes = calls[0]!.children as THREE.Mesh[];
+    const mats = meshes.map((m) => m.material);
+    // the toy, the can, the snack (transparent) and the quilt; the toy and the snack cast shadows, as the real ones do
+    expect(mats).toContain(quilt.mesh.material);
+    expect(meshes.length).toBe(4);
+    expect(meshes.filter((m) => m.castShadow).length).toBe(2);
+    expect(meshes.every((m) => !!m.geometry.getAttribute('color'))).toBe(true);
+    // then the toy and the can are drawn once with no colour, depth or shadow (their buffers go up), then hidden
+    const rig = restingRig(3);
+    const toy = care.group.getObjectByName('care-toy-ball') as THREE.Mesh;
+    const can = care.group.getObjectByName('care-watering-can') as THREE.Mesh;
+    care.update(1 / 60, rig, 0.86, false);
+    expect(can.visible).toBe(true);
+    expect((can.material as THREE.Material).colorWrite).toBe(false);
+    expect((toy.material as THREE.Material).depthWrite).toBe(false);
+    expect(toy.castShadow).toBe(false);
+    care.update(1 / 60, rig, 0.86, false);
+    expect(can.visible).toBe(false);
+    expect(care.info().toy.visible).toBe(false);
+    expect((can.material as THREE.Material).colorWrite).toBe(true);
+    expect((toy.material as THREE.Material).depthWrite).toBe(true);
+    expect(toy.castShadow).toBe(true);
+    rig.dispose();
+    quilt.dispose();
+  });
+});
+
 describe('the tuck-in quilt fits every form', () => {
   it.each([0, 1, 2, 3, 4, 5])('form %i: under the face, clear of the body and the arms at rest', (stage) => {
     const rig = restingRig(stage);
@@ -199,8 +238,8 @@ describe('the tuck-in quilt fits every form', () => {
       expect(a, name).toBeTruthy();
       for (let i = 0; i < a.array.length; i += 1) expect(Number.isFinite(a.array[i] as number)).toBe(true);
     }
-    // body + ink: about 3,700 triangles, under 4,000
-    expect(n / 3).toBeLessThan(4000);
+    // body + ink: about 2,200 triangles (the phone's heaviest Watch state had 3.3k to spare under 300k)
+    expect(n / 3).toBeLessThan(2600);
     geometry.dispose();
     rig.dispose();
   });
@@ -287,6 +326,46 @@ describe('the tuck-in quilt’s lifecycle', () => {
     q.update(1 / 60, rig, { want: true, reduced: false, snap: true });
     expect(q.info().state).toBe('on');
     expect(q.mesh.scale.y).toBe(1);
+    q.dispose();
+    rig.dispose();
+  });
+
+  it('is made ahead for a new form at a calm moment, never shown until wanted', () => {
+    const rig = restingRig(3);
+    const q = new TuckQuilt();
+    // busy (a cinematic): nothing is made
+    step(q, rig, QUILT_AHEAD + 0.5, { want: false, reduced: false, idle: false });
+    expect(q.fitted(rig)).toBe(false);
+    // calm for 1.5 s: made, still hidden and off the body
+    step(q, rig, QUILT_AHEAD + 0.1, { want: false, reduced: false, idle: true });
+    expect(q.fitted(rig)).toBe(true);
+    expect(q.info().state).toBe('off');
+    expect(q.mesh.visible).toBe(false);
+    expect(q.mesh.parent).toBeNull();
+    expect(q.info().tris).toBeGreaterThan(500);
+    // made ahead, it is drawn once with no colour and no depth (its buffers go up), then hidden again
+    const q2 = new TuckQuilt();
+    let warmFrames = 0;
+    for (let t = 0; t < QUILT_AHEAD + 0.2; t += 1 / 60) {
+      q2.update(1 / 60, rig, { want: false, reduced: false, idle: true });
+      const mat = q2.mesh.material as THREE.MeshStandardMaterial;
+      if (q2.mesh.visible) {
+        warmFrames += 1;
+        expect(mat.colorWrite).toBe(false);
+        expect(mat.depthWrite).toBe(false);
+      } else {
+        expect(mat.colorWrite).toBe(true);
+      }
+    }
+    expect(warmFrames).toBe(1);
+    q2.dispose();
+    // a new form: made again after its own calm moment
+    rig.build(5);
+    step(q, rig, 0.5, { want: false, reduced: false, idle: true });
+    expect(q.fitted(rig)).toBe(false);
+    step(q, rig, QUILT_AHEAD, { want: false, reduced: false, idle: true });
+    expect(q.fitted(rig)).toBe(true);
+    expect(q.info().stage).toBe(5);
     q.dispose();
     rig.dispose();
   });

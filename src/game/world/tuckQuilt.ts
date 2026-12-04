@@ -5,12 +5,15 @@
  * - **Kit look:** one merged, vertex-coloured mesh with its ink baked in as an inside-out hull (careProps.ts's kit and
  *   material): puffy lavender and rose patches, a scalloped cream cuff (a row of petals) under the chin and a small
  *   yellow moon on the front. One draw while shown (no shadow pass: Mallow's own shadow covers it), none otherwise;
- *   about 2,000 triangles with the hull.
+ *   about 2,400 triangles with the hull (measured: the heaviest phone state tucked in, in Watch, 295.3k of 300k).
  * - **It fits each form:** the quilt is made from the form itself (`fitQuilt`): its top sits under the face's lowest
  *   point (the mouth's dip or the blush), and every row stands clear of the body, the arms at rest and anything else
  *   below that height, by the form's ink plus a gap; the cloth hangs straight down from the widest part above (no
  *   cloth clings to a waist) and flares a little on the grass. It is a child of the body, so it breathes and leans
- *   with the sleeping pose. Built when first wanted for a form (a few ms), kept until the form changes.
+ *   with the sleeping pose. Made ahead for each form (1.5 s into a calm moment after the form appears; a few ms, its
+ *   ink drawn straight from the grids) and drawn once with no colour or depth so its buffers are on the GPU, or made at
+ *   the first tuck-in if that comes sooner; kept until the form changes. (Made at the tuck-in itself, and uploaded at
+ *   its first draw, it cost a 40–60 ms frame at 4× CPU; made ahead, none was measured.)
  * - **In and out:** it is pulled up from the grass (0.75 s, a soft overshoot); on waking it slumps back down and is
  *   gone in 0.45 s (a few petals puff up), before the wake clip's stretch lifts the arms. Reduced motion: it fades in
  *   (0.4 s) and out (0.3 s) where it rests, without moving. On load (Mallow already asleep) it is simply there.
@@ -19,13 +22,16 @@
 import * as THREE from 'three';
 import type { PetRig } from '@/game/pet/PetRig';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
-import { assemble, propMaterial } from './careProps';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { INK, inkHull, propMaterial } from './careProps';
 
 /** Seconds it takes to pull the quilt up, and to take it away (reduced motion: the fades). */
 export const QUILT_IN = 0.75;
 export const QUILT_OUT = 0.45;
 export const QUILT_FADE_IN = 0.4;
 export const QUILT_FADE_OUT = 0.3;
+/** Seconds of calm after a form appears before its quilt is made ahead of the first tuck-in. */
+export const QUILT_AHEAD = 1.5;
 /** Space left under the face's lowest point (local units, before the stage scale). */
 export const QUILT_FACE_GAP = 0.035;
 /** The gap between the quilt's inside and anything of the form, beyond the form's own ink. */
@@ -36,12 +42,12 @@ export const QUILT_INK = 0.02;
 const PATCHES_AROUND = 8;
 const PATCHES_UP = 3;
 /** Grid: segments round, rows up (per patch), segments round the cuff. */
-const SEG = PATCHES_AROUND * 5;
+const SEG = PATCHES_AROUND * 4;
 /** Where the grid starts round (a seam, at the back): the front (+z) is the middle of a patch, where the moon sits. */
 const A0 = Math.PI - Math.PI / PATCHES_AROUND;
-const ROWS_PER_PATCH = 4;
-const CUFF_SEG = 48;
-const CUFF_TUBE = 6;
+const ROWS_PER_PATCH = 3;
+const CUFF_SEG = 40;
+const CUFF_TUBE = 5;
 const PATCH_A = new THREE.Color('#ab9df2');
 const PATCH_B = new THREE.Color('#f5b4cb');
 const CUFF = new THREE.Color('#fff4e2');
@@ -216,6 +222,9 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
     nor.setXYZ(a, tmpV.x, tmpV.y, tmpV.z);
     nor.setXYZ(b, tmpV.x, tmpV.y, tmpV.z);
   }
+  // its ink straight from the grid (welding a merged copy, as the small props do, took most of the build's time)
+  const ink = QUILT_INK * fit.size;
+  const shellInk = gridHull(shell, ink);
   // per-patch colour: each triangle takes its patch's colour (crisp patches), darker toward the grass
   const flat = shell.toNonIndexed();
   shell.dispose();
@@ -243,6 +252,7 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
   const cuffPos: number[] = [];
   const cuffCol: number[] = [];
   const cuffIdx: number[] = [];
+  const cuffNor: number[] = [];
   for (let i = 0; i <= CUFF_SEG; i += 1) {
     const a = (i / CUFF_SEG) * Math.PI * 2;
     // eight petals round (the patches' rhythm, doubled)
@@ -252,6 +262,9 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
       const b = (k / CUFF_TUBE) * Math.PI * 2;
       const rr = rTop + Math.cos(b) * tube;
       cuffPos.push(Math.sin(a) * rr, top + Math.sin(b) * tube * 0.9, Math.cos(a) * rr);
+      // the tube's own normal (the same on both sides of its seams, so its ink never cracks there)
+      tmpV.set(Math.sin(a) * Math.cos(b), Math.sin(b) / 0.9, Math.cos(a) * Math.cos(b)).normalize();
+      cuffNor.push(tmpV.x, tmpV.y, tmpV.z);
       c.copy(CUFF).lerp(CUFF_SHADE, THREE.MathUtils.smoothstep(-Math.sin(b), 0.2, 1) * 0.7);
       cuffCol.push(c.r, c.g, c.b);
     }
@@ -265,17 +278,18 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
   }
   const cuffGeo = new THREE.BufferGeometry();
   cuffGeo.setAttribute('position', new THREE.Float32BufferAttribute(cuffPos, 3));
+  cuffGeo.setAttribute('normal', new THREE.Float32BufferAttribute(cuffNor, 3));
   cuffGeo.setAttribute('color', new THREE.Float32BufferAttribute(cuffCol, 3));
   cuffGeo.setIndex(cuffIdx);
-  cuffGeo.computeVertexNormals();
   const cuffFlat = cuffGeo.toNonIndexed();
+  const cuffInk = gridHull(cuffGeo, ink);
   cuffGeo.dispose();
   // ---- the moon: a small crescent on the front patch, lying on the puff
   const mr = 0.09 * fit.size;
   const moon = new THREE.Shape();
   moon.absarc(0, 0, mr, Math.PI * 0.18, Math.PI * 1.82, false);
   moon.absarc(mr * 0.42, mr * 0.1, mr * 0.78, Math.PI * 1.6, Math.PI * 0.4, true);
-  const moonGeo = new THREE.ExtrudeGeometry(moon, { depth: 0.008 * fit.size, bevelEnabled: true, bevelThickness: 0.004 * fit.size, bevelSize: 0.004 * fit.size, bevelSegments: 1, curveSegments: 10 });
+  const moonGeo = new THREE.ExtrudeGeometry(moon, { depth: 0.008 * fit.size, bevelEnabled: true, bevelThickness: 0.004 * fit.size, bevelSize: 0.004 * fit.size, bevelSegments: 1, curveSegments: 6 });
   const my = y0 + (top - y0) * (1.5 / PATCHES_UP) - 0.01 * fit.size;
   // the front patch (centred on a = 0): its puff is full in the middle
   const frontR = radiusOn(fit, my) + puff * 0.96 + fold * (0.5 + 0.5 * Math.sin(0.9)) * Math.pow(1 - 1.5 / PATCHES_UP, 1.6);
@@ -286,7 +300,49 @@ export function buildQuilt(fit: QuiltFit): { geometry: THREE.BufferGeometry; bod
   for (let i = 0; i < mc.length; i += 3) mc.set([MOON.r, MOON.g, MOON.b], i);
   moonFlat.setAttribute('color', new THREE.BufferAttribute(mc, 3));
   for (const g of [flat, cuffFlat, moonFlat]) for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'color') g.deleteAttribute(name);
-  return assemble([flat, cuffFlat, moonFlat], QUILT_INK * fit.size);
+  const moonInk = inkHull(moonFlat, ink * 0.6);
+  // the body first (shell, cuff, moon), then the inks: `bodyCount` vertices draw the body alone
+  const parts = [flat, cuffFlat, moonFlat, shellInk, cuffInk, moonInk];
+  const geometry = mergeGeometries(parts, false)!;
+  const bodyCount = flat.getAttribute('position').count + cuffFlat.getAttribute('position').count + moonFlat.getAttribute('position').count;
+  for (const g of parts) g.dispose();
+  geometry.computeBoundingSphere();
+  return { geometry, bodyCount };
+}
+
+/** An indexed surface's ink: pushed out along its normals by `width`, wound inside out, in ink (no welding: the grid's
+ * vertices are shared already). Non-indexed, position + normal + colour. */
+function gridHull(g: THREE.BufferGeometry, width: number): THREE.BufferGeometry {
+  const p = g.getAttribute('position');
+  const nm = g.getAttribute('normal');
+  const index = g.getIndex()!;
+  const count = index.count;
+  const pos = new Float32Array(count * 3);
+  const nor = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  for (let t = 0; t < count; t += 1) {
+    // each triangle wound the other way (a, c, b), so its far side shows round the silhouette
+    const r = t % 3;
+    const v = index.getX(r === 0 ? t : r === 1 ? t + 1 : t - 1);
+    const nx = nm.getX(v);
+    const ny = nm.getY(v);
+    const nz = nm.getZ(v);
+    const o = t * 3;
+    pos[o] = p.getX(v) + nx * width;
+    pos[o + 1] = p.getY(v) + ny * width;
+    pos[o + 2] = p.getZ(v) + nz * width;
+    nor[o] = -nx;
+    nor[o + 1] = -ny;
+    nor[o + 2] = -nz;
+    col[o] = INK.r;
+    col[o + 1] = INK.g;
+    col[o + 2] = INK.b;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return out;
 }
 
 /** The quilt on the companion: pulled up while it sleeps, taken away when it wakes. */
@@ -302,6 +358,12 @@ export class TuckQuilt {
   private k = 0;
   /** Whether this showing fades (reduced motion) rather than moving. */
   private fades = false;
+  /** Seconds the scene has been calm with the quilt not yet fitted to this form (it is made ahead, then). */
+  private calmFor = 0;
+  /** One frame drawn with no colour and no depth once it is made ahead, so its buffers reach the GPU before the
+   * first tuck-in (pending, and shown this frame). */
+  private warmDraw = false;
+  private warmShown = false;
   private readonly puffAt = new THREE.Vector3();
 
   constructor() {
@@ -312,9 +374,14 @@ export class TuckQuilt {
     this.mesh.castShadow = false;
   }
 
+  /** Whether the quilt is fitted to the companion's current form. */
+  fitted(pet: PetRig): boolean {
+    return this.forBody === pet.body && this.forStage === pet.stage && !!this.fit;
+  }
+
   /** (Re)build for the companion's current form when it changed since the last build. */
   private ensure(pet: PetRig): void {
-    if (this.forBody === pet.body && this.forStage === pet.stage && this.fit) return;
+    if (this.fitted(pet)) return;
     this.fit = fitQuilt(pet);
     const built = buildQuilt(this.fit);
     this.mesh.geometry.dispose();
@@ -326,11 +393,26 @@ export class TuckQuilt {
 
   /**
    * Per frame. `want`: the companion is asleep on the island; `reduced`: fades instead of moving; `calm` (reduced
-   * motion or low stimulation): no petals; `snap`: show or hide at once (the scene has just loaded).
+   * motion or low stimulation): no petals; `snap`: show or hide at once (the scene has just loaded); `idle`: nothing
+   * else is going on (no cinematic), so a quilt for a new form can be made ahead (after 1.5 s of it), not in the
+   * middle of the tuck-in itself.
    */
-  update(dt: number, pet: PetRig, o: { want: boolean; reduced: boolean; calm?: boolean; snap?: boolean; vfx?: VfxSystem | null }): void {
+  update(dt: number, pet: PetRig, o: { want: boolean; reduced: boolean; calm?: boolean; snap?: boolean; idle?: boolean; vfx?: VfxSystem | null }): void {
     const { want, reduced } = o;
+    if (this.warmShown) {
+      this.warmShown = false;
+      this.mat.colorWrite = true;
+      this.mat.depthWrite = true;
+    }
     if (want && !pet.body) return;
+    if (!want && this.state === 'off' && pet.body && !this.fitted(pet)) {
+      this.calmFor = o.idle ? this.calmFor + dt : 0;
+      if (this.calmFor >= QUILT_AHEAD) {
+        this.calmFor = 0;
+        this.ensure(pet);
+        this.warmDraw = true;
+      }
+    }
     if (want) {
       // fitted to the form it is on (a form changed while asleep, as in the Studio, refits it at once)
       this.ensure(pet);
@@ -357,6 +439,17 @@ export class TuckQuilt {
     }
     const m = this.mesh;
     if (this.state === 'off') {
+      if (this.warmDraw && this.fitted(pet)) {
+        // made ahead: drawn once with no colour and no depth (nothing shows), so the first tuck-in uploads nothing
+        this.warmDraw = false;
+        this.warmShown = true;
+        this.mat.colorWrite = false;
+        this.mat.depthWrite = false;
+        if (m.parent !== pet.bodyGroup) pet.bodyGroup.add(m);
+        m.scale.set(1, 1, 1);
+        m.visible = true;
+        return;
+      }
       m.visible = false;
       if (m.parent) m.parent.remove(m);
       return;

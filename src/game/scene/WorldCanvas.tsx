@@ -752,6 +752,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     const opening = director.intro.playing;
     if (stage.opening !== opening) useStage.setState({ opening });
     director.faceFade.warm(gl, scene, camera); // world (b4 r2): the face fade's twins compile ahead of their first use
+    director.care.warm(gl, scene, camera, [director.quilt.mesh.material as THREE.Material]); // (b6 care) the props' programs, ahead
     findsFrame(director, dt, input); // explore: finds on the island
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
     setWatchDoing(input.watching ? director.watchDoing() : null);

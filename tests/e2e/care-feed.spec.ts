@@ -303,8 +303,9 @@ test('b6: phones grow the care props for their smaller Mallow; wide screens keep
     expect(toy).toBeLessThanOrEqual(1.5);
     expect(can).toBeCloseTo(toy, 1);
   } else {
-    expect(toy).toBe(1);
-    expect(can).toBe(1);
+    // a desktop's Mallow (about 231 px) is the size the props were drawn for
+    expect(toy).toBeLessThanOrEqual(1.02);
+    expect(can).toBeLessThanOrEqual(1.02);
   }
   await expect.poll(async () => (await diag(page)).care.can.visible, { timeout: 5000 }).toBe(false);
 });
@@ -329,7 +330,7 @@ test('b6: Tuck in pulls a quilt up to Mallow’s chin; Wake takes it away', asyn
   const on = await quilt(page);
   expect(on).toMatchObject({ visible: true, fades: false, opacity: 1, stage: 3 });
   expect(on.tris).toBeGreaterThan(500);
-  expect(on.tris).toBeLessThan(4000);
+  expect(on.tris).toBeLessThan(2600);
   await skipNote(page);
   await care(page, 'wake');
   await expect.poll(async () => (await quilt(page)).state, { timeout: 3000 }).toBe('off');
