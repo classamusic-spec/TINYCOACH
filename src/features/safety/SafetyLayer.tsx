@@ -20,6 +20,7 @@ import { useProgress } from '@/stores/progressStore';
 import { InstallSheet } from './InstallSheet';
 import { WelcomeBackCard } from './WelcomeBackCard';
 import { INSTALL_CALM_MS, INSTALL_GRACE_MS, installMomentOwed, isCalmHome, welcomeOfferDue } from './logic';
+import { useOpeningClear } from './openingClear';
 import { captureInstallPrompt, isStandalone, requestPersistence, useInstallPath } from './platform';
 import { formatBackupDate, readRestoredNote, RESTORED_FLAG } from './restore';
 import { useSafety, useSafetyUi } from './safetyStore';
@@ -128,8 +129,10 @@ function useWelcomeOffer(pathname: string, onboarded: boolean, childMode: boolea
     }
   });
   const due = welcomeOfferDue({ standalone: isStandalone(), pathname, onboarded, hasProgress, dismissedAt, childMode });
+  // never over the opening: it waits for the splash and the camera's descent into the island (openingClear.ts)
+  const clear = useOpeningClear(due && !hidden);
   return {
-    open: due && !hidden,
+    open: due && !hidden && clear,
     hide: () => setHidden(true),
     dismiss: () => {
       setHidden(true);

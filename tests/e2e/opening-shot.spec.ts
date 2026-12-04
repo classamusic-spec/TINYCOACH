@@ -123,6 +123,37 @@ test('a tap on the first card hurries the descent to its end', async ({ page }) 
   await expect(page.getByRole('heading', { name: /forms to discover/ })).toBeVisible();
 });
 
+test('a fresh Home Screen app offers the transfer code only once the camera has landed on the island', async ({ page }) => {
+  // (owner, 2026-12-03: the card covered the whole zoom; features/safety/openingClear.ts)
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) =>
+      q.includes('display-mode: standalone') ? ({ matches: true, media: q, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList) : real(q);
+    // when the card first shows, and the opening's phase at that moment
+    const w = window as unknown as { __card?: { t: number; phase: string }; __THREE_GAME_DIAGNOSTICS__?: { intro?: { phase: string } } };
+    const tick = () => {
+      const shown = [...document.querySelectorAll('[role="alertdialog"]')].some((d) => d.textContent?.includes('Already growing a garden?'));
+      if (!w.__card && shown) w.__card ={ t: Math.round(performance.now()), phase: w.__THREE_GAME_DIAGNOSTICS__?.intro?.phase ?? 'none' };
+      if (!w.__card && performance.now() < 30_000) setTimeout(tick, 25);
+    };
+    setTimeout(tick, 25);
+  });
+  await page.goto('/welcome');
+  const card = page.getByRole('alertdialog', { name: 'Already growing a garden?' });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  const first = await page.evaluate(() => (window as unknown as { __card: { t: number; phase: string } }).__card);
+  const s = await samples(page);
+  // the zoom played in full, with nothing over it
+  expect(s.filter((x) => x.kind === 'shot' && x.phase === 'run').length).toBeGreaterThan(5);
+  expect(first.phase).toBe('done');
+  const landed = s.find((x) => x.kind === 'shot' && x.phase === 'done');
+  expect(landed).toBeTruthy();
+  // a short beat after the landing (0.8 s; samples are 50 ms apart), not seconds later
+  expect(first.t - landed!.t).toBeGreaterThanOrEqual(600);
+  expect(first.t - landed!.t).toBeLessThan(2500);
+  await expect(card.getByLabel('Transfer code')).toBeVisible();
+});
+
 test('returning: no flight, only a short settle into Home', async ({ page }) => {
   await seedReturning(page);
   await page.goto('/');

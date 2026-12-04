@@ -16,6 +16,7 @@ import { useInstallPath } from '@/features/safety/platform';
 import { useSafety } from '@/features/safety/safetyStore';
 import SettingsScreen from '@/features/settings/SettingsScreen';
 import { todayKey } from '@/game/services/progression';
+import { useStage } from '@/game/scene/stageStore';
 import { isNativeApp } from '@/native/platform';
 import { nativePlatform } from '@/native/nativePlatform';
 import { useNativeSlots } from '@/native/slots';
@@ -298,6 +299,8 @@ describe('a new install that finds an automatic backup', () => {
     await fillSlots();
     useProfile.setState({ onboarded: false });
     useSafety.setState({ welcomeOfferDismissedAt: null });
+    // (the opening is over: the splash has lifted and the camera has landed; openingClear.ts)
+    useStage.setState({ splashUp: false, opening: false });
     fake.disk.set('DATA/backups/tiny-coach-auto-2026-12-01.json', backupFile('Bramble'));
     const { default: NativeLayer } = await import('@/native/NativeLayer');
     const view = render(createElement(MemoryRouter, { initialEntries: ['/welcome'] }, createElement(NativeLayer)));

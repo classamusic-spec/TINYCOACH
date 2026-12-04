@@ -2,6 +2,7 @@
  * "Bring Mallow home": a fresh Home Screen app (iOS gives it empty storage)
  * offers, over onboarding, to take in the garden copied from the browser.
  * Paste → validate → restore → reload. "Start fresh" dismisses it for good.
+ * It waits until the camera has landed on the island (D-167, openingClear.ts).
  */
 import { useState } from 'react';
 import { Button, Dialog } from '@/design-system';

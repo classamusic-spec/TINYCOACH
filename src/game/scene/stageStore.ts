@@ -77,6 +77,13 @@ export interface StageState {
    * clears it once the sheet has rested (features/home/sheetRest.ts). Read it through `stepHeld()`.
    */
   stepHold: number;
+  /**
+   * The first-run opening shot, the camera's descent from the clouds into the island (scene/introCamera.ts
+   * `IntroCamera.playing`, published by WorldCanvas when it changes): null until the world has decided its opening,
+   * true while the shot waits under the splash or plays, false once it has landed or when none plays. The welcome-back
+   * offers wait for it (features/safety/openingClear.ts).
+   */
+  opening: boolean | null;
   setView: (v: StageView) => void;
   setOverride: (o: PetOverride | null) => void;
   startCinematic: (kind: 'evolve' | 'hatch', from: number, to: number) => void;
@@ -111,6 +118,7 @@ export const useStage = create<StageState>((set, get) => ({
   },
   stepping: false, // (home, b4 r3)
   stepHold: 0, // (b4 r4, home)
+  opening: null,
   hatchBreath: 0,
   setHatchBreath: (v) => {
     const hatchBreath = Math.max(0, Math.min(1, v));

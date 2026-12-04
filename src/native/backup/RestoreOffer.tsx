@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { Button, Dialog } from '@/design-system';
 import { backupErrorMessage, summarizeBackup, type Backup } from '@/features/safety/backup';
+import { useOpeningClear } from '@/features/safety/openingClear';
 import { restoreBackup } from '@/features/safety/restore';
 import { useSafety } from '@/features/safety/safetyStore';
 import { useProfile } from '@/stores/profileStore';
@@ -37,6 +38,8 @@ export function RestoreOffer() {
   }, [hasGarden, dismissedAt]);
 
   const due = restoreOfferDue({ pathname, hasGarden, dismissedAt, found: found !== null });
+  // never over the opening: it waits for the splash and the camera's descent into the island (safety/openingClear.ts)
+  const clear = useOpeningClear(due && !hidden);
   const summary = found ? summarizeBackup(found.backup) : null;
   const name = summary?.petName ?? null;
   const habits = summary?.habits ?? null;
@@ -60,7 +63,7 @@ export function RestoreOffer() {
 
   return (
     <Dialog
-      open={due && !hidden}
+      open={due && !hidden && clear}
       onClose={() => setHidden(true)}
       title={name ? `Bring ${name} back?` : 'Bring your garden back?'}
       actions={

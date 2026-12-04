@@ -739,6 +739,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     // home (b4 r3): whether the tiny step's moment is playing, for the open Today sheet, which rests at its peek until
     // the moment is over (features/home/sheetRest.ts); published only when it changes
     if (stage.stepping !== director.step.active) useStage.setState({ stepping: director.step.active });
+    // whether the first-run opening shot still plays, for the welcome-back offers, which wait until it has landed
+    // (features/safety/openingClear.ts); published only when it changes
+    const opening = director.intro.playing;
+    if (stage.opening !== opening) useStage.setState({ opening });
     director.faceFade.warm(gl, scene, camera); // world (b4 r2): the face fade's twins compile ahead of their first use
     findsFrame(director, dt, input); // explore: finds on the island
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)

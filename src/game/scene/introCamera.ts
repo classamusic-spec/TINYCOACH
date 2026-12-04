@@ -343,6 +343,15 @@ export class IntroCamera {
     this.mesh.visible = false;
   }
 
+  /**
+   * The first-run shot, for the screen's cards (published as `useStage.opening`): null until this director has decided
+   * its opening, true while the shot waits under the splash or plays, false once it has landed (or when none plays).
+   */
+  get playing(): boolean | null {
+    if (this.kind === null) return null;
+    return this.kind === 'shot' && this.phase !== 'done';
+  }
+
   /** A tap or a key while the camera descends hurries the rest. */
   private readonly onInput = () => {
     if (this.phase === 'run' && this.hurriedFor === null) this.hurriedFor = 0;
