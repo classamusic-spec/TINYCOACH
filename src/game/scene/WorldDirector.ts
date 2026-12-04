@@ -15,11 +15,13 @@ import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildCottage, buildFence, buildPathStones, buildPond, buildWateringCan, type Lantern } from '@/game/world/props';
+import { buildCottage, buildFence, buildPathStones, buildPond, type Lantern } from '@/game/world/props';
 // trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
 import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
-// care: the striped toy ball (play) and the snacks (feed) live in their own module (world/careProps.ts)
+// care: the striped toy ball (play), the snacks (feed) and (b6) the watering can live in their own module (world/careProps.ts)
 import { CareProps, Sunshine } from '@/game/world/careProps';
+// (b6 care) the tuck-in quilt, pulled up to the chin while the companion sleeps on the island
+import { TuckQuilt } from '@/game/world/tuckQuilt';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildAtmosphere, buildWinterDressing, CLOUD_UNIFORMS, type Atmosphere, type WinterDressing } from '@/game/world/atmosphere';
 import { createSky } from '@/game/world/sky';
@@ -93,6 +95,8 @@ export interface DirectorInput {
   bloom: number;
   reduced: boolean;
   aspect: number;
+  /** (b6 care) The view's height in CSS px: with the pet box, how big Mallow is on screen (the care props grow on phones). */
+  viewH?: number;
   cinematic: null | { kind: 'evolve' | 'hatch'; from: number; to: number; startedAt: number };
   hatchProgress: number;
   /** (b4 r2 home: `card` while a card rests under the band on a phone's Home: stageStore.band) */
@@ -280,8 +284,10 @@ export class WorldDirector {
   private bedSeen = false;
   /** Garden visitors (one merged mesh). */
   readonly visitors: VisitorLayer;
-  /** Care props: the toy ball the play clip throws, the snack a feed tosses (world/careProps.ts). */
+  /** Care props: the toy ball the play clip throws, the snack a feed tosses, the watering can (world/careProps.ts). */
   readonly care: CareProps;
+  /** (b6 care) The tuck-in quilt (world/tuckQuilt.ts): on the companion while it sleeps on the island. */
+  readonly quilt = new TuckQuilt();
   /** Islets and rooted plants (two merged meshes, never batched). */
   readonly islands: IslandsLayer;
   /** Winter: snow caps + snowman (one mesh), snowfall lives in the atmosphere. */
@@ -296,8 +302,6 @@ export class WorldDirector {
   private groundMat: THREE.MeshStandardMaterial | null = null;
   private windowColor = new THREE.Color();
   private windowWarm = new THREE.Color();
-  private can = buildWateringCan();
-  private canAnim = -1;
   /** (b4 light) Sunshine: a leaning cone of light behind the companion and a warm pool at its feet (careProps.ts). */
   readonly sunshine = new Sunshine();
   private ring: THREE.Mesh;
@@ -552,8 +556,6 @@ export class WorldDirector {
     this.root.add(this.hitTarget);
 
     // Care props / VFX
-    this.can.group.scale.setScalar(1.15);
-    this.root.add(this.can.group);
     this.root.add(this.sunshine.mesh);
     // Sunburst light rays behind the companion during hatch/evolution charges (one merged draw): nine soft wedges of
     // varied width and length, feathered across and along by an alpha falloff so no hard wedge edge shows.
@@ -585,6 +587,13 @@ export class WorldDirector {
     // Care props (care batch): the striped toy ball (play) and the snack (feed), one merged draw each while shown
     this.care = new CareProps(camera);
     this.root.add(this.care.group);
+    // (b6 care) how big Mallow is on screen, read as each prop starts: a phone's smaller Mallow grows the props
+    this.care.measure = () => {
+      const vh = this.lastIn?.viewH ?? 0;
+      if (!(vh > 0)) return 0;
+      const b = this.petBox();
+      return (b.bottom - b.top) * vh;
+    };
     this.root.add(this.vfx.points);
     // moment batch: the tiny-step moment (its plant pops let plantsBridge's held stage go, and tell Home about it)
     this.step = new StepMoment(camera, { release: releasePlantHold, grew: (id, up) => plantGrew(this, id, up) });
@@ -621,9 +630,6 @@ export class WorldDirector {
         break;
       case 'hearts':
         this.vfx.burst('heart', head, { count: 6, color: ['#ff8fb0', '#ffb3c7'], speed: 0.9, up: 1.2, gravity: 0.6, size: 0.16, life: 2.2, spread: 0.6 });
-        break;
-      case 'water':
-        this.canAnim = 0;
         break;
       case 'shake':
         this.vfx.burst('drop', head, { count: 16, color: ['#9fe0ff', '#c9f0ff'], speed: 2.6, up: 0.2, size: 0.09, life: 0.9, spread: 1.6 });
@@ -868,7 +874,20 @@ export class WorldDirector {
     this.atmosphere.update(t, dt);
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
-    this.care.update(dt, this.pet, this.stageScale(), input.reduced);
+    // (b6 care) wide screens (640 px and wider) say Mallow's lines in a bubble up and to the left of its head: the can
+    // pours from the right there
+    this.care.canRight = input.aspect * (input.viewH ?? 0) >= 640;
+    this.care.update(dt, this.pet, this.stageScale(), input.reduced, this.vfx);
+    // (b6 care) the quilt while it sleeps on the island (tucked in, its bedtime, a Watch nap; never the seed's doze on
+    // onboarding); on the first frames (already asleep at load) it is simply there
+    this.quilt.update(dt, this.pet, {
+      want: this.pet.getBase() === 'sleep' && this.pet.stage > 0 && input.view !== 'onboarding',
+      reduced: input.reduced,
+      calm: input.reduced || !!input.lowStim,
+      snap: this.time < 1.2,
+      idle: !this.cine.active && !input.cinematic,
+      vfx: this.vfx,
+    });
     // (b4 light) Sunshine follows the companion; calm (reduced motion or low stimulation) holds its rays still
     this.sunshine.update(dt, P, this.stageScale() * (0.75 + this.pet.height * 0.3), this.night, input.reduced || !!input.lowStim, t, this.vfx);
 
@@ -1189,26 +1208,6 @@ export class WorldDirector {
   private updateCareProps(dt: number) {
     // every care prop and effect plays where the companion actually stands
     const P = this.pet.root.position;
-    if (this.canAnim >= 0) {
-      this.canAnim += dt;
-      const k = this.canAnim / 2.0;
-      const g = this.can.group;
-      g.visible = k < 1;
-      const appear = Math.min(1, k / 0.15);
-      const leave = k > 0.85 ? (k - 0.85) / 0.15 : 0;
-      const h = this.pet.height * this.stageScale();
-      g.position.set(P.x - 0.6 + 0.06 * Math.sin(k * 6), P.y + h + 0.18 + (1 - appear) * 0.4 + leave * 0.5, P.z + 0.42);
-      g.rotation.z = -0.15 - 0.6 * Math.min(1, Math.max(0, (k - 0.15) / 0.15)) * (1 - leave);
-      g.scale.setScalar(1.15 * appear * (1 - leave * 0.5));
-      if (k > 0.22 && k < 0.84 && Math.random() < dt * 60) {
-        const nozzle = g.localToWorld(this.tmp.copy(this.can.nozzle)).clone();
-        this.vfx.burst('drop', nozzle, { count: 2, color: ['#9fe0ff', '#c9f0ff', '#ffffff'], speed: 0.6, up: -0.4, size: 0.07, life: 0.8, spread: 0.4, gravity: -5 });
-      }
-      if (k >= 1) {
-        this.canAnim = -1;
-        g.visible = false;
-      }
-    }
     // Light rays follow the charge (billboarded behind the companion, turning ~6°/s); none under reduced motion
     const c = this.cine;
     const swapAt = c.kind === 'evolve' ? 3.25 : 1.5;

@@ -1028,27 +1028,6 @@ export function buildBench(x: number, z: number, rotY: number) {
   return g;
 }
 
-/** Watering can used by the "water" care action (animated by the scene). */
-export function buildWateringCan() {
-  const g = new THREE.Group();
-  const metal = std('#7fd0c4', 0.35, { metalness: 0.2 });
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.26, 24), metal);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 0.36, 10), metal);
-  spout.position.set(0.24, 0.06, 0);
-  spout.rotation.z = -1.0;
-  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.03, 0.04, 12), std('#5fb0a4', 0.4));
-  rose.position.set(0.39, 0.16, 0);
-  rose.rotation.z = -1.0;
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 20, Math.PI), metal);
-  handle.position.set(-0.02, 0.15, 0);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 30), std('#ffd23f', 0.4));
-  band.rotation.x = Math.PI / 2;
-  band.position.y = -0.06;
-  g.add(body, spout, rose, handle, band);
-  g.visible = false;
-  return { group: g, nozzle: new THREE.Vector3(0.42, 0.18, 0) };
-}
-
 /**
  * Glass greenhouse (Rainy Greenhouse place) — swaps in for the cottage. World kit: a stone footing, a white-painted
  * frame and three potted plants as kit pieces with sticker ink (the frame reads as a drawn greenhouse), the glass as

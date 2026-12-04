@@ -11,6 +11,15 @@
  *   `calm`): it fades in by the mouth, then fades out after the nibble; no crumbs or hearts.
  * - The snack's shape and colours come from the snack's look (rules/snacks.ts); its geometry is built when a different
  *   snack is fed (a few ms) and the old one disposed. No per-frame allocation.
+ * - (b6 care) **The watering can** is a kit prop too now (one merged, inked draw; it was five plain meshes with no ink),
+ *   and plays here: it rises in beside the head, tips, pours on the crown and leaves.
+ * - (b6 care) **Phones:** the phone camera frames Mallow at about 0.55–0.65 of its desktop size, so each prop grows by
+ *   `carePropScale` (Mallow's height on screen against a desktop's, at most 1.5×), measured once as each prop starts
+ *   (390×844 about 1.39×, 390×664 1.5×, a desktop 1×).
+ *   The can, the toy and the snack's flight are placed by the camera (beside and above the head as the camera sees it,
+ *   a little toward the lens), so they never stand behind the crown on the phone's turned, steeper view, and they keep
+ *   clear of the form: the can and the toy stay above its full height (crown included), the snack is held further out
+ *   as it grows.
  * Diagnostics: `info()` (WorldCanvas `__THREE_GAME_DIAGNOSTICS__.care`).
  */
 import * as THREE from 'three';
@@ -31,7 +40,7 @@ export const CARE_RIG_SOUNDS: Readonly<Record<string, SoundEventKey>> = {
   yum: 'pet_giggle_soft',
 };
 
-const INK = new THREE.Color('#3b2b33');
+export const INK = new THREE.Color('#3b2b33');
 const INK_W = 0.0065;
 /** Seconds the snack flies (the eat clip's 'catch' lands at 0.19 × 3.2 s). */
 const FLIGHT = 0.6;
@@ -45,6 +54,37 @@ const TOY_TILT = THREE.MathUtils.degToRad(-TOY_TILT_DEG);
 const SNACK_SIZE = 1.55;
 /** Seconds a bite takes (the snack goes up to the mouth and back down to the hands). */
 const BITE = 0.3;
+/** Seconds the watering can's moment lasts (the water clip's 'water' event starts it). */
+const CAN_TIME = 2.0;
+/** The can's size against its geometry (the old can's 1.15). */
+const CAN_SIZE = 1.15;
+/** Frames after the world first draws before the props' programs compile ahead (about a second). */
+const WARM_AFTER = 60;
+
+/* ------------------------------------------------------------------ phones (b6 care) */
+
+/**
+ * Mallow's height on screen on a 1280×800 desktop Home (CSS px, the analytic pet box, Blossom at rest; measured
+ * 231, taken a little under so a desktop never grows a prop by a few pixels of framing): the size the props were
+ * drawn for.
+ */
+export const CARE_REF_PET_PX = 225;
+/** The most a prop grows on a small view (so it stays in proportion with Mallow). */
+export const CARE_PROP_MAX = 1.5;
+
+/**
+ * How much the care props grow for the size Mallow is shown at (`petPx`, its height on screen in CSS px): 1 at a
+ * desktop's size or larger; smaller views win back three quarters of the size they lost (in log terms), at most 1.5×.
+ * Measured on Home: 390×844 frames Mallow at 145 px → 1.39; 390×664 at 127 px → 1.5; 1280×800 at 231 px → 1.
+ * No size (0, NaN, no view yet) → 1.
+ */
+export function carePropScale(petPx: number): number {
+  if (!(petPx > 0) || !Number.isFinite(petPx)) return 1;
+  return THREE.MathUtils.clamp(Math.pow(CARE_REF_PET_PX / petPx, 0.75), 1, CARE_PROP_MAX);
+}
+
+/** The snack grows a little less (it is held by the mouth: a bigger one would cover the face). */
+export const snackScale = (k: number) => 1 + (Math.max(1, k) - 1) * 0.8;
 
 /* ------------------------------------------------------------------ geometry kit */
 
@@ -52,9 +92,11 @@ type Painter = THREE.ColorRepresentation | ((p: THREE.Vector3, n: THREE.Vector3)
 const tmpP = new THREE.Vector3();
 const tmpN = new THREE.Vector3();
 const tmpC = new THREE.Color();
+const tmpQ = new THREE.Vector3();
+const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
 /** Non-indexed position + normal + colour. */
-function bake(geo: THREE.BufferGeometry, paint: Painter): THREE.BufferGeometry {
+export function bake(geo: THREE.BufferGeometry, paint: Painter): THREE.BufferGeometry {
   let g = geo;
   if (!g.getAttribute('normal')) g.computeVertexNormals();
   if (g.index) g = g.toNonIndexed();
@@ -75,7 +117,7 @@ function bake(geo: THREE.BufferGeometry, paint: Painter): THREE.BufferGeometry {
 }
 
 /** The ink: the parts' surface pushed out along smooth normals, wound inside out, in ink. */
-function inkHull(body: THREE.BufferGeometry, width: number): THREE.BufferGeometry {
+export function inkHull(body: THREE.BufferGeometry, width: number): THREE.BufferGeometry {
   const shell = new THREE.BufferGeometry();
   shell.setAttribute('position', body.getAttribute('position').clone());
   const welded = mergeVertices(shell, 1e-4);
@@ -106,7 +148,7 @@ function inkHull(body: THREE.BufferGeometry, width: number): THREE.BufferGeometr
 }
 
 /** Merge baked parts and their ink: the body first, then the hull (`bodyCount` vertices draw the body alone). */
-function assemble(parts: THREE.BufferGeometry[], ink = INK_W): { geometry: THREE.BufferGeometry; bodyCount: number } {
+export function assemble(parts: THREE.BufferGeometry[], ink = INK_W): { geometry: THREE.BufferGeometry; bodyCount: number } {
   const body = mergeGeometries(parts, false)!;
   for (const g of parts) g.dispose();
   const hull = inkHull(body, ink);
@@ -121,7 +163,7 @@ function assemble(parts: THREE.BufferGeometry[], ink = INK_W): { geometry: THREE
 const col = (c: string) => new THREE.Color(c);
 const easeOut = (k: number) => 1 - (1 - k) * (1 - k);
 /** A soft vertical gradient (dark below, light above) over [y0, y1]. */
-const vgrad = (light: string, dark: string, y0: number, y1: number) => {
+export const vgrad = (light: string, dark: string, y0: number, y1: number) => {
   const l = col(light);
   const d = col(dark);
   return (p: THREE.Vector3) => tmpC.copy(d).lerp(l, THREE.MathUtils.smoothstep(p.y, y0, y1));
@@ -138,7 +180,7 @@ const lathe = (pts: [number, number][], segs = 24) => new THREE.LatheGeometry(pt
 const ball = (r: number, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, detail = 3) => new THREE.IcosahedronGeometry(r, detail).scale(sx, sy, sz).translate(x, y, z);
 
 /** A leaf blade: an almond outline, thin, rounded edges, lying in the xy plane (tip toward +y). */
-function blade(len: number, wid: number, thick: number): THREE.BufferGeometry {
+export function blade(len: number, wid: number, thick: number): THREE.BufferGeometry {
   const s = new THREE.Shape();
   s.moveTo(0, 0);
   s.quadraticCurveTo(wid, len * 0.42, 0, len);
@@ -152,7 +194,7 @@ function blade(len: number, wid: number, thick: number): THREE.BufferGeometry {
  * The props' material: the world kit's soft PBR on vertex colours, with a little of the colour added back as light
  * (a vinyl toy's own glow), so a small prop held by the toon-shaded companion keeps its candy colours in any light.
  */
-function propMaterial(o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+export function propMaterial(o: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
@@ -180,6 +222,43 @@ export function buildToyBall(r = 0.13): { geometry: THREE.BufferGeometry; bodyCo
   // the valve: a little cream button on the top cap
   parts.push(bake(new THREE.CylinderGeometry(r * 0.12, r * 0.14, r * 0.12, 12).translate(0, r * 1.0, 0), '#fff6e8'));
   return assemble(parts, 0.0085);
+}
+
+/* ------------------------------------------------------------------ the watering can (b6 care) */
+
+/**
+ * The watering can, in the props' kit (one merged mesh, its ink baked in): a rounded mint barrel with a sunny band, a
+ * leaf on its front (+z, toward the camera), a tapering spout up and out to +x with a cream rose, and a hoop handle
+ * over the top. About 0.62 across at size 1 (the spout included), the barrel 0.34; `nozzle` is the rose's face.
+ */
+export function buildWateringCan(): { geometry: THREE.BufferGeometry; bodyCount: number; nozzle: THREE.Vector3 } {
+  const parts: THREE.BufferGeometry[] = [];
+  const add = (g: THREE.BufferGeometry, p: Painter) => parts.push(bake(g, p));
+  // the barrel: a soft rounded bottom, a little belly, a shoulder and a rolled rim
+  add(
+    lathe([[0.0005, -0.13], [0.12, -0.13], [0.155, -0.118], [0.17, -0.08], [0.172, 0.04], [0.16, 0.1], [0.13, 0.128], [0.118, 0.134], [0.124, 0.142], [0.11, 0.148], [0.0005, 0.135]], 20),
+    vgrad('#a6eadc', '#5fb3a6', -0.13, 0.13),
+  );
+  // a sunny band round the belly
+  add(new THREE.TorusGeometry(0.173, 0.014, 4, 24).rotateX(Math.PI / 2).translate(0, -0.05, 0), '#ffd23f');
+  // a leaf on the front (toward the camera), lying on the barrel
+  add(blade(0.11, 0.05, 0.012).rotateZ(-0.5).translate(-0.01, -0.035, 0.168), (p) => (p.x + 0.01 - (p.y + 0.035) * 0.546 > 0 ? tmpC.set('#6cc25a') : tmpC.set('#4f9f45')));
+  // the spout: a tapering tube from low on the side, up and out
+  const spout = new THREE.CylinderGeometry(0.022, 0.038, 0.34, 10).rotateZ(-1.0).translate(0.25, 0.03, 0);
+  add(spout, vgrad('#9fe3d6', '#5fb3a6', -0.08, 0.14));
+  // the rose: a flared cap at the spout's end, its face cream with a few holes painted
+  const rose = lathe([[0.0005, -0.012], [0.03, -0.012], [0.058, 0.024], [0.054, 0.03], [0.0005, 0.03]], 14);
+  add(rose.rotateZ(-1.0).translate(0.392, 0.13, 0), (p) => {
+    const q = tmpQ.set(p.x - 0.392, p.y - 0.13, p.z).applyAxisAngle(Z_AXIS, 1.0);
+    if (q.y > 0.026) return Math.sin(q.x * 160) * Math.sin(q.z * 160) > 0.55 ? tmpC.set('#4f9d92') : tmpC.set('#fff6e8');
+    return tmpC.set('#ff9e7a');
+  });
+  // the handle: a hoop over the top, back to front
+  add(new THREE.TorusGeometry(0.105, 0.021, 6, 14, Math.PI).translate(-0.035, 0.12, 0), vgrad('#9fe3d6', '#5fb3a6', 0.1, 0.23));
+  const { geometry, bodyCount } = assemble(parts, 0.009);
+  // the rose's face, along the spout (−1.0 rad from up): where the water comes out
+  const nozzle = new THREE.Vector3(0.392, 0.13, 0).add(new THREE.Vector3(0, 0.032, 0).applyAxisAngle(new THREE.Vector3(0, 0, 1), -1.0));
+  return { geometry, bodyCount, nozzle };
 }
 
 /* ------------------------------------------------------------------ the snacks */
@@ -409,12 +488,38 @@ const DRINKY = new Set(['drop', 'cup', 'jelly']);
 
 type SnackState = 'off' | 'fly' | 'held' | 'fade';
 
+/** (b6 care) The camera's own axes on the lawn: right and toward the lens (both level), for placing props by the view. */
+function viewAxes(cam: THREE.Camera, right: THREE.Vector3, toward: THREE.Vector3): void {
+  right.setFromMatrixColumn(cam.matrixWorld, 0).setY(0);
+  if (right.lengthSq() < 1e-6) right.set(1, 0, 0);
+  right.normalize();
+  toward.setFromMatrixColumn(cam.matrixWorld, 2).setY(0);
+  if (toward.lengthSq() < 1e-6) toward.set(0, 0, 1);
+  toward.normalize();
+}
+
 export class CareProps {
   readonly group = new THREE.Group();
   private toyTilt = new THREE.Group();
   private toy: THREE.Mesh;
   private toyAnim = -1;
   private toySpin = 0;
+  /** (b6 care) The view's prop scale, measured as the toy is thrown (carePropScale). */
+  private toyK = 1;
+  private toyR: number;
+  /** (b6 care) The watering can (a kit prop: one inked draw) and its moment. */
+  private can: THREE.Mesh;
+  private canNozzle: THREE.Vector3;
+  private canAnim = -1;
+  private canK = 1;
+  /** (b6 care) Which side of the head the can pours from this time (−1 left, 1 right; mirrored), latched at pour(). */
+  private canDir = -1;
+  /**
+   * (b6 care) Pour from the right of the head: set by the director on wide screens, where Mallow's speech bubble sits up
+   * and to the left of its head (ThoughtBubble.tsx, 640 px and wider) and the care's line arrives mid-pour; phones say
+   * their lines in the lane under the HUD, so the can keeps the left there.
+   */
+  canRight = false;
   private snack: THREE.Mesh;
   private snackMat: THREE.MeshStandardMaterial;
   private snackId: SnackId | null = null;
@@ -430,41 +535,127 @@ export class CareProps {
   private favorite = false;
   private found = false;
   private calm = false;
+  /** (b6 care) The view's prop scale for this snack (snackScale of carePropScale), measured as it is tossed. */
+  private snackK = 1;
   private lastEvent = '';
   private from = new THREE.Vector3();
   private v1 = new THREE.Vector3();
   private v2 = new THREE.Vector3();
   private v3 = new THREE.Vector3();
+  private right = new THREE.Vector3();
+  private toward = new THREE.Vector3();
   private q = new THREE.Quaternion();
   private qTilt = new THREE.Quaternion();
   private axis = new THREE.Vector3();
+  private yAxis = new THREE.Vector3(0, 1, 0);
+  /**
+   * (b6 care) Mallow's height on screen right now (CSS px; the director's pet box), read once as each prop starts:
+   * a small view (a phone) grows the props (carePropScale). Unset (tests, no view): 1.
+   */
+  measure: (() => number) | null = null;
+  private warmFrames = 0;
+  /** The toy and the can drawn once with no colour, depth or shadow (pending, shown this frame): buffers go up ahead. */
+  private warmDraw = false;
+  private warmShown = false;
 
   constructor(private camera: THREE.Camera) {
     const toy = buildToyBall();
+    this.toyR = 0.13;
     this.toy = new THREE.Mesh(toy.geometry, propMaterial({ roughness: 0.38 }));
     this.toy.name = 'care-toy-ball';
     this.toy.castShadow = true;
     this.toyTilt.add(this.toy);
     this.toyTilt.visible = false;
+    const can = buildWateringCan();
+    this.can = new THREE.Mesh(can.geometry, propMaterial({ roughness: 0.34 }));
+    this.can.name = 'care-watering-can';
+    this.canNozzle = can.nozzle;
+    this.can.visible = false;
     this.snackMat = propMaterial({ roughness: 0.45, transparent: true, depthWrite: true });
     this.snack = new THREE.Mesh(new THREE.BufferGeometry(), this.snackMat);
     this.snack.name = 'care-snack';
     this.snack.castShadow = true;
     this.snack.visible = false;
-    this.group.add(this.toyTilt, this.snack);
+    this.group.add(this.toyTilt, this.can, this.snack);
+  }
+
+  /**
+   * (b6 care) Compile the props' programs ahead, once, about a second after the world first draws, so the first water,
+   * play, snack or tuck-in never waits on a shader (the kit can's material is the props' own, where the old can's
+   * standard materials were already compiled by the world: a 38 ms frame at 4× CPU on the first water). Stand-ins (a
+   * prop's geometry with each material and its shadow setting; `extra`: the quilt's) are compiled against the real
+   * scene's lights and fog, as the face fade's twins are; nothing is drawn with them.
+   */
+  warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, extra: THREE.Material[] = []): void {
+    if (this.warmFrames > WARM_AFTER) return;
+    this.warmFrames += 1;
+    if (this.warmFrames <= WARM_AFTER) return;
+    const stand = new THREE.Group();
+    const mats: [THREE.Material, boolean][] = [[this.toy.material as THREE.Material, true], [this.can.material as THREE.Material, false], [this.snackMat, true], ...extra.map((m) => [m, false] as [THREE.Material, boolean])];
+    for (const [m, cast] of mats) {
+      const s = new THREE.Mesh(this.toy.geometry, m);
+      s.castShadow = cast;
+      stand.add(s);
+    }
+    try {
+      void renderer.compileAsync(stand, camera, scene).catch(() => undefined);
+    } catch {
+      // (no compile ahead: a prop compiles on first use instead)
+    }
+    this.warmDraw = true;
+  }
+
+  /** (b6 care) The warm-up's one invisible frame: the toy's and the can's buffers reach the GPU before their first use. */
+  private warmFrame(): void {
+    if (this.warmShown) {
+      this.warmShown = false;
+      for (const m of [this.toy.material, this.can.material] as THREE.Material[]) {
+        m.colorWrite = true;
+        m.depthWrite = true;
+      }
+      this.toy.castShadow = true;
+      if (this.toyAnim < 0) this.toyTilt.visible = false;
+      if (this.canAnim < 0) this.can.visible = false;
+    }
+    if (!this.warmDraw || this.toyAnim >= 0 || this.canAnim >= 0) return;
+    this.warmDraw = false;
+    this.warmShown = true;
+    for (const m of [this.toy.material, this.can.material] as THREE.Material[]) {
+      m.colorWrite = false;
+      m.depthWrite = false;
+    }
+    this.toy.castShadow = false;
+    this.toyTilt.visible = true;
+    this.can.visible = true;
+  }
+
+  /** (b6 care) The props' scale for the view right now (1 without a measure). */
+  private viewScale(): number {
+    return carePropScale(this.measure ? this.measure() : 0);
   }
 
   /** The play clip's 'ball' event: the toy flies (2.4 s). */
   throwToy(): void {
     this.toyAnim = 0;
     this.toySpin = 0;
+    this.toyK = this.viewScale();
   }
 
-  /** Rig events from the eat clip (and 'ball' from play). True when this module handled it. */
+  /** (b6 care) The water clip's 'water' event: the can rises in beside the head, pours on the crown and leaves (2 s). */
+  pour(): void {
+    this.canAnim = 0;
+    this.canK = this.viewScale();
+    this.canDir = this.canRight ? 1 : -1;
+  }
+
+  /** Rig events from the eat clip (and 'ball' from play, 'water' from water). True when this module handled it. */
   rigEvent(name: string, pet: PetRig, vfx: VfxSystem): boolean {
     switch (name) {
       case 'ball':
         this.throwToy();
+        break;
+      case 'water':
+        this.pour();
         break;
       case 'snack':
         this.toss();
@@ -510,6 +701,7 @@ export class CareProps {
     this.favorite = cue.favorite;
     this.found = cue.found;
     this.calm = cue.calm;
+    this.snackK = snackScale(this.viewScale());
     this.state = this.calm ? 'fade' : 'fly';
     this.t = 0;
     this.bites = 0;
@@ -540,7 +732,7 @@ export class CareProps {
     if (this.calm || !this.snackLook) return;
     const at = this.mouth(pet, this.v3, 0.02);
     const look = this.snackLook;
-    vfx.burst(DRINKY.has(look.shape) ? 'drop' : 'petal', at, { count: 3, color: [look.main, look.shade, look.accent], speed: 0.55, up: 0.25, gravity: -3.2, size: 0.045, life: 0.75, spread: 0.6, radius: 0.04 });
+    vfx.burst(DRINKY.has(look.shape) ? 'drop' : 'petal', at, { count: 3, color: [look.main, look.shade, look.accent], speed: 0.55, up: 0.25, gravity: -3.2, size: 0.045 * this.snackK, life: 0.75, spread: 0.6, radius: 0.04 });
   }
 
   private yum(pet: PetRig, vfx: VfxSystem) {
@@ -561,22 +753,26 @@ export class CareProps {
     return pet.bodyGroup.localToWorld(out.set(0, y, r + forward));
   }
 
-  update(dt: number, pet: PetRig, scale: number, reduced: boolean): void {
+  update(dt: number, pet: PetRig, scale: number, reduced: boolean, vfx?: VfxSystem | null): void {
+    this.warmFrame();
     this.updateToy(dt, pet, scale, reduced);
+    this.updateCan(dt, pet, scale, vfx ?? null);
     if (this.state === 'off') return;
     this.t += dt;
     const t = this.t;
-    // sized to the companion's head (a later form's wider head holds a bigger snack), at the form's scale
+    // sized to the companion's head (a later form's wider head holds a bigger snack), at the form's scale; (b6 care)
+    // a small view's snack is bigger, and held further out and lower, so it never sinks into the face
     const headR = pet.body ? pet.body.radiusAt(Math.max(0, pet.faceY)) : 0.48;
-    const s = SNACK_SIZE * scale * Math.min(1.5, Math.max(0.9, headR / 0.48));
+    const sk = this.snackK;
+    const s = SNACK_SIZE * scale * Math.min(1.5, Math.max(0.9, headR / 0.48)) * sk;
     const cam = this.camera;
     // it faces you (a small playful tilt), spinning while it flies
     this.qTilt.setFromAxisAngle(this.axis.set(0, 0, 1), -0.25);
     this.snack.quaternion.copy(cam.quaternion).multiply(this.qTilt);
     // the mouth (a little in front of it) and the hands (lower, further out): it's caught at the mouth, held in the
     // hands, lifted to the mouth for each bite
-    const mouth = this.mouth(pet, this.v1, 0.07);
-    const hands = this.mouth(pet, this.v2, 0.13, 0.12);
+    const mouth = this.mouth(pet, this.v1, 0.07 * sk);
+    const hands = this.mouth(pet, this.v2, 0.13 * sk, 0.12 * sk);
     const held = this.v1;
     if (this.state === 'held' || this.state === 'fade') {
       const settle = this.caughtT >= 0 ? easeOut(Math.min(1, this.caughtT / 0.22)) : 1;
@@ -636,20 +832,36 @@ export class CareProps {
     const h = pet.height * scale;
     const g = this.toyTilt;
     g.visible = k < 1;
+    // (b6 care) by the camera: side to side as you see it, a little toward you, and always above the form's full height
+    // (crown included), so the bigger phone ball never meets the crown, the Blossom's ears or the halo
+    const kk = this.toyK;
+    const r = this.toyR * kk;
+    viewAxes(this.camera, this.right, this.toward);
+    const swing = 0.62 * Math.sqrt(kk);
+    const near = 0.38 + r;
+    const top = P.y + h + r + 0.02;
     let vx: number;
+    let side: number;
+    let up: number;
+    let fwd = near;
     if (k < 0.85) {
       // keepy-uppy over its head, side to side
       const phase = k * Math.PI * 4;
-      g.position.set(P.x + 0.62 * Math.cos(phase), P.y + h * 0.95 + 0.42 * Math.abs(Math.sin(phase)), P.z + 0.38);
-      g.scale.setScalar(1);
+      side = swing * Math.cos(phase);
+      up = top + 0.42 * Math.sqrt(kk) * Math.abs(Math.sin(phase));
+      g.scale.setScalar(kk);
       vx = -Math.sin(phase);
     } else {
       // then a big throw off to the side, shrinking into the distance
       const f = (k - 0.85) / 0.15;
-      g.position.set(P.x + 0.62 + f * 0.9, P.y + Math.max(0.13, h * 0.95 * (1 - f * f)), P.z + 0.38 + f * 0.4);
-      g.scale.setScalar(1 - f * 0.6);
+      side = swing + f * 0.9;
+      up = P.y + Math.max(0.13 * kk, (top - P.y) * (1 - f * f));
+      fwd = near + f * 0.4;
+      g.scale.setScalar(kk * (1 - f * 0.6));
       vx = 1;
     }
+    g.position.copy(P).addScaledVector(this.right, side).addScaledVector(this.toward, fwd);
+    g.position.y = up;
     // tilted −20° on screen; it rolls about its own pole the way it's travelling (gentler with reduced motion)
     this.qTilt.setFromAxisAngle(this.axis.set(0, 0, 1), TOY_TILT);
     g.quaternion.copy(this.camera.quaternion).multiply(this.qTilt);
@@ -662,11 +874,59 @@ export class CareProps {
     }
   }
 
+  /**
+   * (b6 care) The watering can: it rises in up and to the left of the head as the camera sees it (a little toward the
+   * lens, so it is never behind the crown), tips its rose over the crown, pours (drops from the rose), tips back and
+   * rises away. Its lowest point stays above the form's full height at the deepest tip, so it never meets the crown.
+   */
+  private updateCan(dt: number, pet: PetRig, scale: number, vfx: VfxSystem | null) {
+    if (this.canAnim < 0) return;
+    this.canAnim += dt;
+    const k = this.canAnim / CAN_TIME;
+    const g = this.can;
+    g.visible = k < 1;
+    const appear = Math.min(1, k / 0.15);
+    const leave = k > 0.85 ? (k - 0.85) / 0.15 : 0;
+    const P = pet.root.position;
+    const h = pet.height * scale;
+    // (a little smaller for the small early forms, so it stays in proportion: never bigger than it was on a desktop)
+    const S = CAN_SIZE * this.canK * THREE.MathUtils.clamp(h / 1.7, 0.8, 1);
+    const tip = THREE.MathUtils.smoothstep(k, 0.15, 0.3) * (1 - leave);
+    viewAxes(this.camera, this.right, this.toward);
+    // the pose at the deepest tip (−0.75 rad) puts the rose just above the crown's middle; the can turns about there
+    const nz = this.canNozzle;
+    const c = Math.cos(-0.75);
+    const sn = Math.sin(-0.75);
+    const roseX = (nz.x * c - nz.y * sn) * S;
+    const roseY = (nz.x * sn + nz.y * c) * S;
+    // (on the right it is the left pose mirrored across the head: its turn, its tip and its x flipped)
+    const dir = this.canDir;
+    const side = dir * (0.04 + roseX);
+    const lift = h + 0.1 * S + 0.06 - roseY;
+    g.position.copy(P).addScaledVector(this.right, side - dir * 0.06 * Math.sin(k * 6)).addScaledVector(this.toward, 0.22 * Math.sqrt(this.canK));
+    g.position.y = P.y + lift + (1 - appear) * 0.4 + leave * 0.5;
+    // it faces the camera (a three-quarter turn shows its front leaf), tipped about its own forward axis
+    const yaw = Math.atan2(this.toward.x, this.toward.z);
+    g.quaternion.setFromAxisAngle(this.yAxis, yaw - dir * 0.3).multiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), dir * (0.15 + 0.6 * tip)));
+    const sz = S * appear * (1 - leave * 0.5);
+    g.scale.set(-dir * sz, sz, sz);
+    if (vfx && k > 0.22 && k < 0.84 && Math.random() < dt * 60) {
+      g.updateMatrixWorld();
+      const nozzle = g.localToWorld(this.v3.copy(nz));
+      vfx.burst('drop', nozzle, { count: 2, color: ['#9fe0ff', '#c9f0ff', '#ffffff'], speed: 0.6, up: -0.4, size: 0.07 * Math.sqrt(this.canK), life: 0.8, spread: 0.4, gravity: -5 });
+    }
+    if (k >= 1) {
+      this.canAnim = -1;
+      g.visible = false;
+    }
+  }
+
   /** QA / diagnostics. */
   info() {
     return {
-      toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: TOY_TILT_DEG, spin: +this.toySpin.toFixed(2) },
-      snack: { visible: this.snack.visible, id: this.snackId, state: this.state, bites: this.bites, calm: this.calm, favorite: this.favorite, opacity: +this.snackMat.opacity.toFixed(2) },
+      toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: TOY_TILT_DEG, spin: +this.toySpin.toFixed(2), scale: +this.toyK.toFixed(3) },
+      can: { visible: this.can.visible, scale: +this.canK.toFixed(3), side: this.canDir > 0 ? 'right' : 'left' },
+      snack: { visible: this.snack.visible, id: this.snackId, state: this.state, bites: this.bites, calm: this.calm, favorite: this.favorite, opacity: +this.snackMat.opacity.toFixed(2), scale: +this.snackK.toFixed(3) },
       lastEvent: this.lastEvent,
     };
   }
