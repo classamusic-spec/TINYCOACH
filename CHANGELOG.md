@@ -1,6 +1,12 @@
 # Changelog
 
 ## Unreleased — A private preview (2026-12-03)
+- **A tidier care menu.** On phones, the care buttons now pop straight up in one evenly spaced column instead of a
+  curve.
+- **More tasks, fewer assumptions.** The task library now has 144 ready-made tasks, with new shelves for Work &
+  study, Money & admin, and Pets, and new routines for pet care, the end of the workday and a Saturday admin half
+  hour. "Take my meds" is no longer suggested or built into a routine; it's still in the library for anyone who
+  wants it.
 - **The island comes first.** In a fresh Home Screen app, "Already growing a garden?" (paste your transfer code) now
   opens just after the camera lands on the island, instead of covering the whole zoom in. The phone app's "Bring …
   back?" offer waits the same way.

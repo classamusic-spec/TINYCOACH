@@ -49,35 +49,29 @@ export function phoneBand({ vh, laneBottom, restTop }: { vh: number; laneBottom:
 }
 
 /**
- * The care button and its fan (px). The five unfurl straight up from the button and curl a little to the left at the
- * top, like a fern frond: they stay along the screen's right edge, so they never cover Mallow (left of centre) or reach
- * the sheet, and each is 50 px+ from the next. The button is 56 px, the five 46 px (44 px touch targets or more).
+ * The care button and its fan (px). The five pop straight up from the button in one evenly spaced column (owner,
+ * 2026-12-03: "straight up, cleanly spaced", not the old fern-frond curl): they stay along the screen's right edge, so
+ * they never cover Mallow (left of centre) or reach the sheet. The button is 56 px, the five 46 px (44 px touch targets
+ * or more), `space` px apart (never less than `minSpace`).
  */
-export const FAN = { trigger: 56, item: 46, edge: 16, gap: 12 } as const;
-/** Each fanned-out button's centre, relative to the care button's centre (px, y down), first (Water) to last. */
-export const FAN_PATH: readonly { x: number; y: number }[] = [
-  { x: 0, y: -58 },
-  { x: -6, y: -110 },
-  { x: -18, y: -161 },
-  { x: -36, y: -210 },
-  { x: -60, y: -255 },
-];
+export const FAN = { trigger: 56, item: 46, edge: 16, gap: 12, space: 10, minSpace: 2 } as const;
 
 /**
- * Where the first `n` fanned-out buttons go (the path above; a sixth would continue the curl), given the room above the
- * care button's centre and to its left. The frond goes up when it fits, a little tighter if it nearly fits (its buttons
- * stay apart), and otherwise (a phone held sideways) to the left, curling up at its end: the same path turned a
- * quarter, tightened too if need be. It never reaches past the room it's given.
+ * Where the first `n` fanned-out buttons' centres go, relative to the care button's centre (px, y down), first (Water)
+ * to last: a straight column up the right edge, `FAN.space` apart, closing up evenly (to `FAN.minSpace`) when it nearly
+ * fits the room above the button's centre. With no room for it (a phone held sideways) the same evenly spaced line runs
+ * left from the button instead. It never reaches past the room it's given (up to 6 px of the margin under the HUD may go).
  */
 export function fanOffsets(n: number, roomUp = Infinity, roomLeft = Infinity): { x: number; y: number }[] {
-  const up = Array.from({ length: n }, (_, i) => FAN_PATH[i] ?? { x: -60 - 30 * (i - 4), y: -255 - 40 * (i - 4) });
-  const reach = Math.max(...up.map((o) => -o.y));
-  // never tighter than 3 px between two buttons
-  let gap = Infinity;
-  for (let i = 1; i < up.length; i += 1) gap = Math.min(gap, Math.hypot(up[i]!.x - up[i - 1]!.x, up[i]!.y - up[i - 1]!.y));
-  const tightest = Math.min(1, (FAN.item + 3) / gap);
-  const k = (room: number) => Math.min(1, Math.max(tightest, (room - FAN.item / 2) / reach));
-  const scale = (f: number, turned: boolean) => up.map((o) => (turned ? { x: o.y * f, y: o.x * f } : { x: o.x * f, y: o.y * f }));
-  // up whenever it fits (a few pixels of the margin under the HUD may go), otherwise to the left
-  return reach * k(roomUp) + FAN.item / 2 - roomUp <= 6 ? scale(k(roomUp), false) : scale(k(roomLeft), true);
+  const half = FAN.trigger / 2;
+  // the spacing that fits n buttons in `room` (from the button's centre to the far edge of the last), or null
+  const fit = (room: number): number | null => {
+    if (half + n * (FAN.item + FAN.space) <= room + 6) return FAN.space;
+    const g = (room + 6 - half) / n - FAN.item;
+    return g >= FAN.minSpace ? g : null;
+  };
+  const along = (g: number) => Array.from({ length: n }, (_, i) => half + g + FAN.item / 2 + i * (FAN.item + g));
+  const up = fit(roomUp);
+  if (up !== null) return along(up).map((d) => ({ x: 0, y: -d }));
+  return along(fit(roomLeft) ?? FAN.minSpace).map((d) => ({ x: -d, y: 0 }));
 }

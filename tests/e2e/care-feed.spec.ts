@@ -92,7 +92,16 @@ test('the dock: five named buttons, clear of each other, the top bar, the Today 
   await openCare(page); // (phones: the fan opens around the care button)
   const bar = page.getByRole('toolbar', { name: 'Care for Mallow' }).or(page.getByRole('group', { name: 'Care for Mallow' }));
   await expect(bar.getByRole('button')).toHaveCount(5);
-  await page.waitForTimeout(400); // (the fan's spring)
+  // (the fan's spring, and on phones the column following the care button while the page settles after load)
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await bar.getByRole('button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top))));
+      const still = now === last;
+      last = now;
+      return still;
+    }, { intervals: [150] })
+    .toBe(true);
   const boxes = [];
   for (const name of names) {
     const b = page.getByRole('button', { name, exact: true });

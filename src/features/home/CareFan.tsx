@@ -1,8 +1,8 @@
 /**
  * b4/home (retention 4): on phones, care is one round button just above the Today sheet, at the right edge. A tap fans
- * out the five care buttons from it (Water, Sunshine, Feed, Play, Tuck in; Wake while asleep): they unfurl up the right
- * edge and curl a little left at the top, like a fern frond, clear of Mallow. So the island keeps the room the old
- * column of buttons took, and the place's landmark shows.
+ * out the five care buttons from it (Water, Sunshine, Feed, Play, Tuck in; Wake while asleep): they pop straight up the
+ * right edge in one evenly spaced column (2026-12-03; it was a fern-frond curl), clear of Mallow. So the island keeps
+ * the room an always-open column took, and the place's landmark shows.
  *
  * - The button is a real button: "Care for Mallow", `aria-expanded`, `aria-controls` the group of five. The five keep
  *   their names ("Water Mallow", "Tuck in Mallow", …) and hover tips, and follow it in the Tab order.
@@ -43,10 +43,19 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const firstRef = useRef<HTMLButtonElement>(null);
   const reduce = reducedMotion();
-  // room above the button for the frond: from its centre up to just under the HUD (held sideways: it unfurls left)
+  // room above the button for the column: from its centre up to just under the HUD (held sideways: it runs left)
   const [room, setRoom] = useState({ up: Infinity, left: Infinity });
   const offsets = fanOffsets(CARE_ITEMS.length, room.up, room.left);
   const now = Date.now();
+
+  /** From the care button's centre up to just under the HUD, and to the screen's left edge (8 px margins). */
+  const measureRoom = () => {
+    const box = wrapRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const hud = document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 72;
+    const next = { up: box.top + box.height / 2 - hud - 8, left: box.left + box.width / 2 - 8 };
+    setRoom((prev) => (Math.abs(prev.up - next.up) < 0.5 && Math.abs(prev.left - next.left) < 0.5 ? prev : next));
+  };
 
   const close = (refocus: boolean) => {
     setOpen(false);
@@ -71,6 +80,18 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
       c.setTrayOpen(false);
     }
   }, [hidden]);
+  // while open, keep the room current: the page may still be settling when the fan opens (the HUD and the sheet ease
+  // in after load), and a resize or rotation changes it; the column follows, so it never reaches under the HUD
+  useEffect(() => {
+    if (!open) return;
+    let raf = 0;
+    const tick = () => {
+      measureRoom();
+      raf = window.requestAnimationFrame(tick);
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(raf);
+  }, [open]);
   // opened from the keyboard: the first care button takes focus (a tap leaves focus where it was)
   useEffect(() => {
     if (!open || lastInputModality() !== 'keyboard') return;
@@ -86,9 +107,7 @@ export function CareFan({ hidden = false }: { hidden?: boolean }) {
       return;
     }
     c.setWantTray(true);
-    const box = wrapRef.current?.getBoundingClientRect();
-    const hud = document.getElementById('tc-hud')?.getBoundingClientRect().bottom ?? 72;
-    if (box) setRoom({ up: box.top + box.height / 2 - hud - 8, left: box.left + box.width / 2 - 8 });
+    measureRoom();
     setOpen((v) => !v);
   };
 

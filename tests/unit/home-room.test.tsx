@@ -53,7 +53,7 @@ describe('homeLayout: the phone composition', () => {
     expect(squeezed.bottom - squeezed.top).toBeGreaterThanOrEqual(0.2 - 1e-9);
   });
 
-  it('the fan: five 44 px+ buttons unfurl up the right edge from the care button, apart, on a 320 px phone too', () => {
+  it('the fan: five 44 px+ buttons pop straight up the right edge from the care button, evenly apart, on a 320 px phone too', () => {
     const offs = fanOffsets(5);
     expect(offs).toHaveLength(5);
     expect(FAN.item).toBeGreaterThanOrEqual(44);
@@ -72,30 +72,35 @@ describe('homeLayout: the phone composition', () => {
     }
     for (let i = 1; i < offs.length; i += 1) {
       expect(Math.hypot(offs[i]!.x - offs[i - 1]!.x, offs[i]!.y - offs[i - 1]!.y)).toBeGreaterThanOrEqual(FAN.item + 4);
-      // each one higher than the last, curling left
+      // each one higher than the last, in one straight column, evenly spaced (owner: "straight up, cleanly spaced")
       expect(offs[i]!.y).toBeLessThan(offs[i - 1]!.y);
-      expect(offs[i]!.x).toBeLessThanOrEqual(offs[i - 1]!.x);
+      expect(offs[i]!.x).toBe(0);
+      expect(offs[i - 1]!.y - offs[i]!.y).toBeCloseTo(FAN.item + FAN.space, 6);
     }
+    expect(offs[0]!.x).toBe(0);
+    expect(-offs[0]!.y).toBeCloseTo(FAN.trigger / 2 + FAN.space + FAN.item / 2, 6);
   });
 
   it('a little tighter when it nearly fits (a small phone); to the left when there is no room above (held sideways)', () => {
     const apart = (offs: { x: number; y: number }[]) => {
-      for (let i = 1; i < offs.length; i += 1) expect(Math.hypot(offs[i]!.x - offs[i - 1]!.x, offs[i]!.y - offs[i - 1]!.y)).toBeGreaterThanOrEqual(FAN.item + 3 - 1e-6);
+      for (let i = 1; i < offs.length; i += 1) expect(Math.hypot(offs[i]!.x - offs[i - 1]!.x, offs[i]!.y - offs[i - 1]!.y)).toBeGreaterThanOrEqual(FAN.item + FAN.minSpace - 1e-6);
     };
     expect(fanOffsets(5, 400, 400)).toEqual(fanOffsets(5));
-    // a 320 × 568 phone: 264 px above the button's centre, 268 to its left — up, a little tighter, inside both
+    // a 320 × 568 phone: 264 px above the button's centre, 268 to its left — still straight up, evenly a little tighter
     const small = fanOffsets(5, 264, 268);
     for (const o of small) {
       expect(o.y).toBeLessThan(0);
+      expect(o.x).toBe(0);
       // (up to 6 px of the 8 px margin under the HUD may go)
       expect(-o.y + FAN.item / 2).toBeLessThanOrEqual(264 + 6);
       expect(-o.x + FAN.item / 2).toBeLessThanOrEqual(268);
     }
     apart(small);
-    // held sideways (844 × 390): 128 px above, 772 to the left — it unfurls left, inside the room
+    // held sideways (844 × 390): 128 px above, 772 to the left — one straight row to the left, inside the room
     const side = fanOffsets(5, 128, 772);
     for (const o of side) {
       expect(o.x).toBeLessThan(-FAN.trigger / 2);
+      expect(o.y).toBe(0);
       expect(-o.y + FAN.item / 2).toBeLessThanOrEqual(128);
     }
     apart(side);
