@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased — Plants that grow every day, and their stories (2026-12-04)
+- **Your plants grow every day you do the habit.** A seedling gets a little taller or a new leaf, a leafy plant a
+  new leaf each day, a bud grows bigger. Once rooted, each kind grows one new thing a day (flower buds, green berries,
+  catkins, lavender stems, a vine climbing its hoop, reeds and lily pads), and at 66 days everything it grew opens:
+  flowers, ripe berries, golden catkins, purple lavender, moonflowers that glow at night, pink water lilies.
+- **See it happen.** Right after you check a habit, the new leaf (or bud, or berry) grows out of the plant up close.
+  With reduced motion it simply appears. Now and then Mallow says what grew.
+- **Every plant has a story.** Tap a plant on the island, its row in the journal, or "Its story" on a habit's page:
+  what it grew today, what the next day brings, its stages, what it has now, and a dated story from the day it was
+  planted.
+- **Notes for a plant.** Leave a note with one tap ("It was hard, and I did it") or in your own words. Notes are
+  optional and stay on this device.
+
 ## Unreleased — The quilt's moon and outline (2026-12-04)
 - **A cleaner moon on the quilt.** The moon on Mallow's tuck-in quilt is now a crisp crescent with an even outline
   and round tips (the same moon as the Tuck in button), lying smoothly on the quilt, in a brighter yellow.

@@ -21,7 +21,8 @@ export const STORY_LINE_CAP = 56;
 
 /** A plant by its kind, when its habit's name is too long for the line. */
 const THE: Readonly<Record<PlantSpecies, string>> = {
-  reeds: 'the reeds',
+  // (one pond, so “has” reads right, as in lines/islands.ts: “The reed pond has a new reed today.”)
+  reeds: 'the reed pond',
   birch: 'the birch',
   lavender: 'the lavender',
   moonflower: 'the moonflower',

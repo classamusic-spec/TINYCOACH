@@ -108,7 +108,8 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Week in bloom | `lines/week.ts` | Says the plan or theme back, plus one small act. | "Same plan. I like knowing what comes next." | "New week, new you!" |
 | Evolutions | (the reveal card is interface copy) | If a line is added: one fact about its new body. | "I have a flower now. It is heavier than it looks." | "I'm so powerful now!" |
 | Trips and finds (explore) | `lines/trips.ts` | Names the island place it went and what it found, and where it put it. Never "adventure", "journey" or "faraway". | "I went to the reeds. I found a blue marble. It is by the pond now." | "What an adventure! I traveled so far!" |
-| Plants and tending (plants) | `lines/islands.ts` | Names your habit's plant (in “quotes”) and one small change. Plants only grow. | "I watered the reeds for “Drink water”. One new shoot." | "Your plant is thirsty! Don't let it wilt!" |
+| Plants and tending (plants) | `lines/islands.ts` | Names your habit's plant (in “quotes”) and one small change. Plants only grow. (b8) After a tend, the one thing the plant grew that day, counted as the island draws it. | "New leaf on “Read”. The fourth one." · "One more green berry on “Eat fruit”." | "Your plant is thirsty! Don't let it wilt!" |
+| A plant's story (b8 stories) | `lines/plantStory.ts` | One line at the top of the plant's story sheet, the same all day: what it has, counted, or one small true thing about it. | "I counted 22 berries on “Eat fruit”." | "Your plant is so proud of you!" |
 | Watch mode (watch) | `lines/watch.ts` | Rarely; Mallow talks to itself about what it sees. No "you", no questions. | "That cloud is a spoon." · "Seven bees. No, eight." | "Hey, are you still there?" |
 | Calm mode | every pool | Plainer, automatically: with low stimulation every "!" becomes "." and half of the idle thoughts are skipped (replies to what you did are never skipped). So every line must read well with a full stop. | "Cold. Good cold." | |
 | Calendar notes | `REMINDER_LINES`, `REMINDER_BODY` (reminderIcs.ts) | Mallow's hello from your calendar: one small fact, then the step as an offer. The file is the same for everyone, so no name. | "Thursday. I counted the bees: four. A tiny step, if you like." | "Your companion is waiting in the garden!" |
@@ -178,7 +179,8 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Postcards (54, written on trips) | `src/game/rules/postcards.ts` (`title`, `text`) | lead (checked by the voice lint) | with the postcard card |
 | Pressed flowers' notes | `src/design-system/stickers/pressedFlowers.tsx` (`note`) | lead (checked by the voice lint) | with the flower art |
 | Talk it through | `src/game/services/coachService.ts` | voice (replies) | with the coach screen |
-| Islets, rooted and tended plants | `src/features/home/lines/islands.ts` | plants | |
+| Islets, rooted and tended plants; what a plant grew today (b8) | `src/features/home/lines/islands.ts` | plants | |
+| A plant's story (b8) | `src/features/home/lines/plantStory.ts` | stories | with the story sheet |
 | Trips and finds | `src/features/home/lines/trips.ts` | explore | |
 | Watch mode | `src/features/home/lines/watch.ts` | watch | |
 

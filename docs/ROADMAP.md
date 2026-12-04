@@ -183,6 +183,26 @@ island that keeps every step (D-179). Then a code review and an app audit, both 
 - **First load:** the bundler split the design system's preloaded chunk in two after the b7 merge (+0.6 KB gz);
   a chunk group for `src/design-system` could fold it back (check the lazy chunks after).
 
+## Plants that grow every day, and their stories (b8, 4 Dec)
+The owner asked whether the plants really grow with the habits, then for "plant growth and plant stories first", built
+for ADHD and autistic brains first and for people who love Finch as well: daily growth (D-184) and plant stories
+(D-185).
+
+**Open after b8:**
+- **Next, from the owner's list:** tools built for ADHD and autistic brains first (a visual "what's next" strip for
+  routines, a focus timer you read without numbers), then store prep (the listing, the privacy answers, screenshots,
+  the Android build).
+- **The stickers show stages, not days:** the journal, the habit page and the story draw a plant's stage; the island
+  and the story's counts show its day.
+- **A plant waiting for its "took root" card** (its 21st day done, the card not yet seen on Home) reads "rooted" in its
+  story's label while "What it has now" still counts the bud, until the card shows.
+- **A plant in front of Mallow on screen:** a tap there goes to Mallow (its gestures come first); the plant's story is
+  one tap away in the journal.
+- **After the bloom** a plant is fully grown: its days count in its story and nothing new grows. A slow seasonal change
+  (fruit that falls and comes back, a second flowering) could follow.
+- **The morning reveal** mentions a plant only when it reached a new stage overnight; it could show the night's new
+  piece.
+
 ## Week by week
 | Week | Focus | Notes |
 |---|---|---|
