@@ -18,6 +18,8 @@ import { lazyModule, type LazyModule } from '@/design-system/stickers/lazyModule
 import { preloadJournalStickers } from '@/design-system/stickers/journalLazy';
 import { useStage, useStageView } from '@/game/scene/stageStore';
 import { useIslandFocus } from '@/game/scene/islandFocus';
+// (b7 marks) the monthly time-lapse, played from the journal, has the whole screen while it plays
+import { useTimelapse } from '@/features/marks/timelapseStore';
 import { STAGES } from '@/game/rules/evolution';
 import { useIsDesktop } from '@/accessibility/useMediaQuery';
 import { useUnlocked } from '@/features/disclosure/unlocks';
@@ -51,6 +53,7 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
   const page = route.tab === 'journal' ? route.page : null;
   const listRef = useRef<HTMLDivElement>(null);
   const setOverride = useStage((s) => s.setOverride);
+  const timelapse = useTimelapse((s) => s.open);
   const [preview, setPreview] = useState<number | null>(null);
   // Phones: the menu sheet rests low enough to show the companion and lifts by its handle (tap or drag).
   const [expanded, setExpanded] = useState(false);
@@ -115,7 +118,7 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
 
   return (
     <IslandScreenContext.Provider value={api}>
-      <main className="pointer-events-none fixed inset-0 z-10">
+      <main className={clsx('pointer-events-none fixed inset-0 z-10 transition-opacity duration-300', timelapse && 'invisible opacity-0')}>
         <h1 className="sr-only">Island</h1>
         <div className="flex items-start justify-between gap-3 px-4 pt-[calc(var(--safe-top)+12px)] lg:pr-[470px]">
           <div className="glass pointer-events-auto max-w-[min(22rem,100%)] rounded-[1.25rem] px-4 py-2">

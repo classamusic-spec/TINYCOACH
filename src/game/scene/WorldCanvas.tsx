@@ -39,6 +39,8 @@ import { dateKey, localHour } from '@/utils/time';
 import { clearIslandsQa, islandsDiagnostics, islandsInput, islandsQa, pollIslandMoments } from './islandsBridge';
 // explore: finds on the island (one merged mesh) — its frame, QA keys and diagnostics live in findsBridge.ts
 import { clearFindsQa, findsDiagnostics, findsFrame, findsQa } from './findsBridge';
+// (b7 marks) every tiny step's permanent mark on the island, and the monthly time-lapse (marksBridge.ts)
+import { clearMarksQa, marksDiagnostics, marksFrame, marksQa } from './marksBridge';
 // calm: low stimulation (features/calm) — the share of sky particles drawn, for diagnostics
 import { FACE_CLEAR, particleDensity } from '@/game/world/atmosphere';
 // care: the feed's sounds and QA (a snack tossed to the companion, the toy ball)
@@ -418,6 +420,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get finds() {
         return findsDiagnostics(camera, lastInput.current?.environment ?? 'env-meadow');
       },
+      /** (b7 marks) the island's marks: each one, its look and level on the day shown, the cost, the time-lapse. */
+      get marks() {
+        return marksDiagnostics(camera, lastInput.current?.environment ?? 'env-meadow');
+      },
       /**
        * Seasonal dressing (the season the island wears, null when seasons are off), the dated moments, this week's
        * bed (Mon→Sun) and who is visiting.
@@ -562,6 +568,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (islandsQa(director, k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
           // explore: "finds=<n>|all|auto", "findStage=0…3", "findGrow" (findsBridge.ts)
           if (findsQa(k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
+          // (b7 marks) "marks=<days>[:<look>+…]|year|none|auto", "marksDay=<YYYY-MM-DD>|auto" (marksBridge.ts)
+          if (marksQa(k, v)) continue;
           if (touch.qa(k, v)) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
@@ -624,6 +632,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         setSeasonOverride(null);
         clearIslandsQa();
         clearFindsQa(); // explore
+        clearMarksQa(); // (b7 marks)
         setSeasonDayOverride(null);
         // flavor pass (watch)
         director.watchCam.hold(null);
@@ -754,6 +763,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.faceFade.warm(gl, scene, camera); // world (b4 r2): the face fade's twins compile ahead of their first use
     director.care.warm(gl, scene, camera, [director.quilt.mesh.material as THREE.Material]); // (b6 care) the props' programs, ahead
     findsFrame(director, dt, input); // explore: finds on the island
+    marksFrame(director, dt, input); // (b7 marks) every step's mark, and the monthly time-lapse
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
     setWatchDoing(input.watching ? director.watchDoing() : null);
     touch.update(dt, input.reduced);

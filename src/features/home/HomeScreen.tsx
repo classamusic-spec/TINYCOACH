@@ -52,6 +52,7 @@ import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { useWatch } from '@/features/watch/watchStore';
+import { useTimelapse } from '@/features/marks/timelapseStore';
 // flavor pass (shell): what's shown yet (its quiet notes ride with the moments chunk: features/disclosure/IntroNotes),
 // and the checks that let new parts appear when the app opens or a new day begins. Imported here for its effects:
 // Home loads with the app on every route and no lazy screen imports it, so the stores it reads stay where they are.
@@ -164,7 +165,9 @@ export function HomeScreen() {
   }, [cinematic, hatched, endCinematic]);
   // flavor pass (watch): Watch mode hides the interface the same way an evolution does
   const watching = useWatch((s) => s.watching);
-  const hide = (!!cinematic && cinematic.kind === 'evolve') || watching;
+  // (b7 marks) and so does the monthly time-lapse (features/marks)
+  const timelapse = useTimelapse((s) => s.open);
+  const hide = (!!cinematic && cinematic.kind === 'evolve') || watching || timelapse;
   const week = useShown('week');
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
