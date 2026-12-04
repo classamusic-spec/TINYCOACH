@@ -23,8 +23,11 @@ export const TL_AIM = { x: 0, y: 0.2, z: 0.3 } as const;
 export const TL_HALF_W = { portrait: 2.55, wide: 3.75 } as const;
 export const TL_HEIGHT = 5.2;
 export const TL_HEIGHT_SHARE = 0.62;
-/** Where the island's middle sits on screen (0..1, y from the top): the middle, with the day counter above. */
-export const TL_LENS = { portrait: { x: 0.5, y: 0.47 }, wide: { x: 0.5, y: 0.53 } } as const;
+/**
+ * Where the island's middle sits on screen (0..1, y from the top): phones, the middle with the day counter above; wide
+ * screens, left of the middle, so the end card docks in the right-hand column (as Home's panel does) and covers none of it.
+ */
+export const TL_LENS = { portrait: { x: 0.5, y: 0.47 }, wide: { x: 0.4, y: 0.52 } } as const;
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const clamp01 = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : Number.isFinite(x) ? x : 0);

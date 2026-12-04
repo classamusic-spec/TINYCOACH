@@ -36,7 +36,7 @@ const VEIL_OUT_MS = 450;
 /** Reduced motion: each still frame holds this long (ms). */
 const FRAME_MS = 1700;
 /** The island's middle on screen while the time-lapse frames it (timelapseCamera.ts TL_LENS), for the postcard's crop. */
-const CENTRE = { portrait: { x: 0.5, y: 0.47 }, wide: { x: 0.5, y: 0.53 } } as const;
+const CENTRE = { portrait: { x: 0.5, y: 0.47 }, wide: { x: 0.4, y: 0.52 } } as const;
 
 type Phase = 'enter' | 'play' | 'end' | 'making' | 'postcard' | 'leave';
 /** Mounted layers (React's StrictMode mounts twice in development: only a real unmount counts). */
@@ -245,7 +245,7 @@ export function TimelapseLayer() {
         {announce}
       </p>
       {/* the day counter */}
-      <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top)+14px)] flex justify-center px-4">
+      <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top)+14px)] flex justify-center px-4 lg:right-[20%]">
         <div className="glass rounded-[1.35rem] px-5 py-2 text-center shadow-[0_10px_30px_-18px_rgba(20,40,30,0.5)]">
           <h2 id={titleId} className="text-[0.82rem] font-extrabold tracking-wide text-ink-soft hc:text-ink">
             Your {name} on the island
@@ -276,8 +276,8 @@ export function TimelapseLayer() {
         </p>
       )}
       {phase === 'end' && (
-        <section className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(var(--safe-bottom)+16px)]" aria-label={`${name} on the island`} data-testid="timelapse-end">
-          <div className="w-full max-w-md rounded-[1.7rem] bg-surface/95 p-4 shadow-[0_-12px_40px_-22px_rgba(20,40,30,0.55)] ring-1 ring-line backdrop-blur-xl">
+        <section className="absolute inset-x-0 bottom-0 flex justify-center px-3 pb-[calc(var(--safe-bottom)+16px)] lg:inset-x-auto lg:top-0 lg:right-0 lg:w-[26rem] lg:items-center lg:px-5 lg:pb-0" aria-label={`${name} on the island`} data-testid="timelapse-end">
+          <div className="w-full max-w-md rounded-[1.7rem] bg-surface/95 p-4 shadow-[0_-12px_40px_-22px_rgba(20,40,30,0.55)] ring-1 ring-line backdrop-blur-xl lg:p-5">
             <p className="font-display text-[1.35rem] leading-tight font-semibold text-ink">That was {name}.</p>
             <p className="mt-0.5 text-[0.85rem] font-bold text-ink-soft hc:text-ink">
               {steps === 1 ? '1 tiny step' : `${steps} tiny steps`} on the island.

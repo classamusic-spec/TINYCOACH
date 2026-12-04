@@ -266,8 +266,9 @@ function scatter(seed: number, spacing: number, radius: number): { x: number; z:
 }
 
 /**
- * Mushrooms stand up, so only where the companion never strolls (walkMap.ts: 2.0 from home and 1.7 to the front, plus
- * its body): the rim, and the front lawn past the strolls' front edge.
+ * Mushrooms stand up, so their fairy rings go round the rim, where the companion never strolls (walkMap.ts: 2.0 from
+ * home and 1.7 to the front, plus its body). Where a place's own pieces crowd the rim, the lawn's patches nearest it
+ * make up their share; those duck into the grass while the companion walks over them (world/marks.ts).
  */
 export const RIM_R = 2.5;
 export const FRONT_CAP = 2.2;
