@@ -70,7 +70,7 @@ function Frame({ children }: { children: ReactNode }) {
 }
 
 const chip =
-  'flex min-h-12 min-w-0 flex-col items-center justify-center rounded-[1rem] px-1.5 text-center leading-tight font-bold ring-1 transition active:scale-[0.97]';
+  'flex min-h-11 min-w-0 flex-col items-center justify-center rounded-[1rem] px-1.5 py-0.5 text-center leading-tight font-bold ring-1 transition active:scale-[0.97]';
 const chipOff = 'bg-surface-2 text-ink ring-line hover:bg-surface-3 dark:bg-surface-3';
 const chipOn = 'bg-[#e9f6da] text-[#2f6a2a] ring-2 ring-[#8cc46a] dark:bg-[#2d4d35] dark:text-lime dark:ring-lime/60 hc:ring-ink';
 
@@ -119,14 +119,17 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
     const step = i >= 0 ? steps[i]! : null;
     const color = CATEGORY_META[habit.category].color;
     const order = finishOrder(low);
+    // (the first choice full width; the other beside "Not now": the sheet stays short enough to leave Mallow in view on
+    // a 390×664 phone, steps and all)
     const finishButton = (how: TogetherEnd, first: boolean) =>
       how === 'done' ? (
         <Button
           key="done"
-          size={first ? 'lg' : 'md'}
+          size="md"
           variant={first ? 'primary' : 'secondary'}
           block
-          icon={<Check size={first ? 22 : 19} strokeWidth={3} />}
+          className={first ? undefined : 'px-2'}
+          icon={<Check size={19} strokeWidth={3} />}
           onClick={(e) => finish('done', e.currentTarget)}
           aria-label={`We did it: check off ${habit.title}`}
         >
@@ -135,16 +138,16 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
       ) : (
         <Button
           key="tiny"
-          size={first ? 'lg' : 'md'}
+          size="md"
           variant={first ? 'sun' : 'secondary'}
           block
-          icon={<BatteryLow size={first ? 22 : 19} />}
+          icon={first ? <BatteryLow size={19} /> : undefined}
           onClick={(e) => finish('tiny', e.currentTarget)}
           aria-label={habit.lowEnergy ? `Just the tiny version: ${habit.lowEnergy}` : 'Just the tiny version'}
-          className="flex-col !gap-0 py-1.5 leading-tight"
+          className={clsx('min-w-0 flex-col !gap-0 py-1 leading-tight', !first && 'px-2 text-[0.92rem]')}
         >
-          <span>Just the tiny version</span>
-          {habit.lowEnergy && <span className="max-w-full truncate text-[0.8rem] font-bold opacity-80">{habit.lowEnergy}</span>}
+          <span className="max-w-full truncate">{first ? 'Just the tiny version' : 'Tiny version'}</span>
+          {habit.lowEnergy && <span className="max-w-full truncate text-[0.76rem] font-bold opacity-80">{habit.lowEnergy}</span>}
         </Button>
       );
     body = (
@@ -161,20 +164,23 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
           {doing}
         </p>
         {step && (
-          <div className="mt-2.5 rounded-[1.25rem] bg-[linear-gradient(160deg,#ecf8dc,#d9efbf)] px-3.5 py-2.5 ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:ring-[#335239]">
-            <p className="text-[0.8rem] font-extrabold text-[#3f7a2a] dark:text-lime">
-              {stepLead(i, steps.length)} · step {i + 1} of {steps.length}
-            </p>
-            <p className="mt-0.5 font-display text-[1.25rem] leading-tight font-semibold break-words text-ink" aria-live="polite">
-              {step.title}
-            </p>
+          <div className="mt-2.5 flex items-center gap-2 rounded-[1.25rem] bg-[linear-gradient(160deg,#ecf8dc,#d9efbf)] py-2 pr-2 pl-3.5 ring-1 ring-[#c4e3a4] dark:bg-[linear-gradient(160deg,#25402d,#1c3123)] dark:ring-[#335239]">
+            <div className="min-w-0 flex-1">
+              <p className="text-[0.78rem] font-extrabold text-[#3f7a2a] dark:text-lime">
+                {stepLead(i, steps.length)} · step {i + 1} of {steps.length}
+              </p>
+              <p className="font-display text-[1.12rem] leading-tight font-semibold break-words text-ink" aria-live="polite">
+                {step.title}
+              </p>
+            </div>
             <Button
               size="sm"
               variant="secondary"
-              className="mt-2"
+              className="shrink-0 px-3"
               data-autofocus=""
               sfx={false}
               icon={<Check size={18} strokeWidth={3} />}
+              aria-label={i === steps.length - 1 ? 'Done, that was the last step' : 'Done, next step'}
               onClick={(e) => {
                 const el = e.currentTarget;
                 const { finished } = tickCurrentStep(habit, day);
@@ -182,7 +188,8 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
                 if (finished) finish('done', el);
               }}
             >
-              {i === steps.length - 1 ? 'Done, that was the last step' : 'Done, next step'}
+              {/* (the accessible name says which step; the lead above says "Last") */}
+              Done
             </Button>
           </div>
         )}
@@ -224,10 +231,13 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
           )}
         </div>
         <div className="mt-3 flex flex-col gap-2">
-          {order.map((how, k) => finishButton(how, k === 0))}
-          <Button size="sm" variant="ghost" onClick={() => finish('not-now', document.body)} aria-label="Not now: stop doing it together">
-            Not now
-          </Button>
+          {finishButton(order[0]!, true)}
+          <div className="grid grid-cols-2 gap-2">
+            {finishButton(order[1]!, false)}
+            <Button size="md" variant="ghost" className="px-2" onClick={() => finish('not-now', document.body)} aria-label="Not now: stop doing it together">
+              Not now
+            </Button>
+          </div>
         </div>
       </>
     );

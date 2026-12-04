@@ -75,3 +75,67 @@ test('a session survives a reload with its gentle timer; Mallow sweeps again, an
   expect((await saved(page, 'tc.habits.v1')).completions[`habit:h-bed:${TODAY}`]).toMatchObject({ lowEnergy: true });
   expect((await saved(page, 'tc.together.v1')).session).toBeNull();
 });
+
+/** The sheet against Mallow's whole box (home-r4's measure: the rects apart, and a 7×7 grid over the box with nothing painted above the canvas). */
+async function againstMallow(page: Page) {
+  return page.evaluate(() => {
+    const D = (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { petBox: () => { left: number; right: number; top: number; bottom: number } } }).__THREE_GAME_DIAGNOSTICS__;
+    const q = document.querySelector('[role=dialog][data-home-card]')!.getBoundingClientRect();
+    const b = D.petBox();
+    const pet = { left: b.left * innerWidth, right: b.right * innerWidth, top: b.top * innerHeight, bottom: b.bottom * innerHeight };
+    const apart = q.left >= pet.right || q.right <= pet.left || q.top >= pet.bottom || q.bottom <= pet.top;
+    const alpha = (c: string) => {
+      const m = /rgba?\(([^)]+)\)/.exec(c);
+      if (!m) return 0;
+      const p = m[1]!.split(',');
+      return p.length === 4 ? Number(p[3]) : 1;
+    };
+    const paints = (e: Element) => {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) < 0.2) return false;
+      const r = e.getBoundingClientRect();
+      if (r.width >= innerWidth * 0.95 && r.height >= innerHeight * 0.95) return alpha(cs.backgroundColor) > 0.6;
+      return alpha(cs.backgroundColor) > 0.35 || (cs.backdropFilter && cs.backdropFilter !== 'none') || (cs.backgroundImage && cs.backgroundImage !== 'none') || /^(svg|path|img|button)$/i.test(e.tagName) || [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim());
+    };
+    const canvas = document.querySelector('canvas');
+    let covered = 0;
+    let on = 0;
+    for (let i = 0; i < 7; i += 1)
+      for (let j = 0; j < 7; j += 1) {
+        const x = pet.left + ((pet.right - pet.left) * (i + 0.5)) / 7;
+        const y = pet.top + ((pet.bottom - pet.top) * (j + 0.5)) / 7;
+        if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+        on += 1;
+        for (const e of document.elementsFromPoint(x, y)) {
+          if (e === canvas || (canvas && e.contains(canvas))) break;
+          if (e === document.body || e === document.documentElement) continue;
+          if (paints(e)) {
+            covered += 1;
+            break;
+          }
+        }
+      }
+    return { apart, covered, on, sheetTop: Math.round(q.top), petTop: Math.round(pet.top), petBottom: Math.round(pet.bottom) };
+  });
+}
+
+test('the sheet leaves Mallow in view (steps and all), and ticking the last step is “We did it”', async ({ page }) => {
+  await openFocusSeeded(page, focusEntries());
+  await startTogether(page, 'Empty the dishwasher');
+  const sheet = page.getByRole('dialog', { name: 'Doing Empty the dishwasher together' });
+  await expect(sheet).toContainText('First · step 1 of 3');
+  if (await together(page)) {
+    // (phones: the camera reframes to the band above the sheet, a Home card; wait until it has)
+    await expect.poll(async () => { const m = await againstMallow(page); return m.apart && m.covered === 0 && m.on === 49; }, { timeout: 15_000, intervals: [250] }).toBe(true);
+    await expect.poll(() => mimic(page), { timeout: 20_000 }).toEqual({ want: 'sweep/broom', playing: 'mimic-sweep', props: 'broom' });
+  }
+  await sheet.getByRole('button', { name: 'Done, next step' }).click();
+  await expect(sheet).toContainText('Put the cups away');
+  await sheet.getByRole('button', { name: 'Done, next step' }).click();
+  await expect(sheet).toContainText('Last · step 3 of 3');
+  await sheet.getByRole('button', { name: 'Done, that was the last step' }).click();
+  await expect(sheet).toHaveCount(0);
+  await closePacking(page);
+  expect((await saved(page, 'tc.habits.v1')).completions[`habit:h-dish:${TODAY}`]).toMatchObject({ lowEnergy: false });
+  expect((await saved(page, 'tc.habits.v1')).stepChecks[`h-dish:${TODAY}`]).toEqual(['s1', 's2', 's3']);
+});
