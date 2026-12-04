@@ -52,6 +52,8 @@ import type { Activity } from '@/game/world/walkMap';
 import { createTouchRig, TOUCH_ACTIONS, touchCarry, touchHold, type TouchRig } from './touchClips';
 // moment batch: the tiny-step moment's glad beats (stepClips.ts)
 import { STEP_ACTIONS } from './stepClips';
+// b7 together: Mallow's small version of your task (mimicClips.ts), played like a stroll's held activity
+import { isMimicClip, MIMIC_ACTIONS, type MimicAction } from './mimicClips';
 import { isTouchClip } from '@/game/rules/touch';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
@@ -2029,8 +2031,9 @@ export class PetRig {
     if (!def) return false;
     // (touch: the sleepy stir plays while asleep, without waking it)
     if (this.base === 'sleep' && name !== 'wake' && name !== 'sleepy') return false;
-    // touch: a reaction that cuts in on another eases over from where the body was (touchClips.ts touchCarry)
-    if (this.action && (isTouchClip(name) || isTouchClip(this.action.name))) this.touch.carry = 1;
+    // touch: a reaction that cuts in on another eases over from where the body was (touchClips.ts touchCarry); (b7) so
+    // does anything that cuts in on a mimic clip (the tiny-step moment's beat after "We did it")
+    if (this.action && (isTouchClip(name) || isTouchClip(this.action.name) || isMimicClip(this.action.name))) this.touch.carry = 1;
     this.action = { def, name, start: this.time, fired: new Set(), duration: def.duration };
     return true;
   }
@@ -2042,6 +2045,39 @@ export class PetRig {
     const duration = def.hold && hold > 0 ? Math.max(1.6, hold) : def.duration;
     this.action = { def, name, start: this.time, fired: new Set(), duration };
     return true;
+  }
+
+  /**
+   * (b7 together) A mimic clip (mimicClips.ts), `seconds` long (a low-energy day's slower pace stretches it): like a
+   * stroll's activity, only on the idle base. A mimic already playing eases over into it.
+   */
+  playMimic(name: MimicAction, seconds: number): boolean {
+    const def = MIMIC_ACTIONS[name];
+    if (!def || this.base !== 'idle') return false;
+    if (this.action) this.touch.carry = 1;
+    this.action = { def, name, start: this.time, fired: new Set(), duration: Math.max(1, seconds) };
+    return true;
+  }
+
+  /** (b7 together) Stop a mimic clip (the session ended): it eases back to rest from where it was. */
+  stopMimic(): void {
+    if (!this.action || !isMimicClip(this.action.name)) return;
+    this.action = null;
+    this.touch.carry = 1;
+  }
+
+  /** (b7 together, QA) Hold the clip playing at `seconds` in (screenshots of a mimic at a set moment). */
+  seekClip(seconds: number): void {
+    if (this.action) this.action.start = this.time - Math.max(0, seconds);
+  }
+
+  /** (b7 together) Seconds into the clip playing, and its length (the mimic props follow its timeline); 0 when none. */
+  get clipSeconds(): number {
+    return this.action ? this.time - this.action.start : 0;
+  }
+
+  get clipLength(): number {
+    return this.action?.duration ?? 0;
   }
 
   /** Name of the clip playing (QA / diagnostics), or null. */

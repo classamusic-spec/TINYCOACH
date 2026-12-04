@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useFocus } from '@/stores/focusStore';
+import { useTogether } from '@/stores/togetherStore';
 import { sound } from '@/sound/soundEngine';
 import { openTool, todayExtras, todayTools, useTodayTools } from './todayTools';
 
@@ -19,7 +20,9 @@ function Loaded({ where }: { where: 'home' | 'focus' }) {
 export function TodayToolsHost({ where }: { where: 'home' | 'focus' }) {
   const open = useTodayTools((s) => s.open !== null);
   const timer = useFocus((s) => !!s.quick || !!s.active);
-  const need = open || (where === 'home' && timer);
+  // (b7 together: a "Do it together" session's watcher runs on Home while it lasts)
+  const together = useTogether((s) => s.session !== null);
+  const need = open || (where === 'home' && (timer || together));
   // once drawn, it stays for the visit (so a sheet can slide away)
   const [keep, setKeep] = useState(false);
   useEffect(() => {
@@ -29,22 +32,26 @@ export function TodayToolsHost({ where }: { where: 'home' | 'focus' }) {
   return need || keep ? <Loaded where={where} /> : null;
 }
 
-function PillLoaded() {
+function PillLoaded({ which = 'TimerPill' }: { which?: 'TimerPill' | 'TogetherPill' }) {
   const m = todayTools.use();
+  const Pill = m?.[which];
   // (the pill's own height while its drawing arrives, so the HUD doesn't jump)
-  return m ? <m.TimerPill /> : <span className="block h-11" aria-hidden />;
+  return Pill ? <Pill /> : <span className="block h-11" aria-hidden />;
 }
 
 /**
- * Home's HUD: a pill while a timer runs (or waits for its end to be answered). The HUD grows by its height, so Home
- * measures it again (its band, dock, toasts and lines move below it).
+ * Home's HUD: a pill while a timer runs (or waits for its end to be answered), and (b7) one while a "Do it together"
+ * session runs. The HUD grows by their height, so Home measures it again (its band, dock, toasts and lines move below
+ * it).
  */
 export function TimerPillSlot() {
   const live = useFocus((s) => !!s.quick || !!s.active);
-  useEffect(() => void window.dispatchEvent(new Event('resize')), [live]);
-  return live ? (
-    <div className="mt-2.5 flex">
-      <PillLoaded />
+  const together = useTogether((s) => s.session !== null);
+  useEffect(() => void window.dispatchEvent(new Event('resize')), [live, together]);
+  return live || together ? (
+    <div className="mt-2.5 flex flex-wrap gap-2">
+      {live && <PillLoaded />}
+      {together && <PillLoaded which="TogetherPill" />}
     </div>
   ) : null;
 }

@@ -2,6 +2,7 @@
  * "Pick one for me" (focus batch): when choosing is the hard part, the companion picks one remaining task for now
  * (rules in pickOne.ts) after a short drum-roll — a little bounce here and on the 3D companion. The card says
  * "Let's do this one:" with three choices: Start (its steps, or a timer), Another one (at most twice) and Not now.
+ * (b7) Start also offers "Do it together" (Mallow does a small version of the task beside you: features/together).
  * A helper, not a game: nothing is won or lost, and nothing changes until the person acts.
  *
  * Reduced motion: no drum-roll, the pick simply appears. Calm mode's low stimulation: a calm highlight only (no
@@ -24,7 +25,7 @@ import { useToday } from '@/features/home/useToday';
 import type { DayPart } from './nowNext';
 import { lowEnergyDay, MAX_REPICKS, pickOne } from './pickOne';
 import { openTool, useTodayTools } from './todayTools';
-import { endPick } from './toolActions';
+import { endPick, startTogether } from './toolActions';
 import { quietMotionNow, toolSound } from './toolsShared';
 
 /** How long the drum-roll lasts (the first pick, then "Another one"). */
@@ -101,6 +102,13 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
     if (simplified) useTodayTools.setState({ front: current.id });
     openTool(current.steps.length && !timersFirst ? { kind: 'steps', habitId: current.id } : { kind: 'timer', habitId: current.id });
   };
+  // (b7) or do it together: Mallow starts its small version of the task at once
+  const together = () => {
+    if (!current) return;
+    endPick();
+    if (simplified) useTodayTools.setState({ front: current.id });
+    startTogether(current.id);
+  };
 
   return (
     <section
@@ -167,6 +175,22 @@ export function PickCard({ simplified = false }: { simplified?: boolean }) {
             <div className="mt-3 grid grid-cols-2 gap-2">
               <Button ref={startRef} size="md" block className="col-span-2" icon={<Play size={18} fill="currentColor" />} disabled={rolling} onClick={start}>
                 Start
+              </Button>
+              <Button
+                size="md"
+                variant="secondary"
+                block
+                className="col-span-2"
+                icon={
+                  <span className="grid size-7 place-items-center overflow-hidden rounded-full bg-white/85 dark:bg-white/10" aria-hidden>
+                    <StagePortrait stage={Math.max(1, stage)} size={24} />
+                  </span>
+                }
+                disabled={rolling}
+                onClick={together}
+                aria-label={`Do it together: ${current.title}`}
+              >
+                Do it together
               </Button>
               {/* "Another one" at most twice (and only while there is another one) */}
               {left && (

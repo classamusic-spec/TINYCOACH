@@ -31,6 +31,8 @@ import { TRICKS_PERSIST } from './trickStore';
 import { VISITORS_PERSIST } from './visitorStore';
 // flavor pass (shell): what's shown yet and what was introduced (features/disclosure)
 import { DISCLOSURE_PERSIST } from '@/features/disclosure/record';
+// b7 together: the "Do it together" session running now
+import { TOGETHER_PERSIST } from './togetherStore';
 import { isRecord, type PersistSpec } from './shape';
 
 const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
@@ -61,6 +63,8 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       BRAINDUMP_PERSIST,
       // flavor pass (shell)
       DISCLOSURE_PERSIST,
+      // b7 together
+      TOGETHER_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );

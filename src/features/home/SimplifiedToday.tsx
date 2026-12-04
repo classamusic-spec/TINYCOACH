@@ -132,7 +132,8 @@ export function SimplifiedToday({ peek = false }: { peek?: boolean }) {
         )}
       </div>
       {/* Focus batch: start it step by step or with a timer; what's after it; let the companion pick. */}
-      {current && !picking && <Extra name="SimplifiedExtras" props={{ current, upNext, open: open.length, stage }} h={44} />}
+      {/* (b7: "Do it together" over the two helpers: 98 px held while the chunk arrives) */}
+      {current && !picking && <Extra name="SimplifiedExtras" props={{ current, upNext, open: open.length, stage }} h={98} />}
       {today.total > 0 && <SunbeamTrail count={sunbeam?.keys.length ?? 0} claimed={sunbeam?.claimed} goal={sunbeamGoalToday(today.day)} petName={petName} day={today.day} />}
       {/* After-a-win offer of a calendar reminder (on at most three days, as on the standard Today). */}
       <ReminderNudge />

@@ -20,6 +20,10 @@ import { useProfile } from '@/stores/profileStore';
 import { companionAsleep } from '@/game/rules/care';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
+// b7 together: the "Do it together" session (Mallow mimics your task) and the day's energy (a low day is slower)
+import { useTogether } from '@/stores/togetherStore';
+import { energyOn } from '@/stores/energyStore';
+import { mimicWant, type MimicWant } from '@/game/rules/together';
 import { useMood } from '@/stores/moodStore';
 import { useVisitors } from '@/stores/visitorStore';
 import { pickVisitors, VISITOR_IDS, type VisitorId } from '@/game/rules/visitors';
@@ -149,6 +153,47 @@ function focusRunning(): boolean {
   return !!a && a.kind === 'focus' && a.pausedAt === null && Date.now() < a.startedAt + a.pausedTotalMs + a.plannedMs;
 }
 
+/**
+ * b7 together: what Mallow mimics for the running session (rules/together.ts), worked out again only when something it
+ * depends on changes (no allocation per frame). `forced`: QA's `together=<category>` (null: off).
+ */
+const togetherMemo = {
+  session: null as unknown,
+  habits: null as unknown,
+  category: null as string | null,
+  args: [] as unknown[],
+  want: null as MimicWant | null,
+};
+function togetherFor(forced: string | null | undefined, view: string, watching: boolean, tour: boolean, asleep: boolean, reduced: boolean, lowStim: boolean, lowEnergy: boolean, stage: number): MimicWant | null {
+  const m = togetherMemo;
+  let category: string | null;
+  if (forced !== undefined) category = forced;
+  else {
+    const session = useTogether.getState().session;
+    const habits = useHabits.getState().habits;
+    if (session !== m.session || habits !== m.habits) {
+      m.session = session;
+      m.habits = habits;
+      m.category = session ? (habits.find((h) => h.id === session.habitId)?.category ?? null) : null;
+    }
+    category = m.category;
+  }
+  const a = m.args;
+  if (a[0] !== category || a[1] !== view || a[2] !== watching || a[3] !== tour || a[4] !== asleep || a[5] !== reduced || a[6] !== lowStim || a[7] !== lowEnergy || a[8] !== stage) {
+    a[0] = category;
+    a[1] = view;
+    a[2] = watching;
+    a[3] = tour;
+    a[4] = asleep;
+    a[5] = reduced;
+    a[6] = lowStim;
+    a[7] = lowEnergy;
+    a[8] = stage;
+    m.want = mimicWant({ category, view, watching, tour, asleep, reduced, lowStim, lowEnergy, stage });
+  }
+  return m.want;
+}
+
 /** The year trees for a day, recomputed only when the saved trees or the day change. */
 let groveMemo: { trees: readonly YearTree[] | null; day: string; grove: GroveTree[] } = { trees: null, day: '', grove: [] };
 function groveOn(trees: readonly YearTree[], day: string): GroveTree[] {
@@ -200,6 +245,8 @@ const testState: {
   snackFav?: boolean;
   /** Focus batch: working alongside a timer forced on or off (`along=1|0|auto`). */
   focusAlong?: boolean;
+  /** b7 together: Mallow mimics this category's task (`together=household`), or nothing (`together=off`). */
+  together?: string | null;
 } = {};
 
 /**
@@ -410,6 +457,13 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get focus() {
         return { along: !!lastInput.current?.focusAlong, base: director.pet.getBase() };
       },
+      /**
+       * b7 together: what the session wants Mallow to mimic (clip, variant, still, amp, pace), the clip playing, how many
+       * plays, and the props out now with their triangles and draws (world/mimicProps.ts).
+       */
+      get together() {
+        return { ...director.mimic.info(), playing: director.pet.clip, base: director.pet.getBase() };
+      },
       /** Islets (after Prism) and rooted plants: where each is and where it lands on screen (islandsBridge.ts). */
       get islands() {
         return islandsDiagnostics(director, camera);
@@ -540,6 +594,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * (a spot id or its start: pond, flowers, path, door, week-bed, mailbox, bench, greet-bunny, piece-0, home),
        * "wanderSeed=42".
        * Trips: "mailbox=up|down|auto" (the mailbox flag). Focus batch: "along=1|0|auto" (working alongside a timer).
+       * b7 together: "together=<category>|off|auto" (Mallow does a small version of a task of that category: hydration,
+       * household, creative…; screenshots of every clip without a session), "mimicK=<0..1>|play" (each play held there).
        * Island decor: "decor=bench-swing,lantern-star,bed-tulip,paint-sage,decor-birdbath,frame-meadow" (commas or `+`;
        * "none" = nothing placed, "auto" = the saved pieces), "decorFocus=bench|lantern|bed|paint|decor-birdbath|none".
        * Islands (islandsBridge.ts): "islets=0…6|auto", "isletReveal=<slot>", "isletSlots=x:z:top:r/…",
@@ -596,6 +652,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
           if (k === 'along') testState.focusAlong = v === '1' ? true : v === '0' ? false : undefined;
+          if (k === 'together') testState.together = !v || v === 'auto' ? undefined : v === 'off' || v === 'none' ? null : v;
+          if (k === 'mimicK') director.mimic.hold = !v || v === 'play' ? null : Math.max(0, Math.min(0.999, Number(v) || 0));
           // b4 light: "firstLight=on|off|auto" — the first morning forced on or off (auto: onboarding shows it)
           if (k === 'firstLight') director.forceFirstLight(v);
           // flavor pass (watch): Watch mode itself, the drift held at a moment, a nap, the pottering's seed
@@ -634,6 +692,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         director.faceFade.setEnabled(true); // world (b4 r2)
         KIT.uKitToonLeaf.value = KIT_LEAF_DEFAULTS.toon;
         director.faceFade.setOverride(null);
+        director.mimic.hold = null; // b7 together
       },
     };
     return () => {
@@ -722,9 +781,23 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       lowStim: settings.calm?.lowStim ?? false,
       // focus batch: a focus timer running (not paused) while Home shows: the companion works alongside
       focusAlong: testState.focusAlong ?? focusRunning(),
+      // b7 together: a "Do it together" session: Mallow does a small version of the task (filled in below)
+      together: null,
       // flavor pass (watch): Watch mode (features/watch)
       watching: isWatching(),
     };
+    // b7 together (after the rest of the input: it reads the view, the stage and whether it sleeps)
+    input.together = togetherFor(
+      testState.together,
+      input.view,
+      !!input.watching,
+      input.roam === false,
+      input.asleep,
+      input.reduced,
+      !!input.lowStim,
+      energyOn(today.current) === 'low',
+      input.stage,
+    );
     // (one reused object: no allocation per frame)
     decorInput.placed = testState.decor ?? pet.decor;
     decorInput.focus = testState.decorFocus !== undefined ? testState.decorFocus : useDecorFocus.getState().focus;
@@ -752,7 +825,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     const opening = director.intro.playing;
     if (stage.opening !== opening) useStage.setState({ opening });
     director.faceFade.warm(gl, scene, camera); // world (b4 r2): the face fade's twins compile ahead of their first use
-    director.care.warm(gl, scene, camera, [director.quilt.mesh.material as THREE.Material]); // (b6 care) the props' programs, ahead
+    director.care.warm(gl, scene, camera, [director.quilt.mesh.material as THREE.Material, director.mimic.material]); // (b6 care) the props' programs, ahead (b7: the mimic props')
     findsFrame(director, dt, input); // explore: finds on the island
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
     setWatchDoing(input.watching ? director.watchDoing() : null);
