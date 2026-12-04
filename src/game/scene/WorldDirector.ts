@@ -874,6 +874,9 @@ export class WorldDirector {
     this.atmosphere.update(t, dt);
     for (const r of this.rocks) r.mesh.position.y = r.baseY + Math.sin(t * 0.6 + r.phase) * 0.12;
     this.updateCareProps(dt);
+    // (b6 care) wide screens (640 px and wider) say Mallow's lines in a bubble up and to the left of its head: the can
+    // pours from the right there
+    this.care.canRight = input.aspect * (input.viewH ?? 0) >= 640;
     this.care.update(dt, this.pet, this.stageScale(), input.reduced, this.vfx);
     // (b6 care) the quilt while it sleeps on the island (tucked in, its bedtime, a Watch nap; never the seed's doze on
     // onboarding); on the first frames (already asleep at load) it is simply there

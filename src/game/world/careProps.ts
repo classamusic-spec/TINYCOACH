@@ -512,6 +512,14 @@ export class CareProps {
   private canNozzle: THREE.Vector3;
   private canAnim = -1;
   private canK = 1;
+  /** (b6 care) Which side of the head the can pours from this time (−1 left, 1 right; mirrored), latched at pour(). */
+  private canDir = -1;
+  /**
+   * (b6 care) Pour from the right of the head: set by the director on wide screens, where Mallow's speech bubble sits up
+   * and to the left of its head (ThoughtBubble.tsx, 640 px and wider) and the care's line arrives mid-pour; phones say
+   * their lines in the lane under the HUD, so the can keeps the left there.
+   */
+  canRight = false;
   private snack: THREE.Mesh;
   private snackMat: THREE.MeshStandardMaterial;
   private snackId: SnackId | null = null;
@@ -637,6 +645,7 @@ export class CareProps {
   pour(): void {
     this.canAnim = 0;
     this.canK = this.viewScale();
+    this.canDir = this.canRight ? 1 : -1;
   }
 
   /** Rig events from the eat clip (and 'ball' from play, 'water' from water). True when this module handled it. */
@@ -890,14 +899,17 @@ export class CareProps {
     const sn = Math.sin(-0.75);
     const roseX = (nz.x * c - nz.y * sn) * S;
     const roseY = (nz.x * sn + nz.y * c) * S;
-    const side = -0.04 - roseX;
+    // (on the right it is the left pose mirrored across the head: its turn, its tip and its x flipped)
+    const dir = this.canDir;
+    const side = dir * (0.04 + roseX);
     const lift = h + 0.1 * S + 0.06 - roseY;
-    g.position.copy(P).addScaledVector(this.right, side + 0.06 * Math.sin(k * 6)).addScaledVector(this.toward, 0.22 * Math.sqrt(this.canK));
+    g.position.copy(P).addScaledVector(this.right, side - dir * 0.06 * Math.sin(k * 6)).addScaledVector(this.toward, 0.22 * Math.sqrt(this.canK));
     g.position.y = P.y + lift + (1 - appear) * 0.4 + leave * 0.5;
     // it faces the camera (a three-quarter turn shows its front leaf), tipped about its own forward axis
     const yaw = Math.atan2(this.toward.x, this.toward.z);
-    g.quaternion.setFromAxisAngle(this.yAxis, yaw + 0.3).multiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), -0.15 - 0.6 * tip));
-    g.scale.setScalar(S * appear * (1 - leave * 0.5));
+    g.quaternion.setFromAxisAngle(this.yAxis, yaw - dir * 0.3).multiply(this.q.setFromAxisAngle(this.axis.set(0, 0, 1), dir * (0.15 + 0.6 * tip)));
+    const sz = S * appear * (1 - leave * 0.5);
+    g.scale.set(-dir * sz, sz, sz);
     if (vfx && k > 0.22 && k < 0.84 && Math.random() < dt * 60) {
       g.updateMatrixWorld();
       const nozzle = g.localToWorld(this.v3.copy(nz));
@@ -913,7 +925,7 @@ export class CareProps {
   info() {
     return {
       toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: TOY_TILT_DEG, spin: +this.toySpin.toFixed(2), scale: +this.toyK.toFixed(3) },
-      can: { visible: this.can.visible, scale: +this.canK.toFixed(3) },
+      can: { visible: this.can.visible, scale: +this.canK.toFixed(3), side: this.canDir > 0 ? 'right' : 'left' },
       snack: { visible: this.snack.visible, id: this.snackId, state: this.state, bites: this.bites, calm: this.calm, favorite: this.favorite, opacity: +this.snackMat.opacity.toFixed(2), scale: +this.snackK.toFixed(3) },
       lastEvent: this.lastEvent,
     };

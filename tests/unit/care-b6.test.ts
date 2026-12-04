@@ -117,20 +117,33 @@ describe('the phone scale rule', () => {
       care.measure = () => px;
       const k = carePropScale(px);
       const box = new THREE.Box3();
-      // the can: its whole moment, its lowest point never below the form's full height
-      care.pour();
-      expect(care.info().can.scale).toBeCloseTo(k, 3);
-      let lowest = Infinity;
-      for (let t = 0; t < 2.05; t += 1 / 30) {
-        care.update(1 / 30, rig, scale, false, vfx);
-        if (!care.info().can.visible) continue;
-        care.group.updateMatrixWorld(true);
-        const can = care.group.getObjectByName('care-watering-can')!;
-        box.setFromObject(can, true);
-        lowest = Math.min(lowest, box.min.y);
+      // the can: its whole moment, its lowest point never below the form's full height; on phones from the left of
+      // the head, on wide screens (Mallow's speech bubble up and to the left) from the right, mirrored
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).setY(0).normalize();
+      for (const canRight of [false, true]) {
+        care.canRight = canRight;
+        care.pour();
+        expect(care.info().can.scale).toBeCloseTo(k, 3);
+        expect(care.info().can.side).toBe(canRight ? 'right' : 'left');
+        let lowest = Infinity;
+        let sideMin = Infinity;
+        let sideMax = -Infinity;
+        for (let t = 0; t < 2.05; t += 1 / 30) {
+          care.update(1 / 30, rig, scale, false, vfx);
+          if (!care.info().can.visible) continue;
+          care.group.updateMatrixWorld(true);
+          const can = care.group.getObjectByName('care-watering-can')!;
+          box.setFromObject(can, true);
+          lowest = Math.min(lowest, box.min.y);
+          const along = can.getWorldPosition(new THREE.Vector3()).dot(right);
+          sideMin = Math.min(sideMin, along);
+          sideMax = Math.max(sideMax, along);
+        }
+        expect(lowest, `can at ${px}px${canRight ? ', right' : ''}`).toBeGreaterThan(top);
+        if (canRight) expect(sideMin).toBeGreaterThan(0.2);
+        else expect(sideMax).toBeLessThan(-0.2);
+        expect(care.info().can.visible).toBe(false);
       }
-      expect(lowest, `can at ${px}px`).toBeGreaterThan(top);
-      expect(care.info().can.visible).toBe(false);
       // the toy: the keepy-uppy (before the throw away) stays above the full height too
       care.throwToy();
       expect(care.info().toy.scale).toBeCloseTo(k, 3);
