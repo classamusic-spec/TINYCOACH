@@ -184,8 +184,8 @@ export function MorningReveal() {
     active,
     () => {
       setActive(false);
-      // (b7 fix-layout: the day's reveal is used once it has been seen: not when it played behind the open Today sheet)
-      if (!islandCovered()) useMoments.getState().markMorning(h.todayKey());
+      // (b7 fix-layout: asked for, it plays only once the island is in view — the wait below — so it is used as it is seen)
+      useMoments.getState().markMorning(h.todayKey());
       playReveal(pickReveal(revealInput()));
     },
     {

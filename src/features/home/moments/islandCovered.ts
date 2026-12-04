@@ -4,9 +4,8 @@
  * a card over it). Wide screens keep the sheet beside the island. Read from the page (the sheet's own attributes,
  * HomeScreen.tsx), so the moments chunk takes nothing from Home for it.
  *
- * What plays on the island waits for it: the morning reveal asked for with "Show me what changed" (Calm mode's fewer
- * surprises) rests the sheet first and plays once it is out of the way, and the day's reveal counts as seen only when it
- * played with the island in view (moments/MorningReveal.tsx).
+ * The morning reveal asked for with "Show me what changed" (Calm mode's fewer surprises) waits for it: the note rests
+ * the sheet first, and the reveal plays (and is used) once the sheet is out of the way (moments/MorningReveal.tsx).
  */
 export const WIDE_HOME = '(min-width: 1024px)';
 
