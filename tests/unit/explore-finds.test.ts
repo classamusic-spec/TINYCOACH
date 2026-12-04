@@ -18,7 +18,7 @@ import { findsInput } from '@/game/scene/findsBridge';
 import { FINDS_PERSIST, FINDS_STORE_KEY, pickFindsData, useFinds } from '@/stores/findsStore';
 import { useProgress } from '@/stores/progressStore';
 import { FIND_SPOTS, FIND_SPOTS_IN, findSpotIn, type FindSpot } from '@/game/world/findSpots';
-import { BENCH, BUSHES, GROVE, HOUSE, ISLAND_R, LANTERN, MAILBOX, SEASON_NOOK, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, pathDistance } from '@/game/world/layout';
+import { BENCH, BUSH_REACH, BUSHES, GROVE, HOUSE, ISLAND_R, LANTERN, MAILBOX, SEASON_NOOK, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, pathDistance } from '@/game/world/layout';
 import { DECOR_RESERVED, PLANT_SPOTS, placeSpot } from '@/game/world/rooted';
 import { DRIFTS } from '@/game/world/atmosphere';
 import { inBedFootprint } from '@/game/world/weeklyBed';
@@ -185,8 +185,7 @@ describe('finds on the island: spots', () => {
       clear(id, 'the season nook', Math.hypot(s.x - SEASON_NOOK.x, s.z - SEASON_NOOK.z), 0.28 + s.r);
       for (const [x, z, r] of DRIFTS) clear(id, `a drift at ${x},${z}`, Math.hypot(s.x - x, s.z - z), r + s.r);
       for (const g of GROVE) clear(id, 'a year tree', Math.hypot(s.x - g.x, s.z - g.z), 0.17 + s.r + 0.05);
-      const bushR = [0.53, 0.63, 0.4, 0.47];
-      BUSHES.forEach(([x, z], i) => clear(id, `bush ${i}`, Math.hypot(s.x - x, s.z - z), bushR[i]! + s.r));
+      BUSHES.forEach(([x, z], i) => clear(id, `bush ${i}`, Math.hypot(s.x - x, s.z - z), BUSH_REACH[i]! + s.r));
       for (const [v, p] of Object.entries(VISITOR_SPOTS)) {
         if (v === 'owl' || v === 'songbird' || v === 'frog') continue; // perched on the bench, or in the pond
         clear(id, `the ${v}`, Math.hypot(s.x - p.x, s.z - p.z), VISITOR_ROAM[v as keyof typeof VISITOR_ROAM] + 0.13 + s.r);

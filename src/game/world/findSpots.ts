@@ -85,7 +85,9 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   'sunflower-seed': { x: 2.413, z: 2.117, yaw: 0, r: 0.1 },
   // the far side, on the back rim between the islets' bridges
   'maple-key': { x: -2.229, z: -2.212, yaw: 0.4, r: 0.15 },
-  whistle: { x: -1.166, z: -3.012, yaw: -0.7, r: 0.05 },
+  // (b6) behind the bench's right end, where a bush stood until it moved back to the rim (off the bench): the rim
+  // spot it had is the bush's now
+  whistle: { x: -0.875, z: -2.55, yaw: -0.7, r: 0.05 },
   // arc batch: the seasons' finds, found by the same search over the same constraints (arc NOTES), clear of the first
   // 36 in every place: the front lawn past the front cap (kept off the rim's edge, where "Show me where" would sit in
   // the rim grass), outside the old fence, the back rim, the pond's far end, the lantern post and a boat on the pond

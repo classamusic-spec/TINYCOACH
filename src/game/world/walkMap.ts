@@ -19,7 +19,7 @@
  */
 import type { VisitorId } from '@/game/rules/visitors';
 import type { Season } from './seasons';
-import { BENCH, BUSHES, COTTAGE_YAW, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, pathX } from './layout';
+import { BENCH, BUSH_REACH, BUSHES, COTTAGE_YAW, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, pathX } from './layout';
 
 export type Activity = 'smell' | 'peek' | 'sky' | 'sit' | 'stretch' | 'greet' | 'admire' | 'knock' | 'look';
 
@@ -183,9 +183,8 @@ const YEAR_TREE: [number, number] = [0.17, 0.8];
 export function baseObstacles(winter = false, season: Season | null = winter ? 'winter' : null, grove = 0): Obstacle[] {
   const o: Obstacle[] = [];
   const add = (tag: string, x: number, z: number, r: number, rTop: number, top: number) => o.push({ tag, x, z, r, rTop, top });
-  // Measured reaches (re-measure if a bush changes: bush 3 reached 0.4629 after the 2026-11-30 canopy pass).
-  const bushR = [0.53, 0.63, 0.4, 0.47];
-  BUSHES.forEach(([x, z], i) => add(`bush-${i}`, x, z, bushR[i] ?? 0.6, 0, 0.65));
+  // Measured reaches (layout.ts BUSH_REACH; re-measured by tests/unit/bench-clear.test.ts).
+  BUSHES.forEach(([x, z], i) => add(`bush-${i}`, x, z, BUSH_REACH[i] ?? 0.6, 0, 0.65));
   add('toadstools', TOADSTOOLS.x, TOADSTOOLS.z, 0.27, 0, 0.24);
   add('bench', BENCH.x, BENCH.z, 0.35, 0, 0.44);
   add('mailbox', MAILBOX.x, MAILBOX.z, 0.17, 0, 0.64);
