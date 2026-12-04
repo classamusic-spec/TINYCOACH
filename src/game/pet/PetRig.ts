@@ -935,6 +935,8 @@ export class PetRig {
   /** The blush discs' size at rest (care's puffed cheeks scale them up). */
   private blushSize: [number, number] = [0.05, 0.03];
   private facePivotY = 0;
+  /** (b6 care) The face's lowest point (the mouth's dip or the blush, whichever is lower; local): the tuck-in quilt stays under it. */
+  private faceBottomY = 0;
   private facePivot = new THREE.Vector3();
   private toonMats: ToonGlossMaterial[] = [];
   private outlineMats: OutlineMaterial[] = [];
@@ -1226,10 +1228,11 @@ export class PetRig {
     const bodyMesh = this.bodyGroup.getObjectByName('body') as THREE.Mesh | undefined;
     const bodyMat = bodyMesh?.material as ToonGlossMaterial | undefined;
     const faceClear = bodyMat?.uniforms?.uFaceClear?.value as THREE.Vector4 | undefined;
+    const faceBottom = Math.min(f.mouthY - f.smileDepth * 2.5, f.blushY - (f.blushH ?? f.blushW * 0.62) * 1.6);
+    this.faceBottomY = faceBottom;
     if (faceClear) {
       const top = f.y + f.eyeH * 1.5;
-      const bottom = Math.min(f.mouthY - f.smileDepth * 2.5, f.blushY - (f.blushH ?? f.blushW * 0.62) * 1.6);
-      faceClear.set((top + bottom) / 2, (f.blushX + f.blushW) * 1.25, (top - bottom) / 2 + 0.02, 1);
+      faceClear.set((top + faceBottom) / 2, (f.blushX + f.blushW) * 1.25, (top - faceBottom) / 2 + 0.02, 1);
     }
     const eyeMat = this.sticker(f.eyeColor);
     const hiMat = this.sticker('#ffffff');
@@ -2000,6 +2003,16 @@ export class PetRig {
   /** Height of the eyes on the body (local units, before the stage scale): the camera aims here. */
   get faceY(): number {
     return this.facePivotY;
+  }
+
+  /** (b6 care) The face's lowest point (local units): the tuck-in quilt (world/tuckQuilt.ts) is pulled up to just under it. */
+  get faceBottom(): number {
+    return this.faceBottomY;
+  }
+
+  /** (b6 care) The arms' resting angle out from the body (radians; 0 when the form has none): the quilt covers them there. */
+  get armRestAngle(): number {
+    return this.armL ? this.armRest : 0;
   }
 
   play(name: PetAction): boolean {

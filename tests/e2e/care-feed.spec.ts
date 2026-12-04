@@ -8,6 +8,8 @@
  * - A favorite is found once: the line and a toast the first time, a happy line after that.
  * - The cooldown holds: a second snack still plays, but joy and the bond grow once.
  * - Play throws the new striped toy ball (3D diagnostics: shown, tilted −20°, spinning).
+ * - b6 care: phones grow the props for their smaller Mallow (the toy and the watering can start at the view's scale;
+ *   wide screens keep 1); Tuck in pulls a quilt up to Mallow's chin and Wake takes it away (a fade under reduced motion).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { openIsland } from './island-nav';
@@ -22,7 +24,9 @@ const SEED = 'care-e2e-2';
 
 type Diag = {
   wander: { clip: string | null };
-  care: { toy: { visible: boolean; kind: string; tiltDeg: number; spin: number }; snack: { visible: boolean; id: string | null; state: string; bites: number }; lastEvent: string };
+  care: { toy: { visible: boolean; kind: string; tiltDeg: number; spin: number; scale: number }; can: { visible: boolean; scale: number }; snack: { visible: boolean; id: string | null; state: string; bites: number; scale: number }; lastEvent: string };
+  quilt: { state: string; visible: boolean; fades: boolean; opacity: number; stage: number; tris: number };
+  focus: { base: string };
   petBox: () => { left: number; right: number; top: number; bottom: number };
 };
 type QaWindow = { __THREE_GAME_TEST_HOOKS__?: { setState: (s: string) => void }; __THREE_GAME_DIAGNOSTICS__?: Diag };
@@ -282,4 +286,63 @@ test('play throws the striped toy ball: shown, tilted and spinning', async ({ pa
   expect(b.spin).not.toBe(a.spin);
   expect((await diag(page)).clip).toBe('play');
   await expect.poll(async () => (await diag(page)).care.toy.visible, { timeout: 5000 }).toBe(false);
+});
+
+test('b6: phones grow the care props for their smaller Mallow; wide screens keep their size', async ({ page, isMobile }) => {
+  await openHome(page);
+  await care(page, 'play');
+  await expect.poll(async () => (await diag(page)).care.toy.visible, { timeout: 5000 }).toBe(true);
+  const toy = (await diag(page)).care.toy.scale;
+  await expect.poll(async () => (await diag(page)).care.toy.visible, { timeout: 5000 }).toBe(false);
+  await care(page, 'water');
+  await expect.poll(async () => (await diag(page)).care.can.visible, { timeout: 5000 }).toBe(true);
+  const can = (await diag(page)).care.can.scale;
+  if (isMobile) {
+    // 390×664: Mallow is about 127 px tall on Home (a desktop's 231): the props grow toward the most, 1.5×
+    expect(toy).toBeGreaterThan(1.3);
+    expect(toy).toBeLessThanOrEqual(1.5);
+    expect(can).toBeCloseTo(toy, 1);
+  } else {
+    expect(toy).toBe(1);
+    expect(can).toBe(1);
+  }
+  await expect.poll(async () => (await diag(page)).care.can.visible, { timeout: 5000 }).toBe(false);
+});
+
+const quilt = (page: Page) => page.evaluate(() => {
+  const d = (window as unknown as QaWindow).__THREE_GAME_DIAGNOSTICS__!;
+  return { ...d.quilt, base: d.focus.base };
+});
+
+/** After a tuck-in, the bedtime note may offer itself: skip it (it is not what this test is about). */
+async function skipNote(page: Page) {
+  const skip = page.getByRole('button', { name: 'Skip' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
+}
+
+test('b6: Tuck in pulls a quilt up to Mallow’s chin; Wake takes it away', async ({ page }) => {
+  await openHome(page);
+  expect((await quilt(page)).state).toBe('off');
+  await care(page, 'tuck');
+  await expect.poll(async () => (await quilt(page)).base, { timeout: 6000 }).toBe('sleep');
+  await expect.poll(async () => (await quilt(page)).state, { timeout: 4000 }).toBe('on');
+  const on = await quilt(page);
+  expect(on).toMatchObject({ visible: true, fades: false, opacity: 1, stage: 3 });
+  expect(on.tris).toBeGreaterThan(500);
+  expect(on.tris).toBeLessThan(4000);
+  await skipNote(page);
+  await care(page, 'wake');
+  await expect.poll(async () => (await quilt(page)).state, { timeout: 3000 }).toBe('off');
+  expect((await quilt(page)).visible).toBe(false);
+});
+
+test('b6: reduced motion: the quilt fades in and out where it rests', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openHome(page);
+  await care(page, 'tuck');
+  await expect.poll(async () => (await quilt(page)).state, { timeout: 6000 }).toBe('on');
+  expect((await quilt(page)).fades).toBe(true);
+  await skipNote(page);
+  await care(page, 'wake');
+  await expect.poll(async () => (await quilt(page)).state, { timeout: 3000 }).toBe('off');
 });

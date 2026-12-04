@@ -433,9 +433,16 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           visitors: [...director.visitors.shown],
         };
       },
-      /** Care: the toy ball (visible, kind, tilt, spin) and the snack (id, state, bites, calm, favorite). */
+      /**
+       * Care: the toy ball (visible, kind, tilt, spin), the watering can and the snack (id, state, bites, calm, favorite);
+       * (b6) each with the view's prop scale it started at (carePropScale: phones grow them).
+       */
       get care() {
         return director.care.info();
+      },
+      /** (b6 care) The tuck-in quilt: its state (off / in / on / out), how far in, fading, the form it fits, triangles. */
+      get quilt() {
+        return director.quilt.info();
       },
       /**
        * b4 light: the grade this frame — the first morning (1 on onboarding, easing to 0 on day one's first Home), the
@@ -692,6 +699,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       bloom: 36 + (completions + (progress.hatched ? 1 : 0)) * 2,
       reduced: prefersReducedMotion(settings.motion),
       aspect: size.width / Math.max(1, size.height),
+      viewH: size.height,
       cinematic: stage.cinematic,
       hatchProgress: stage.hatchProgress,
       band: stage.band,
