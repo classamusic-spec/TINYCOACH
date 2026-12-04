@@ -20,7 +20,8 @@ function watchSave(o: Partial<SeedOptions> = {}): Record<string, string> {
   const save = buildSave({ today: TODAY, now: NOW, hatchDaysAgo: 20, ...o });
   save['tc.disclosure.v1'] = JSON.stringify({ state: { all: true }, version: 1 });
   save['tc.seasons.v1'] = JSON.stringify({ state: { island: true, arrivals: ['2026-autumn', '2026-winter'], solstices: [], fullMoons: [], trees: [{ year: 2026, planted: '2026-01-02' }] }, version: 1 });
-  save['tc.moments.v1'] = JSON.stringify({ state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 });
+  // (b7 morning: and today's morning reveal already shown)
+  save['tc.moments.v1'] = JSON.stringify({ state: { celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, version: 1 });
   return save;
 }
 

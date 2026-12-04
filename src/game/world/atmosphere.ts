@@ -125,6 +125,13 @@ export interface Atmosphere {
   readonly density: number;
   /** (b4 light) Where the companion's face is (world centre, radius), kept clear of every falling or drifting particle. */
   setFace: (x: number, y: number, z: number, r: number) => void;
+  /** (b7 morning) The share of the season's fall that shows (a clear winter day keeps a flurry; a snow day all). */
+  setFallShare: (share: number) => void;
+  /**
+   * (b7 morning) A clear sky (0..1): the clouds above the horizon thin out (shrink away) for a rainbow, a night of
+   * shooting stars or an aurora; the cloud sea below stays.
+   */
+  setSkyClear: (k: number) => void;
 }
 
 /** One share for every drifting particle in the sky (Calm mode's low stimulation), read by the shaders below. */
@@ -337,6 +344,8 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
 
   // The season's fall (winter snow, spring petals, autumn leaves) — one Points draw, animated entirely on the GPU.
   const fall = buildFall(seededRandom(4321));
+  // (b7 morning) how clear the sky above the horizon is (the weather's rainbow and night skies)
+  let skyClear = 0;
   group.add(fall.points);
 
   return {
@@ -348,6 +357,10 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
     },
     setRain: (on) => {
       rain.visible = on;
+    },
+    setFallShare: fall.share,
+    setSkyClear: (k) => {
+      skyClear = Math.max(0, Math.min(1, k));
     },
     setFireflyBoost: (v) => {
       motesMat.uniforms.uBoost!.value = v;
@@ -380,7 +393,8 @@ export function buildAtmosphere(chimneyTop: THREE.Vector3 | null): Atmosphere {
         let d = Math.abs(c.angle - MOON_ANGLE) % (Math.PI * 2);
         if (d > Math.PI) d = Math.PI * 2 - d;
         const part = c.y > 0 ? parting * (1 - THREE.MathUtils.smoothstep(d, 0.12, 0.3)) : 0;
-        c.mesh.scale.copy(c.base).multiplyScalar(1 - 0.9 * part);
+        // (b7 morning: a clear sky for the weather's sky shows thins the clouds above the horizon)
+        c.mesh.scale.copy(c.base).multiplyScalar((1 - 0.9 * part) * (c.y > 0 ? 1 - 0.85 * skyClear : 1));
       }
       for (const i of islets) i.g.position.y = i.y + Math.sin(t * 0.35 + i.phase) * 0.25;
       for (const b of butterflies) {
@@ -426,7 +440,7 @@ const FALL: Record<FallKind, { kind: number; share: number; speed: number; sway:
  * Snowfall over and around the island (soft round flakes drifting down, faded near the lens) — and the same points
  * as spring petals or autumn leaves: one Points draw for every season.
  */
-function buildFall(rand: () => number): { points: THREE.Points; set: (kind: FallKind, k: number, reduced: boolean) => void } {
+function buildFall(rand: () => number): { points: THREE.Points; set: (kind: FallKind, k: number, reduced: boolean) => void; share: (s: number) => void } {
   const pos = new Float32Array(SNOW_COUNT * 3);
   const seed = new Float32Array(SNOW_COUNT);
   for (let i = 0; i < SNOW_COUNT; i += 1) {
@@ -460,6 +474,8 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uFace: FACE_CLEAR,
     /** (b4 r3, light) 1 in the Starlight grove: petals and leaves glow there instead of dimming with the night. */
     uFallGlow: REALM_FX.uFallGlow,
+    /** (b7 morning) The weather's share of the fall (weatherWorld.ts: a clear winter day keeps a flurry). */
+    uWxShare: { value: 1 },
   };
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -467,7 +483,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
     uniforms,
     vertexShader: /* glsl */ `
       attribute float aSeed; uniform float uTime; uniform float uFall; uniform float uPointScale; uniform float uPointMax; uniform float uOpacity; uniform float uNight;
-      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity; uniform float uFallGlow;
+      uniform float uShare; uniform float uSway; uniform float uSize; uniform float uSpin; uniform float uDensity; uniform float uFallGlow; uniform float uWxShare;
       varying float vA; varying float vSeed; varying float vRot;
       ${FACE_CLEAR_GLSL}
       void main(){
@@ -482,7 +498,7 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
         // fade in at the top, out near the lens (no blurry blobs over the companion) and under the island
         vA = uOpacity * smoothstep(0.0, 0.8, h) * smoothstep(1.6, 3.4, -mv.z) * smoothstep(0.6, 1.6, -mv.z) * smoothstep(-1.2, -0.4, p.y);
         // (b4 r3, light) more of them in the Starlight grove (glowing petals and leaves), and bigger below
-        vA *= step(aSeed, min(1.0, uShare * (1.0 + 0.9 * uFallGlow)) * uDensity);
+        vA *= step(aSeed, min(1.0, uShare * (1.0 + 0.9 * uFallGlow)) * uDensity * uWxShare);
         vSeed = aSeed;
         vRot = aSeed * 6.2831 + uTime * (0.5 + aSeed) * uSpin;
         gl_PointSize = min((0.04 + aSeed * 0.032) * uSize * mix(1.0 - uNight * 0.25, 1.45, uFallGlow) * uPointScale / max(-mv.z, 0.05), uPointMax);
@@ -564,6 +580,10 @@ function buildFall(rand: () => number): { points: THREE.Points; set: (kind: Fall
       uniforms.uOpacity.value = k;
       points.visible = k > 0.01;
       speed = (reduced ? 0.18 : 1) * FALL[kind].speed;
+    },
+    // (b7 morning) the weather's share of the flakes (a uniform: no new draw)
+    share: (v) => {
+      uniforms.uWxShare.value = Math.max(0, Math.min(1, v));
     },
   };
 }

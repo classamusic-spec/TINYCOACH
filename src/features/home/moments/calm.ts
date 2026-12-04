@@ -23,8 +23,12 @@ export function awake(): boolean {
   return !host().companionAsleep(host().usePet.getState(), s, localHour(new Date(now), s.timeZone), now);
 }
 
-/** Home is in view and settled, and nothing else is on its way or open (before the celebration gap: see calmNow). */
-function calmBase(): boolean {
+/**
+ * Home is in view and settled, and nothing else is on its way or open (before the celebration gap: see calmNow).
+ * (b7 morning) `story`: a trip story waiting in the mailbox holds this moment back (the default); the morning reveal
+ * passes false, because it points at the mailbox (the story opens later, on its own turn).
+ */
+function calmBase(story = true): boolean {
   const h = host();
   if (document.visibilityState !== 'visible' || h.littleSproutsActive(window.location.pathname)) return false;
   const st = h.useStage.getState();
@@ -37,7 +41,7 @@ function calmBase(): boolean {
     useProfile.getState().tutorialDone &&
     useProgress.getState().pendingEvolution === null &&
     // calm: a moment the person asked to see (fewer surprises) doesn't wait for a story in the mailbox
-    (h.useExpeditions.getState().stories.length === 0 || showingWaiting()) &&
+    (!story || h.useExpeditions.getState().stories.length === 0 || showingWaiting()) &&
     !h.modalLayerOpen()
   );
 }
@@ -70,7 +74,8 @@ export function useWhenCalm(
     gate,
     seq,
     claimMs = 0,
-  }: { afterMs?: number; settleMs?: number; extra?: () => boolean; gate?: string; seq?: CelebrationId; claimMs?: number } = {},
+    story = true,
+  }: { afterMs?: number; settleMs?: number; extra?: () => boolean; gate?: string; seq?: CelebrationId; claimMs?: number; story?: boolean } = {},
 ): void {
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -83,7 +88,7 @@ export function useWhenCalm(
     const id = window.setInterval(() => {
       const now = Date.now();
       const asked = gate === undefined || canSurprise(gate); // calm: asked every tick, so it's listed while due
-      if (now < start || !asked || !calmBase() || (extraRef.current && !extraRef.current())) {
+      if (now < start || !asked || !calmBase(story) || (extraRef.current && !extraRef.current())) {
         calmSince = 0;
         return;
       }
@@ -98,5 +103,5 @@ export function useWhenCalm(
       if (seq && claimMs > 0) h.claimCelebration(seq, claimMs);
     }, TICK_MS);
     return () => window.clearInterval(id);
-  }, [active, afterMs, settleMs, gate, seq, claimMs]);
+  }, [active, afterMs, settleMs, gate, seq, claimMs, story]);
 }

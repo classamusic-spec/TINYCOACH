@@ -21,7 +21,8 @@ import type { VisitorId } from '@/game/rules/visitors';
 import type { Season } from './seasons';
 import { BENCH, BUSH_REACH, BUSHES, COTTAGE_YAW, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, pathX } from './layout';
 
-export type Activity = 'smell' | 'peek' | 'sky' | 'sit' | 'stretch' | 'greet' | 'admire' | 'knock' | 'look';
+// (b7 morning) `stargaze`: it sits and watches the sky (a night of shooting stars, an aurora); never picked on a stroll
+export type Activity = 'smell' | 'peek' | 'sky' | 'sit' | 'stretch' | 'greet' | 'admire' | 'knock' | 'look' | 'stargaze';
 
 /** Crown bands: CROWN_SLICES slices of CROWN_SLICE from CROWN_BASE up; CROWN_SECTORS directions around. */
 export const CROWN_BASE = 0.75;

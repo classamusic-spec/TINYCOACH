@@ -93,7 +93,8 @@ export function showingWaiting(): boolean {
 
 /** Moments that need Mallow awake (a line and a reaction), and the visitor greeting also the 3D world on screen. */
 export function needsCompanion(id: string): boolean {
-  return id === 'visitor' || id.startsWith('season');
+  // (b7 morning: the morning reveal is Mallow's line and reaction too)
+  return id === 'visitor' || id === 'morning' || id.startsWith('season');
 }
 
 /**

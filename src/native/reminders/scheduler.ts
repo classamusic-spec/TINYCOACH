@@ -15,6 +15,7 @@ import { useExpeditions } from '@/stores/expeditionStore';
 import { useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
+import { useSeasons } from '@/stores/seasonStore';
 import { effectiveTimeZone, useSettings } from '@/stores/settingsStore';
 import { nativePlatform } from '../nativePlatform';
 import { IDS, isOurId, planReminders, signatureOf, testHello, type PlannedReminder, type ReminderKind } from './plan';
@@ -94,6 +95,8 @@ export function currentPlan(now: number = Date.now()): PlannedReminder[] {
     sleep: { bedtimeHour: s.bedtimeHour, wakeHour: s.wakeHour },
     petName: useProfile.getState().petName,
     weatherSeed: useProgress.getState().deckSeed,
+    // the island's own reading of its weather (its hemisphere from the time zone above, its seasons on or off)
+    weatherSeasons: useSeasons.getState().island,
   });
 }
 
@@ -232,6 +235,7 @@ export function installReminders(): () => void {
     watch(useExpeditions, (s) => [s.current]),
     watch(useProgress, (s) => [s.sunbeam, s.deckSeed]),
     watch(useProfile, (s) => [s.petName, s.onboarded]),
+    watch(useSeasons, (s) => [s.island]),
   ];
   void rescheduleNow();
   return () => {

@@ -12,11 +12,15 @@
  */
 import { create } from 'zustand';
 
-export type FocusKind = 'plant' | 'find';
+// (b7 morning) `spot`: a place the morning reveal points at (the pond, the mailbox, the lawn's dew, a new flower,
+// footprints in the snow, a visitor: `visitor:<id>`), resolved by scene/morningBridge.ts
+export type FocusKind = 'plant' | 'find' | 'spot';
 
 export interface IslandFocus {
   kind: FocusKind;
   id: string;
+  /** (b7 morning) How long the framing holds (seconds; the default is the camera's FOCUS_HOLD). */
+  hold?: number;
 }
 
 /** A spot on the island's ground (world units, the island's own frame) and how much ground around it to show. */

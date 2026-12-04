@@ -26,7 +26,8 @@ export function calmSave(o: CalmSeed = {}): Record<string, string> {
   const settings = JSON.parse(save['tc.settings.v1']!) as { state: Record<string, unknown> };
   save['tc.settings.v1'] = env({ ...settings.state, calm: { lowStim: false, fewerSurprises: false, ...o.calm } }, 4);
   // the once-ever anniversary cards (50, 100… days together) already seen: these saves open on their own moments only
-  save['tc.moments.v1'] = env({ celebrated: [], anniversaries: [50, 100, 200, 365] }, 1);
+  // (b7 morning: and today's morning reveal already shown)
+  save['tc.moments.v1'] = env({ celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, 1);
   // flavor pass (shell): everything shown, no introductions or "what moved" note (it would be one more waiting thing)
   save['tc.disclosure.v1'] = env({ all: true }, 1);
   if (o.find) {

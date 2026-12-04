@@ -288,12 +288,12 @@ test('a night start: the tour ends with a tuck-in, and the dream is waiting in t
   await expect(page.getByText('Sweet dreams, Mochi')).toBeVisible({ timeout: 10_000 });
   expect((await trips(page)).current).toMatchObject({ kind: 'dream' });
   await shots(page, '05-night-dream');
-  // The next morning: the dream comes home (and opens by itself: the first week of stories). (b7: the day's energy
-  // question, asked)
+  // The next morning: the dream comes home (and opens by itself: the first week of stories). (b7 morning: after Mallow's
+  // good morning and the morning reveal, which points at the mailbox first; b7 energy: the day's energy question, asked)
   await energyAskedOn(page, '2026-12-02');
   await page.clock.setSystemTime(ny(8, 0, 2));
   await page.reload();
   const dream = page.getByRole('dialog', { name: 'Mochi had a dream' });
-  await expect(dream).toBeVisible({ timeout: 15_000 });
+  await expect(dream).toBeVisible({ timeout: 30_000 });
   await expect(dream).toContainText('Good morning!');
 });

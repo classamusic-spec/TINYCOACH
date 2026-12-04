@@ -696,6 +696,29 @@ const ACTIVITIES: Record<Activity, ActionDef & { hold?: boolean }> = {
       p.blush = Math.max(p.blush, down);
     },
   },
+  /**
+   * (b7 morning) Sit down and watch the sky (a night of shooting stars, an aurora): the sit's settle with the gaze of
+   * `sky`, eyes going wide now and then, a twinkle.
+   */
+  stargaze: {
+    duration: 6,
+    hold: true,
+    events: [[0.5, 'twinkle']],
+    apply: (_k, s, p, d) => {
+      const down = held(s, d, 0.6);
+      p.sy *= 1 - 0.09 * down;
+      p.armL -= 0.22 * down;
+      p.armR -= 0.22 * down;
+      p.armFwd += 0.12 * down;
+      p.tiltX -= 0.16 * down;
+      p.lookY += 0.8 * down;
+      p.lookX += 0.22 * Math.sin(s * 0.5) * down;
+      p.tiltZ += 0.02 * Math.sin(s * 0.9) * down;
+      p.eyes = down > 0.5 && Math.sin(s * 0.8) > 0.6 ? 'wide' : 'open';
+      p.mouth = down > 0.5 ? 'small' : 'smile';
+      p.blush = Math.max(p.blush, 0.8 * down);
+    },
+  },
   /** A big stretch: arms up, up on tiptoes, a wiggle, settle (no yawn). */
   stretch: {
     duration: 2.6,

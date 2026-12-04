@@ -30,7 +30,7 @@ import type { focusQuietly, Sheet, useLayer } from '@/design-system';
 import type { canStart, isNight } from '@/game/services/expeditions';
 import type { TRIP_COPY } from '@/features/home/lines/trips';
 // moment batch: one celebration at a time (moments/sequence.ts)
-import type { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration } from './sequence';
+import type { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration, lastTurn } from './sequence';
 
 export interface MomentsHost {
   useStage: typeof useStage;
@@ -75,6 +75,8 @@ export interface MomentsHost {
   claimCelebration: typeof claimCelebration;
   // b7 energy: a low day's idle thoughts (features/energy/EnergyMoment.tsx sets them)
   extraIdle: typeof extraIdle;
+  // b7 morning: whether the welcome back came first on this visit
+  lastTurn: typeof lastTurn;
 }
 
 let current: MomentsHost | null = null;

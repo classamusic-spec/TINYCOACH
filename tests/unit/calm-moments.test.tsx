@@ -63,6 +63,8 @@ function hatch(daysAgo: number) {
   const at = new Date(NOW.getTime() - daysAgo * 86_400_000);
   at.setUTCHours(12, 0, 0, 0);
   useProgress.setState({ hatched: true, stage: 2, evolutionHistory: [{ stage: 1, at: at.toISOString(), xp: 0 }], showedUpDays: [addDays(todayKey(), -daysAgo)] });
+  // (b7 morning: these tests are about other moments: today's morning reveal has already shown)
+  useMoments.setState({ morningOn: todayKey() });
 }
 
 const trip = (n: number, toldAt: number | null): Expedition => ({

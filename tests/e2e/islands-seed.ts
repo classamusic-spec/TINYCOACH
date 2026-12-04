@@ -74,7 +74,8 @@ export function seedEntries(o: { days: number; lastDay?: string; stage: number; 
   };
   // The moments batch's once-ever anniversary cards (50, 100… days together) already seen, so these saves open on
   // the islands' own cards only.
-  e['tc.moments.v1'] = { state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 };
+  // (b7 morning: and today's morning reveal already shown — these specs are about their own moments)
+  e['tc.moments.v1'] = { state: { celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: TODAY }, version: 1 };
   if (o.islands) e['tc.islands.v1'] = { state: o.islands, version: 1 };
   // flavor pass (shell): everything shown, no introductions or "what moved" note (these specs aren't about day one)
   e['tc.disclosure.v1'] = { state: { all: true }, version: 1 };

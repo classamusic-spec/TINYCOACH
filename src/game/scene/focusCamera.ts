@@ -355,7 +355,7 @@ export class IslandFocusCamera {
       if (!can || o.view !== this.view) this.letGo();
     } else if (this.active) {
       this.held += dt;
-      if (!can || o.view !== this.view || this.held >= FOCUS_HOLD) {
+      if (!can || o.view !== this.view || this.held >= (this.req?.hold ?? FOCUS_HOLD)) {
         this.letGo();
         this.since = 0;
       }

@@ -91,6 +91,11 @@ import {
   tiltDown,
 } from './cameraFit';
 import { StudioFit } from '@/features/studio/studioFrame'; // (b4 r3, arc) the studio's framing
+// (b7 morning) the island's weather in the world, and the morning reveal's sky beat, spots and Mallow's reactions
+import { applyWeather, WeatherWorld } from '@/game/world/weatherWorld';
+import type { IslandWeather } from '@/game/rules/weather';
+import { SkyBeat } from './skyBeat';
+import { MorningWorld } from './morningBridge';
 
 export interface DirectorInput {
   view: StageView;
@@ -150,6 +155,8 @@ export interface DirectorInput {
   together?: MimicWant | null;
   /** b7 energy: today's energy is low (stores/energyStore.ts): calmer idle and shorter strolls (pet/slowDay.ts). */
   lowEnergy?: boolean;
+  /** (b7 morning) Today's island weather (rules/weather.ts; null or absent: clear). */
+  weather?: IslandWeather | null;
 }
 
 /** Focus batch: working alongside a timer on Home (awake). */
@@ -411,6 +418,11 @@ export class WorldDirector {
   private followW = 0;
   private followIdle = 0;
   private night = 0;
+  /** (b7 morning) The island's weather (sky, light, fog, rain and snow), the reveal's sky beat, its spots and reactions. */
+  readonly weather = new WeatherWorld();
+  readonly skyBeat = new SkyBeat();
+  readonly morning: MorningWorld;
+  private readonly skyLens = { x: 0.5, y: 0.5 };
 
   constructor(private camera: THREE.PerspectiveCamera, stage: number) {
     // Sky & lights
@@ -557,6 +569,9 @@ export class WorldDirector {
     // Garden visitors (today's ≤ 3, one merged mesh)
     this.visitors = buildVisitors();
     this.root.add(this.visitors.mesh);
+    // (b7 morning) the morning reveal's spots, its small changes and Mallow's reactions to the weather
+    this.morning = new MorningWorld({ vfx: this.vfx, flowers: this.flowers, visitorAt: (id) => this.visitors.where(id) });
+    this.root.add(this.weather.rain);
     // Islets around the island and rooted plants on its rim (after batching: they rebuild when they grow)
     this.islands = new IslandsLayer(this.vfx);
     this.root.add(this.islands.group);
@@ -791,6 +806,15 @@ export class WorldDirector {
     if (dh < -12) dh += 24;
     this.hourSmoothed = (this.hourSmoothed + dh * Math.min(1, dt * 2.5) + 24) % 24;
     const pal = paletteAt(this.hourSmoothed, input.environment, this.palette, this.winterK, sw, this.dated.moon, this.firstLight);
+    // ---- (b7 morning) the island's weather leans the hour's look and drives the rain, the snowfall's share and the
+    // sky's rainbow, meteors and aurora (world/weatherWorld.ts); while the reveal frames the sky, the bow and the
+    // meteors keep up with the camera
+    const wx = this.weather.update(
+      dt,
+      { weather: input.weather ?? null, hour: this.hourSmoothed, night: pal.night, winter: this.winterK, reduced: input.reduced, lowStim: !!input.lowStim, camera: this.camera, hold: this.skyBeat.active },
+      this.atmosphere,
+    );
+    applyWeather(pal, wx);
     this.applyPalette(pal, this.cinematicDim());
     this.activeRealm?.update(t, pal.night);
     this.night = pal.night;
@@ -822,6 +846,17 @@ export class WorldDirector {
     this.updateWander(dt, input);
     // moment batch: the tiny-step moment (the wave toward the plant, its growth, the turn back)
     this.step.update(dt, this, input);
+    // (b7 morning) the reveal's small change and reaction; Mallow looks up at the rain, sits to watch the stars
+    const fr = this.wander.frame;
+    this.morning.update(dt, {
+      pet: this.pet,
+      view: input.view,
+      reduced: input.reduced,
+      lowStim: !!input.lowStim,
+      idle: input.view === 'home' && !input.asleep && !this.napping && !input.cinematic && !this.cine.active && !this.step.active && fr.atHome && fr.state === 'rest' && !this.pet.busy,
+      weights: wx,
+      winter: this.winterK > 0.5,
+    });
 
     // ---- sleep: `input.asleep` is the app-wide answer (tucked in, or napping through the user's bedtime
     // unless woken recently — rules/care.ts `companionAsleep`), so the scene and the UI always agree. The seed
@@ -1120,6 +1155,11 @@ export class WorldDirector {
   /** (b4 light) QA: force the first morning on ('on'), off ('off'), or follow the view ('auto'). */
   forceFirstLight(v: string | undefined) {
     this.firstLightForced = v === 'on' || v === '1' ? 1 : v === 'off' || v === '0' ? 0 : null;
+  }
+
+  /** (b7 morning) Diagnostics: the day's weather and each kind's weight, the sky's share, the reveal's beat and reactions. */
+  weatherInfo() {
+    return { ...this.weather.info(), skyBeat: this.skyBeat.active, lawnBeat: this.skyBeat.lawn, morning: this.morning.info() };
   }
 
   /** (b4 light) Diagnostics: the grade this frame (first morning, hour shown, bands, post, lamps, frost, lights). */
@@ -1624,6 +1664,13 @@ export class WorldDirector {
     const shown = this.islandFocus.frame(dt, { view: input.view, portrait, band: input.band ?? null, fov: shot.fov, cinematic: !!input.cinematic || this.cine.active, tour: input.roam === false, aspect: input.aspect, pet: fp, from: this.focusFrom, obstacles: this.wander.walkMap.obstacles, rocks: this.sightRocks }, target, offset, fx, fy);
     fx = shown.x;
     fy = shown.y;
+    // (b7 morning) the morning reveal's sky beat: the view tilts up and pulls back, Mallow lower in the band (skyBeat.ts)
+    const sl = this.skyLens;
+    sl.x = fx;
+    sl.y = fy;
+    this.skyBeat.shape({ view: input.view, reduced: input.reduced, lowStim: input.lowStim, cinematic: !!input.cinematic || this.cine.active, watching: input.watching, aspect: input.aspect }, offset, sl);
+    fx = sl.x;
+    fy = sl.y;
     // (moment, b4 r2: a stroll under way stops where it is — no walking into the shot; and if no view clears the
     // companion, it steps aside, out of the frame, and looks at the thing from there)
     if (this.islandFocus.takeStart()) this.wander.halt();

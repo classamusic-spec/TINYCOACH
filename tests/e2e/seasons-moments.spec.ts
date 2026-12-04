@@ -89,8 +89,9 @@ test('seasonal hats are on the shelf in their season, and one line says the othe
 
 test('the longest night: lanterns from dusk and Mallow’s line, once', async ({ page }) => {
   await startDemo(page, '2026-12-21T19:00:00-05:00');
-  // (arc batch: the demo garden began 29 days ago, in autumn, so winter's arrival is said first, then the solstice)
-  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 20_000 });
+  // (arc batch: the demo garden began 29 days ago, in autumn, so winter's arrival is said first, then the solstice;
+  // b7 morning: after the day's morning reveal)
+  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 40_000 });
   await expect(line(page)).toHaveText('The longest night of the year. I lit some lanterns.', { timeout: 45_000 });
   expect((await world(page)).moments.solstice).toBe(true);
   await expect.poll(() => drawn(page, 'solstice-lanterns')).toBe(true);
@@ -109,8 +110,9 @@ test('a seed for the year: Mallow plants a sapling by the cottage on the first v
 
 test('a full moon: the moon over the island and one line', async ({ page }) => {
   await startDemo(page, '2026-12-23T20:30:00-05:00');
-  // (arc batch: the demo garden began in autumn, so winter's arrival is said first)
-  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 20_000 });
+  // (arc batch: the demo garden began in autumn, so winter's arrival is said first; b7 morning: after the day's morning
+  // reveal)
+  await expect(toastTitled(page, 'Winter on the island')).toBeVisible({ timeout: 40_000 });
   await expect(line(page)).toHaveText('Full moon. The pond has the whole moon in it.', { timeout: 45_000 });
   expect((await world(page)).moments.fullMoon).toBe(true);
   expect((await seasonsSaved(page)).fullMoons).toHaveLength(1);

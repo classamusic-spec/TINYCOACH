@@ -103,6 +103,8 @@ export function newGarden(days: number[], disclosureState: Partial<Disclosure> =
 
 /** Seed once per tab (a reload keeps what the app saved), skip the splash, pin the clock, open `path`. */
 export async function openSeeded(page: Page, entries: Record<string, string>, now: Date, path = '/') {
+  // (b7 morning: that day's morning reveal already shown — these specs are about what appears when)
+  entries = { ...entries, 'tc.moments.v1': withMorningShown(entries['tc.moments.v1'], now) };
   await page.addInitScript((entries) => {
     sessionStorage.setItem('tc.splash.seen', '1');
     if (!sessionStorage.getItem('qa.seeded')) {
@@ -113,6 +115,20 @@ export async function openSeeded(page: Page, entries: Record<string, string>, no
   }, entries);
   await page.clock.install({ time: now });
   await page.goto(path);
+}
+
+/** (b7 morning) A moments record with the morning reveal shown on `now`'s New York day. */
+export function withMorningShown(env: string | undefined, now: Date): string {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(now);
+  const parsed = JSON.parse(env ?? '{"state":{}}') as { state: Record<string, unknown> };
+  return JSON.stringify({ state: { celebrated: [], anniversaries: [], ...parsed.state, morningOn: day }, version: 1 });
+}
+
+/** (b7 morning) Mark the morning reveal shown on `now`'s day in the running app's save (before a reload into that day). */
+export async function markMorningShown(page: Page, now: Date): Promise<void> {
+  const env = await page.evaluate(() => localStorage.getItem('tc.moments.v1'));
+  const next = withMorningShown(env ?? undefined, now);
+  await page.evaluate((v) => localStorage.setItem('tc.moments.v1', v), next);
 }
 
 /** A fresh onboarding through the real screens: one habit (water), the pet named, three tapped breaths, Home. */

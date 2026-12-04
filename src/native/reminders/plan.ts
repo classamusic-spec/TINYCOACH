@@ -27,7 +27,7 @@
 import { REMINDER_LINES } from '@/features/settings/reminderIcs';
 import { HABIT_HELLO_LINES, ISLAND_NOTE_FALLBACK, ISLAND_NOTE_LINES, MAILBOX_LINES, TEST_HELLO_LINE } from '@/features/home/lines/notifications';
 import { isBedtime } from '@/game/rules/care';
-import { islandWeather, SPECIAL_WEATHER, type IslandWeather } from '@/game/rules/weather';
+import { islandWeather, SPECIAL_WEATHER, type IslandWeather, type WeatherOptions } from '@/game/rules/weather';
 import { MORNING_FROM_HOUR, RETURN_AFTER_MS } from '@/game/services/expeditions';
 import { completionKey, isExpectedOn, type Completion, type Habit } from '@/stores/habitStore';
 import { addDays, dateKey, diffDays, weekdayOfKey, zonedParts, type DateKey } from '@/utils/time';
@@ -98,6 +98,12 @@ export interface PlanInput {
   petName: string;
   /** The save's seed for the island's weather (progress `deckSeed`, as the island itself uses); absent: no island notes. */
   weatherSeed?: string;
+  /**
+   * "Seasons on the island" (seasonStore `island`; default on). With the time zone's hemisphere, the note reads the
+   * same weather the island shows (game/services/islandWeather.ts `weatherOn`): no snow note on a plain island, and a
+   * southern July is winter.
+   */
+  weatherSeasons?: boolean;
   days?: number;
 }
 
@@ -218,11 +224,14 @@ export function habitsTitle(habits: readonly Pick<Habit, 'title'>[]): string {
   return `${names[0]}, ${names[1]} and ${names.length - 2} more`;
 }
 
-/** The island's weather on `day` when it is news: special, and not the same as the day before (null otherwise). */
-export function islandNews(day: DateKey, seed: string): IslandWeather | null {
-  const w = islandWeather(day, seed);
+/**
+ * The island's weather on `day` when it is news: special, and not the same as the day before (null otherwise). Pass the
+ * island's own options (its time zone and whether it wears its seasons) so the note and the sky agree.
+ */
+export function islandNews(day: DateKey, seed: string, opts: WeatherOptions = {}): IslandWeather | null {
+  const w = islandWeather(day, seed, opts);
   if (!SPECIAL_WEATHER.includes(w.kind)) return null;
-  return islandWeather(addDays(day, -1), seed).kind === w.kind ? null : w;
+  return islandWeather(addDays(day, -1), seed, opts).kind === w.kind ? null : w;
 }
 
 /** The island note's words for this weather (its own lines, or the fallback for its time of day). */
@@ -293,7 +302,7 @@ export function planReminders(input: PlanInput): PlannedReminder[] {
     if (mailbox && mailbox.day === day) cands.push({ kind: 'mailbox', at: mailbox.at });
 
     if (prefs.island !== false && input.weatherSeed !== undefined && d > 0) {
-      const weather = islandNews(day, input.weatherSeed);
+      const weather = islandNews(day, input.weatherSeed, { timeZone, seasons: input.weatherSeasons ?? true });
       if (weather) {
         const minutes = Math.max(sleep.wakeHour * 60 + ISLAND_NOTE_AFTER_WAKE_MIN, dayStartHour * 60);
         const at = afterQuietHours(logicalEpoch(day, minutes, timeZone, dayStartHour), prefs, timeZone);

@@ -19,7 +19,8 @@ test.use({ timezoneId: TZ, locale: 'en-US' });
 const DISCLOSURE = JSON.stringify({ state: { all: true }, version: 1 });
 const QUIET = {
   'tc.disclosure.v1': DISCLOSURE,
-  'tc.moments.v1': JSON.stringify({ state: { celebrated: [], anniversaries: [50, 100, 200, 365] }, version: 1 }),
+  // (b7 morning: and that day's morning reveal already shown, so its line never lands mid-measure)
+  'tc.moments.v1': JSON.stringify({ state: { celebrated: [], anniversaries: [50, 100, 200, 365], morningOn: '2026-12-09' }, version: 1 }),
   'tc.seasons.v1': JSON.stringify({ state: { island: true, arrivals: ['2026-autumn', '2026-winter'], solstices: ['2026-12'], fullMoons: [], trees: [{ year: 2026, planted: '2026-01-02' }] }, version: 1 }),
 };
 

@@ -23,7 +23,7 @@ import { StagePortrait } from './StagePortrait';
 import { usePetLineStore } from './ThoughtBubble';
 import type { MomentsHost } from './moments/host';
 // moment batch: one celebration at a time
-import { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration } from './moments/sequence';
+import { celebrationQuiet, celebrationTurn, celebrationWaiting, claimCelebration, lastTurn } from './moments/sequence';
 
 export const MOMENTS_HOST: MomentsHost = {
   useStage,
@@ -68,4 +68,6 @@ export const MOMENTS_HOST: MomentsHost = {
   claimCelebration,
   // b7 energy: a low day's idle thoughts
   extraIdle,
+  // b7 morning
+  lastTurn,
 };
