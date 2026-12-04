@@ -23,6 +23,7 @@ import { useProgress } from '@/stores/progressStore';
 import { ideasFor, usePrefs, type ResetId } from '@/stores/prefsStore';
 import { useSettings } from '@/stores/settingsStore';
 import { needsCompanion, restUntilNextVisit, showNext, useMomentGate, watchEvolution } from './momentGate';
+import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { ResetGuide } from './ResetGuide';
 import { ideaTitle, RESETS, SENSE_COPY } from './senses';
 
@@ -117,7 +118,7 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
               <Button size="sm" className={TIGHT} variant="ghost" onClick={() => restUntilNextVisit(wake)}>
                 {NOTE_COPY.later}
               </Button>
-              <Button size="sm" className={TIGHT} onClick={() => showNext(eligible)}>
+              <Button size="sm" className={TIGHT} onClick={() => showMe(eligible)}>
                 {shown[0] === 'morning' ? NOTE_COPY.showChanged : NOTE_COPY.showMe}
               </Button>
             </>
@@ -153,6 +154,16 @@ export function CalmNotes({ asleep, world, wake }: CalmNotesProps) {
     </>,
     slot,
   );
+}
+
+/**
+ * "Show me": the first waiting moment gets its turn. (b7 fix-layout) One that plays on the island — the morning reveal, a
+ * visitor's hello, a season's beat (`needsCompanion`) — rests the open Today sheet first, as "Show me"'s spotlights do,
+ * so it isn't played behind it; the reveal waits for the sheet to be out of the way (moments/MorningReveal.tsx).
+ */
+function showMe(eligible: (id: string) => boolean): void {
+  const id = showNext(eligible);
+  if (id && needsCompanion(id)) window.dispatchEvent(new Event(TODAY_REST_EVENT));
 }
 
 /** True once `on` has held for SETTLE_MS (false again as soon as it's off). */
