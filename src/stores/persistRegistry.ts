@@ -35,6 +35,8 @@ import { DISCLOSURE_PERSIST } from '@/features/disclosure/record';
 import { TOGETHER_PERSIST } from './togetherStore';
 // b7 energy: the day's energy (low, okay or good)
 import { ENERGY_PERSIST } from './energyStore';
+// b8 stories: the person's notes for each plant
+import { PLANT_NOTES_PERSIST } from './plantNotesStore';
 import { isRecord, type PersistSpec } from './shape';
 
 const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
@@ -69,6 +71,8 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       TOGETHER_PERSIST,
       // b7 energy
       ENERGY_PERSIST,
+      // b8 stories
+      PLANT_NOTES_PERSIST,
     ] as PersistSpec<unknown>[]
   ).map((spec) => [spec.name, spec]),
 );

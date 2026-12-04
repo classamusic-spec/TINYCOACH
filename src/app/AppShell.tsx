@@ -9,6 +9,8 @@ import { useWatch } from '@/features/watch/watchStore';
 // (b7 marks) the monthly time-lapse: the nav steps aside while it plays; its layer is a lazy chunk
 import { useTimelapse } from '@/features/marks/timelapseStore';
 import { TimelapseHost } from '@/features/marks/TimelapseHost';
+// (b8 stories) a plant's story, over Home, the Island screen and the habit page; its sheet is a lazy chunk
+import { PlantStoryHost } from '@/features/plants/story/PlantStoryHost';
 import { useShown } from '@/features/disclosure/unlocks';
 
 /**
@@ -117,6 +119,7 @@ export function AppShell() {
         </div>
       </nav>
       <TimelapseHost />
+      <PlantStoryHost />
     </div>
   );
 }

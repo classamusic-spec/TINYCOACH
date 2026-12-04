@@ -55,6 +55,10 @@ import { ENERGY_LINES, LOW_DAY_LINES } from '@/features/home/lines/energy';
 // b7 morning: the morning reveal's lines
 import { findLine, MORNING_MAILBOX, MORNING_SMALL, MORNING_WEATHER, plantGrewLine } from '@/features/home/lines/morning';
 import { FIND_AREAS } from '@/game/rules/finds';
+// b8 stories: Mallow's line at the top of a plant's story
+import { storyLine } from '@/features/home/lines/plantStory';
+import { GROWN_DAYS, growthOn, plantHas } from '@/game/rules/growth';
+import { plantStage } from '@/game/rules/rooted';
 import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
 
 export interface VoicePool {
@@ -242,6 +246,26 @@ export function otherScopePools(): VoicePool[] {
         ...FINDS.flatMap((f) => Object.values(FIND_AREAS).flatMap((a) => [findLine(f.name, a.where), ...(a.elsewhere ? [findLine(f.name, a.elsewhere.where)] : [])])),
       ],
     ),
+    // b8 stories: the line at the top of a plant's story — what grew today (every kind, every day up to the bloom), where
+    // it is (waiting, resting) and each stage's lines, with the counts the island draws, filled with a short, a typical
+    // and a very long habit name (a long one switches to the plant's kind)
+    pool(
+      'plantStory.storyLine',
+      `${LINES}plantStory.ts`,
+      'spoken',
+      [
+        ...new Set(
+          ['Read', 'Drink a glass of water', 'Take my vitamins with breakfast before the school run'].flatMap((name) =>
+            (Object.keys(PLANT_SPECIES) as PlantSpecies[]).flatMap((species) => [
+              ...Array.from({ length: GROWN_DAYS }, (_, i) => storyLine({ name, species, stage: plantStage(i + 1), place: 'island', grewToday: growthOn(species, i + 1), has: plantHas(species, i + 1), pick: 0 })),
+              ...(['island', 'waiting', 'resting'] as const).flatMap((place) =>
+                [0, 2, 6, 7, 13, 14, 20, 21, 25, 65, 66, 90].flatMap((d) => [0, 1].map((pick) => storyLine({ name, species, stage: plantStage(d), place, grewToday: null, has: plantHas(species, d), pick }))),
+              ),
+            ]),
+          ),
+        ),
+      ],
+    ),
     pool(
       'stories.STORY_TEXT.panels',
       'game/rules/expeditionStoryText.ts',
@@ -252,7 +276,7 @@ export function otherScopePools(): VoicePool[] {
 }
 
 /** The `lines/*.ts` modules and what they hold; the lint fails for one that isn't here. */
-export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'native' | 'energy' | 'morning' | 'no lines'>> = {
+export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'watch' | 'arc' | 'native' | 'energy' | 'morning' | 'stories' | 'no lines'>> = {
   'care.ts': 'voice',
   'focus.ts': 'voice',
   // b7 together (registered in voicePools above)
@@ -274,6 +298,8 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'energy.ts': 'energy',
   // b7 morning: the morning reveal
   'morning.ts': 'morning',
+  // b8 stories: a plant's story (registered in otherScopePools above)
+  'plantStory.ts': 'stories',
 };
 
 export { CAPS };

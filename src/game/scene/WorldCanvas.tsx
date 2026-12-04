@@ -53,6 +53,8 @@ import { cueSnack } from '@/game/world/careCue';
 import { isSnackId, type SnackId } from '@/game/rules/snacks';
 // touch: gestures on the companion (swipes, circles, a hug…) replace the plain tap; taps still pat, wake and hatch
 import { createTouchBridge } from './touchBridge';
+// (b8 stories) a tap on a plant on the island opens its story
+import { plantTapsFor } from './plantTaps';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 // world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
@@ -916,6 +918,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       {/* touch: gestures start only on the companion; the capture keeps the rest of the drag (touchBridge.ts) */}
       <primitive object={director.hitTarget} onPointerDown={touch.down} onPointerMove={touch.move} onPointerUp={touch.up} />
       <primitive object={director.mailbox.hit} onPointerDown={onMailboxTap} />
+      <primitive object={plantTapsFor(director).group} onPointerDown={plantTapsFor(director).down} />
     </>
   );
 }

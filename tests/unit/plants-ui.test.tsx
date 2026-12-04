@@ -121,7 +121,9 @@ describe('the Plants page', () => {
     expect(within(screen.getByRole('region', { name: 'On the island' })).getAllByRole('listitem')).toHaveLength(PLANT_SPOTS);
     const waiting = screen.getByRole('region', { name: 'Waiting for a spot' });
     expect(within(waiting).getByRole('listitem')).toHaveTextContent('Habit 11');
-    expect(within(waiting).queryByRole('button')).toBeNull(); // nothing to show on the island yet
+    expect(within(waiting).queryByRole('button', { name: /^Show me/ })).toBeNull(); // nothing to show on the island yet
+    // (b8 stories) every row, waiting or resting too, opens its plant's story
+    expect(within(waiting).getByRole('button', { name: 'The story of “Habit 11”' })).toBeInTheDocument();
     const resting = screen.getByRole('region', { name: 'Resting' });
     expect(within(resting).getByRole('listitem')).toHaveTextContent('Habit 2');
     expect(within(resting).getByRole('listitem')).toHaveTextContent('young birch · seedling · 3 days done · its habit is archived');
