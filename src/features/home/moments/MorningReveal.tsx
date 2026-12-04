@@ -42,16 +42,16 @@ import { grownOvernight, morningDue, pickReveal, revealOfKind, type Reveal, type
 import { visitorsToday } from './VisitorArrivals';
 import { hatchDayKey } from './AnniversaryMoment';
 
-/** The camera holds the framing this long (s; the glide there is part of it). */
-export const REVEAL_HOLD_S = 3.4;
+/** The camera holds the framing this long (s; the glide there is part of it). (b7 lead: tightened from 3.4: a glance, not a show) */
+export const REVEAL_HOLD_S = 2.8;
 /** Mallow's line starts as the camera arrives (ms; at once in a still frame), and stays this long (ms). */
 const LINE_AFTER_MS = 500;
-const LINE_MS = 4200;
+const LINE_MS = 3800;
 /** The whole reveal holds the stage this long (ms): the line, and the camera's way back. */
-export const REVEAL_CLAIM_MS = 5400;
-const STILL_CLAIM_MS = 4600;
+export const REVEAL_CLAIM_MS = 4600;
+const STILL_CLAIM_MS = 3800;
 /** Home settles a little before it (ms). */
-const SETTLE_MS = 1500;
+const SETTLE_MS = 1200;
 
 /** Is a line (not an idle thought) on screen now? The reveal waits for it to end (the good-morning line, say). */
 function lineShowing(): boolean {

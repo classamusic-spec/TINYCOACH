@@ -12,7 +12,7 @@ const NOW = new Date(`${TODAY}T15:00:00Z`);
 const add = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 const LINES = [...Object.values(MORNING_WEATHER).flat(), ...Object.values(MORNING_SMALL).flat(), ...MORNING_MAILBOX];
 /** The reveal holds the stage this long (moments/MorningReveal.tsx REVEAL_CLAIM_MS; a still frame is shorter). */
-const REVEAL_CLAIM_MS = 4600;
+const REVEAL_CLAIM_MS = 3800;
 
 test.use({ timezoneId: 'UTC' });
 
