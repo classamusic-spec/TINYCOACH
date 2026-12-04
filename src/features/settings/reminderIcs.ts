@@ -26,8 +26,8 @@ export const REMINDER_TITLE = 'One tiny step 🌱';
  * missed, never the companion's name (the file is the same for everyone). ≤ 64 characters, no semicolons.
  */
 export const REMINDER_LINES: readonly string[] = [
-  'Monday. The snail is out early. One tiny step is enough.',
-  'Hello from the pond. One small step is plenty today.',
+  'Monday. The snail is out early. One tiny step, when you like.',
+  'Hello from the pond. One small step today, if you like.',
   'A cloud like a teapot went by. One tiny step, if it suits you.',
   'Thursday. I counted the bees: four. A tiny step, if you like.',
   'Friday. The pebbles are lined up. A small step, any time.',

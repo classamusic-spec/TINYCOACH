@@ -15,7 +15,7 @@ export const HABIT_HELLO_LINES: readonly string[] = [
   'I sorted the pebbles by size. A small step, any time.',
   'The pond is very still. One tiny step, if it suits you.',
   'A cloud like a spoon went by. A tiny step, if you like.',
-  'The snail is on the path. One small step is plenty.',
+  'The snail is on the path. One small step, if you like.',
   'I counted the bees. Four. A tiny step, when you like.',
   'The flat pebble is first in the row. A small step, any time.',
 ];

@@ -6,9 +6,12 @@
  */
 import type { Energy } from '@/stores/energyStore';
 
-/** Said once, as the answer is given. */
+/**
+ * Said once, as the answer is given. (b7 audit: a low day's first line was "Small is enough today.", which judges how
+ * much is enough (VOICE.md rule 4); Mallow says what it is doing instead.)
+ */
 export const ENERGY_LINES: Readonly<Record<Energy, readonly string[]>> = {
-  low: ['Small is enough today.', 'A slow day. The snail is having one too.', 'Small steps today. My steps are small too.'],
+  low: ['I am slow today too. I am sorting pebbles.', 'A slow day. The snail is having one too.', 'Small steps today. My steps are small too.'],
   okay: ['Okay. A usual day. I like usual days.', 'An ordinary day. The pond is ordinary too.'],
   good: ['Good. My leaves are standing up straight.', 'A bright day. I turned to face the sun.'],
 };
