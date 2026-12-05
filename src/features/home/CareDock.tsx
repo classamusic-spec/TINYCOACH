@@ -189,9 +189,14 @@ export function useCare() {
 
   /** The tuck-in itself: the yawn, then it sleeps (outside or inside: WorldCanvas reads the saved place). */
   const tuckIn = () => {
+    const at = Date.now();
     care('tuck');
     trigger('yawn');
-    window.setTimeout(() => setAsleep(true), 1600);
+    // (b10: only if nothing woke it meanwhile: a wake within 1.6 s of a tuck-in, from any button or a tap, put Mallow
+    // back to sleep, and with inside chosen walked it straight back in)
+    window.setTimeout(() => {
+      if (usePet.getState().wokeAt < at) setAsleep(true);
+    }, 1600);
     sound.play('pet_sleep');
     gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
     if (useProfile.getState().tutorialDone && tuckNoteDue(useMemories.getState(), todayKey())) offerNote();

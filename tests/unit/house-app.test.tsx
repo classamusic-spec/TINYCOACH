@@ -145,6 +145,19 @@ describe('where Mallow sleeps: asked once, at a tuck-in', () => {
     expect(useSettings.getState().sleepPlace).toBeUndefined(); // still to ask
   });
 
+  it('a wake right after a tuck-in keeps Mallow awake (the tuck-in’s delayed sleep is let go)', () => {
+    useSettings.setState({ sleepPlace: 'inside' });
+    dock();
+    fireEvent.click(screen.getByRole('button', { name: 'Tuck in Mallow' }));
+    expect(usePet.getState().asleep).toBe(true);
+    act(() => vi.advanceTimersByTime(400));
+    fireEvent.click(screen.getByRole('button', { name: 'Wake Mallow' }));
+    expect(usePet.getState().asleep).toBe(false);
+    act(() => vi.advanceTimersByTime(2000));
+    expect(usePet.getState().asleep).toBe(false); // (it fell asleep again 1.6 s after the tuck-in, and went back inside)
+    expect(screen.getByRole('button', { name: 'Tuck in Mallow' })).toBeInTheDocument();
+  });
+
   it('on phones too: the fan’s Tuck in asks, and the fan folds away', async () => {
     render(createElement(MemoryRouter, null, createElement(CareFan)));
     fireEvent.click(screen.getByRole('button', { name: 'Care for Mallow' }));
