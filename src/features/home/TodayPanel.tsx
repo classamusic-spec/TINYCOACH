@@ -43,6 +43,8 @@ import { useShown } from '@/features/disclosure/unlocks';
 import { EnergyChip } from '@/features/energy/EnergyChip';
 import { taskShown } from '@/features/energy/rules';
 import { useEnergyOn } from '@/stores/energyStore';
+// b9 routine: "One at a time" on each routine's header (the run's sheet is its own lazy chunk)
+import { RoutineButton } from '@/features/routine/RoutineSlots';
 
 const PART_ICON: Record<string, string> = { morning: '🌅', afternoon: '🌤️', evening: '🌙', anytime: '🍃' };
 
@@ -345,7 +347,7 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
         const sorted = [...g.items].sort((a, b) => Number(today.isDone(a)) - Number(today.isDone(b)));
         return (
           <section key={g.part} aria-label={`${TIME_OF_DAY_LABEL[g.part]} routine`} className="mt-1">
-            <div className="mb-2 flex items-center justify-between px-1">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-1">
               <h3 className="flex items-center gap-2 font-display text-[1.05rem] font-semibold text-ink">
                 <HabitIcon emoji={PART_ICON[g.part]} size={26} /> {TIME_OF_DAY_LABEL[g.part]}
               </h3>
@@ -354,7 +356,11 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
               {g.done === g.items.length ? (
                 <span className="rounded-full bg-[#dff0c9] px-2.5 py-1 text-xs font-extrabold text-[#3a7327] dark:bg-[#2c4a33] dark:text-lime">All done</span>
               ) : (
-                <span className="sr-only">{`${g.done} of ${g.items.length} done`}</span>
+                <>
+                  <span className="sr-only">{`${g.done} of ${g.items.length} done`}</span>
+                  {/* b9 routine: "One at a time" through this routine, with two or more tasks still to do (features/routine) */}
+                  <RoutineButton part={g.part} notDone={g.items.length - g.done} />
+                </>
               )}
             </div>
             <ul className="flex flex-col gap-2">

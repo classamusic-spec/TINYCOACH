@@ -7,6 +7,7 @@ import { useFocus } from '@/stores/focusStore';
 import { useTogether } from '@/stores/togetherStore';
 import { sound } from '@/sound/soundEngine';
 import { openTool, todayExtras, todayTools, useTodayTools } from './todayTools';
+import { RoutineHost } from '@/features/routine/RoutineSlots';
 
 function Loaded({ where }: { where: 'home' | 'focus' }) {
   const m = todayTools.use();
@@ -29,7 +30,13 @@ export function TodayToolsHost({ where }: { where: 'home' | 'focus' }) {
     if (need) setKeep(true);
   }, [need]);
   useEffect(() => () => useTodayTools.setState({ open: null, pick: null, picked: null, editing: null }), []);
-  return need || keep ? <Loaded where={where} /> : null;
+  return (
+    <>
+      {need || keep ? <Loaded where={where} /> : null}
+      {/* b9 routine: a routine's "One at a time" run, on Home (features/routine; its sheet is its own lazy chunk) */}
+      {where === 'home' && <RoutineHost />}
+    </>
+  );
 }
 
 function PillLoaded({ which = 'TimerPill' }: { which?: 'TimerPill' | 'TogetherPill' }) {
