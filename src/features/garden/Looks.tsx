@@ -39,10 +39,89 @@ export const LOOK_CHOICE_LABELS: Record<LookChoice, string> = {
 };
 
 /**
- * A form's portrait colors in a look (null: classic, the portrait's own). The portrait names its colors by form
- * (StagePortrait.tsx); each comes from the same part in the 3D look (pet/looks.ts).
+ * Each form's portrait colors (StagePortrait.tsx, classic), by name: `portraitColors` repaints them from the same parts
+ * of the 3D look, keyed by the classic color each replaces (the portrait's own lookup).
  */
+const PORTRAIT_CLASSIC: readonly Readonly<Record<string, string>>[] = [
+  { leaf: '#b4e07c', ink: '#2f5e2a', top: '#f6fce6', bottom: '#d2ecb0', spots: '#9ccf72', blush: '#f4a0a0' },
+  { leaf: '#a0cc68', leafShade: '#77a656', ink: '#28552c', top: '#f0fbc4', bottom: '#d4ec9a', band: '#a6cd7a', blush: '#ffb2a8' },
+  { leaf: '#47a43c', leafShade: '#2d8a2d', vein: '#1d6a25', ink: '#1f4a2e', stalk: '#dcf3c6', petal: '#fbf6d4', center: '#f4d977', arm: '#addf64', body: '#b2e268', blush: '#ffb2a8' },
+  {
+    aura: '#ffd84a',
+    leaf: '#fbc624',
+    // (the ears' crease is drawn in the ink's own color: '#cf8f09' is the ink)
+    ink: '#cf8f09',
+    stalk: '#d69a14',
+    pink: '#f38d9a',
+    pinkInk: '#c65a6e',
+    sky: '#82d9f4',
+    skyInk: '#2a9fd0',
+    lilac: '#a47bca',
+    lilacInk: '#5d3a9a',
+    center: '#f4dc7a',
+    arm: '#fdcb2a',
+    body: '#fdcc2c',
+    daisy: '#fff6dc',
+    daisyInk: '#c98c21',
+    daisyCenter: '#ffd63c',
+    star: '#ffe27a',
+  },
+  {
+    crystalL: '#d152d3',
+    crystalLLight: '#f6a6ee',
+    crystalLDark: '#9b3aa0',
+    crystalLInk: '#5a2378',
+    crystalR: '#37d4e0',
+    crystalRLight: '#b4f4f3',
+    crystalRDark: '#1e9bc0',
+    crystalRInk: '#1a5a8a',
+    crystalC: '#3986de',
+    crystalCLight: '#8ccaf8',
+    crystalCDark: '#1e4fb0',
+    crystalCInk: '#163a7c',
+    gold: '#c69713',
+    leaf: '#52a442',
+    ink: '#134939',
+    vein: '#16493a',
+    arm: '#1f72a6',
+    top: '#26449a',
+    mid: '#24519d',
+    bottom: '#1f78a8',
+    star: '#dff4ff',
+    blush: '#ff9fcf',
+  },
+  {
+    diamond: '#fffbe8',
+    diamondInk: '#eadfa8',
+    leafTop: '#c4f1e6',
+    leafBottom: '#86cdc8',
+    leafInk: '#3f7f8a',
+    arm: '#e8eefc',
+    ink: '#4f5f9e',
+    glassTop: '#ffffff',
+    glassMid: '#eef3fe',
+    glassEdge: '#b9c8f2',
+    gemLTop: '#ffe39a',
+    gemLBottom: '#f2a63c',
+    gemRTop: '#d6e8f8',
+    gemRBottom: '#8f9fe0',
+    gemCTop: '#fbd0c8',
+    gemCBottom: '#c290d2',
+  },
+];
+
+/** A form's portrait colors in a look (undefined: classic, the portrait's own). */
 export function portraitColors(stage: number, look: FormLook): PortraitColors | undefined {
+  const named = portraitNamed(stage, look);
+  if (!named) return undefined;
+  const classic = PORTRAIT_CLASSIC[Math.max(0, Math.min(5, stage))]!;
+  const out: PortraitColors = {};
+  for (const [name, hex] of Object.entries(named)) if (classic[name] && hex) out[classic[name]] = hex;
+  return out;
+}
+
+/** A form's portrait colors in a look, by the portrait's names, from the same parts of the 3D look (pet/looks.ts). */
+function portraitNamed(stage: number, look: FormLook): Record<string, string | undefined> | undefined {
   if (look === 'classic') return undefined;
   const p: FormPalette = formPalette(stage, look);
   const part = (slot: string) => p.parts[slot]!;
@@ -59,7 +138,6 @@ export function portraitColors(stage: number, look: FormLook): PortraitColors | 
         aura: mixHex(part('body').top, p.aura, 0.3),
         leaf: part('ear').top,
         ink: p.ink.main,
-        vein: part('ear').veinColor,
         stalk: part('stalk').bottom,
         pink: part('pink').top,
         pinkInk: p.ink.pink,
