@@ -307,7 +307,7 @@ describe('the wander brain’s `door` want (wander.ts)', () => {
 });
 
 describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
-  const ctx = (o: Partial<HouseContext> = {}): HouseContext => ({ view: 'home', stage: 3, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, tour: false, rain: false, snap: false, night: 0, ...o });
+  const ctx = (o: Partial<HouseContext> = {}): HouseContext => ({ view: 'home', stage: 3, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: false, night: 0, ...o });
   const vfx = () => {
     const calls: string[] = [];
     return { calls, vfx: { burst: (k: string) => calls.push(k) } as unknown as VfxSystem };
@@ -429,6 +429,17 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     b.visit.seed(7);
     const rolls = (h: HouseWorld) => Array.from({ length: 12 }, () => h.visit.rollVisit(0.35));
     expect(rolls(a)).toEqual(rolls(b));
+  });
+
+  it('bedtime where it doesn’t sleep inside ends a visit (even one QA asked for) and starts none: it goes to bed at home', () => {
+    const h = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+    expect(h.maybeVisit(ctx({ bedtime: true }))).toBe(false);
+    h.force('in');
+    for (let t = 0; t < 4; t += 1 / 30) h.update(1 / 30, ctx(), true);
+    expect(h.frame).toMatchObject({ phase: 'inside', reason: 'visit' });
+    // asleep, the choice outside: out it comes (a QA visit ignores what's going on, never bedtime)
+    for (let t = 0; t < 4; t += 1 / 30) h.update(1 / 30, ctx({ bedtime: true }), true);
+    expect(h.frame).toMatchObject({ phase: 'out', inside: false });
   });
 });
 

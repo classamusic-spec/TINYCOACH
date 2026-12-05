@@ -5,6 +5,7 @@
  * - a real tap on the cottage is a knock (`house:knock`): outside, the door rattles; asleep inside, a sleepy peek from a
  *   crack in the door; on a visit, Mallow comes out;
  * - a visit (QA "house=in"): in through the door, and out again;
+ * - bedtime on a visit with the choice outside: out it comes, and it sleeps at home as before (the quilt);
  * - reduced motion: a soft fade where it stands, the door never swings;
  * - a desktop's Home keeps the bigger cottage's roof clear of the care dock (forms 2–5; WorldDirector `dockClear`);
  * - no console errors.
@@ -147,6 +148,20 @@ test('a visit: in through the door, and a knock brings Mallow out again', async 
   const answered = await until(page, (h) => h.lastAnswer === 'come-out');
   expect(answered.knocks).toBe(1);
   await until(page, (h) => h.phase === 'out' && !h.inside);
+  expect(errors).toEqual([]);
+});
+
+test('bedtime on a visit with the choice outside: Mallow comes out and sleeps at home as before, quilt and all', async ({ page }) => {
+  const errors = watchErrors(page);
+  await open(page);
+  await qa(page, 'house=in');
+  await until(page, (h) => h.phase === 'inside' && h.reason === 'visit', 20_000);
+  await qa(page, 'asleep=1;sleepInside=0');
+  await until(page, (h) => h.phase === 'out' && !h.inside && !h.rigHidden, 20_000);
+  await expect
+    .poll(async () => page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { quilt: { visible: boolean } } }).__THREE_GAME_DIAGNOSTICS__.quilt.visible), { timeout: 20_000 })
+    .toBe(true);
+  expect(await house(page)).toMatchObject({ phase: 'out', inside: false, published: false });
   expect(errors).toEqual([]);
 });
 

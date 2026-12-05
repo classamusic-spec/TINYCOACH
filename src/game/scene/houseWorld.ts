@@ -37,6 +37,11 @@ export interface HouseContext {
   cinematic: boolean;
   /** Something a visit ends for, or that keeps one from starting (see `HouseInput.endVisit`). */
   busy: boolean;
+  /**
+   * Asleep where it doesn't sleep inside (the choice is outside, or no door here): a visit ends, even one QA asked for,
+   * and none starts; it goes to bed at home as before.
+   */
+  bedtime: boolean;
   /** The first-run tour hasn't ended (no strolls, so no visits). */
   tour: boolean;
   rain: boolean;
@@ -140,7 +145,7 @@ export class HouseWorld {
   }
 
   private mayStart(ctx: HouseContext): boolean {
-    return ctx.cottage && (ctx.view === 'home' || ctx.view === 'garden') && ctx.stage > 0 && !ctx.cinematic && !ctx.busy && !ctx.tour && !ctx.reduced;
+    return ctx.cottage && (ctx.view === 'home' || ctx.view === 'garden') && ctx.stage > 0 && !ctx.cinematic && !ctx.busy && !ctx.bedtime && !ctx.tour && !ctx.reduced;
   }
 
   /** Before the wander brain moves: the timeline (it reads where the brain held Mallow last frame). */
@@ -154,7 +159,7 @@ export class HouseWorld {
       available,
       sleepInside: ctx.sleepInside,
       outNow: ctx.cinematic || ctx.view === 'onboarding',
-      endVisit: ctx.busy && !this.forced,
+      endVisit: (ctx.busy && !this.forced) || ctx.bedtime,
       atDoor,
       reduced: ctx.reduced,
       calm: ctx.reduced || ctx.lowStim,

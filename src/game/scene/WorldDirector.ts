@@ -440,7 +440,7 @@ export class WorldDirector {
   private night = 0;
   /** b10 (Mallow's house): going in and out of the cottage (scene/houseWorld.ts, pet/houseVisit.ts). */
   readonly house: HouseWorld;
-  private readonly houseCtx: HouseContext = { view: 'hidden', stage: 0, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, tour: false, rain: false, snap: true, night: 0 };
+  private readonly houseCtx: HouseContext = { view: 'hidden', stage: 0, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: true, night: 0 };
   /** (b7 morning) The island's weather (sky, light, fog, rain and snow), the reveal's sky beat, its spots and reactions. */
   readonly weather = new WeatherWorld();
   readonly skyBeat = new SkyBeat();
@@ -1033,6 +1033,9 @@ export class WorldDirector {
     c.lowStim = !!input.lowStim;
     c.cinematic = !!input.cinematic || this.cine.active;
     c.busy = this.step.active || alongHome(input) || togetherHome(input) || this.napping || this.care.showing || this.sunshine.active;
+    // (asleep where it doesn't sleep inside — the choice is outside, or no door here: a visit ends, it comes out and goes
+    // to bed at home as before)
+    c.bedtime = input.asleep && !c.sleepInside;
     c.tour = input.roam === false;
     c.rain = input.weather?.kind === 'rain';
     c.snap = this.time < 1.2;
