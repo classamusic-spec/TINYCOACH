@@ -98,6 +98,7 @@ import { SkyBeat } from './skyBeat';
 import { MorningWorld } from './morningBridge';
 // b10 (Mallow's house): going in and out of the cottage, the door, the windows' glow, the knock's answers
 import { HouseWorld, type HouseContext } from './houseWorld';
+import type { FormLook } from '@/game/rules/looks'; // b11 looks
 import type { KnockAnswer } from '@/game/pet/houseVisit';
 
 export interface DirectorInput {
@@ -165,6 +166,11 @@ export interface DirectorInput {
   lowEnergy?: boolean;
   /** (b7 morning) Today's island weather (rules/weather.ts; null or absent: clear). */
   weather?: IslandWeather | null;
+  /**
+   * b11 looks: the look the companion wears (rules/looks.ts `lookNow`: the person's choice, the night look, the island's
+   * season, the Supporter pack; QA's `look=` or the studio can force one). Missing: classic.
+   */
+  look?: FormLook;
 }
 
 /** Focus batch: working alongside a timer on Home (awake). */
@@ -795,6 +801,9 @@ export class WorldDirector {
     this.pet.root.scale.setScalar(this.stageScale());
     this.pet.setReducedMotion(input.reduced);
     this.pet.setSlowDay(!!input.lowEnergy);
+    // b11 looks: the look worn (a soft cross-fade; a cut under reduced motion) and the night look's glow (calm: half)
+    this.pet.setFormLook(input.look ?? 'classic');
+    this.pet.setLowStim(!!input.lowStim);
     this.vfx.reduced = input.reduced;
     // calm: low stimulation — a third of the particles in bursts and in the sky (VfxSystem, atmosphere.ts)
     this.vfx.lowStim = !!input.lowStim;
@@ -1255,6 +1264,11 @@ export class WorldDirector {
     return Math.min(1, c.t / 0.8) * (c.greeted || c.revealed ? 0.4 : 1);
   }
 
+  /** b11 looks: how dark the world is now (0 day … 1 night; the night look shows from rules/looks.ts NIGHT_LOOK_AT). */
+  get nightNow(): number {
+    return this.night;
+  }
+
   /** (b4 r2, light) The hour the world shows (the first morning and its ease included): the greeting follows it. */
   get shownHour(): number {
     return this.hourSmoothed;
@@ -1559,6 +1573,7 @@ export class WorldDirector {
     this.endCrossfade();
     const ghost = new PetRig(from);
     ghost.setReducedMotion(true);
+    ghost.setFormLook(this.pet.formLook, true); // (b11 looks: the outgoing form in the look worn)
     if (from === 0) ghost.setCrack(web, 3);
     ghost.root.position.copy(this.pet.root.position);
     ghost.root.scale.setScalar(STAGE_SCALE[from] ?? 0.85);

@@ -109,8 +109,8 @@ vec2 tcBlossoms(vec2 uv, float density){
   float a = atan(d.y, d.x) + tcHash12(id + 0.7) * 6.2831;
   float l = length(d);
   float aa = fwidth(l) + 1e-3;
-  float rad = 0.22 * (0.7 + 0.3 * cos(5.0 * a));
-  return present * vec2(1.0 - smoothstep(rad - aa, rad + aa, l), 1.0 - smoothstep(0.05 - aa, 0.05 + aa, l));
+  float rad = 0.27 * (0.7 + 0.3 * cos(5.0 * a));
+  return present * vec2(1.0 - smoothstep(rad - aa, rad + aa, l), 1.0 - smoothstep(0.065 - aa, 0.065 + aa, l));
 }
 // Small round dots between the stars.
 float tcDots(vec2 uv, float scale, float density){
@@ -372,9 +372,9 @@ void main() {
   if (uFleckC.r + uFleckC.g + uFleckC.b > 0.001) {
     // spring: a few tiny blossoms on leaves (clear of the ink at the rim) and petals
     #ifdef USE_LEAF
-    vec2 fl = tcBlossoms(vObjPos.xy * 11.0, 0.2) * (1.0 - smoothstep(0.62, 0.86, abs(vLeaf.x)));
+    vec2 fl = tcBlossoms(vObjPos.xy * 11.0, 0.34) * (1.0 - smoothstep(0.62, 0.86, abs(vLeaf.x)));
     #else
-    vec2 fl = tcBlossoms(vObjPos.xy * 18.0, 0.2);
+    vec2 fl = tcBlossoms(vObjPos.xy * 18.0, 0.24);
     #endif
     vec3 fleckLit = mix(uAmbient * 0.85, lightC, diff);
     col = mix(col, uFleckC * fleckLit, fl.x * (1.0 - faceMask));

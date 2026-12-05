@@ -8,6 +8,9 @@
  * the panel leaves (and, during "Evolve preview", the evolution's card), and the camera frames the whole form there
  * (studioFrame.ts), the way Home frames Mallow above its sheet. On phones the four sections are two rows of two, so
  * none scrolls sideways at any text size, and the forms' row fades at the edge where there are more.
+ *
+ * b11 looks: the Accessories section starts with the forms' looks (classic, the four seasons, night; "As worn" follows
+ * what the companion wears), so a look is one tap away while the forms' row above changes the form.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -17,6 +20,8 @@ import { useStage, useStageView } from '@/game/scene/stageStore';
 import { MAX_STAGE, STAGES } from '@/game/rules/evolution';
 import { ACTION_NAMES } from '@/game/pet/PetRig';
 import { HAT_IDS } from '@/game/pet/hats';
+import { FORM_LOOKS, type FormLook } from '@/game/rules/looks';
+import { LOOK_LABELS } from '@/game/pet/looks';
 import { Segmented, Slider } from '@/design-system';
 import { useMediaQuery } from '@/accessibility/useMediaQuery';
 import { sound } from '@/sound/soundEngine';
@@ -53,13 +58,15 @@ export default function StudioScreen() {
   const [env, setEnv] = useState('env-meadow');
   const [hat, setHat] = useState<string | null>(null);
   const [asleep, setAsleep] = useState(false);
+  // b11 looks: a look previewed on the form (null: the look it wears)
+  const [look, setLook] = useState<FormLook | null>(null);
   const [tab, setTab] = useState<'pose' | 'look' | 'world' | 'health'>('pose');
   const docked = useMediaQuery(STUDIO_DOCKED);
   const oneRow = useMediaQuery(ONE_ROW) && !docked;
 
   useEffect(() => {
-    setOverride({ stage, hour, environment: env, hat, asleep });
-  }, [stage, hour, env, hat, asleep, setOverride]);
+    setOverride({ stage, hour, environment: env, hat, asleep, ...(look ? { look } : {}) });
+  }, [stage, hour, env, hat, asleep, look, setOverride]);
   useEffect(() => () => setOverride(null), [setOverride]);
   useEffect(() => {
     if (cinematic?.phase === 'reveal') {
@@ -240,18 +247,37 @@ export default function StudioScreen() {
               </div>
             )}
             {tab === 'look' && (
-              <div className="flex flex-wrap gap-2 pb-1">
-                {[null, ...HAT_IDS].map((h) => (
-                  <button
-                    key={h ?? 'none'}
-                    type="button"
-                    aria-pressed={hat === h}
-                    onClick={() => setHat(h)}
-                    className={clsx(CHIP, 'capitalize', hat === h ? 'bg-forest text-cream' : 'bg-surface text-ink')}
-                  >
-                    {h ? h.replace('hat-', '').replace('-', ' ') : 'No accessory'}
-                  </button>
-                ))}
+              <div className="pb-1">
+                {/* b11 looks: the forms' looks (pet/looks.ts), then the hats */}
+                <div role="group" aria-label="Look" className="flex flex-wrap gap-2">
+                  {([null, ...FORM_LOOKS] as const).map((l) => (
+                    <button
+                      key={l ?? 'worn'}
+                      type="button"
+                      aria-pressed={look === l}
+                      onClick={() => {
+                        sound.play('ui_tap_soft');
+                        setLook(l);
+                      }}
+                      className={clsx(CHIP, look === l ? 'bg-forest text-cream' : 'bg-surface text-ink')}
+                    >
+                      {l ? LOOK_LABELS[l] : 'As worn'}
+                    </button>
+                  ))}
+                </div>
+                <div role="group" aria-label="Accessory" className="mt-3 flex flex-wrap gap-2">
+                  {[null, ...HAT_IDS].map((h) => (
+                    <button
+                      key={h ?? 'none'}
+                      type="button"
+                      aria-pressed={hat === h}
+                      onClick={() => setHat(h)}
+                      className={clsx(CHIP, 'capitalize', hat === h ? 'bg-forest text-cream' : 'bg-surface text-ink')}
+                    >
+                      {h ? h.replace('hat-', '').replace('-', ' ') : 'No accessory'}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
             {tab === 'world' && (

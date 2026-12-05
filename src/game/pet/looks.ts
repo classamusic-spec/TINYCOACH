@@ -290,9 +290,9 @@ const LOOKS: Record<Exclude<FormLook, 'classic'>, (role: Role, field: ColorField
     switch (role) {
       case 'leaf':
       case 'stem':
-        return tune(hex, { hue: [96, 0.45 * k], s: 1 + 0.1 * k, l: (role === 'leaf' ? 0.08 : 0.05) * k });
+        return tune(hex, { hue: [90, 0.55 * k], s: 1 + 0.12 * k, l: (role === 'leaf' ? 0.1 : 0.06) * k });
       case 'ear':
-        return tune(hex, { hue: [56, 0.35 * k], l: 0.06 * k });
+        return tune(hex, { hue: [54, 0.4 * k], l: 0.07 * k });
       case 'iceleaf':
         return tune(hex, { hue: [140, 0.3 * k], l: 0.03 * k });
       case 'petal':
@@ -308,7 +308,7 @@ const LOOKS: Record<Exclude<FormLook, 'classic'>, (role: Role, field: ColorField
       case 'egg':
         return field === 'bandColor' ? '#f2a6bf' : tune(hex, { toward: ['#fff0f4', 0.25 * k] });
       default:
-        return tune(hex, coolHue(toHsl(hex)[0]) ? { hue: [92, 0.18 * k], l: 0.04 * k, s: 1 + 0.06 * k } : { l: 0.04 * k, toward: ['#ffe2ea', 0.1 * k] });
+        return tune(hex, coolHue(toHsl(hex)[0]) ? { hue: [88, 0.26 * k], l: 0.05 * k, s: 1 + 0.08 * k } : { hue: [52, 0.3 * k], l: 0.04 * k, toward: ['#fff0f2', 0.08 * k] });
     }
   },
   summer: (role, field, hex) => {
@@ -363,7 +363,8 @@ const LOOKS: Record<Exclude<FormLook, 'classic'>, (role: Role, field: ColorField
       case 'egg':
         return field === 'bandColor' ? '#d99a4e' : tune(hex, { toward: ['#fbe6c4', 0.45 * k] });
       default:
-        return tune(hex, { hue: [36, 0.28 * k], s: 1 + 0.05 * k, l: -0.02 * k });
+        // warm bodies: a lime turns golden-olive, the gold deepens (a little less saturated, never neon)
+        return tune(hex, { hue: [36, 0.32 * k], s: 1 - 0.1 * k, l: -0.03 * k });
     }
   },
   winter: (role, field, hex) => {
@@ -406,7 +407,7 @@ const LOOKS: Record<Exclude<FormLook, 'classic'>, (role: Role, field: ColorField
       case 'egg':
         return field === 'bandColor' ? tune(hex, { hue: [160, 0.3], lMul: 0.85 }) : tune(hex, { toward: ['#c8dcd4', 0.3 * k] });
       case 'body':
-        return tune(hex, { hue: [232, 0.08 * k], s: 1 + 0.1 * k, lMul: 1 - 0.16 * k });
+        return coolHue(toHsl(hex)[0]) ? tune(hex, { hue: [232, 0.08 * k], s: 1 + 0.1 * k, lMul: 1 - 0.16 * k }) : tune(hex, { s: 1 + 0.06 * k, lMul: 1 - 0.12 * k });
       default:
         return tune(hex, { s: 1 + 0.14 * k, lMul: 1 - 0.14 * k });
     }
@@ -449,15 +450,24 @@ function touches(look: Exclude<FormLook, 'classic'>, role: Role, sw: Swatch): Pi
   return {};
 }
 
-const LOOK_INK: Record<Exclude<FormLook, 'classic'>, Tune> = {
-  spring: { l: 0.03, s: 1.05 },
-  summer: { s: 1.12 },
-  autumn: { hue: [22, 0.45], s: 0.92 },
-  winter: { hue: [212, 0.28], s: 0.86 },
-  night: { lMul: 0.84, s: 1.05 },
-};
+/** How each look tunes a plain ink line: a warm ink and a cool one each stay on their own side of the wheel. */
+function lookInk(look: Exclude<FormLook, 'classic'>, hex: string): string {
+  const cool = coolHue(toHsl(hex)[0]);
+  switch (look) {
+    case 'spring':
+      return tune(hex, { l: 0.03, s: 1.05 });
+    case 'summer':
+      return tune(hex, { s: 1.12 });
+    case 'autumn':
+      return cool ? tune(hex, { toward: ['#5a3a1c', 0.5] }) : tune(hex, { hue: [24, 0.45], s: 0.92 });
+    case 'winter':
+      return cool ? tune(hex, { hue: [212, 0.28], s: 0.86 }) : tune(hex, { s: 0.72, l: 0.03, toward: ['#8e8a84', 0.15] });
+    case 'night':
+      return tune(hex, { lMul: 0.84, s: 1.05 });
+  }
+}
 const LOOK_SPARKLE: Record<Exclude<FormLook, 'classic'>, string> = { spring: '#ffe0ec', summer: '#fff0a8', autumn: '#ffc278', winter: WHITE, night: '#bfe2ff' };
-const LOOK_BLUSH: Partial<Record<Exclude<FormLook, 'classic'>, string>> = { autumn: '#ff9a82', winter: '#ff98b0' };
+const LOOK_BLUSH: Partial<Record<Exclude<FormLook, 'classic'>, string>> = { spring: '#ffa6bc', autumn: '#ff9a82', winter: '#ff98b0' };
 const LOOK_AURA: Record<Exclude<FormLook, 'classic'>, string> = { spring: '#fff0f2', summer: WHITE, autumn: '#ffd2a0', winter: '#f2f2ea', night: '#ffe2b8' };
 
 /**
@@ -490,6 +500,10 @@ const HAND: Partial<Record<number, HandPick>> = {
     // winter: a cold clear night, a little paler and bluer
     winter: { parts: { body: { top: '#33569e', bottom: '#4a8ab8' }, arm: { top: '#3a76aa', bottom: '#4a8eb8' } } },
   },
+  5: {
+    // the Prism's autumn: amber glass leaves, a warm brown line
+    autumn: { parts: { leaf: { top: '#f6d6a0', bottom: '#e8ae62', bandColor: '#d48e44' } }, ink: { main: '#7a5232', leaf: '#8a5a2a' } },
+  },
 };
 
 function deriveSwatch(look: Exclude<FormLook, 'classic'>, role: Role, sw: Swatch, hand?: Partial<Swatch>): Swatch {
@@ -517,7 +531,7 @@ export function formPalette(stage: number, look: FormLook): FormPalette {
   const ink: Record<string, string> = {};
   for (const [k, hex] of Object.entries(spec.ink)) {
     const role = spec.inkRoles?.[k];
-    ink[k] = hand?.ink?.[k] ?? (role === 'petal' || role === 'crystal' ? LOOKS[look](role, 'bandColor', hex) : tune(hex, LOOK_INK[look]));
+    ink[k] = hand?.ink?.[k] ?? (role === 'petal' || role === 'crystal' ? LOOKS[look](role, 'bandColor', hex) : lookInk(look, hex));
   }
   const out: FormPalette = { parts, ink, blush: LOOK_BLUSH[look] ?? spec.blush, sparkle: LOOK_SPARKLE[look], aura: LOOK_AURA[look] };
   cache.set(key, out);
