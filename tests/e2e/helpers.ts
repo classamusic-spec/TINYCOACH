@@ -89,6 +89,28 @@ export async function openCare(page: Page) {
 export async function care(page: Page, name: CareName) {
   await openCare(page);
   await page.getByRole('button', { name: CARE_LABEL[name] }).click();
+  // b10 (Mallow's house): the first tuck-in asks where Mallow sleeps; specs that aren't about the house keep it outside,
+  // as every tuck-in before b10 did (tests/e2e/house-choice.spec.ts answers the question itself)
+  if (name === 'tuck') await answerSleepPlace(page);
+}
+
+/**
+ * b10 (Mallow's house): after a tap on Tuck in, either the one-time "Where should Mallow sleep?" card asks first, or the
+ * tuck-in goes ahead at once (Mallow sleeps). If the card asks, answer it: "Not now" (it keeps outside) by default.
+ */
+export async function answerSleepPlace(page: Page, answer: 'Not now' | 'Outside, under its quilt' | 'Inside the house' = 'Not now') {
+  await page.waitForFunction(() => {
+    if (document.querySelector('[data-testid="sleep-place-card"]')) return true;
+    try {
+      return JSON.parse(localStorage.getItem('tc.pet.v1') ?? '{}')?.state?.asleep === true;
+    } catch {
+      return false;
+    }
+  });
+  const card = page.getByRole('alertdialog', { name: /^Where should .+ sleep\?$/ });
+  if ((await card.count()) === 0) return;
+  await card.getByRole('button', { name: answer }).click();
+  await expect(card).toHaveCount(0);
 }
 
 /** A care button by name, made reachable first (phones open the fan): for checks on the button itself. */
