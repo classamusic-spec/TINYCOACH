@@ -218,19 +218,23 @@ read without numbers (D-187). Built for ADHD and autistic brains first; Mallow t
   and a together button crowded a 390×664 phone.
 - **`TimerDisc`** is no longer drawn (its wedge still draws the pills' small disc); it can go.
 
-## Next: Mallow's house (b10, queued by the owner on 4 Dec)
-The owner asked whether the house and island are too small for Mallow. Measured: Mallow stands about 1.0–1.5 tall by
-form, the cottage about 1.4 to its roof's tip, its door about 0.46 (less than half of Mallow). Keep Mallow big next to
-the island (the toy-diorama look, readable on a phone), but:
-- **A bigger cottage:** about 1.5–1.7× with a larger round door, and the island re-laid around it (walk map, plant
-  spots, finds, marks, Home's camera framing, the triangle budget).
-- **In and out:** Mallow squishes through the round door to go in and out: at bedtime, when it rains, and now and then
-  on a stroll. Always a lit window and a "Mallow is inside" cue; tap the door to knock and it pops out; never during a
-  check-off moment or care; a fade under reduced motion.
-- **Where Mallow sleeps is the person's choice** (the owner): outside under its quilt (as now) or inside the house.
-  Asked once at a tuck-in with two drawn pictures, remembered, and changeable in Settings and from the tuck-in card.
-- **Later, optional:** a peek inside (the roof lifts off like a toy) with Mallow's bed and a shelf for its finds and
-  keepsakes.
+## Mallow's house (b10, 5 Dec)
+The owner asked whether the house and island are too small for Mallow, then queued step 1 and asked that where Mallow
+sleeps be the person's choice: a house Mallow fits, going in and out, a knock (D-188), and where it sleeps (D-189).
+
+**Open after b10:**
+- **Desktop, the Sprout (form 1):** framed closest, the roof still passes behind the care dock at the framing shift's
+  limit (the old roof did for forms 1, 2, 4 and 5; forms 2–5 are now clear). It needs the Sprout's wide-screen camera
+  further back, or the dock moved. On wide screens Mallow now sits up to 0.12 of the screen left of the band's middle.
+- **Phones:** the bigger cottage's right side runs off the screen on 390×844 for forms 1–2 and in Watch mode (the door
+  and window stay in view).
+- **Reduced motion:** with no strolls, Mallow fades where it stands to go inside (not at the door).
+- **People who only ever nap at bedtime** (never tap Tuck in) are never asked where Mallow sleeps; Settings has it.
+- **Right after a Wake while inside,** the note says "inside" until Mallow is out of the door (about a second).
+- **Visit frequency** (35 % of a stroll's knocks) wasn't measured over a real day: tune it if it feels busy.
+- **First load:** +1.3 KB (264.1 KB gz): the care dock's house logic and the knock's host; they could ride the care
+  chunk.
+- **Step 2, optional:** a peek inside (the roof lifts off like a toy) with Mallow's bed and a shelf for its finds.
 
 ## Week by week
 | Week | Focus | Notes |

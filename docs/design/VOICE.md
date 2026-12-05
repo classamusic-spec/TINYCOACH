@@ -39,6 +39,7 @@ Keep these facts the same in every line, so Mallow feels like one creature. Add 
 | **Clouds** | Mallow names clouds after what they look like, literally: a spoon, a sock, a sheep with no legs. Never people's names. | Counting them, and the upside-down clouds in the pond. | "That cloud is a spoon." |
 | **The pond** | Reflections (the sky upside down, its own face, the moon at night), the lily pad, ripples (it counts them), the frog. It freezes in winter. | How still it gets. | "The pond has the moon in it." |
 | **The plants** | Its own leaves (it counts them and reports a new one) and your habit plants, named after your habits. It checks on them and reports one small change. Nothing ever wilts. | A new leaf. | "The birch has a new leaf. It is the fourth one." |
+| **Its house (b10)** | The cottage is its own house. The round door is just its size (it squishes a little going through), it looks out of the window, and it sleeps inside if you chose that. The house is never empty of meaning: Mallow says where it is. | Both places: the grass and its house. | "Coming. I was looking out of the window." |
 | Also around | The bees (it counts them), the breeze, the red mailbox, the bench, the stepping stones, the cottage and its chimney, the lantern, the fireflies at night. | | "I counted the bees. Four. Then one more came." |
 
 ## How it sounds
@@ -110,6 +111,7 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Trips and finds (explore) | `lines/trips.ts` | Names the island place it went and what it found, and where it put it. Never "adventure", "journey" or "faraway". | "I went to the reeds. I found a blue marble. It is by the pond now." | "What an adventure! I traveled so far!" |
 | Plants and tending (plants) | `lines/islands.ts` | Names your habit's plant (in “quotes”) and one small change. Plants only grow. (b8) After a tend, the one thing the plant grew that day, counted as the island draws it. | "New leaf on “Read”. The fourth one." · "One more green berry on “Eat fruit”." | "Your plant is thirsty! Don't let it wilt!" |
 | A plant's story (b8 stories) | `lines/plantStory.ts` | One line at the top of the plant's story sheet, the same all day: what it has, counted, or one small true thing about it. | "I counted 22 berries on “Eat fruit”." | "Your plant is so proud of you!" |
+| Mallow's house (b10) | `lines/house.ts` | A knock gets one line by where Mallow is: inside, it answers and comes out; asleep inside, a sleepy mumble; outside, it says where it is. A rainy or snowy visit may bring one quiet line going in, and one coming out. | "Coming. The door is just my size." · "Rain on the roof. I am going in." | "Hey! Let me sleep!" |
 | A routine, one at a time (b9 routine) | `lines/routine.ts` | One line as the run starts and one on its end card: what Mallow is doing, or the strip's ticks noticed. Never what is left. | "One at a time. I will watch from here." · "Every picture has a tick now. I checked." | "Only 2 left, keep going!" |
 | Watch mode (watch) | `lines/watch.ts` | Rarely; Mallow talks to itself about what it sees. No "you", no questions. | "That cloud is a spoon." · "Seven bees. No, eight." | "Hey, are you still there?" |
 | Calm mode | every pool | Plainer, automatically: with low stimulation every "!" becomes "." and half of the idle thoughts are skipped (replies to what you did are never skipped). So every line must read well with a full stop. | "Cold. Good cold." | |
@@ -183,6 +185,7 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Islets, rooted and tended plants; what a plant grew today (b8) | `src/features/home/lines/islands.ts` | plants | |
 | A plant's story (b8) | `src/features/home/lines/plantStory.ts` | stories | with the story sheet |
 | A routine, one at a time (b9) | `src/features/home/lines/routine.ts` | routine | with the run's sheet |
+| Mallow's house (b10) | `src/features/home/lines/house.ts` | house | with the house's lines host, on the first knock or visit |
 | Trips and finds | `src/features/home/lines/trips.ts` | explore | |
 | Watch mode | `src/features/home/lines/watch.ts` | watch | |
 

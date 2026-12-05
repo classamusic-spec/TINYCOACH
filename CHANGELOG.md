@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased — Mallow's house (2026-12-05)
+- **A house Mallow fits.** The cottage is bigger, with a round door just Mallow's size, and the island has been
+  rearranged around it.
+- **In and out.** Mallow walks to its door, squishes through and goes inside: the windows glow and the chimney puffs.
+  Now and then it pops in for a short visit, more often when it rains. Tap the house to knock: Mallow answers, and comes
+  out if it was visiting.
+- **Where Mallow sleeps is up to you.** The first time you tuck Mallow in, choose "Outside, under its quilt" or "Inside
+  the house". Change it any time in Settings or from the bedtime note.
+- **Always know where Mallow is.** While it's inside, a small note says so, with a Knock button; care waits until it
+  comes out.
+
 ## Unreleased — Tools for one thing at a time (2026-12-04)
 - **One at a time.** Each routine on Today has a "One at a time" button: a strip of pictures shows what's done, what's
   now and what's next, one task at a time, with Done, Tiny version, Timer and Later. Each check still grows its plant
