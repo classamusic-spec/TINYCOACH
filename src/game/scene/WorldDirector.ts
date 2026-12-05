@@ -801,8 +801,9 @@ export class WorldDirector {
     this.pet.root.scale.setScalar(this.stageScale());
     this.pet.setReducedMotion(input.reduced);
     this.pet.setSlowDay(!!input.lowEnergy);
-    // b11 looks: the look worn (a soft cross-fade; a cut under reduced motion) and the night look's glow (calm: half)
-    this.pet.setFormLook(input.look ?? 'classic');
+    // b11 looks: the look worn (a soft cross-fade; a cut under reduced motion, and in the world's first half second, so
+    // it is simply there when the app opens, night included) and the night look's glow (calm: half)
+    this.pet.setFormLook(input.look ?? 'classic', this.time < 0.5);
     this.pet.setLowStim(!!input.lowStim);
     this.vfx.reduced = input.reduced;
     // calm: low stimulation — a third of the particles in bursts and in the sky (VfxSystem, atmosphere.ts)
