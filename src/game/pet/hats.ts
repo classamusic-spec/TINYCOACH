@@ -592,7 +592,7 @@ function buildHatInner(id: string, stage: number): THREE.Group | null {
     case 'hat-moth': {
       // A fuzzy cream moth perched on top, facing forward, its butter wings open in a shallow V (amber eye-spots), a
       // warm gold tail like a tiny lantern and two feathery antennae. (Built small, then grown by K to read on a phone.)
-      const K = 1.35;
+      const K = 1.6;
       const wingGeo = (len: number, wid: number, rear: boolean) => {
         const w = new THREE.SphereGeometry(1, 16, 8).scale(len, 0.012, wid);
         w.deleteAttribute('uv');
