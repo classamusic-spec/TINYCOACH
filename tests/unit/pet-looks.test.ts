@@ -166,7 +166,7 @@ describe('recoloring', () => {
         b.dispose();
       }
     }
-  });
+  }, 60_000); // 72 rigs built (~2.8 s on a quiet machine, past 20 s in a busy full run): its own limit
 
   it('the rig’s triangles per form are the same in every look (no new meshes)', () => {
     for (const s of FORMS) {
