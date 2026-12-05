@@ -2,8 +2,9 @@
  * b10, Mallow's house, through the real app (mobile and desktop):
  * - asleep with sleepInside=1: Mallow walks to the cottage door, the door swings open, it squishes through and is gone;
  *   `inside` is published and the windows glow; awake, the door opens and it comes out, its own shape again;
- * - a real tap on the cottage is a knock (`house:knock`): outside, the door rattles; asleep inside, a sleepy peek from a
- *   crack in the door; on a visit, Mallow comes out;
+ * - a real tap on the cottage is a knock (`house:knock`): outside, the door rattles; asleep inside (the door stands
+ *   ajar), it swings wider and "z"s drift out of the doorway, with Mallow never drawn (b12: its body showed through the
+ *   half-open door); on a visit, Mallow comes out;
  * - a visit (QA "house=in"): in through the door, and out again;
  * - bedtime on a visit with the choice outside: out it comes, and it sleeps at home as before (the quilt);
  * - reduced motion: a soft fade where it stands, the door never swings;
@@ -17,7 +18,7 @@ import { openSeeded, seedEntries } from './islands-seed';
 test.use({ timezoneId: 'UTC' });
 test.setTimeout(120_000);
 
-type House = { phase: string; reason: string | null; inside: boolean; door: number; doorAngle: number; windowGlow: number; rigHidden: boolean; squeezed: boolean; peeking: boolean; knocks: number; lastAnswer: string | null; published: boolean };
+type House = { phase: string; reason: string | null; inside: boolean; door: number; doorAngle: number; windowGlow: number; rigHidden: boolean; squeezed: boolean; dozing: boolean; step: string; knocks: number; lastAnswer: string | null; published: boolean };
 type Diag = { house: House; project: (x: number, y: number, z: number) => { x: number; y: number; z: number }; petScreen: () => { x: number; y: number } };
 
 const qa = (page: Page, spec: string) => page.evaluate((s) => (window as unknown as { __THREE_GAME_TEST_HOOKS__: { setState: (x: string) => boolean } }).__THREE_GAME_TEST_HOOKS__.setState(s), spec);
@@ -94,10 +95,10 @@ test('asleep inside: Mallow goes in through the door, `inside` is published and 
   const opening = await until(page, (h) => h.phase === 'going-in' && h.doorAngle > 0.5);
   expect(opening.inside).toBe(false);
   await until(page, (h) => h.squeezed);
-  // gone inside: the door shut, the windows aglow, `inside` published for the app's cue
-  const inside = await until(page, (h) => h.phase === 'inside' && h.windowGlow > 0.95);
+  // gone inside: the door back to ajar (b12: the doorway its "z"s come out of), the windows aglow, `inside` published
+  const inside = await until(page, (h) => h.phase === 'inside' && h.windowGlow > 0.95 && h.step === 'idle');
   expect(inside).toMatchObject({ inside: true, published: true, rigHidden: true, reason: 'sleep' });
-  expect(inside.doorAngle).toBeCloseTo(0, 3);
+  expect(inside.door).toBeCloseTo(0.3, 3);
   // it walked to its door and went in awake, and sleeps inside with no quilt
   expect(await page.evaluate(() => (window as unknown as { __quiltSeen: boolean }).__quiltSeen)).toBe(false);
   expect(await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { quilt: { visible: boolean } } }).__THREE_GAME_DIAGNOSTICS__.quilt.visible)).toBe(false);
@@ -109,7 +110,7 @@ test('asleep inside: Mallow goes in through the door, `inside` is published and 
   expect(errors).toEqual([]);
 });
 
-test('a tap on the cottage knocks (house:knock): outside the door rattles, asleep inside a sleepy peek', async ({ page }) => {
+test('a tap on the cottage knocks (house:knock): outside the door rattles, asleep inside the ajar door lets out "z"s', async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   // outside: a rattle
@@ -117,17 +118,26 @@ test('a tap on the cottage knocks (house:knock): outside the door rattles, aslee
   const rattle = await until(page, (h) => h.knocks === 1);
   expect(rattle.lastAnswer).toBe('rattle');
   expect(rattle.phase).toBe('out');
-  // asleep inside: the door opens a crack, a sleepy Mallow peeks, the door shuts, it sleeps on
+  // asleep inside: the ajar door swings wider while a few "z"s drift out, and settles back; Mallow is never drawn
   await qa(page, 'asleep=1;sleepInside=1');
-  await until(page, (h) => h.phase === 'inside' && h.doorAngle < 0.01);
+  await until(page, (h) => h.phase === 'inside' && h.step === 'idle' && Math.abs(h.door - 0.3) < 1e-3);
+  await page.evaluate(() => {
+    const w = window as unknown as { __drawn: boolean; __THREE_GAME_DIAGNOSTICS__: { house: { rigHidden: boolean; knocks: number; dozing: boolean } } };
+    w.__drawn = false;
+    const tick = () => {
+      const h = w.__THREE_GAME_DIAGNOSTICS__.house;
+      if (!h.rigHidden) w.__drawn = true;
+      if (h.knocks < 2 || h.dozing) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await tapCottage(page);
-  const peek = await until(page, (h) => h.knocks === 2 && h.peeking);
-  expect(peek.lastAnswer).toBe('peek');
-  expect(peek.doorAngle).toBeGreaterThan(0.2);
-  expect(peek.doorAngle).toBeLessThan(0.6);
-  expect(peek.rigHidden).toBe(false);
-  const after = await until(page, (h) => !h.peeking && h.doorAngle < 0.01);
+  const doze = await until(page, (h) => h.knocks === 2 && h.dozing && h.door > 0.55);
+  expect(doze.lastAnswer).toBe('doze');
+  expect(doze.rigHidden).toBe(true);
+  const after = await until(page, (h) => !h.dozing && Math.abs(h.door - 0.3) < 1e-3);
   expect(after).toMatchObject({ phase: 'inside', inside: true, reason: 'sleep', rigHidden: true });
+  expect(await page.evaluate(() => (window as unknown as { __drawn: boolean }).__drawn)).toBe(false);
   // awake and out, the peek is over for good: Mallow is free to walk to its door again (a visit)
   await qa(page, 'asleep=0;sleepInside=0');
   await until(page, (h) => h.phase === 'out' && !h.rigHidden);
@@ -197,15 +207,17 @@ test('reduced motion: Mallow fades where it stands and the door never swings', a
   const before = await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Diag }).__THREE_GAME_DIAGNOSTICS__.petScreen());
   await qa(page, 'asleep=1;sleepInside=1');
   let swung = false;
+  // (shut, or simply ajar while it sleeps inside (b12): a cut, never anything in between)
+  const still = (h: House) => h.doorAngle === 0 || Math.abs(h.doorAngle - 0.6) < 1e-3;
   const inside = await until(page, (h) => {
-    if (h.doorAngle !== 0) swung = true;
+    if (!still(h)) swung = true;
     return h.phase === 'inside';
   });
   expect(inside.rigHidden).toBe(true);
   expect(swung).toBe(false);
   await qa(page, 'asleep=0;sleepInside=0');
   await until(page, (h) => {
-    if (h.doorAngle !== 0) swung = true;
+    if (!still(h)) swung = true;
     return h.phase === 'out' && !h.rigHidden;
   });
   expect(swung).toBe(false);

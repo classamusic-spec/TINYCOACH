@@ -5,7 +5,7 @@
  *   changes; the app shows its "inside" cue and lets care wait while it is true.
  * - A knock is the `house:knock` event, whoever sends it: a real tap on the cottage (an invisible target about it, the
  *   way scene/plantTaps.ts makes the plants'), or the app's Knock button. The world answers every one the same way
- *   (WorldDirector.knock): on a visit Mallow comes out and waves; asleep inside, a sleepy peek; outside, a rattle.
+ *   (WorldDirector.knock): on a visit Mallow comes out and waves; asleep inside, the ajar door swings wider and "z"s drift out; outside, a rattle.
  * - QA: "house=in|out" (a visit now, or out again), "knock" (as if the cottage were tapped); diagnostics `house`.
  *
  * Only a real tap knocks: a short press that hardly moves (plantTaps.ts `isTap`), never a drag, a long press or a pinch;

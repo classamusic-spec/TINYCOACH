@@ -587,7 +587,7 @@ export class WorldDirector {
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
     // b10: the cottage's door, windows and chimney for Mallow's comings and goings
-    this.house = new HouseWorld(this.cottage, cottage.chimneyTop.clone(), cottage.windowAt.clone());
+    this.house = new HouseWorld(this.cottage, cottage.chimneyTop.clone());
     this.windowColor.copy(this.cottageWindow.emissive);
     this.windowWarm.copy(this.windowColor).lerp(WINDOW_WARM, 0.6);
 
@@ -1059,7 +1059,7 @@ export class WorldDirector {
 
   /**
    * b10 (Mallow's house): a knock on the cottage (a tap on it, or the app's Knock button: both emit `house:knock`;
-   * scene/houseBridge.ts). On a visit Mallow comes out and waves; asleep inside, a sleepy peek from the doorway; outside,
+   * scene/houseBridge.ts). On a visit Mallow comes out and waves; asleep inside, the door swings wider and a few "z"s drift out; outside,
    * the door rattles and Mallow turns to it.
    */
   knock(): KnockAnswer {

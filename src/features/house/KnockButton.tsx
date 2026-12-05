@@ -1,7 +1,7 @@
 /**
  * b10 (Mallow's house): the Knock button, the accessible way to knock on Mallow's door (the 3D canvas is aria-hidden).
  * It emits the same `house:knock` a tap on the cottage does (game/core/events.ts), with whether Mallow is inside right
- * now; the world answers (Mallow comes out, or a sleepy peek at the door) and Mallow says a line (lines/house.ts). Its
+ * now; the world answers (Mallow comes out, or the ajar door lets out a few sleepy "z"s) and Mallow says a line (lines/house.ts). Its
  * word is "Knock"; for a moment after a tap it says "Knocked" with a check, so the tap has a visible answer even before
  * the world's (never animation alone). Its name says whose door: "Knock on Mallow’s door".
  */

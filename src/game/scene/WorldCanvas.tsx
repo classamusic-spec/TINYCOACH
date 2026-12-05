@@ -525,7 +525,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       },
       /**
        * b10 (Mallow's house): inside or not, the phase (out, going-in, inside, coming-out) and why, the door's angle, the
-       * windows' glow, a peek under way, the rig hidden or squished, knocks heard and the last answer.
+       * windows’ glow, a knock’s dozing door under way, the rig hidden or squished, knocks heard and the last answer.
        */
       get house() {
         return houseDiagnostics(director);

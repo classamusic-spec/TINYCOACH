@@ -1,15 +1,16 @@
 /**
  * b10, Mallow's house — going in and out (pet/houseVisit.ts), on a fake clock:
- * - asleep inside: to the door, the door opens, a squish through it, gone, the door shuts, the windows glow; awake (or
+ * - asleep inside: to the door, the door opens, a squish through it, gone, the door settles ajar, the windows glow; awake (or
  *   the choice turned off) it opens, squeezes out, pops back with a bounce, the door shuts; already asleep inside when
  *   the app opens it is simply inside; sleeping outside stays as it was (no door at all);
  * - reduced motion: no walk, no squash, the door stays shut: a soft fade;
  * - short visits: 20–40 s, a little likelier in the rain, less in Calm mode; what ends one; never under a cinematic;
- * - each knock's answer: on a visit out with a wave, asleep a sleepy peek from a crack, outside a rattle outward;
+ * - each knock's answer: on a visit out with a wave, asleep the ajar door swings wider and "z"s drift out (Mallow never
+ *   drawn: b12, its body showed through the half-open door), outside a rattle outward;
  * - `inside` from through the door until out again; the chimney's puffs (none when calm).
  */
 import { describe, expect, it } from 'vitest';
-import { HOUSE_T, HouseVisit, PEEK_OPEN, PUFF_EVERY, SQUISH, SQUISH_AT, squishAt, VISIT, visitChance, type HouseFrame, type HouseInput } from '@/game/pet/houseVisit';
+import { HOUSE_T, HouseVisit, KNOCK_OPEN, PUFF_EVERY, SLEEP_AJAR, SQUISH, SQUISH_AT, squishAt, VISIT, visitChance, type HouseFrame, type HouseInput } from '@/game/pet/houseVisit';
 
 const DT = 1 / 30;
 
@@ -28,7 +29,7 @@ function run(h: HouseVisit, seconds: number, i: HouseInput | ((t: number, f: Hou
 }
 
 describe('asleep inside (houseVisit.ts)', () => {
-  it('walks to the door, the door opens, it squishes through, the door shuts and the windows glow', () => {
+  it('walks to the door, the door opens, it squishes through, the door swings back to ajar and the windows glow', () => {
     const h = new HouseVisit(7);
     // asleep inside, not yet at the door: it asks the stroll to take it there, and waits outside
     let f = run(h, 1, input({ sleepInside: true }));
@@ -52,13 +53,14 @@ describe('asleep inside (houseVisit.ts)', () => {
     // a marshmallow: long and narrow along its way through the doorway
     expect(seen.squishMaxZ).toBeCloseTo(SQUISH.z, 2);
     expect(seen.squishMinX).toBeCloseTo(SQUISH.x, 2);
-    // gone once through the door (open + squish), `inside` from then on, the door shut after it
+    // gone once through the door (open + squish), `inside` from then on, the door back to ajar after it
     expect(seen.hiddenAt).toBeGreaterThan(HOUSE_T.open + HOUSE_T.travel - 0.1);
     expect(seen.insideAt).toBeGreaterThanOrEqual(seen.hiddenAt);
     expect(seen.shutAt).toBeGreaterThan(seen.hiddenAt + HOUSE_T.close - 0.1);
     expect(f.phase).toBe('inside');
     expect(f.reason).toBe('sleep');
-    expect(f.door).toBe(0);
+    // (b12) asleep inside, the door stands ajar: the doorway the "z"s come out of
+    expect(f.door).toBeCloseTo(SLEEP_AJAR, 6);
     expect(f.rig.visible).toBe(false);
     // the windows' warm light eased in
     expect(f.glow).toBe(1);
@@ -68,6 +70,15 @@ describe('asleep inside (houseVisit.ts)', () => {
     const h = new HouseVisit(7);
     run(h, 6, input({ sleepInside: true, atDoor: true }));
     expect(h.frame.phase).toBe('inside');
+    // (b12: the door opens on from ajar — never a snap shut first, never a jump)
+    let lastDoor = h.frame.door;
+    let biggestStep = 0;
+    run(h, 0.5, input({ sleepInside: false, atDoor: true }), (fr) => {
+      biggestStep = Math.max(biggestStep, Math.abs(fr.door - lastDoor));
+      lastDoor = fr.door;
+      if (fr.phase === 'coming-out') expect(fr.door).toBeGreaterThanOrEqual(SLEEP_AJAR - 1e-9);
+    });
+    expect(biggestStep).toBeLessThan(0.2);
     let popped = false;
     let bounce = 0;
     let hop = 0;
@@ -94,12 +105,12 @@ describe('asleep inside (houseVisit.ts)', () => {
     expect(f.glow).toBe(0);
   });
 
-  it('already asleep inside when the app opens: simply inside, with no walk and no door', () => {
+  it('already asleep inside when the app opens: simply inside, with no walk, the door already ajar', () => {
     const h = new HouseVisit(7);
     const f = h.update(DT, input({ sleepInside: true, snap: true }));
     expect(f.phase).toBe('inside');
     expect(f.inside).toBe(true);
-    expect(f.door).toBe(0);
+    expect(f.door).toBe(SLEEP_AJAR);
     expect(f.glow).toBe(1);
     expect(f.rig.visible).toBe(false);
   });
@@ -129,14 +140,15 @@ describe('asleep inside (houseVisit.ts)', () => {
 });
 
 describe('reduced motion', () => {
-  it('a soft fade where it stands: no walk to the door, no squash, the door stays shut; and back the same way', () => {
+  it('a soft fade where it stands: no walk to the door, no squash, the door never swings; and back the same way', () => {
     const h = new HouseVisit(7);
     let squashed = false;
     let doorMoved = false;
     let fades: number[] = [];
     let f = run(h, 1.5, input({ sleepInside: true, reduced: true, calm: true }), (fr) => {
       if (fr.rig.sx !== 1 || fr.rig.sy !== 1 || fr.rig.sz !== 1) squashed = true;
-      if (fr.door !== 0) doorMoved = true;
+      // (b12: shut while it fades, then simply ajar once it sleeps inside — a cut, never anything in between)
+      if (fr.door !== 0 && !(fr.phase === 'inside' && fr.door === SLEEP_AJAR)) doorMoved = true;
       if (fr.rig.visible) fades.push(fr.rig.fade);
     });
     expect(f.wantDoor).toBe(false);
@@ -231,40 +243,69 @@ describe('a knock', () => {
     expect(f.phase).toBe('out');
   });
 
-  it('asleep inside: the door opens a crack, a sleepy Mallow peeks out of it, the door shuts, it sleeps on', () => {
+  // b12, the owner: "the back still bleeds through the door; instead have the door open and the Zs come out the doorway
+  // to show Mallow is sleeping" — a knock used to bring a squeezed, sleepy Mallow to a crack in the door, and the
+  // half-open leaf cut through its body
+  it('asleep inside: the ajar door swings wider, "z"s drift out (`dozed`), it settles back ajar; Mallow is never drawn', () => {
     const h = new HouseVisit(5);
     run(h, 6, input({ sleepInside: true, atDoor: true }));
-    expect(h.knock(false)).toBe('peek');
+    expect(h.frame.door).toBeCloseTo(SLEEP_AJAR, 6);
+    expect(h.knock(false)).toBe('doze');
     let maxDoor = 0;
-    let peeked = false;
-    let peekSeen = false;
+    let dozed = 0;
+    let opened = 0;
+    let drawn = false;
     let leftHouse = false;
     const f = run(h, 4, input({ sleepInside: true, atDoor: true }), (fr) => {
       maxDoor = Math.max(maxDoor, fr.door);
-      if (fr.peeked) peeked = true;
-      if (fr.peeking && fr.rig.visible) {
-        peekSeen = true;
-        // narrow, low (its crown under the eaves), facing out, toward the crack
-        expect(fr.rig.sx).toBeLessThan(0.7);
-        expect(fr.rig.sy).toBeLessThan(0.75);
-        expect(fr.rig.facingIn).toBe(false);
-        expect(fr.rig.side).toBeGreaterThanOrEqual(0);
-      }
+      if (fr.dozed) dozed += 1;
+      if (fr.opened) opened += 1;
+      if (fr.rig.visible) drawn = true;
       if (fr.phase !== 'inside' || !fr.inside) leftHouse = true;
     });
-    expect(peeked).toBe(true);
-    expect(peekSeen).toBe(true);
-    expect(maxDoor).toBeCloseTo(PEEK_OPEN, 3);
+    expect(dozed).toBe(1);
+    expect(opened).toBe(1);
+    expect(maxDoor).toBeCloseTo(KNOCK_OPEN, 3);
+    expect(drawn).toBe(false);
     expect(leftHouse).toBe(false);
     expect(f.phase).toBe('inside');
     expect(f.reason).toBe('sleep');
-    expect(f.door).toBe(0);
-    expect(f.rig.visible).toBe(false);
+    expect(f.door).toBeCloseTo(SLEEP_AJAR, 6);
+    expect(h.info().dozing).toBe(false);
+  });
+
+  it('reduced motion: a knock while it sleeps inside cuts the door wider and back, with no swing in between', () => {
+    const h = new HouseVisit(5);
+    run(h, 2, input({ sleepInside: true, reduced: true }));
+    expect(h.frame.door).toBe(SLEEP_AJAR);
+    h.knock(true);
+    const doors = new Set<number>();
+    run(h, 4, input({ sleepInside: true, reduced: true }), (fr) => {
+      doors.add(+fr.door.toFixed(6));
+      expect(fr.rig.visible).toBe(false);
+    });
+    expect([...doors].sort()).toEqual([SLEEP_AJAR, KNOCK_OPEN]);
+  });
+
+  it('the door rests shut on a visit and ajar once Mallow sleeps in there, easing between the two', () => {
+    const h = new HouseVisit(5);
+    h.visit(60);
+    run(h, 4, input({ atDoor: true }));
+    expect(h.frame).toMatchObject({ phase: 'inside', reason: 'visit', door: 0 });
+    let last = 0;
+    let biggestStep = 0;
+    const f = run(h, 2, input({ sleepInside: true, atDoor: true }), (fr) => {
+      biggestStep = Math.max(biggestStep, Math.abs(fr.door - last));
+      last = fr.door;
+    });
+    expect(f.reason).toBe('sleep');
+    expect(f.door).toBeCloseTo(SLEEP_AJAR, 6);
+    expect(biggestStep).toBeLessThan(0.05);
   });
 
   // (a one-shot left up replayed the sleepy clip every frame, so Mallow, never done with it, never set off on a stroll
   // again, and the door's click repeated after a rattle)
-  it('raises its one-shots for one frame only: the sleepy clip and the door’s click play once a knock', () => {
+  it('raises its one-shots for one frame only: the doorway’s "z"s and the door’s click play once a knock', () => {
     const out = new HouseVisit(5);
     out.knock(false);
     const rattles: boolean[] = [];
@@ -273,11 +314,11 @@ describe('a knock', () => {
     expect(rattles[0]).toBe(true);
     const asleep = new HouseVisit(5);
     run(asleep, 6, input({ sleepInside: true, atDoor: true }));
-    expect(asleep.knock(false)).toBe('peek');
-    const peeks: boolean[] = [];
-    run(asleep, 4, input({ sleepInside: true, atDoor: true }), (fr) => peeks.push(fr.peeked));
-    expect(peeks.filter(Boolean)).toHaveLength(1);
-    expect(peeks[0]).toBe(true);
+    expect(asleep.knock(false)).toBe('doze');
+    const dozes: boolean[] = [];
+    run(asleep, 4, input({ sleepInside: true, atDoor: true }), (fr) => dozes.push(fr.dozed));
+    expect(dozes.filter(Boolean)).toHaveLength(1);
+    expect(dozes[0]).toBe(true);
   });
 
   it('Mallow outside: the door rattles outward a little and settles', () => {

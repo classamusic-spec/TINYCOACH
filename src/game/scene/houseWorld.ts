@@ -2,7 +2,8 @@
  * Mallow's house in 3D (b10): the WorldDirector's side of going in and out of the cottage (pet/houseVisit.ts decides
  * when and how far; this moves things). It swings the cottage door on its hinge, warms the windows and the doorway,
  * puffs the chimney, places and squishes Mallow's rig through the doorway (or fades it under reduced motion), sends a
- * sleeping Mallow's "z" out of the window, answers a knock (`house:knock`, from a tap on the cottage or the app's Knock
+ * sleeping Mallow's "z"s out of the door it leaves ajar (b12: they came from the window, and a knock brought Mallow to
+ * a crack in the door, where the leaf cut through it), answers a knock (`house:knock`, from a tap on the cottage or the app's Knock
  * button: scene/houseBridge.ts), turns a stroll's knock at the door into a short visit now and then, and tells the
  * camera where to rest while Mallow is inside (a little toward the house, never a jump).
  *
@@ -22,8 +23,14 @@ import { sound } from '@/sound/soundEngine';
 export const INSIDE_D = 0.25;
 /** Where the Home camera rests while Mallow is inside: on the door's line, a little toward the house from its spot. */
 export const INSIDE_LOOK_D = 1.5;
-/** The doorway's middle (the window "z"s and speech bubbles point here while Mallow is inside). */
+/** The doorway's middle (speech bubbles point here while Mallow is inside). */
 const DOORWAY_Y = ((COTTAGE_DOOR.bottom + COTTAGE_DOOR.top) / 2) * COTTAGE_SCALE;
+/**
+ * Where a sleeping Mallow's "z"s start: just out of the doorway, a little above its middle (world units in front of
+ * the cottage's middle, and up), and how they drift: out and up, so they clear the eaves (EAVE_R about 1.22 at about
+ * 1.06 up) before they rise to them.
+ */
+export const DOOR_Z = { d: (COTTAGE_DOOR.wall + 0.08) * COTTAGE_SCALE, y: DOORWAY_Y + 0.12, out: 0.34, up: 0.26, every: 2.6 } as const;
 
 export interface HouseContext {
   view: string;
@@ -56,9 +63,10 @@ export class HouseWorld {
   private hinge: THREE.Object3D | null = null;
   private glowSprite: THREE.Sprite | null = null;
   private haloSprite: THREE.Sprite | null = null;
-  private readonly tmp = new THREE.Vector3();
   private readonly inside = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
+  private readonly zAt = new THREE.Vector3();
+  private readonly zV = new THREE.Vector3();
   private squeezed = false;
   private fade = 1;
   private hidden = false;
@@ -75,7 +83,6 @@ export class HouseWorld {
   constructor(
     private cottage: THREE.Group,
     private chimneyTop: THREE.Vector3,
-    private windowAt: THREE.Vector3,
   ) {
     const p = doorAt(INSIDE_D);
     this.inside.set(p.x, groundHeight(HOUSE.x, HOUSE.z), p.z);
@@ -87,12 +94,12 @@ export class HouseWorld {
     return this.visit.frame;
   }
 
-  /** The rig is out of sight (inside), or the house sequence has it (squished, peeking): the face fade stands down. */
+  /** The rig is out of sight (inside), or the house sequence has it (squished): the face fade stands down. */
   get busy(): boolean {
-    return this.visit.frame.phase !== 'out' || this.visit.frame.peeking;
+    return this.visit.frame.phase !== 'out';
   }
 
-  /** Mallow's rig isn't drawn now (inside, or faded out): its tap target is off and its "z"s come from the window. */
+  /** Mallow's rig isn't drawn now (inside, or faded out): its tap target is off and its "z"s come out of the door. */
   get rigHidden(): boolean {
     return this.hidden;
   }
@@ -107,7 +114,7 @@ export class HouseWorld {
     return this.visit.frame.inside ? this.look : null;
   }
 
-  /** The doorway, projected for speech bubbles and the window's "z"s (world). */
+  /** The doorway, projected for speech bubbles (world). */
   doorway(out: THREE.Vector3): THREE.Vector3 {
     const p = doorAt((COTTAGE_DOOR.wall + 0.05) * COTTAGE_SCALE);
     return out.set(p.x, groundHeight(HOUSE.x, HOUSE.z) + DOORWAY_Y, p.z);
@@ -175,15 +182,13 @@ export class HouseWorld {
   apply(dt: number, pet: PetRig, P: THREE.Vector3, door: { x: number; z: number; face: number } | null, ctx: HouseContext, vfx: VfxSystem): void {
     const f = this.visit.frame;
     const r = f.rig;
-    const moving = f.phase !== 'out' || f.peeking;
+    const moving = f.phase !== 'out';
     const reducedFade = ctx.reduced || (r.fade < 1 && r.travel === 0);
     if (moving && door && !reducedFade) {
       const t = r.travel;
-      // along the way from its spot by the door to inside, a little toward the door's free edge for a peek
-      const sx = Math.cos(COTTAGE_YAW);
-      const sz = -Math.sin(COTTAGE_YAW);
-      const x = door.x + (this.inside.x - door.x) * t + sx * r.side;
-      const z = door.z + (this.inside.z - door.z) * t + sz * r.side;
+      // along the way from its spot by the door to inside
+      const x = door.x + (this.inside.x - door.x) * t;
+      const z = door.z + (this.inside.z - door.z) * t;
       const y = t > 0.35 ? this.inside.y : groundHeight(x, z);
       P.set(x, y + r.hop, z);
       pet.setHeading(r.facingIn ? door.face : COTTAGE_YAW);
@@ -225,21 +230,33 @@ export class HouseWorld {
     // soft wooden clicks: the door opening and shutting, a knock's rattle (sound is never the only sign: it moves)
     if (f.opened || f.closed || f.rattled) sound.play('ui_tap_soft');
     if (f.popped && !ctx.reduced) pet.kickAppendages(3);
-    if (f.peeked) pet.play('sleepy');
     if (f.wave) pet.play('wave');
     // a small puff from the chimney now and then while Mallow is inside (houseVisit: none when calm)
     if (f.puff) vfx.burst('orb', this.chimneyTop, { count: 3, color: ['#f7f4ef', '#ece7df', '#ffffff'], speed: 0.12, up: 0.55, gravity: 0.14, drag: 0.7, size: 0.2, life: 2.4, spread: 0.12, radius: 0.04 });
-    // asleep inside: a soft "z" from the window now and then (none under low stimulation; still under reduced motion)
+    // asleep inside: a soft "z" out of the door it leaves ajar now and then, and a few more when someone knocks (none
+    // under low stimulation; under reduced motion they stay where they appear and fade)
     if (f.inside && f.reason === 'sleep' && !ctx.lowStim) {
       this.zLeft -= dt;
-      if (this.zLeft <= 0) {
-        this.zLeft = 3.2;
-        vfx.burst('z', this.tmp.copy(this.windowAt), { count: 1, color: '#fff3d6', speed: ctx.reduced ? 0 : 0.25, up: ctx.reduced ? 0 : 1.4, gravity: 0.2, size: 0.16, life: 2.6, spread: 0.2, drag: 0.5 });
+      if (f.dozed) {
+        for (let k = 0; k < 3; k += 1) this.doorZ(vfx, ctx.reduced, k * 0.09, 0.15 + k * 0.03);
+        this.zLeft = DOOR_Z.every;
+      } else if (this.zLeft <= 0) {
+        this.zLeft = DOOR_Z.every;
+        this.doorZ(vfx, ctx.reduced, 0, 0.16);
       }
     }
   }
 
-  /** The rig's own "z" (its sleep clip's event): while hidden inside, the window's "z"s take its place. */
+  /** One "z" out of the doorway: `lift` higher than the first, this big. */
+  private doorZ(vfx: VfxSystem, reduced: boolean, lift: number, size: number): void {
+    const p = doorAt(DOOR_Z.d, (Math.random() - 0.5) * 0.12);
+    this.zAt.set(p.x, groundHeight(HOUSE.x, HOUSE.z) + DOOR_Z.y + lift, p.z);
+    const out = reduced ? 0 : DOOR_Z.out * (0.85 + Math.random() * 0.3);
+    this.zV.set(Math.sin(COTTAGE_YAW) * out, reduced ? 0 : DOOR_Z.up * (0.85 + Math.random() * 0.3), Math.cos(COTTAGE_YAW) * out);
+    vfx.emit('z', this.zAt, this.zV, { color: '#fff3d6', size, life: 2.8 });
+  }
+
+  /** The rig's own "z" (its sleep clip's event): while hidden inside, the doorway's "z"s take its place. */
   swallowsZ(): boolean {
     return this.hidden;
   }

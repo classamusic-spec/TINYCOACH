@@ -10,9 +10,13 @@
  *   when the app opens (`snap`): it is simply inside, with no walk.
  * - A short visit (`visit()`): the stroll's knock at the door becomes going in for 20–40 s (a little more often in the
  *   rain, less often in Calm mode: `visitChance`), then out again.
- * - A knock (`knock()`): on a visit, Mallow comes out and waves; asleep inside, the door opens a crack and a sleepy
- *   Mallow peeks, then the door shuts and it sleeps on; outside, the door gives a little rattle (Mallow turns to it:
- *   the director's part).
+ * - Asleep inside, the door stands ajar (`SLEEP_AJAR`) and the director sends soft "z"s out of the doorway: you can see
+ *   Mallow is in there, sleeping, without seeing Mallow. (b12, the owner: "the back still bleeds through the door;
+ *   instead have the door open and the Zs come out the doorway to show Mallow is sleeping" — a knock used to bring a
+ *   sleepy Mallow to a crack in the door, and the half-open leaf cut through its body.)
+ * - A knock (`knock()`): on a visit, Mallow comes out and waves; asleep inside, the door swings wider for a moment and
+ *   a few more "z"s drift out (`frame.dozed`), then it settles back ajar and Mallow sleeps on (the rig is never drawn);
+ *   outside, the door gives a little rattle (Mallow turns to it: the director's part).
  * - Reduced motion: no walk, no squash, no swing: Mallow fades out where it stands (home) and the windows light; it fades
  *   back in to come out. Nothing here is the only sign of anything: the app shows an "inside" cue (`inside`).
  * - Inside (for any reason) the chimney gives a small puff now and then, unless `calm` (low stimulation or reduced
@@ -25,7 +29,7 @@ import { mulberry32 } from './wander';
 export type HousePhase = 'out' | 'going-in' | 'inside' | 'coming-out';
 export type HouseReason = 'sleep' | 'visit';
 /** What a knock does now (see `knock`). */
-export type KnockAnswer = 'come-out' | 'peek' | 'rattle';
+export type KnockAnswer = 'come-out' | 'doze' | 'rattle';
 
 /** The timeline (seconds). */
 export const HOUSE_T = {
@@ -41,10 +45,12 @@ export const HOUSE_T = {
   outClose: 0.6,
   /** Reduced motion: a soft fade instead. */
   fade: 0.6,
-  /** A knock while it sleeps inside: the door opens a crack, a sleepy peek, the door shuts. */
-  peekOpen: 0.4,
-  peekHold: 1.6,
-  peekClose: 0.45,
+  /** A knock while it sleeps inside: the door swings wider, holds while the "z"s drift out, and settles back ajar. */
+  knockOpen: 0.45,
+  knockHold: 1.8,
+  knockClose: 0.7,
+  /** The door easing to where it rests (ajar while Mallow sleeps inside, shut otherwise) when the reason changes. */
+  ajar: 0.9,
   /** A knock with Mallow outside: the door's little rattle. */
   rattle: 0.6,
   /** The windows' warm light easing in once Mallow is through the door, and out once it has gone. */
@@ -56,8 +62,12 @@ export const HOUSE_T = {
 export const VISIT = { seconds: [20, 40] as const, chance: 0.35, rain: 1.7, calm: 0.45 } as const;
 /** A puff from the chimney now and then while Mallow is inside (seconds between). */
 export const PUFF_EVERY = [5, 9] as const;
-/** How far open the door stands for a peek (of wide open) and how far a rattle swings it (radians). */
-export const PEEK_OPEN = 0.22;
+/**
+ * How far open the door stands (of wide open) while Mallow sleeps inside, how far a knock swings it then, and how far a
+ * rattle swings it (radians). Ajar shows the dark doorway (warm from dusk on) that the "z"s come out of.
+ */
+export const SLEEP_AJAR = 0.3;
+export const KNOCK_OPEN = 0.62;
 export const RATTLE_SWING = 0.1;
 
 /**
@@ -106,12 +116,10 @@ export interface HouseInput {
 }
 
 export interface HouseRig {
-  /** The rig is drawn (false once Mallow is through the door). */
+  /** The rig is drawn (false once Mallow is through the door; it is never drawn while inside). */
   visible: boolean;
   /** How far along the way in: 0 at the door spot … 1 inside, out of sight (the director places it between the two). */
   travel: number;
-  /** Off the door's line toward its free edge (world units; a peek looks out of the crack). */
-  side: number;
   /** Squash and stretch: across, up, along its way (1, 1, 1: its own shape). */
   sx: number;
   sy: number;
@@ -120,7 +128,7 @@ export interface HouseRig {
   hop: number;
   /** Reduced motion's fade: 1 whole … 0 gone. */
   fade: number;
-  /** It faces the door (going in, a peek faces out: false). */
+  /** It faces the door (going in; coming out: false). */
   facingIn: boolean;
 }
 
@@ -142,12 +150,11 @@ export interface HouseFrame {
   opened: boolean;
   closed: boolean;
   popped: boolean;
-  peeked: boolean;
+  /** A knock while it sleeps inside: the door swung wider, a few "z"s drift out of the doorway now. */
+  dozed: boolean;
   rattled: boolean;
   /** Came out for a knock: wave now. */
   wave: boolean;
-  /** A peek is under way (the director shows the sleepy face). */
-  peeking: boolean;
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -157,7 +164,7 @@ const smooth = (v: number) => {
 };
 const easeOut = (v: number) => 1 - (1 - clamp01(v)) ** 3;
 
-type Step = 'idle' | 'open' | 'squat' | 'travel' | 'close' | 'fade' | 'peek-open' | 'peek-hold' | 'peek-close';
+type Step = 'idle' | 'open' | 'squat' | 'travel' | 'close' | 'fade' | 'knock-open' | 'knock-hold' | 'knock-close';
 
 export class HouseVisit {
   private phase: HousePhase = 'out';
@@ -171,8 +178,12 @@ export class HouseVisit {
   /** A visit asked for (the stroll's knock turned into one, or QA): it goes in once Mallow is at the door. */
   private visitWanted = 0;
   private knockOut = false;
-  /** A knock's one-shots, raised on the next frame only (`frame.peeked`, `frame.rattled`). */
-  private peekNext = false;
+  /** A knock's one-shots, raised on the next frame only (`frame.dozed`, `frame.rattled`). */
+  private dozeNext = false;
+  /** Where the door stood when the current swing began (it opens from ajar as well as from shut). */
+  private doorFrom = 0;
+  /** This frame's step (seconds, clamped). */
+  private dtNow = 0;
   private rattleNext = false;
   private rng: () => number;
   private wasReduced = false;
@@ -183,16 +194,15 @@ export class HouseVisit {
     wantDoor: false,
     door: 0,
     rattle: 0,
-    rig: { visible: true, travel: 0, side: 0, sx: 1, sy: 1, sz: 1, hop: 0, fade: 1, facingIn: true },
+    rig: { visible: true, travel: 0, sx: 1, sy: 1, sz: 1, hop: 0, fade: 1, facingIn: true },
     glow: 0,
     puff: false,
     opened: false,
     closed: false,
     popped: false,
-    peeked: false,
+    dozed: false,
     rattled: false,
     wave: false,
-    peeking: false,
   };
 
   constructor(seed = 1) {
@@ -234,11 +244,12 @@ export class HouseVisit {
     }
     if (this.phase === 'inside' && this.reason === 'sleep') {
       if (this.step === 'idle') {
-        this.step = 'peek-open';
+        this.doorFrom = this.frame.door;
+        this.step = 'knock-open';
         this.t = 0;
-        this.peekNext = true;
+        this.dozeNext = true;
       }
-      return 'peek';
+      return 'doze';
     }
     if (!reduced) this.rattleT = 0;
     this.rattleNext = true;
@@ -255,7 +266,7 @@ export class HouseVisit {
       door: +f.door.toFixed(3),
       glow: +f.glow.toFixed(3),
       visitLeft: +this.visitLeft.toFixed(1),
-      peeking: f.peeking,
+      dozing: this.step === 'knock-open' || this.step === 'knock-hold' || this.step === 'knock-close',
       step: this.step,
     };
   }
@@ -264,11 +275,13 @@ export class HouseVisit {
     const f = this.frame;
     f.puff = f.opened = f.closed = f.popped = f.wave = false;
     // (a knock's one-shots are up for the frame after it came, and only that one)
-    f.peeked = this.peekNext;
+    f.dozed = this.dozeNext;
+    if (this.dozeNext) f.opened = true;
     f.rattled = this.rattleNext;
-    this.peekNext = false;
+    this.dozeNext = false;
     this.rattleNext = false;
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
+    this.dtNow = step;
     this.t += step;
     // reduced motion turning on or off part way through: finish where it was heading
     if (i.reduced !== this.wasReduced) {
@@ -303,7 +316,8 @@ export class HouseVisit {
       }
     } else if (this.phase === 'inside') {
       if (want === 'sleep' && this.reason === 'visit') this.reason = 'sleep';
-      if (!want && (this.step === 'idle' || this.step === 'peek-hold')) this.begin('coming-out', i.reduced ? 'fade' : 'open');
+      // (awake mid-knock too: the door opens on from wherever it stands)
+      if (!want) this.begin('coming-out', i.reduced ? 'fade' : 'open');
     }
     // (going in, it carries on through the door: if nothing wants it there by then, it comes straight back out)
 
@@ -347,6 +361,7 @@ export class HouseVisit {
     this.phase = phase;
     this.step = step;
     this.t = 0;
+    this.doorFrom = this.frame.door;
     if (phase === 'going-in' && this.reason === 'visit') {
       this.visitLeft = this.visitWanted > 0 ? this.visitWanted : this.range(VISIT.seconds);
       this.visitWanted = 0;
@@ -363,11 +378,15 @@ export class HouseVisit {
     const r = this.frame.rig;
     r.visible = false;
     r.travel = 1;
-    r.side = 0;
     r.sx = r.sy = r.sz = 1;
     r.hop = 0;
     r.fade = 0;
-    this.frame.door = 0;
+    this.frame.door = this.doorRest();
+  }
+
+  /** Where the door rests now: ajar while Mallow sleeps inside, shut otherwise. */
+  private doorRest(): number {
+    return this.phase !== 'out' && this.reason === 'sleep' ? SLEEP_AJAR : 0;
   }
 
   private exitOutside(): void {
@@ -379,13 +398,11 @@ export class HouseVisit {
     const r = this.frame.rig;
     r.visible = true;
     r.travel = 0;
-    r.side = 0;
     r.sx = r.sy = r.sz = 1;
     r.hop = 0;
     r.fade = 1;
     r.facingIn = true;
     this.frame.door = 0;
-    this.frame.peeking = false;
   }
 
   /** Run the current step of the timeline and write the door and the rig. */
@@ -393,7 +410,6 @@ export class HouseVisit {
     const f = this.frame;
     const r = f.rig;
     const T = HOUSE_T;
-    f.peeking = false;
     if (this.phase === 'going-in') {
       r.facingIn = true;
       if (this.step === 'fade') {
@@ -429,7 +445,9 @@ export class HouseVisit {
         return;
       }
       if (this.step === 'close') {
-        f.door = 1 - smooth(this.t / T.close);
+        // (shut, or back to ajar when it goes in to sleep)
+        const rest = this.doorRest();
+        f.door = rest + (1 - rest) * (1 - smooth(this.t / T.close));
         r.visible = false;
         if (this.t >= T.close) {
           f.closed = true;
@@ -439,38 +457,28 @@ export class HouseVisit {
       }
     }
     if (this.phase === 'inside') {
+      // (never drawn in here: a knock shows the door and the "z"s, not Mallow)
       r.visible = false;
       r.travel = 1;
-      if (this.step === 'peek-open') {
-        f.door = PEEK_OPEN * easeOut(this.t / T.peekOpen);
-        peekPose(r, clamp01(this.t / T.peekOpen));
-        f.peeking = true;
-        if (this.t >= T.peekOpen) this.next('peek-hold');
-      } else if (this.step === 'peek-hold') {
-        f.door = PEEK_OPEN;
-        peekPose(r, 1);
-        f.peeking = true;
-        if (this.t >= T.peekHold) this.next('peek-close');
-      } else if (this.step === 'peek-close') {
-        f.door = PEEK_OPEN * (1 - smooth(this.t / T.peekClose));
-        peekPose(r, 1 - clamp01(this.t / (T.peekClose * 0.6)));
-        f.peeking = r.visible;
-        if (this.t >= T.peekClose) {
+      const rest = this.doorRest();
+      if (this.step === 'knock-open') {
+        f.door = i.reduced ? KNOCK_OPEN : this.doorFrom + (KNOCK_OPEN - this.doorFrom) * easeOut(this.t / T.knockOpen);
+        if (this.t >= T.knockOpen) this.next('knock-hold');
+      } else if (this.step === 'knock-hold') {
+        f.door = KNOCK_OPEN;
+        if (this.t >= T.knockHold) this.next('knock-close');
+      } else if (this.step === 'knock-close') {
+        f.door = i.reduced ? rest : KNOCK_OPEN + (rest - KNOCK_OPEN) * smooth(this.t / T.knockClose);
+        if (this.t >= T.knockClose) {
           f.closed = true;
+          f.door = rest;
           this.step = 'idle';
           this.t = 0;
-          r.visible = false;
-          r.travel = 1;
-          r.side = 0;
         }
       } else {
-        f.door = 0;
-      }
-      if (i.reduced && (this.step === 'peek-open' || this.step === 'peek-hold' || this.step === 'peek-close')) {
-        // (reduced motion: the door simply stands ajar; the peek fades in and out where it stands)
-        f.door = this.step === 'peek-close' ? 0 : PEEK_OPEN;
-        r.fade = this.step === 'peek-open' ? clamp01(this.t / T.peekOpen) : this.step === 'peek-hold' ? 1 : 1 - clamp01(this.t / T.peekClose);
-        r.sx = r.sy = r.sz = 1;
+        // (eases to where it rests: ajar once it sleeps, shut on a visit; reduced motion: a cut)
+        const d = rest - f.door;
+        f.door = i.reduced ? rest : f.door + Math.sign(d) * Math.min(Math.abs(d), this.dtNow / T.ajar);
       }
       return;
     }
@@ -487,7 +495,8 @@ export class HouseVisit {
         return;
       }
       if (this.step === 'open') {
-        f.door = easeOut(this.t / T.outOpen);
+        // (from shut, or from ajar after a night inside)
+        f.door = this.doorFrom + (1 - this.doorFrom) * easeOut(this.t / T.outOpen);
         r.visible = false;
         if (this.t >= T.outOpen * 0.7) this.next('travel');
         return;
@@ -562,23 +571,3 @@ function squish(r: HouseRig, s: number): void {
   r.sz = 1 + (SQUISH.z - 1) * k;
   r.hop = 0;
 }
-
-/** A sleepy peek out of the crack (0 … 1 of the way out): narrow, just past the wall, toward the door's free edge. */
-function peekPose(r: HouseRig, s: number): void {
-  const k = smooth(s);
-  r.visible = k > 0.02;
-  r.travel = 1 - (1 - PEEK_TRAVEL) * k;
-  r.side = PEEK_SIDE * k;
-  r.sx = PEEK_SQUISH.x;
-  r.sy = PEEK_SQUISH.y;
-  r.sz = PEEK_SQUISH.z;
-  r.hop = 0;
-  r.fade = 1;
-  r.facingIn = false;
-}
-
-/** A peek stands this far along the way in (just inside the wall, its face out of the crack) and this far to the side. */
-export const PEEK_TRAVEL = 0.66;
-export const PEEK_SIDE = 0.14;
-/** A peek's squish: narrow and low enough that its crown stays under the eaves. */
-export const PEEK_SQUISH = { x: 0.55, y: 0.66, z: 0.8 } as const;

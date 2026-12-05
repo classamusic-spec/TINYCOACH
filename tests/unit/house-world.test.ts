@@ -27,7 +27,8 @@ import { bedSpot } from '@/game/world/weeklyBed';
 import { gaitFor } from '@/game/pet/gait';
 import { WanderBrain, type WanderInput } from '@/game/pet/wander';
 import { PetRig } from '@/game/pet/PetRig';
-import { HouseWorld, INSIDE_LOOK_D, type HouseContext } from '@/game/scene/houseWorld';
+import { DOOR_Z, HouseWorld, INSIDE_LOOK_D, type HouseContext } from '@/game/scene/houseWorld';
+import { SLEEP_AJAR } from '@/game/pet/houseVisit';
 import { bindHouse, houseFrame, houseQa } from '@/game/scene/houseBridge';
 import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
@@ -310,12 +311,13 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
   const ctx = (o: Partial<HouseContext> = {}): HouseContext => ({ view: 'home', stage: 3, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: false, night: 0, ...o });
   const vfx = () => {
     const calls: string[] = [];
-    return { calls, vfx: { burst: (k: string) => calls.push(k) } as unknown as VfxSystem };
+    const emits: { kind: string; at: THREE.Vector3; v: THREE.Vector3 }[] = [];
+    return { calls, emits, vfx: { burst: (k: string) => calls.push(k), emit: (kind: string, at: THREE.Vector3, v: THREE.Vector3) => emits.push({ kind, at: at.clone(), v: v.clone() }) } as unknown as VfxSystem };
   };
 
   function setup() {
     const c = buildCottage();
-    const house = new HouseWorld(c.group, c.chimneyTop, c.windowAt);
+    const house = new HouseWorld(c.group, c.chimneyTop);
     const pet = new PetRig(3);
     const map = mapFor('env-meadow', 3);
     const door = map.spots.find((s) => s.id === 'door')!;
@@ -346,7 +348,8 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     step({ sleepInside: true }, true, 5);
     expect(squished).toBe(true);
     expect(minAngle).toBeCloseTo(-COTTAGE_DOOR.open, 3);
-    expect(hinge.rotation.y).toBeCloseTo(0, 6);
+    // (b12) asleep inside, the door stands ajar
+    expect(hinge.rotation.y).toBeCloseTo(-SLEEP_AJAR * COTTAGE_DOOR.open, 6);
     expect(pet.root.visible).toBe(false);
     expect(house.rigHidden).toBe(true);
     expect(useStage.getState().inside).toBe(true);
@@ -396,13 +399,63 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     for (let t = 0; t < 2; t += 1 / 30) {
       house.update(1 / 30, ctx({ sleepInside: true, reduced: true }), false);
       house.apply(1 / 30, pet, pet.root.position, door, ctx({ sleepInside: true, reduced: true }), fx);
-      expect(Math.abs(hinge.rotation.y)).toBe(0);
+      // (shut while it fades, then ajar once it sleeps inside (b12): a cut, never a swing in between)
+      expect([0, +(SLEEP_AJAR * COTTAGE_DOOR.open).toFixed(6)]).toContain(+Math.abs(hinge.rotation.y).toFixed(6));
       expect(pet.squeezeGroup.scale.toArray()).toEqual([1, 1, 1]);
     }
     expect(pet.root.position.distanceTo(at)).toBeLessThan(1e-9);
     expect(dissolve).toHaveBeenCalled();
     expect(pet.root.visible).toBe(false);
     expect(house.frame.inside).toBe(true);
+    pet.dispose();
+  });
+
+  // b12, the owner: "have the door open and the Zs come out the doorway to show Mallow is sleeping"
+  it('asleep inside: soft "z"s drift out of the ajar doorway (not the window), a few more at a knock; Mallow is never drawn', () => {
+    const { house, pet, door } = setup();
+    const { vfx: fx, emits } = vfx();
+    const run = (o: Partial<HouseContext>, seconds: number, each?: () => void) => {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        house.update(1 / 30, ctx(o), true);
+        house.apply(1 / 30, pet, pet.root.position, door, ctx(o), fx);
+        each?.();
+      }
+    };
+    run({ sleepInside: true, night: 1 }, 4);
+    emits.length = 0;
+    run({ sleepInside: true, night: 1 }, 8);
+    expect(emits.length).toBeGreaterThanOrEqual(2);
+    const ground = groundHeight(HOUSE.x, HOUSE.z);
+    for (const z of emits) {
+      expect(z.kind).toBe('z');
+      // just out of the doorway, on its line, about its middle's height
+      expect(Math.hypot(z.at.x - doorAt(DOOR_Z.d).x, z.at.z - doorAt(DOOR_Z.d).z)).toBeLessThan(0.1);
+      expect(z.at.y - ground).toBeGreaterThan(COTTAGE_DOOR.bottom * COTTAGE_SCALE);
+      expect(z.at.y - ground).toBeLessThan(COTTAGE_DOOR.top * COTTAGE_SCALE + 0.3);
+      // drifting out (the way the door faces) and up, so they clear the eaves
+      const out = z.v.x * Math.sin(COTTAGE_YAW) + z.v.z * Math.cos(COTTAGE_YAW);
+      expect(out).toBeGreaterThan(0.2);
+      expect(z.v.y).toBeGreaterThan(0.15);
+    }
+    // a knock: three at once, the door wider, then back to ajar; never Mallow
+    emits.length = 0;
+    house.knock(false);
+    let drawn = false;
+    run({ sleepInside: true, night: 1 }, 0.2, () => {
+      if (pet.root.visible) drawn = true;
+    });
+    expect(emits.length).toBe(3);
+    expect(house.info().doorAngle).toBeGreaterThan(SLEEP_AJAR * COTTAGE_DOOR.open);
+    run({ sleepInside: true, night: 1 }, 4, () => {
+      if (pet.root.visible) drawn = true;
+    });
+    expect(drawn).toBe(false);
+    expect(house.info().doorAngle).toBeCloseTo(SLEEP_AJAR * COTTAGE_DOOR.open, 3);
+    expect(house.info().lastAnswer).toBe('doze');
+    // low stimulation: no "z"s at all (the ajar door and the app's cue still say where it is)
+    emits.length = 0;
+    run({ sleepInside: true, night: 1, lowStim: true }, 8);
+    expect(emits).toHaveLength(0);
     pet.dispose();
   });
 
@@ -428,7 +481,7 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     const { house } = setup();
     let visits = 0;
     for (let k = 0; k < 200; k += 1) {
-      const h = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+      const h = new HouseWorld(new THREE.Group(), new THREE.Vector3());
       if (h.maybeVisit(ctx())) visits += 1;
       expect(h.maybeVisit(ctx({ busy: true }))).toBe(false);
       expect(h.maybeVisit(ctx({ tour: true }))).toBe(false);
@@ -443,8 +496,8 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     expect(house.maybeVisit(ctx())).toBe(false);
     expect(house.quietDoor).toBe(false);
     // and the dice are seeded with the strolls (QA "wanderSeed"): the same seed, the same answers
-    const a = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
-    const b = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+    const a = new HouseWorld(new THREE.Group(), new THREE.Vector3());
+    const b = new HouseWorld(new THREE.Group(), new THREE.Vector3());
     a.visit.seed(7);
     b.visit.seed(7);
     const rolls = (h: HouseWorld) => Array.from({ length: 12 }, () => h.visit.rollVisit(0.35));
@@ -452,7 +505,7 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
   });
 
   it('bedtime where it doesn’t sleep inside ends a visit (even one QA asked for) and starts none: it goes to bed at home', () => {
-    const h = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+    const h = new HouseWorld(new THREE.Group(), new THREE.Vector3());
     expect(h.maybeVisit(ctx({ bedtime: true }))).toBe(false);
     h.force('in');
     for (let t = 0; t < 4; t += 1 / 30) h.update(1 / 30, ctx(), true);

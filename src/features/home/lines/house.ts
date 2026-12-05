@@ -17,7 +17,7 @@ import type { KnockAnswer } from '@/features/house/rules';
 export const HOUSE_LINES = {
   /** A knock while Mallow is inside on a short visit: it answers from inside, then comes out. */
   visit: ['Coming. I was sorting pebbles.', 'Coming. I squish a little at the door.', 'Coming out. I was looking out of the window.', 'Coming. The door is just my size.'],
-  /** A knock while it sleeps inside: it mumbles and keeps sleeping (the door opens a crack for a sleepy peek). */
+  /** A knock while it sleeps inside: it mumbles and keeps sleeping (the ajar door swings wider and a few "z"s drift out). */
   asleepInside: ['Mm… asleep in here…', 'Zzz… inside… still sleeping…', 'Mm? …the door… zzz…', 'Sleepy… it is warm in here…'],
   /** A knock on the cottage while Mallow is outside, awake: it says where it is. */
   outside: ['I am out here. The door is fine.', 'I heard the knock. I am out here.', 'Out here. The house is empty right now.', 'I am on the grass. Nobody is in there.'],
