@@ -7,12 +7,18 @@ import { installExpeditions } from './game/services/expeditions';
 import { installCrossTabSync } from './stores/crossTab';
 import { installLifecycle } from './game/services/lifecycle';
 import { installChunkReload } from './app/chunkErrors';
+// b11 (the Supporter pack): keep the worlds of the forms this garden has already reached, once per device
+import { installSupporterKeep } from './features/supporter/keep';
 // native (b4): the one native module the web build carries (a few bytes, no imports)
 import { isNativeApp } from './native/platform';
 
 // A lazy chunk that fails to load (an old tab after a deploy, a dropped connection) reloads the page once; art
 // that recovers by itself is left alone, and a second failure falls to the error boundaries (app/chunkErrors.ts).
 installChunkReload();
+
+// b11 (the Supporter pack): before anything reads who owns what, this device keeps the worlds of the forms it has
+// already reached, once (features/supporter/keep.ts). It runs while the pack's lock is off, so nothing is ever lost.
+installSupporterKeep();
 
 // native (b4): inside the iPhone/Android app only, its own parts start here (storage the OS won't clear, automatic
 // backups, real reminders, haptics: src/native). A browser never downloads them.

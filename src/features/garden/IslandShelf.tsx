@@ -9,6 +9,11 @@
  * Hidden until earned (flavor pass): only pieces you own and pieces you can get now show (journal/pages.ts
  * `wardrobeShows`: the form reached and within `budget`, the Dewdrops the Wardrobe opened with); a frame shows once its
  * postcard set is complete; a slot with nothing to show is left out. No padlocks, no "0/9 found".
+ *
+ * (b11, the Supporter pack: game/rules/supporter.ts) A pack piece is the person's with the pack (placed and taken off
+ * like an owned one, never bought with Dewdrops); while the pack's lock is off that is everyone. Without the pack it
+ * keeps its picture and name and shows the calm "Supporter pack" label; pressing it opens the locked card
+ * (features/supporter/LockedCard.tsx). One placed before the lock can always be taken off.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
@@ -22,6 +27,10 @@ import { useStage } from '@/game/scene/stageStore';
 import { setDecorFocus } from '@/game/scene/decorFocus';
 import { withoutRiding } from '@/game/rules/postcards';
 import { framedSetsUnlocked, isPlaced } from '@/game/rules/decor';
+import { lockedBySupporter } from '@/game/rules/supporter';
+import { useHasSupporter } from '@/stores/supporterStore';
+import { LockedCard } from '@/features/supporter/LockedCard';
+import { SupporterLabel } from '@/features/supporter/SupporterLabel';
 import { sound } from '@/sound/soundEngine';
 import { itemById } from './catalog';
 import { DECOR_SECTIONS, decorShowsIn, showsLabel, type DecorItem } from './decorCatalog';
@@ -32,7 +41,7 @@ function DecorArt({ item, size, className }: { item: DecorItem; size: number; cl
   return <Art size={size} className={className} />;
 }
 
-type CardState = { kind: 'placed' } | { kind: 'owned' } | { kind: 'free' } | { kind: 'price' };
+type CardState = { kind: 'placed' } | { kind: 'owned' } | { kind: 'free' } | { kind: 'price' } | { kind: 'locked' };
 
 function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState; onPress: () => void }) {
   const placed = state.kind === 'placed';
@@ -52,6 +61,8 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
         <span className="flex items-center gap-1 rounded-full bg-primary-strong px-2.5 py-1 text-xs font-extrabold text-on-primary">
           <Check size={14} aria-hidden /> Placed
         </span>
+      ) : state.kind === 'locked' ? (
+        <SupporterLabel />
       ) : state.kind === 'owned' ? (
         <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">Owned</span>
       ) : state.kind === 'free' ? (
@@ -81,7 +92,9 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
   const budget = budgetProp ?? Math.max(openedWith, dew);
   const trigger = useStage((s) => s.trigger);
   const [confirm, setConfirm] = useState<DecorItem | null>(null);
+  const [locked, setLocked] = useState<DecorItem | null>(null);
   const [announce, setAnnounce] = useState('');
+  const supporter = useHasSupporter();
 
   // The camera frames the slot you last chose while the shelf is on screen.
   const ref = useRef<HTMLElement>(null);
@@ -99,11 +112,13 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
 
   const cottageHere = decorShowsIn({ shows: 'cottage' }, env);
   const placeName = itemById(env)?.name ?? 'this place';
-  const isOwned = (item: DecorItem) => !!item.isDefault || owned.includes(item.id);
+  // (b11) a pack piece is the person's with the pack
+  const isOwned = (item: DecorItem) => !!item.isDefault || owned.includes(item.id) || (!!item.supporter && supporter);
 
   const stateOf = (item: DecorItem): CardState => {
     if (isPlaced(placedIds, item.id)) return { kind: 'placed' };
     if (isOwned(item)) return item.isDefault ? { kind: 'free' } : { kind: 'owned' };
+    if (lockedBySupporter(item, owned, supporter)) return { kind: 'locked' };
     if (item.set) return { kind: 'free' };
     return { kind: 'price' };
   };
@@ -124,7 +139,8 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
       setAnnounce(`${item.name} is back on the shelf.`);
       return;
     }
-    if (!item.isDefault) pet.grant(item.id);
+    // (b11: a pack piece stays the pack's, so it isn't added to what the person owns)
+    if (!item.isDefault && !item.supporter) pet.grant(item.id);
     pet.placeDecor(item.id);
     sound.play('garden_unlock');
     trigger('happy');
@@ -138,12 +154,18 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
       setConfirm(item);
       return;
     }
+    if (state.kind === 'locked') {
+      sound.play('ui_tap_soft');
+      setLocked(item);
+      return;
+    }
     toggle(item);
   };
 
   const buy = (item: DecorItem) => {
-    // Read live state: a second tap from the closing dialog must never charge again.
-    if (usePet.getState().owned.includes(item.id)) {
+    // Read live state: a second tap from the closing dialog must never charge again. (b11: a pack piece is never
+    // bought with Dewdrops.)
+    if (usePet.getState().owned.includes(item.id) || item.supporter) {
       setConfirm(null);
       return;
     }
@@ -236,6 +258,10 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
           </>
         )}
       </Dialog>
+      <LockedCard
+        thing={locked && { name: locked.name, description: locked.description, art: <DecorArt item={locked} size={96} />, note: `${locked.where} · ${showsLabel(locked)}` }}
+        onClose={() => setLocked(null)}
+      />
     </section>
   );
 }
