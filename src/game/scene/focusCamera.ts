@@ -103,7 +103,7 @@ const STEEPEST = 1.35;
 /** The glide there may not bring the companion closer than this to the lens (it would fill the view as it passes). */
 const PASS_CLEAR = 2.6;
 /** On wide screens, the care dock stands along the free band's right edge (this share of the screen's width). */
-const DOCK_W = 0.085;
+export const DOCK_W = 0.085;
 /**
  * The look leads the glide for this long (seconds) after a framing starts or lets go: the camera turns to the thing
  * (or back to the companion) quickly and then travels, so the companion slips out of the frame while it is still far

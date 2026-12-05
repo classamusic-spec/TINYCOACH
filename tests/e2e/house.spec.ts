@@ -6,6 +6,7 @@
  *   crack in the door; on a visit, Mallow comes out;
  * - a visit (QA "house=in"): in through the door, and out again;
  * - reduced motion: a soft fade where it stands, the door never swings;
+ * - a desktop's Home keeps the bigger cottage's roof clear of the care dock (forms 2–5; WorldDirector `dockClear`);
  * - no console errors.
  * Seeded saves, pinned clock (UTC), the real 3D world (QA hooks to pick a form, an hour and the sleep place).
  */
@@ -126,6 +127,31 @@ test('a visit: in through the door, and a knock brings Mallow out again', async 
   const answered = await until(page, (h) => h.lastAnswer === 'come-out');
   expect(answered.knocks).toBe(1);
   await until(page, (h) => h.phase === 'out' && !h.inside);
+  expect(errors).toEqual([]);
+});
+
+test('a desktop’s Home keeps the bigger cottage’s roof clear of the care dock (Budling to Prism Guardian)', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the care dock stands beside the island on wide screens only');
+  const errors = watchErrors(page);
+  await open(page);
+  const dock = (await page.getByRole('toolbar', { name: 'Care for Mallow' }).boundingBox())!;
+  expect(dock).not.toBeNull();
+  for (const stage of [2, 3, 4, 5]) {
+    await qa(page, `stage=${stage}`);
+    await page.waitForTimeout(3500);
+    // the eave's ring (WorldDirector EAVE_R, EAVE_Y round layout.ts HOUSE), its right-most point on screen
+    const right = await page.evaluate(() => {
+      const d = (window as unknown as { __THREE_GAME_DIAGNOSTICS__: Diag }).__THREE_GAME_DIAGNOSTICS__;
+      let r = -Infinity;
+      for (let k = 0; k < 24; k += 1) {
+        const a = (k / 24) * Math.PI * 2;
+        const p = d.project(1.85 + Math.cos(a) * 1.22, 1.06, -1.2 + Math.sin(a) * 1.22);
+        if (p.z < 1) r = Math.max(r, p.x * window.innerWidth);
+      }
+      return r;
+    });
+    expect(right, `form ${stage}: the roof's right edge (${Math.round(right)} px) left of the care dock (${Math.round(dock.x)} px)`).toBeLessThan(dock.x);
+  }
   expect(errors).toEqual([]);
 });
 

@@ -15,7 +15,7 @@ import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildCottage, buildFence, buildPathStones, buildPond, type Lantern } from '@/game/world/props';
+import { buildCottage, buildFence, buildPathStones, buildPond, ROOF_H, ROOF_R, ROOF_Y, type Lantern } from '@/game/world/props';
 // trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
 import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
 // care: the striped toy ball (play), the snacks (feed) and (b6) the watering can live in their own module (world/careProps.ts)
@@ -32,7 +32,7 @@ import { createPalette, paletteAt, SEASON_UNIFORMS, type Palette } from '@/game/
 // (b4 light) the seasonal lighting model: the post grade, the first morning and its ease into the real hour
 import { firstLightHold, firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
 // (b4/home: where every place's landmark stands, for the phone Home framing — b10: LANDMARK, the cottage's door side)
-import { BUSHES, doorAt, LANDMARK, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+import { BUSHES, COTTAGE_SCALE, doorAt, HOUSE, LANDMARK, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
@@ -58,7 +58,7 @@ import type { StageView } from './stageStore';
 // (opening) the first-run establishing shot and the returning settle bend the camera's framing
 import { IntroCamera } from './introCamera';
 // plants: "Show me on the island" — a page's request frames one spot on the island (focusCamera.ts)
-import { IslandFocusCamera, LOOK_RATE } from './focusCamera';
+import { DOCK_W, IslandFocusCamera, LOOK_RATE } from './focusCamera';
 // flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
 import { WatchCamera } from './watchCamera';
 // (b7 marks) the monthly time-lapse frames the whole island while a month replays (timelapseCamera.ts)
@@ -186,6 +186,15 @@ export type DirectorEvent =
 const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
 /** b4/home: the landmark's middle that the phone Home framing keeps in view (b10: layout.ts LANDMARK, the door side). */
 const HOME_LANDMARK = LANDMARK;
+/**
+ * b10 (Mallow's house): wide screens' Home keeps the place's landmark (the bigger cottage, its roof's eave the widest of
+ * it) clear of the care dock along the free band's right edge: the framing moves left of the band's middle as far as
+ * that needs (`dockClear`), never more than this share of the screen. Where it is already clear, nothing moves.
+ */
+export const WIDE_DOCK_SHIFT_MAX = 0.12;
+/** b10: the eave's ring (radius, height above the cottage's foot), world units, a hair past the shingles' tabs. */
+const EAVE_R = (ROOF_R + 0.06) * COTTAGE_SCALE;
+const EAVE_Y = (ROOF_Y - ROOF_H / 2) * COTTAGE_SCALE;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const PHONE_DIR = new THREE.Vector3().copy(phoneHomeDir());
 /** The camera never looks down less than this (degrees): the island's underside must not fill the frame. */
@@ -423,6 +432,9 @@ export class WorldDirector {
   private cottagePieces: Piece[] = [];
   /** Where the Home camera frames: follows the companion with a dead-zone (x, ground y, z). */
   private follow = new THREE.Vector3();
+  /** b10: the Home camera's pose for `dockClear` (never drawn with), and a point to project. */
+  private readonly dockCam = new THREE.PerspectiveCamera(30, 1.6, 0.1, 200);
+  private readonly dockV = new THREE.Vector3();
   private followW = 0;
   private followIdle = 0;
   private night = 0;
@@ -1698,6 +1710,8 @@ export class WorldDirector {
       const dist = h / (2 * frac * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)));
       offset.setLength(THREE.MathUtils.clamp(dist, 3.4, 15));
       target.y = h * 0.46;
+      // (b10: wide screens keep the bigger cottage's roof clear of the care dock: WIDE_DOCK_SHIFT_MAX)
+      if (!portrait && input.view === 'home') fx -= this.dockClear(b.right, target, offset, shot.fov, input.aspect, fx);
     } else if (input.view === 'home') {
       fx = portrait ? 0.5 : 0.38;
       fy = portrait ? 0.37 : 0.52;
@@ -1973,6 +1987,39 @@ export class WorldDirector {
     const T = this.house.followTarget() ?? P;
     followStep(f, T.x, T.z, this.followIdle, dt, this.watchCam.followTuning(portrait) ?? (portrait ? FOLLOW : FOLLOW_WIDE));
     f.y += (T.y - f.y) * (1 - Math.exp(-dt * 2));
+  }
+
+  /**
+   * b10 (Mallow's house): how far left of where it would stand (`fx`) wide screens' Home framing moves so the
+   * landmark's eave — every place has its landmark on the cottage's spot; the bigger cottage's roof is the widest —
+   * lands left of the care dock along the free band's right edge (`bandRight`), seen from the Home camera's own pose
+   * (the follow anchor, `target` and `offset`). 0 when it is clear already; never more than WIDE_DOCK_SHIFT_MAX. No
+   * allocation (24 points round the eave).
+   */
+  private dockClear(bandRight: number, target: THREE.Vector3, offset: THREE.Vector3, fov: number, aspect: number, fx: number): number {
+    const cam = this.dockCam;
+    if (cam.fov !== fov || cam.aspect !== aspect) {
+      cam.fov = fov;
+      cam.aspect = aspect;
+      cam.updateProjectionMatrix();
+    }
+    const F = this.follow;
+    const w = this.followW;
+    cam.position.set(target.x + offset.x + F.x * w, target.y + offset.y + F.y * w, target.z + offset.z + F.z * w);
+    cam.lookAt(target.x + F.x * w, target.y + F.y * w, target.z + F.z * w);
+    cam.updateMatrixWorld();
+    const gy = groundHeight(HOUSE.x, HOUSE.z) + EAVE_Y;
+    const v = this.dockV;
+    let right = -Infinity;
+    for (let k = 0; k < 24; k += 1) {
+      const a = (k / 24) * Math.PI * 2;
+      v.set(HOUSE.x + Math.cos(a) * EAVE_R, gy, HOUSE.z + Math.sin(a) * EAVE_R).project(cam);
+      // (in front of the camera only; the lens shift moves every point by the same share: its screen x is fx + x/2)
+      if (v.z > -1 && v.z < 1) right = Math.max(right, fx + v.x / 2);
+    }
+    if (right === -Infinity) return 0;
+    const dockL = bandRight - DOCK_W - 0.01;
+    return THREE.MathUtils.clamp(right - dockL, 0, WIDE_DOCK_SHIFT_MAX);
   }
 
   /** Point-sprite scale for sparkles/VFX: drawing-buffer height / (2·tan(fov/2)). */
