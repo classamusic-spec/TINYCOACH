@@ -11,6 +11,15 @@
  * b4/home: on phones the actions fan out from one round care button (CareFan.tsx) so the island has the room; wide
  * screens keep this dock, a column beside the Today panel. Both share `useCare` (what a care action does) and
  * `CareFace` (how a care button looks).
+ *
+ * b10 (Mallow's house, features/house):
+ * - The first tuck-in after the update asks where Mallow sleeps ("Where should Mallow sleep?": outside under its quilt,
+ *   or inside the house), once; the tuck-in then goes ahead with the place picked ("Not now" keeps outside). Not during
+ *   the first-run tour, and a card that can't load never holds the tuck-in up (it tucks in outside and asks next time).
+ * - While Mallow is inside on a short visit (the world's `useStage.inside`, awake), every care button shows the same
+ *   plain note instead of acting on an empty island: "Mallow is inside. Knock to call it out.", with a Knock button.
+ *   Asleep inside, care works exactly as asleep outside (Wake, or a care that wakes it first).
+ * Both cards ride in one lazy chunk (features/house/cards.ts), fetched with the tray when the question is still to come.
  */
 import { useEffect, useRef, useState, type ComponentType, type RefObject } from 'react';
 import clsx from 'clsx';
@@ -21,15 +30,19 @@ import { careAvailable } from '@/game/rules/care';
 import { usePet } from '@/stores/petStore';
 import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
-import { haptic, useToasts } from '@/design-system';
+import { haptic, toast, useToasts } from '@/design-system';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
 import { sound } from '@/sound/soundEngine';
 import { usePetLine } from './ThoughtBubble';
 import { careLine } from './petLines';
 import { useProfile } from '@/stores/profileStore';
+import { useSettings } from '@/stores/settingsStore';
 import { todayKey } from '@/game/services/progression';
 import { tuckNoteDue, useMemories } from '@/stores/memoryStore';
 import { FeedBowlIcon, PlayBallIcon } from '@/features/care/careIcons';
+// b10 (Mallow's house): the question asked once at a tuck-in, and care while Mallow is inside (pure, a few bytes)
+import { asksWhereToSleep, careWaitsForKnock, insideCareText } from '@/features/house/rules';
+import type { SleepPlace } from '@/game/rules/house';
 
 /** The yawn plays first; the note offer arrives once the companion has settled. */
 const NOTE_OFFER_DELAY_MS = 1900;
@@ -57,6 +70,19 @@ function LazyTuckNote(props: NoteProps) {
 function LazySnackTray(props: TrayProps) {
   const mod = snackTray.use();
   return mod ? <mod.SnackTray {...props} /> : null;
+}
+
+/** b10: the house cards (where Mallow sleeps; care while it is inside), one lazy chunk. */
+const houseCards = lazyModule(() => import('@/features/house/cards'));
+function LazyHouseCards({ care, returnFocus }: { care: ReturnType<typeof useCare>; returnFocus: RefObject<HTMLElement | null> }) {
+  const mod = houseCards.use();
+  if (!mod) return null;
+  return (
+    <>
+      <mod.SleepPlaceCard open={care.placeAsk} mode="ask" onDone={care.placeDone} />
+      <mod.InsideCareNote open={care.insideNote} onClose={() => care.setInsideNote(false)} returnFocus={returnFocus} />
+    </>
+  );
 }
 
 type Icon = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
@@ -108,6 +134,49 @@ export function useCare() {
     if (cinematic) setTrayOpen(false);
   }, [cinematic]);
 
+  // ---- b10 (Mallow's house): the one-time question, and care while Mallow is inside on a visit
+  const inside = useStage((s) => s.inside);
+  const waits = careWaitsForKnock(inside, asleep);
+  const [placeAsk, setPlaceAsk] = useState(false);
+  const placeAskRef = useRef(false);
+  placeAskRef.current = placeAsk;
+  const [insideNote, setInsideNote] = useState(false);
+  // (the house cards stay mounted once used, so a card can slide away)
+  const [houseUsed, setHouseUsed] = useState(false);
+  const trayOpenRef = useRef(trayOpen);
+  trayOpenRef.current = trayOpen;
+  // their chunk: fetched with the tray while the question is still to come (so the first tuck-in shows it at once)
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (asksWhereToSleep(useSettings.getState().sleepPlace)) void houseCards.load();
+    }, TRAY_PRELOAD_MS);
+    return () => window.clearTimeout(t);
+  }, []);
+  /** On a visit, a care tap says where Mallow is (with the Knock button); a chunk that can't load says it in a toast. */
+  const showInsideNote = () => {
+    void houseCards.load().then((m) => {
+      if (m) {
+        setHouseUsed(true);
+        setInsideNote(true);
+      } else toast({ title: insideCareText(petName) });
+    });
+  };
+  // A visit begins: the chunk comes along; a snack tray that was open goes, and the note says why. Mallow out again
+  // (or asleep): the note goes.
+  useEffect(() => {
+    if (!waits) {
+      setInsideNote(false);
+      return;
+    }
+    void houseCards.load();
+    if (trayOpenRef.current) {
+      setTrayOpen(false);
+      showInsideNote();
+    }
+    // (showInsideNote reads only setters and the stores)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waits]);
+
   /** Offer one line about today once it's snuggled in — after any toast has had its moment, never if woken again. */
   const offerNote = (tries = 0) => {
     window.clearTimeout(noteTimer.current);
@@ -118,10 +187,34 @@ export function useCare() {
     }, tries ? 700 : NOTE_OFFER_DELAY_MS);
   };
 
+  /** The tuck-in itself: the yawn, then it sleeps (outside or inside: WorldCanvas reads the saved place). */
+  const tuckIn = () => {
+    care('tuck');
+    trigger('yawn');
+    window.setTimeout(() => setAsleep(true), 1600);
+    sound.play('pet_sleep');
+    gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
+    if (useProfile.getState().tutorialDone && tuckNoteDue(useMemories.getState(), todayKey())) offerNote();
+  };
+
+  /** b10: the question was answered (a place, or "Not now": the card saved it): the tuck-in goes ahead. */
+  const placeDone = (_place: SleepPlace | null) => {
+    if (!placeAskRef.current) return;
+    placeAskRef.current = false;
+    setPlaceAsk(false);
+    if (!useStage.getState().cinematic) tuckIn();
+  };
+
   /** One care action. Feed only opens (or closes) the tray: the snack picked there is the care (features/care/feed.ts). */
   const act = (id: CareAction) => {
     if (cinematic) return;
     haptic('light');
+    // b10: inside on a short visit there's nobody on the island to care for: every care button says so instead
+    if (careWaitsForKnock(useStage.getState().inside, asleep)) {
+      setTrayOpen(false);
+      showInsideNote();
+      return;
+    }
     if (id === 'feed') {
       setWantTray(true);
       setTrayOpen((v) => !v);
@@ -136,12 +229,17 @@ export function useCare() {
         sound.play('pet_wake');
         return;
       }
-      care('tuck');
-      trigger('yawn');
-      window.setTimeout(() => setAsleep(true), 1600);
-      sound.play('pet_sleep');
-      gameEvents.emit('care:done', { action: 'tuck', rewarded: true });
-      if (useProfile.getState().tutorialDone && tuckNoteDue(useMemories.getState(), todayKey())) offerNote();
+      // b10: the first tuck-in asks where Mallow sleeps, once (after the first-run tour); the card's answer starts it
+      if (useProfile.getState().tutorialDone && asksWhereToSleep(useSettings.getState().sleepPlace)) {
+        void houseCards.load().then((m) => {
+          if (!m) return tuckIn();
+          setHouseUsed(true);
+          placeAskRef.current = true;
+          setPlaceAsk(true);
+        });
+        return;
+      }
+      tuckIn();
       return;
     }
     if (asleep) {
@@ -160,7 +258,25 @@ export function useCare() {
     return { label: wake ? `Wake ${petName}` : `${item.label} ${petName}`, title: wake ? 'Wake' : item.label };
   };
 
-  return { petName, asleep, lastCare, act, names, trayOpen, setTrayOpen, wantTray, setWantTray, noteOpen, setNoteOpen };
+  return {
+    petName,
+    asleep,
+    lastCare,
+    act,
+    names,
+    trayOpen,
+    setTrayOpen,
+    wantTray,
+    setWantTray,
+    noteOpen,
+    setNoteOpen,
+    // b10 (Mallow's house)
+    placeAsk,
+    placeDone,
+    insideNote,
+    setInsideNote,
+    houseUsed,
+  };
 }
 
 /** The snack tray (once wanted) and the after-tuck-in note, for either set of care buttons. */
@@ -180,6 +296,8 @@ export function CareExtras({
       {/* portalled to <body>: small cards beside the buttons or above them, not part of their layout */}
       {care.wantTray && <LazySnackTray open={care.trayOpen} onClose={() => care.setTrayOpen(false)} feedButton={feedButton} dock={dock} layout={layout} />}
       {(care.wantTray || care.noteOpen) && <LazyTuckNote open={care.noteOpen} onClose={() => care.setNoteOpen(false)} />}
+      {/* b10: where Mallow sleeps (asked once), and the note while it is inside on a visit */}
+      {care.houseUsed && <LazyHouseCards care={care} returnFocus={feedButton} />}
     </>
   );
 }

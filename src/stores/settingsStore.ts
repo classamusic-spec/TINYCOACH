@@ -6,6 +6,8 @@ import { detectTimeZone, isValidTimeZone } from '@/utils/time';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
 import { bool, dayList, hhmm, int, num, oneOf, rec, type PersistSpec } from '@/stores/shape';
+// b10 (Mallow's house): where Mallow sleeps, the person's choice (a pure rules module: no stores, no three.js)
+import { SLEEP_PLACES, type SleepPlace } from '@/game/rules/house';
 
 export type ThemePref = 'system' | 'light' | 'dark';
 export type MotionPref = 'system' | 'reduced' | 'full';
@@ -92,6 +94,13 @@ export interface SettingsData {
   dayStartHour: number;
   bedtimeHour: number;
   wakeHour: number;
+  /**
+   * b10 (Mallow's house): where Mallow sleeps (rules/house.ts): outside on the lawn under its quilt, or inside its
+   * cottage. Absent until it is chosen (every save before b10): Mallow sleeps outside, as before, and the next tuck-in
+   * asks once (features/house). "Not now" there keeps outside and saves 'outside', so it is never asked again; Settings
+   * changes it any time. Optional, so older saves load unchanged.
+   */
+  sleepPlace?: SleepPlace;
 }
 
 /** A settings change. `timeZone` picks a zone, or `null` follows this device again. */
@@ -232,7 +241,7 @@ export function normalizeSettings(raw: unknown): SavedSettings {
   const d = defaults();
   const s = rec(raw);
   const zone = isValidTimeZone(s.timeZone) ? s.timeZone : null;
-  return {
+  const out: SavedSettings = {
     theme: oneOf(s.theme, THEMES, d.theme),
     highContrast: bool(s.highContrast, d.highContrast),
     textScale: num(s.textScale, d.textScale, 1, 1.3),
@@ -249,6 +258,10 @@ export function normalizeSettings(raw: unknown): SavedSettings {
     bedtimeHour: int(s.bedtimeHour, d.bedtimeHour, 0, 23),
     wakeHour: int(s.wakeHour, d.wakeHour, 0, 23),
   };
+  // b10: where Mallow sleeps stays absent until chosen (an older save, or anything that isn't a place, loads as "not
+  // chosen yet": outside, as before)
+  if ((SLEEP_PLACES as readonly unknown[]).includes(s.sleepPlace)) out.sleepPlace = s.sleepPlace as SleepPlace;
+  return out;
 }
 
 /**
@@ -281,7 +294,8 @@ export const SETTINGS_PERSIST: PersistSpec<SavedSettings> = {
 
 function fromSaved(saved: SavedSettings): SettingsData & { timeZone: string } {
   const { timeZone: chosenTimeZone, ...rest } = saved;
-  return withDeviceZone({ ...rest, chosenTimeZone });
+  // (b10: `sleepPlace` is written out even when absent, so another tab's save without it clears this tab's too)
+  return withDeviceZone({ ...rest, chosenTimeZone, sleepPlace: saved.sleepPlace });
 }
 
 /* ------------------------------------------------------- "Dim the screen" for this session */
@@ -330,6 +344,8 @@ function toSaved(s: SettingsState): SavedSettings {
     dayStartHour: s.dayStartHour,
     bedtimeHour: s.bedtimeHour,
     wakeHour: s.wakeHour,
+    // b10: only once chosen (a save that never chose stays exactly as it was)
+    ...(s.sleepPlace ? { sleepPlace: s.sleepPlace } : {}),
   };
 }
 
@@ -364,7 +380,8 @@ export const useSettings = create<SettingsState>()(
       undoDim: () => set(undimmed),
       reset: () => {
         rememberDim(false);
-        set({ ...withDeviceZone(defaults()), sessionDim: null });
+        // (b10: the defaults leave where Mallow sleeps unset, which a merge alone wouldn't clear)
+        set({ ...withDeviceZone(defaults()), sleepPlace: undefined, sessionDim: null });
       },
     }),
     {

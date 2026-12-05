@@ -29,6 +29,8 @@ import { FOCUS_LINES } from '@/features/home/lines/focus';
 import { MIMIC_LINES, TOGETHER_LINES } from '@/features/home/lines/together';
 // b9 routine: "One at a time", the line as a routine's run starts and the one on its end card
 import { ROUTINE_LINES } from '@/features/home/lines/routine';
+// b10 house: Mallow's answers to a knock on its cottage, and a visit's quiet lines (going in when it rains, coming out)
+import { HOUSE_LINES } from '@/features/home/lines/house';
 import { ANNIVERSARY_COPY, collectionLine, MORNING_LINES, TOMORROW_LINE, VISITOR_AGAIN, VISITOR_FIRST } from '@/features/home/lines/moments';
 import { ARRIVALS, FULL_MOON_LINE, SEASON_AMBIENT, seedMoment, SOLSTICE_LINE } from '@/features/home/lines/seasons';
 import { QUEST_LINES } from '@/features/home/lines/tasks';
@@ -141,6 +143,8 @@ export function voicePools(): VoicePool[] {
     ...entries(MIMIC_LINES).map(([k, v]) => pool(`together.MIMIC_LINES.${k}`, `${LINES}together.ts`, 'spoken', v)),
     // b9 routine
     ...entries(ROUTINE_LINES).map(([k, v]) => pool(`routine.${k}`, `${LINES}routine.ts`, 'spoken', v)),
+    // b10 house
+    ...entries(HOUSE_LINES).map(([k, v]) => pool(`house.${k}`, `${LINES}house.ts`, 'spoken', v)),
     pool('moments.MORNING_LINES', `${LINES}moments.ts`, 'spoken', MORNING_LINES),
     pool('moments.TOMORROW_LINE', `${LINES}moments.ts`, 'spoken', [TOMORROW_LINE]),
     pool('moments.VISITOR_FIRST', `${LINES}moments.ts`, 'spoken', Object.values(VISITOR_FIRST).map((v) => v.line)),
@@ -287,6 +291,8 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'together.ts': 'voice',
   // b9 routine (registered in voicePools above)
   'routine.ts': 'voice',
+  // b10 house (registered in voicePools above)
+  'house.ts': 'voice',
   'moments.ts': 'voice',
   'returns.ts': 'voice',
   'seasonHook.ts': 'no lines',
