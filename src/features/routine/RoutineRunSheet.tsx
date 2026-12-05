@@ -120,7 +120,8 @@ function Strip({ view, label, nameOf, quiet, order }: { view: RunView<Habit>; la
     else ol.scrollLeft = left;
   }, [currentId, quiet, order]);
   return (
-    <ol ref={list} aria-label={label} className="no-scrollbar -mx-4 mt-2.5 flex min-h-16 items-center gap-2 overflow-x-auto px-4 py-1.5 min-[361px]:-mx-5 min-[361px]:px-5">
+    // (the list scrolls sideways: it is where its cards are measured from, for centring and for Later's reshuffle)
+    <motion.ol ref={list} layoutScroll aria-label={label} className="no-scrollbar relative -mx-4 mt-2.5 flex min-h-16 items-center gap-2 overflow-x-auto px-4 py-1.5 min-[361px]:-mx-5 min-[361px]:px-5">
       {view.strip.map(({ item, state }) => (
         <motion.li key={item.id} data-state={state} layout={quiet ? false : 'position'} layoutDependency={order} className="relative shrink-0 list-none">
           <Tile
@@ -141,7 +142,7 @@ function Strip({ view, label, nameOf, quiet, order }: { view: RunView<Habit>; la
           <span className="sr-only">{`${nameOf(item)}: ${STATE_WORD[state]}`}</span>
         </motion.li>
       ))}
-    </ol>
+    </motion.ol>
   );
 }
 

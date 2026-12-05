@@ -204,12 +204,13 @@ test('Later moves a task to the end; closing keeps every check, and opening agai
   await expect(nowHeading(page, 'Drink a glass of water')).toBeFocused();
   expect(await strip(page)).toEqual(['Drink a glass of water: now', 'Get dressed: next', 'Take vitamins: to do', 'Brush teeth: to do']);
   await expect(sheetOf(page).getByRole('status')).toHaveText('Now: Drink a glass of water.');
-  // Timer: the quick timer's sheet for this task takes its place, and the run comes back when it closes
+  // Timer: the quick timer's sheet for this task takes its place, and the run comes back when it closes (that sheet is
+  // the focus helpers', redrawn by b9's "time" track: found by its task's name, closed with Escape, as any sheet)
   await sheetOf(page).getByRole('button', { name: 'Timer for Drink a glass of water' }).click();
-  const timer = page.getByRole('dialog', { name: 'Timer for Drink a glass of water' });
+  const timer = page.getByRole('dialog', { name: /Drink a glass of water/ });
   await expect(timer).toBeVisible();
   await expect(sheetOf(page)).toHaveCount(0);
-  await timer.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(timer).toHaveCount(0);
   await expect(nowHeading(page, 'Drink a glass of water')).toBeVisible();
   expect(await strip(page)).toEqual(['Drink a glass of water: now', 'Get dressed: next', 'Take vitamins: to do', 'Brush teeth: to do']);

@@ -357,7 +357,7 @@ export function TodayPanel({ peek = false }: { peek?: boolean }) {
                 <>
                   <span className="sr-only">{`${g.done} of ${g.items.length} done`}</span>
                   {/* b9 routine: "One at a time" through this routine, with two or more tasks still to do (features/routine,
-                      from the extras chunk that comes with Home; the header's 28 px hold its place meanwhile) */}
+                      from the extras chunk that comes with Home; meanwhile the header keeps its 28 px, so nothing moves) */}
                   <Extra name="RoutineButton" props={{ part: g.part, notDone: g.items.length - g.done }} h={0} />
                 </>
               )}

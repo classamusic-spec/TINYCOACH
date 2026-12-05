@@ -26,6 +26,8 @@ import { useEnergy } from '@/stores/energyStore';
 import { useTogether } from '@/stores/togetherStore';
 import { useStage } from '@/game/scene/stageStore';
 import { gameEvents } from '@/game/core/events';
+import { completeHabit } from '@/game/services/habitService';
+import { startQuickTimer } from '@/features/focus/quickTimer';
 import { useToasts, __resetLayers } from '@/design-system';
 
 const DAY = '2026-12-03';
@@ -334,20 +336,32 @@ describe('the sheet', () => {
     expect(sheet).toHaveAttribute('data-rest');
   });
 
-  it('Timer hands over to the quick timer’s sheet for this task; the run comes back when it closes', async () => {
+  // (the quick timer's own sheet belongs to the focus helpers, and b9's "time" track redraws it: these two tests drive
+  // it through its contract — `useTodayTools.open`, the focus store, and a check that ends in `habit:completed` — never
+  // through its button labels)
+  it('Timer hands over to the quick timer’s sheet for this task; the run comes back when it closes, resting if it checked the task', async () => {
     morning();
     home();
     const sheet = await openMorning();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Timer for Brush teeth' }));
     expect(useTodayTools.getState().open).toEqual({ kind: 'timer', habitId: idOf('Brush teeth') });
-    const timer = await screen.findByRole('dialog', { name: 'Timer for Brush teeth' });
+    expect(await screen.findByRole('dialog', { name: /Brush teeth/ })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Morning, one at a time' })).toBeNull();
     expect(useRoutineRun.getState().run).not.toBeNull();
-    // its Done checks the task off: the run comes back resting, then on the next task
-    fireEvent.click(within(timer).getByRole('button', { name: 'Start a 2-minute timer' }));
-    fireEvent.click(within(timer).getByRole('button', { name: 'Done: check off Brush teeth' }));
+    // closed without a check: the run comes back on the same task
+    act(() => useTodayTools.setState({ open: null }));
+    let back = await screen.findByRole('dialog', { name: 'Morning, one at a time' });
+    expect(back).not.toHaveAttribute('data-rest');
+    await act(async () => void vi.advanceTimersByTime(50));
+    expect(within(back).getByRole('heading', { level: 3, name: 'Now: Brush teeth' })).toHaveFocus();
+    // again, and this time its Done checks the task off (as the timer sheet does: the check, then it closes)
+    fireEvent.click(within(back).getByRole('button', { name: 'Timer for Brush teeth' }));
+    act(() => {
+      completeHabit(idOf('Brush teeth'));
+      useTodayTools.setState({ open: null });
+    });
     expect(doneOf('Brush teeth')).toBeTruthy();
-    const back = await screen.findByRole('dialog', { name: 'Morning, one at a time' });
+    back = await screen.findByRole('dialog', { name: 'Morning, one at a time' });
     expect(back).toHaveAttribute('data-rest');
     // (the moment wasn't held: this sheet wasn't up when it began)
     expect(useStage.getState().stepHold).toBe(0);
@@ -359,16 +373,10 @@ describe('the sheet', () => {
     morning();
     home();
     const sheet = await openMorning();
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Timer for Brush teeth' }));
-    const timer = await screen.findByRole('dialog', { name: 'Timer for Brush teeth' });
-    fireEvent.click(within(timer).getByRole('button', { name: 'Start a 2-minute timer' }));
+    act(() => void startQuickTimer(idOf('Brush teeth'), 2));
     expect(useFocus.getState().quick).toMatchObject({ habitId: idOf('Brush teeth') });
-    fireEvent.click(within(timer).getByRole('button', { name: 'Close. The timer keeps running' }));
-    const back = await screen.findByRole('dialog', { name: 'Morning, one at a time' });
     expect(useFocus.getState().active).not.toBeNull();
-    await act(async () => void vi.advanceTimersByTime(50));
-    expect(within(back).getByRole('heading', { level: 3, name: 'Now: Brush teeth' })).toHaveFocus();
-    fireEvent.click(within(back).getByRole('button', { name: 'Done: Brush teeth' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Done: Brush teeth' }));
     expect(doneOf('Brush teeth')).toBeTruthy();
     expect(useFocus.getState().quick ?? null).toBeNull();
     expect(useFocus.getState().active).toBeNull();
