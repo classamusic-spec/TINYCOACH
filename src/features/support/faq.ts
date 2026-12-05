@@ -1,7 +1,9 @@
 /**
  * Approved support knowledge base. Every answer must match the behavior of
- * THIS build (local-first, no accounts, no subscriptions active, no chat and
- * no AI). Exported as provider-independent JSON for future agents.
+ * THIS build (local-first, no accounts, no purchases, no chat and no AI).
+ * Exported as provider-independent JSON for future agents. (b11) Billing
+ * describes the one optional Supporter pack, paid once (no subscription),
+ * which comes with the app; this preview has no purchases.
  */
 
 export interface FaqItem {
@@ -181,20 +183,34 @@ export const FAQ: FaqItem[] = [
     a: 'No. There is no chat and no AI. Mallow’s lines are written by people, and everything you add stays on your device. The app isn’t a therapist, doctor, or emergency service.',
     tags: ['ai', 'coach', 'chat', 'chatbot', 'gpt', 'claude'],
   },
-  // Billing
+  // Billing (b11: one optional Supporter pack, paid once)
   {
     id: 'billing-none',
-    category: 'Subscriptions & billing',
+    category: 'The Supporter pack & billing',
     q: 'Do I have a subscription?',
-    a: 'No. This preview has no purchases or subscriptions, and nothing can be charged. When Premium launches, safety, privacy, account deletion, and accessibility will always stay free.',
-    tags: ['subscription', 'premium', 'billing', 'charge', 'payment'],
+    a: 'No. There is no subscription, and this preview has no purchases, so nothing can be charged. When the app launches, there will be one optional Supporter pack, paid once, with cosmetic extras for your island. Everything that helps you do things stays free.',
+    tags: ['subscription', 'premium', 'billing', 'charge', 'payment', 'supporter', 'pack', 'buy', 'purchase'],
   },
   {
     id: 'billing-refund',
-    category: 'Subscriptions & billing',
+    category: 'The Supporter pack & billing',
     q: 'How do refunds work?',
-    a: 'There’s nothing to refund in this preview. Once paid plans exist, refunds will follow the store you purchased from (App Store, Google Play, or web) and our Refund Policy.',
+    a: 'There’s nothing to refund in this preview. Once the Supporter pack can be bought, it is bought through the App Store, and refunds go through the App Store too, the same way as for any app purchase.',
     tags: ['refund', 'money', 'cancel'],
+  },
+  {
+    id: 'pack-what',
+    category: 'The Supporter pack & billing',
+    q: 'What’s in the Supporter pack?',
+    a: 'Cosmetic extras for your island: each later form’s own world (the Honey bloom garden, the Starlight grove and Prism isle), looks for every form (seasonal and night versions), extra hats, decor sets, island themes and room styles for Mallow’s house. Growing into every form is free, and so is every habit, routine, timer and helper, Calm mode, your data and these help pages. In this preview, everything in the pack is open to try. Settings → Supporter pack shows it all.',
+    tags: ['supporter', 'pack', 'extras', 'premium', 'worlds', 'looks', 'hats', 'decor', 'themes', 'rooms', 'free'],
+  },
+  {
+    id: 'pack-keep',
+    category: 'The Supporter pack & billing',
+    q: 'Will anything I have now be locked?',
+    a: 'No. Anything you have stays yours. The worlds of the forms your companion has already reached, and everything you got with Dewdrops, stay yours for good.',
+    tags: ['locked', 'lose', 'keep', 'supporter', 'pack', 'owned', 'worlds'],
   },
   // Safety
   {

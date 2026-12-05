@@ -43,7 +43,8 @@ export const LEGAL_DOCS: LegalDocMeta[] = [
   { slug: 'wellness-disclaimer', title: 'Wellness Disclaimer', icon: Heart, summary: 'Not medical care. Where to get help.' },
   { slug: 'data-retention', title: 'Data Retention & Inventory', icon: Database, summary: 'What’s stored, why, and how to delete it.' },
   { slug: 'cookies', title: 'Cookie & Local Storage Policy', icon: Cookie, summary: 'No trackers. Local storage only.' },
-  { slug: 'subscription', title: 'Subscription Policy', icon: Sparkles, summary: 'No purchases in this build.' },
+  // b11: one optional Supporter pack, paid once (the slug stays, so old links still open it)
+  { slug: 'subscription', title: 'Supporter Pack Policy', icon: Sparkles, summary: 'One optional pack, paid once. No purchases in this build.' },
   { slug: 'refund', title: 'Refund Policy', icon: Undo2, summary: 'How refunds will work later.' },
   { slug: 'accessibility', title: 'Accessibility Statement', icon: Accessibility, summary: 'Built-in options and known limits.' },
   { slug: 'security', title: 'Security Reporting', icon: Shield, summary: 'How to report a vulnerability.' },

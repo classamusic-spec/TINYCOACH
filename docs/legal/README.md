@@ -9,7 +9,7 @@ All are **drafts requiring qualified legal review**; bracketed values are owner 
 - [Children’s Privacy Notice (Little Sprouts)](childrens-privacy.md)
 - [AI Usage Disclosure](ai-disclosure.md)
 - [Wellness Disclaimer](wellness-disclaimer.md)
-- [Subscription Policy](subscription.md)
+- [Supporter Pack Policy](subscription.md) (one optional pack, paid once; file name kept for links)
 - [Refund Policy](refund.md)
 - [Data Retention Policy & Data Inventory](data-retention.md)
 - [Cookie & Local Storage Policy](cookies.md)
