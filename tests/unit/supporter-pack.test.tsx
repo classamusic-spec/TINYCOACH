@@ -7,7 +7,7 @@
  * - the pack's page in its three states (preview, lock on, unlocked) with no price anywhere, and its Settings row;
  * - the FAQ and the Supporter Pack Policy say the one-time pack.
  */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { usePet } from '@/stores/petStore';
@@ -208,7 +208,7 @@ describe('the pack’s page', () => {
     expect(packPageState({ gate: true, unlocked: true })).toBe('thanks');
   });
 
-  it('the preview (lock off): the title, the plain line, every part in order with pictures, what’s free, no button', () => {
+  it('the preview (lock off): the title, the plain line, every part in order with pictures, what’s free, no button', async () => {
     useProfile.setState({ petName: 'Pip' });
     page();
     expect(screen.getByRole('heading', { level: 1, name: 'The Supporter pack' })).toBeInTheDocument();
@@ -216,7 +216,8 @@ describe('the pack’s page', () => {
     const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(SUPPORTER_PARTS.map((p) => partCopy(p, 'Pip').title));
     expect(headings.at(-1)).toBe('Room styles for Pip’s house');
-    for (const part of SUPPORTER_PARTS) expect(document.querySelector(`section[data-part="${part}"] svg`)).not.toBeNull();
+    // (b11 merge: the decor sets' stickers are a lazy chunk, so their pictures arrive a moment later)
+    for (const part of SUPPORTER_PARTS) await waitFor(() => expect(document.querySelector(`section[data-part="${part}"] svg`)).not.toBeNull());
     expect(screen.getByRole('region', { name: 'Free forever' })).toHaveTextContent(
       'Free forever: every habit, routine, timer and helper, Calm mode, every form Pip grows into, your data and the help pages.',
     );
