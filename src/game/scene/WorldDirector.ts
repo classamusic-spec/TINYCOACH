@@ -104,6 +104,11 @@ export interface DirectorInput {
   stage: number;
   hat: string | null;
   asleep: boolean;
+  /**
+   * b10 (Mallow's house): it sleeps inside its cottage (rules/house.ts `sleepsInside`: asleep, and the person chose
+   * inside). Missing or false: it sleeps outside on the lawn under its quilt, as before.
+   */
+  sleepInside?: boolean;
   bloom: number;
   reduced: boolean;
   aspect: number;

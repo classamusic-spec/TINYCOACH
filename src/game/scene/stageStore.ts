@@ -74,6 +74,11 @@ export interface StageState {
    */
   stepping: boolean;
   /**
+   * b10 (Mallow's house): Mallow is inside its cottage right now (sleeping inside, or a short visit), published by the
+   * 3D world. The app shows the "inside" cue and lets care wait while it is true.
+   */
+  inside: boolean;
+  /**
    * home (b4 r4): when the open Today sheet began making way for the tiny step's moment (Date.now(); 0: no hold). The
    * moment waits for it (scene/stepMoment.ts) and so do celebrations (moments/sequence.ts), STEP_HOLD_MS at most; Home
    * clears it once the sheet has rested (features/home/sheetRest.ts). Read it through `stepHeld()`.
@@ -119,6 +124,7 @@ export const useStage = create<StageState>((set, get) => ({
     if (get().splashUp !== splashUp) set({ splashUp });
   },
   stepping: false, // (home, b4 r3)
+  inside: false, // (b10, Mallow's house)
   stepHold: 0, // (b4 r4, home)
   opening: null,
   hatchBreath: 0,

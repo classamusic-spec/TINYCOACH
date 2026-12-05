@@ -18,6 +18,8 @@ import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
 import { useProfile } from '@/stores/profileStore';
 import { companionAsleep } from '@/game/rules/care';
+// b10 (Mallow's house): where it sleeps (the person's choice), handed to the director
+import { sleepsInside } from '@/game/rules/house';
 import { useHabits } from '@/stores/habitStore';
 import { useFocus } from '@/stores/focusStore';
 // b7 together: the "Do it together" session (Mallow mimics your task) and the day's energy (a low day is slower)
@@ -234,6 +236,8 @@ const testState: {
   env?: string;
   hat?: string | null;
   asleep?: boolean;
+  /** b10 (Mallow's house): "sleepInside=1|0" — sleep inside the cottage (or outside) whatever the person chose. */
+  sleepInside?: boolean;
   view?: StageView;
   week?: boolean[];
   visitors?: VisitorId[];
@@ -653,6 +657,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'env') testState.env = v;
           if (k === 'hat') testState.hat = v === 'none' ? null : (v ?? null);
           if (k === 'asleep') testState.asleep = v === '1';
+          if (k === 'sleepInside') testState.sleepInside = v === '1';
           if (k === 'view') testState.view = v as StageView;
           if (k === 'action') director.play(v as PetAction);
           // care: "snack=berry;snackFav=1;action=feed" tosses that snack and plays the eat clip (nibble when calm)
@@ -791,6 +796,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       stage: testState.stage ?? override.stage ?? (progress.hatched ? progress.stage : 0),
       hat: testState.hat !== undefined ? testState.hat : override.hat !== undefined ? override.hat : pet.equippedHat,
       asleep: testState.asleep ?? override.asleep ?? companionAsleep(pet, settings, shownHour, Date.now()),
+      // b10 (Mallow's house): where it sleeps (rules/house.ts; filled in below, once `asleep` is known)
+      sleepInside: false,
       // Hatching is the first tiny step, so it plants the first bloom too.
       bloom: 36 + (completions + (progress.hatched ? 1 : 0)) * 2,
       reduced: prefersReducedMotion(settings.motion),
@@ -827,6 +834,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       // (b7 morning) today's island weather
       weather: weather.current,
     };
+    // b10 (Mallow's house): it sleeps inside when the person chose it (the app track reads the choice here)
+    input.sleepInside = testState.sleepInside !== undefined ? input.asleep && testState.sleepInside : sleepsInside(input.asleep, null);
     // b7 together (after the rest of the input: it reads the view, the stage and whether it sleeps)
     input.together = togetherFor(
       testState.together,

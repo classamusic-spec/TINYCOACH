@@ -49,6 +49,8 @@ export type MomentKind = 'week-card' | 'welcome-back' | 'fresh-start' | 'reminde
 export interface GameEventMap {
   'habit:completed': { habitId: string; title: string; xp: number; dew: number; key: string };
   'habit:undone': { habitId: string; key: string };
+  /** b10 (Mallow's house): the person tapped the cottage (a knock); `inside`: Mallow was inside then (rules/house.ts). */
+  'house:knock': { inside: boolean };
   'xp:changed': { delta: number; total: number; reason: string };
   'level:up': { level: number; dew: number };
   'evolution:ready': { from: number; to: number };
