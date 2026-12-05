@@ -158,6 +158,9 @@ export class HouseVisit {
   /** A visit asked for (the stroll's knock turned into one, or QA): it goes in once Mallow is at the door. */
   private visitWanted = 0;
   private knockOut = false;
+  /** A knock's one-shots, raised on the next frame only (`frame.peeked`, `frame.rattled`). */
+  private peekNext = false;
+  private rattleNext = false;
   private rng: () => number;
   private wasReduced = false;
   readonly frame: HouseFrame = {
@@ -220,12 +223,12 @@ export class HouseVisit {
       if (this.step === 'idle') {
         this.step = 'peek-open';
         this.t = 0;
-        this.frame.peeked = true;
+        this.peekNext = true;
       }
       return 'peek';
     }
     if (!reduced) this.rattleT = 0;
-    this.frame.rattled = true;
+    this.rattleNext = true;
     return 'rattle';
   }
 
@@ -247,11 +250,11 @@ export class HouseVisit {
   update(dt: number, i: HouseInput): HouseFrame {
     const f = this.frame;
     f.puff = f.opened = f.closed = f.popped = f.wave = false;
-    // (a knock's one-shots stay up for this frame: they were set when it came)
-    const peekedNow = f.peeked;
-    const rattledNow = f.rattled;
-    f.peeked = false;
-    f.rattled = false;
+    // (a knock's one-shots are up for the frame after it came, and only that one)
+    f.peeked = this.peekNext;
+    f.rattled = this.rattleNext;
+    this.peekNext = false;
+    this.rattleNext = false;
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 0.1) : 0;
     this.t += step;
     // reduced motion turning on or off part way through: finish where it was heading
@@ -324,8 +327,6 @@ export class HouseVisit {
     f.wantDoor = !i.reduced && (this.phase !== 'out' || !!want);
     f.glow = this.glow;
     f.rattle = rattle;
-    f.peeked = peekedNow;
-    f.rattled = rattledNow;
     return f;
   }
 

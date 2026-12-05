@@ -262,6 +262,24 @@ describe('a knock', () => {
     expect(f.rig.visible).toBe(false);
   });
 
+  // (a one-shot left up replayed the sleepy clip every frame, so Mallow, never done with it, never set off on a stroll
+  // again, and the door's click repeated after a rattle)
+  it('raises its one-shots for one frame only: the sleepy clip and the door’s click play once a knock', () => {
+    const out = new HouseVisit(5);
+    out.knock(false);
+    const rattles: boolean[] = [];
+    run(out, 1, input(), (fr) => rattles.push(fr.rattled));
+    expect(rattles.filter(Boolean)).toHaveLength(1);
+    expect(rattles[0]).toBe(true);
+    const asleep = new HouseVisit(5);
+    run(asleep, 6, input({ sleepInside: true, atDoor: true }));
+    expect(asleep.knock(false)).toBe('peek');
+    const peeks: boolean[] = [];
+    run(asleep, 4, input({ sleepInside: true, atDoor: true }), (fr) => peeks.push(fr.peeked));
+    expect(peeks.filter(Boolean)).toHaveLength(1);
+    expect(peeks[0]).toBe(true);
+  });
+
   it('Mallow outside: the door rattles outward a little and settles', () => {
     const h = new HouseVisit(5);
     expect(h.knock(false)).toBe('rattle');

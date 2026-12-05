@@ -113,6 +113,12 @@ test('a tap on the cottage knocks (house:knock): outside the door rattles, aslee
   expect(peek.rigHidden).toBe(false);
   const after = await until(page, (h) => !h.peeking && h.doorAngle < 0.01);
   expect(after).toMatchObject({ phase: 'inside', inside: true, reason: 'sleep', rigHidden: true });
+  // awake and out, the peek is over for good: Mallow is free to walk to its door again (a visit)
+  await qa(page, 'asleep=0;sleepInside=0');
+  await until(page, (h) => h.phase === 'out' && !h.rigHidden);
+  await page.waitForTimeout(1500);
+  await qa(page, 'house=in');
+  await until(page, (h) => h.phase === 'inside' && h.reason === 'visit', 20_000);
   expect(errors).toEqual([]);
 });
 
