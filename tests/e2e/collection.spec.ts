@@ -82,7 +82,9 @@ test('wears each Supporter pack hat from the Wardrobe, on the companion, and tak
   await expect(last).toHaveAttribute('aria-pressed', 'false');
   await expect.poll(async () => (await pet(page)).equippedHat).toBeNull();
   expect(await dew(page)).toBe(120);
-  expect((await pet(page)).owned).toEqual(['env-meadow']);
+  // pack hats are never granted by wearing them (only the world of a form already reached is kept: b11 merge, the pack's
+  // once-per-device keep pass gives this Blossom save its Honey bloom garden)
+  expect((await pet(page)).owned.sort()).toEqual(['env-blossom', 'env-meadow']);
   expect(errors).toEqual([]);
 });
 
@@ -117,7 +119,8 @@ test('places a whole decor set with one tap from the Sets row, takes it off with
   await page.getByRole('heading', { name: 'Sets', exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Take the whole set off: Mushroom set' })).toBeVisible();
   expect((await pet(page)).decor.sort()).toEqual([...mushroom].sort());
-  expect((await pet(page)).owned).toEqual(['env-meadow']);
+  // pack pieces are never granted by placing them (the Blossom save's kept world aside: see above)
+  expect((await pet(page)).owned.sort()).toEqual(['env-blossom', 'env-meadow']);
   expect(await dew(page)).toBe(120);
   expect(errors).toEqual([]);
 });
