@@ -12,6 +12,7 @@
   comes out.
 - **A cleaner pop.** Mallow now squeezes through the doorway and pops back to its shape as soon as it's out (it used to
   come out flat and stretched), and the doorway no longer shows a grey haze by day.
+- **A simpler tab bar.** The bottom tabs are icons only, a little bigger (screen readers still hear each tab's name).
 - **No more demo chat.** The scripted "Talk it through" chat is gone. If you're not okay, Help & support now opens with
   one-tap links: call or text 988, find a free helpline in your country, and the emergency numbers. Feeling
   overwhelmed in a check-in now suggests the brain dump.

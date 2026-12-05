@@ -79,12 +79,14 @@ export function AppShell() {
                     haptic('light');
                   }
                 }}
-                // min-w-0: equal tabs even when a label is wide (larger text on a 320 px phone pushed "Settings" off
-                // the screen)
-                className="group relative flex min-h-[3.75rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-2xl"
+                // min-w-0: equal tabs on a 320 px phone. Icons only (owner, 2026-12-05: "remove the text under the bottom nav
+                // icons and make them slightly larger"); each tab's name stays for screen readers (and as a tooltip), and
+                // the bar keeps its height so nothing above it moves
+                title={item.label}
+                className="group relative flex min-h-[3.75rem] min-w-0 flex-1 flex-col items-center justify-center rounded-2xl"
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="relative grid h-8 w-[3.3rem] max-w-full place-items-center">
+                <span className="relative grid h-11 w-[3.9rem] max-w-full place-items-center">
                   {active && (
                     <motion.span
                       layoutId="nav-blob"
@@ -100,19 +102,12 @@ export function AppShell() {
                   >
                     <Icon
                       active={active}
-                      size={25}
+                      size={31}
                       className={clsx('transition-colors', active ? 'text-forest' : 'text-ink-soft group-hover:text-ink')}
                     />
                   </motion.span>
                 </span>
-                <span
-                  className={clsx(
-                    'max-w-full text-[0.7rem] leading-none font-extrabold tracking-wide transition-colors max-[380px]:tracking-normal',
-                    active ? 'text-forest dark:text-lime' : 'text-ink-soft',
-                  )}
-                >
-                  {item.label}
-                </span>
+                <span className="sr-only">{item.label}</span>
               </Link>
             );
           })}
