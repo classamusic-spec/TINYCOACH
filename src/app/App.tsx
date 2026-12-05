@@ -28,6 +28,8 @@ const SupportScreen = lazy(() => import('@/features/support/SupportScreen'));
 const LegalScreen = lazy(() => import('@/features/legal/LegalScreen'));
 const StudioScreen = lazy(() => import('@/features/studio/StudioScreen'));
 const MemoriesScreen = lazy(() => import('@/features/memories/MemoriesScreen'));
+// b11: the Supporter pack's page (SUPPORTER_PACK_PATH), reached from Settings and the "Supporter pack" labels only
+const SupporterScreen = lazy(() => import('@/features/supporter/SupporterScreen'));
 
 function RequireOnboarding({ children }: { children: React.ReactNode }) {
   const onboarded = useProfile((s) => s.onboarded);
@@ -146,6 +148,8 @@ function Screens() {
               <Route path="settings/*" element={<SettingsScreen />} />
               <Route path="support" element={<SupportScreen />} />
               <Route path="memories" element={<MemoriesScreen />} />
+              {/* b11: features/supporter/SupporterLabel.tsx SUPPORTER_PACK_PATH ('/supporter') */}
+              <Route path="supporter" element={<SupporterScreen />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

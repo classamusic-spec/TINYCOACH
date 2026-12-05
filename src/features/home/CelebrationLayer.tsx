@@ -51,6 +51,9 @@ import { useEvolutionHeld } from '@/features/calm/gateStore';
 import { celebrationTurn, celebrationWaiting, claimCelebration, whenCelebrationTurn } from './moments/sequence';
 // b4 r2 (home): where Home's cards rest (no card ever covers Mallow's face)
 import { HOME_CARD_FRAME, HOME_CARD_SCRIM } from './cardRest';
+// b11 (the Supporter pack): the form is free; its world comes with the pack (a calm note without it, once per form)
+import { selectHasSupporter, useHasSupporter, useSupporter } from '@/stores/supporterStore';
+import { evolutionWorld, noteRealmLater, RealmNoteHost } from '@/features/supporter/evolutionWorld';
 
 /** The trip moment cards (TripCards.tsx), in their own small chunk: fetched once the app has settled or a card is due. */
 const tripCards = lazyModule(() => import('./TripCards'));
@@ -82,6 +85,7 @@ function EvolutionOverlay() {
   const band = useStage((s) => s.band);
   const reduce = useReduceMotion();
   const lowStim = useSettings((s) => s.calm?.lowStim ?? false); // calm: low stimulation never flashes
+  const supporter = useHasSupporter(); // b11: without the pack the card doesn't promise the new world
   const { pathname } = useLocation();
   const wonderful = useRef<HTMLButtonElement>(null);
   const evolve = cinematic?.kind === 'evolve' ? cinematic : null;
@@ -126,12 +130,18 @@ function EvolutionOverlay() {
     endCinematic();
     gameEvents.emit('evolution:complete', { stage: to.index });
     haptic('success');
-    if (grown !== null && world) {
+    // b11 (the Supporter pack): the new form's world is a pack item. With the pack (everyone, while its lock is off) it
+    // is the person's and the companion moves there, as before; without it the companion stays where it is, and the
+    // place's turn brings a calm note about the world instead (once per form: features/supporter/evolutionWorld.tsx).
+    const move = evolutionWorld({ grown: grown !== null, world: !!world, supporter: selectHasSupporter(useSupporter.getState()) });
+    if (move === 'move' && world) {
       // the companion moves into the place made for its new form (switch back any time in Garden → Places)
       usePet.getState().grant(world.id);
       usePet.getState().setEnvironment(world.id);
       // moment batch: the new place breathes first (nothing on top for 7 s); then this note, on its own turn
       whenCelebrationTurn('place', () => toast({ icon: storyIcon(world.sticker), title: `Welcome to ${world.name}`, body: 'Switch places any time on the Island tab → Places' }), { claimMs: PLACE_TOAST_MS });
+    } else if (move === 'note') {
+      noteRealmLater(to.index);
     } else {
       whenCelebrationTurn('place', () => toast({ icon: storyIcon('sparkles'), title: `${to.name} unlocked`, body: 'See every form in the Island journal → Forms' }), { claimMs: PLACE_TOAST_MS });
     }
@@ -249,7 +259,7 @@ function EvolutionOverlay() {
                 Evolution gift: <DewdropIcon size={20} /> +{EVOLUTION_DEW}
               </p>
             )}
-            {world && !preview && (
+            {world && !preview && supporter && (
               <p className="relative mt-1.5 flex items-center justify-center gap-1.5 text-sm font-bold text-ink-soft">
                 <StoryArt sticker={world.sticker} size={26} className="-my-1 shrink-0" /> A new place opens: {world.name}
               </p>
@@ -616,6 +626,7 @@ export function CelebrationLayer() {
       <EvolutionOverlay />
       <LevelBanner />
       <PostcardModal />
+      <RealmNoteHost />
     </>
   );
 }

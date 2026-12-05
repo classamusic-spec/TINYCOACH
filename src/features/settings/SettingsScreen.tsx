@@ -41,6 +41,8 @@ import { isNativeApp } from '@/native/platform';
 import { useNativeSlots } from '@/native/slots';
 // b10 (Mallow's house): where Mallow sleeps, beside its bedtime and wake-up
 import { SleepPlaceSetting } from '@/features/house/SleepPlaceSetting';
+// b11: the Supporter pack's page (one calm row in About; nothing else links to it but the pack's labels)
+import { SUPPORTER_PACK_PATH, SupporterMark } from '@/features/supporter/SupporterLabel';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
   { id: 'ui', label: 'Taps & buttons', test: 'ui_tap_confirm' },
@@ -347,6 +349,9 @@ export default function SettingsScreen() {
             Local preview build · No account · No analytics · Small steps, big growth.
             {profile.demo ? ' · Demo data loaded' : ''}
           </p>
+          <div className="mt-3">
+            <LinkRow to={SUPPORTER_PACK_PATH} icon={<SupporterMark size={24} />} label="Supporter pack" description="Optional extras for your island, paid once." />
+          </div>
         </SectionCard>
       </div>
 
