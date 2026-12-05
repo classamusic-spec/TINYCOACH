@@ -49,3 +49,40 @@ export function knockAnswer(inside: boolean, asleep: boolean): KnockAnswer {
   if (inside) return asleep ? 'asleepInside' : 'visit';
   return asleep ? 'asleepOutside' : 'outside';
 }
+
+/** b11 (a peek inside): what decides whether "Look inside" is offered now. */
+export interface PeekContext {
+  /** The world's view: only Home and the Island screen (garden) show the cottage up close. */
+  view: string;
+  /** The cottage stands in this place (walkMap.ts `cottageShown`). */
+  cottage: boolean;
+  /** Hatched (there is a Mallow to have a house). */
+  hatched: boolean;
+  /** An evolution or a hatch cinematic. */
+  cinematic: boolean;
+  /** The tiny-step moment is playing (useStage.stepping). */
+  stepping: boolean;
+  /** The first-run tour (or onboarding) isn't over. */
+  tour: boolean;
+  /** Watch mode. */
+  watching: boolean;
+  /** The monthly time-lapse. */
+  timelapse: boolean;
+  /** A focus timer is running (Mallow works alongside it). */
+  focus: boolean;
+  /** A "Do it together" session. */
+  together: boolean;
+  /** The world says something is going on (care props out, Sunshine, a nap in Watch mode…: peekBridge.ts). */
+  busy: boolean;
+}
+
+/**
+ * Is "Look inside" offered? Looking inside is free, wherever the cottage stands, on Home or the Island screen — never
+ * during a cinematic, the tiny-step moment, care, a focus or together session, onboarding and its tour, Watch mode or
+ * the time-lapse. (While it is open, the same rule closing it is the peek's own: features/house/PeekLayer.tsx.)
+ */
+export function peekOffered(c: PeekContext): boolean {
+  if (c.view !== 'home' && c.view !== 'garden') return false;
+  if (!c.cottage || !c.hatched) return false;
+  return !c.cinematic && !c.stepping && !c.tour && !c.watching && !c.timelapse && !c.focus && !c.together && !c.busy;
+}

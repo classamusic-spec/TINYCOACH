@@ -373,14 +373,15 @@ describe('island decor in 3D', () => {
     // no more than ~12k triangles for everything at once (shadows draw them again); the ink is drawn once, ≤ 9k
     expect(layer.info().tris).toBeLessThan(12000);
     expect(layer.info().inkTris).toBeLessThan(9000);
-    // the cottage: one kit draw (walls, roof, frames), its ink (world kit: one non-casting draw) + the director's glowing
+    // the cottage: one kit draw (walls, frames), its ink (world kit: one non-casting draw) + the director's glowing
     // window, still the same material; (b10, Mallow's house) and its door's leaf, which swings open (kept out of the
-    // batch: one draw, its ink in the same geometry), rebuilt in the new paint
+    // batch: one draw, its ink in the same geometry), rebuilt in the new paint; (b11, a peek inside) and its lid, which
+    // lifts off: the roof (its ink in the same draw) and the chimney
     const meshes: THREE.Mesh[] = [];
     cottage.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
-    expect(meshes).toHaveLength(4);
+    expect(meshes).toHaveLength(6);
     expect(meshes.filter((x) => x.name === COTTAGE_DOOR_LEAF)).toHaveLength(1);
     expect(meshes.filter((x) => x.material === windowMat)).toHaveLength(1);
     expect(meshes.filter((x) => !x.castShadow && x.material !== windowMat)).toHaveLength(1);

@@ -7,6 +7,12 @@
  * button: scene/houseBridge.ts), turns a stroll's knock at the door into a short visit now and then, and tells the
  * camera where to rest while Mallow is inside (a little toward the house, never a jump).
  *
+ * b11 (a peek inside, track "interior"): while someone looks inside (the lid lifted: scene/peekInside.ts), Mallow is
+ * drawn in its house — curled in its bed if it sleeps there (with its sleep breathing; the quilt is the room's), or
+ * sitting by the shelf on a visit — scaled to fit the room (it's a marshmallow), its tap target with it. This is the
+ * only time it is drawn inside: with the roof back on it is hidden as before (`rigHidden`). A visit doesn't run out
+ * while someone looks, and none starts.
+ *
  * No allocation per frame; nothing here draws anything new except the doorway's glow sprite while the door stands
  * open in a lit house.
  */
@@ -16,6 +22,7 @@ import type { PetRig } from '@/game/pet/PetRig';
 import { groundHeight } from '@/game/world/island';
 import { COTTAGE_DOOR, COTTAGE_SCALE, COTTAGE_YAW, doorAt, HOUSE } from '@/game/world/layout';
 import { COTTAGE_DOOR_GLOW, COTTAGE_DOOR_HINGE, COTTAGE_WINDOW_GLOW } from '@/game/world/props';
+import { MALLOW_AT, MALLOW_HALF_W, MALLOW_SIZE, mallowPlace, type MallowPlace } from '@/game/world/houseRoom';
 import type { VfxSystem } from '@/game/vfx/VfxSystem';
 import { sound } from '@/sound/soundEngine';
 
@@ -23,6 +30,8 @@ import { sound } from '@/sound/soundEngine';
 export const INSIDE_D = 0.25;
 /** Where the Home camera rests while Mallow is inside: on the door's line, a little toward the house from its spot. */
 export const INSIDE_LOOK_D = 1.5;
+/** b11: how far Mallow leans back against its pillow in bed (radians). */
+export const BED_RECLINE = 0.72;
 /** The doorway's middle (speech bubbles point here while Mallow is inside). */
 const DOORWAY_Y = ((COTTAGE_DOOR.bottom + COTTAGE_DOOR.top) / 2) * COTTAGE_SCALE;
 /**
@@ -56,6 +65,10 @@ export interface HouseContext {
   snap: boolean;
   /** 0 by day … 1 at night (the windows' light). */
   night: number;
+  /** b11: the peek's lid lift (0: not looking … 1: the roof is off): Mallow is drawn inside while it is up. */
+  peek?: number;
+  /** b11: someone is looking inside (a visit doesn't run out, none starts). */
+  peekOpen?: boolean;
 }
 
 export class HouseWorld {
@@ -79,6 +92,14 @@ export class HouseWorld {
   private cottageNow = true;
   /** QA: the next knock at the door on a stroll stays a knock (a scripted walk there: WorldDirector.walkTo). */
   quietDoor = false;
+  /** b11: where Mallow is drawn in the peek (bed, shelf) or 'none' (not drawn inside). */
+  private place: MallowPlace = 'none';
+  /** b11: its size in the peek (× its own), for the tap target. */
+  private rigK = 1;
+  private tilted = false;
+  private readonly spot = new THREE.Vector3();
+  private readonly tiltAxis = new THREE.Vector3();
+  private sized = { stage: -1, place: 'none' as MallowPlace, k: 1 };
 
   constructor(
     private cottage: THREE.Group,
@@ -107,6 +128,16 @@ export class HouseWorld {
   /** The cottage stands in this place now (the tap target is there only then). */
   get cottageHere(): boolean {
     return this.cottageNow;
+  }
+
+  /** b11: where Mallow is drawn in the peek ('none' when it isn't drawn inside). */
+  get peekPlace(): MallowPlace {
+    return this.place;
+  }
+
+  /** b11: Mallow's size in the peek (× its own size): the director scales its tap target with it. */
+  get rigScale(): number {
+    return this.rigK;
   }
 
   /** Where the Home camera's follow rests while Mallow is inside (null: it follows Mallow as usual). */
@@ -152,7 +183,7 @@ export class HouseWorld {
   }
 
   private mayStart(ctx: HouseContext): boolean {
-    return ctx.cottage && (ctx.view === 'home' || ctx.view === 'garden') && ctx.stage > 0 && !ctx.cinematic && !ctx.busy && !ctx.bedtime && !ctx.tour && !ctx.reduced;
+    return ctx.cottage && (ctx.view === 'home' || ctx.view === 'garden') && ctx.stage > 0 && !ctx.cinematic && !ctx.busy && !ctx.bedtime && !ctx.tour && !ctx.reduced && !ctx.peekOpen;
   }
 
   /** Before the wander brain moves: the timeline (it reads where the brain held Mallow last frame). */
@@ -171,6 +202,7 @@ export class HouseWorld {
       reduced: ctx.reduced,
       calm: ctx.reduced || ctx.lowStim,
       snap: ctx.snap,
+      stay: !!ctx.peekOpen,
     });
   }
 
@@ -207,6 +239,8 @@ export class HouseWorld {
       this.fade = 1;
       pet.setDissolve(1);
     }
+    // b11: someone is looking inside (the lid is up): Mallow is drawn in its house, in bed or by the shelf
+    this.peekRig(pet, P, ctx);
 
     // the door on its hinge (the decor's repaint rebuilds the cottage: find it again then)
     if (!this.hinge || this.hinge.parent !== this.cottage) this.hinge = this.cottage.getObjectByName(COTTAGE_DOOR_HINGE) ?? null;
@@ -223,7 +257,8 @@ export class HouseWorld {
     }
     // the window's warm halo while Mallow is inside: soft by day, brighter at night
     if (this.haloSprite) {
-      const o = f.glow * (0.3 + 0.6 * ctx.night);
+      // (b11: not while the lid is up: from above it lay on the lawn, and the room's own lamp is the light then)
+      const o = (ctx.peek ?? 0) > 0.02 ? 0 : f.glow * (0.3 + 0.6 * ctx.night);
       this.haloSprite.visible = o > 0.01;
       (this.haloSprite.material as THREE.SpriteMaterial).opacity = o;
     }
@@ -232,10 +267,10 @@ export class HouseWorld {
     if (f.popped && !ctx.reduced) pet.kickAppendages(3);
     if (f.wave) pet.play('wave');
     // a small puff from the chimney now and then while Mallow is inside (houseVisit: none when calm)
-    if (f.puff) vfx.burst('orb', this.chimneyTop, { count: 3, color: ['#f7f4ef', '#ece7df', '#ffffff'], speed: 0.12, up: 0.55, gravity: 0.14, drag: 0.7, size: 0.2, life: 2.4, spread: 0.12, radius: 0.04 });
+    if (f.puff && !(ctx.peek ?? 0)) vfx.burst('orb', this.chimneyTop, { count: 3, color: ['#f7f4ef', '#ece7df', '#ffffff'], speed: 0.12, up: 0.55, gravity: 0.14, drag: 0.7, size: 0.2, life: 2.4, spread: 0.12, radius: 0.04 });
     // asleep inside: a soft "z" out of the door it leaves ajar now and then, and a few more when someone knocks (none
     // under low stimulation; under reduced motion they stay where they appear and fade)
-    if (f.inside && f.reason === 'sleep' && !ctx.lowStim) {
+    if (f.inside && f.reason === 'sleep' && !ctx.lowStim && !(ctx.peek ?? 0)) {
       this.zLeft -= dt;
       if (f.dozed) {
         for (let k = 0; k < 3; k += 1) this.doorZ(vfx, ctx.reduced, k * 0.09, 0.15 + k * 0.03);
@@ -245,6 +280,67 @@ export class HouseWorld {
         this.doorZ(vfx, ctx.reduced, 0, 0.16);
       }
     }
+  }
+
+  /**
+   * b11: Mallow in its house while the lid is up (scene/peekInside.ts): at its spot in the room (world/houseRoom.ts
+   * MALLOW_AT), turned to face into the room, scaled to fit (its height and its width: a Prism's crystals as much as a
+   * Sprout's leaves), drawn whole; in bed it leans back against the pillow. Otherwise nothing is changed (and a tilt
+   * left from the peek is taken off).
+   */
+  private peekRig(pet: PetRig, P: THREE.Vector3, ctx: HouseContext): void {
+    const f = this.visit.frame;
+    const place: MallowPlace = (ctx.peek ?? 0) > 0.02 && f.phase === 'inside' ? mallowPlace({ inside: true, reason: f.reason }) : 'none';
+    this.place = place;
+    if (place === 'none') {
+      this.rigK = 1;
+      if (this.tilted) {
+        pet.root.quaternion.identity();
+        this.tilted = false;
+      }
+      return;
+    }
+    const at = MALLOW_AT[place];
+    this.cottage.updateWorldMatrix(true, false);
+    this.spot.set(at.x, at.y, at.z).applyMatrix4(this.cottage.matrixWorld);
+    P.copy(this.spot);
+    const heading = COTTAGE_YAW + at.face;
+    pet.setHeading(heading);
+    pet.setSqueeze(1, 1, 1);
+    this.squeezed = false;
+    this.hidden = false;
+    pet.root.visible = true;
+    if (this.fade !== 1) {
+      this.fade = 1;
+      pet.setDissolve(1);
+    }
+    // its size: its height and its widest part fit its place (the stage scale is already on the root this frame)
+    const k = this.fitK(pet, place);
+    this.rigK = k;
+    pet.root.scale.multiplyScalar(k);
+    if (place === 'bed') {
+      // lean back toward the pillow: about the axis across the way it faces
+      this.tiltAxis.set(Math.cos(heading), 0, -Math.sin(heading));
+      pet.root.quaternion.setFromAxisAngle(this.tiltAxis, -BED_RECLINE);
+      this.tilted = true;
+    } else if (this.tilted) {
+      pet.root.quaternion.identity();
+      this.tilted = false;
+    }
+  }
+
+  /** Mallow's size in its house (× its own), worked out once per form and place. */
+  private fitK(pet: PetRig, place: Exclude<MallowPlace, 'none'>): number {
+    const z = this.sized;
+    if (z.stage === pet.stage && z.place === place) return z.k;
+    const s = Math.max(0.05, pet.root.scale.x);
+    const h = Math.max(0.3, pet.height);
+    let w = 0.2;
+    for (let i = 0; i <= 8; i += 1) w = Math.max(w, pet.body.radiusAt(h * (0.05 + (0.7 * i) / 8)));
+    const byH = (MALLOW_SIZE[place] * COTTAGE_SCALE) / (h * s);
+    const byW = (MALLOW_HALF_W[place] * COTTAGE_SCALE) / (w * s);
+    this.sized = { stage: pet.stage, place, k: Math.min(byH, byW) };
+    return this.sized.k;
   }
 
   /** One "z" out of the doorway: `lift` higher than the first, this big. */
@@ -272,6 +368,7 @@ export class HouseWorld {
       squeezed: this.squeezed,
       knocks: this.knocks,
       lastAnswer: this.lastAnswer,
+      peekPlace: this.place,
     };
   }
 }

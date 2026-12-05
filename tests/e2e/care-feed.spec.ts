@@ -178,10 +178,11 @@ test('feed: the tray, a snack, the eat clip, care:done and the Snack book', asyn
   await expect.poll(async () => (await diag(page)).care.snack.id).toBe('pollen-puff');
   await expect.poll(async () => (await diag(page)).care.snack.bites, { timeout: 6000 }).toBe(3);
   await expect.poll(async () => (await diag(page)).care.snack.visible, { timeout: 6000 }).toBe(false);
-  // the care: joy up, the snack's time saved (pet store v3), care:done reached the bond
+  // the care: joy up, the snack's time saved (pet store v3; v4 since b11's look and room, the snack unchanged), care:done
+  // reached the bond
   expect(await joy(page)).toBeGreaterThan(before);
   const pet = await saved(page, 'tc.pet.v1');
-  expect(pet.version).toBe(3);
+  expect(pet.version).toBe(4);
   // (the page clock runs from NOW)
   expect(pet.state.lastCare.feed).toBeGreaterThanOrEqual(NOW.getTime());
   expect(pet.state.lastCare.feed).toBeLessThan(NOW.getTime() + 120_000);

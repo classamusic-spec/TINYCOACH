@@ -62,6 +62,8 @@ import { createTouchBridge } from './touchBridge';
 import { plantTapsFor } from './plantTaps';
 // b10 (Mallow's house): the knock (a tap on the cottage), the "inside" flag, QA and diagnostics
 import { bindHouse, cottageTapsFor, houseDiagnostics, houseFrame, houseQa } from './houseBridge';
+// b11 (Mallow's house): a peek inside — the camera, the lid, the room, QA and diagnostics (peekBridge.ts)
+import { clearPeekQa, peekDiagnostics, peekFrame, peekQa } from './peekBridge';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 // world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
@@ -536,6 +538,13 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         return houseDiagnostics(director);
       },
       /**
+       * b11 (Mallow's house): the peek inside — open, the roof's lift (0…1) and the lid's pose, the room style, the kept
+       * things on the shelf, Mallow drawn and where (bed / shelf / none), the camera, and the room's cost.
+       */
+      get peek() {
+        return peekDiagnostics(director);
+      },
+      /**
        * b4 light: the grade this frame — the first morning (1 on onboarding, easing to 0 on day one's first Home), the
        * hour shown, its bands, the post (saturation, bloom), lamps, frost, and the key, fill, rim, sky light and fog.
        */
@@ -689,6 +698,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (marksQa(k, v)) continue;
           // b10 (Mallow's house): "house=in|out" (a visit now, or out again), "knock" (as if the cottage were tapped)
           if (houseQa(director, k, v)) continue;
+          // b11 (Mallow's house): "peek=1|0" (look inside, or close), "room=<id>|auto" (a room style shown)
+          if (peekQa(k, v)) continue;
           if (touch.qa(k, v)) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
@@ -764,6 +775,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         clearIslandsQa();
         clearFindsQa(); // explore
         clearMarksQa(); // (b7 marks)
+        clearPeekQa(); // b11 (Mallow's house)
         setSeasonDayOverride(null);
         // flavor pass (watch)
         director.watchCam.hold(null);
@@ -931,6 +943,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.care.warm(gl, scene, camera, [director.quilt.mesh.material as THREE.Material, director.mimic.material]); // (b6 care) the props' programs, ahead (b7: the mimic props')
     findsFrame(director, dt, input); // explore: finds on the island
     marksFrame(director, dt, input); // (b7 marks) every step's mark, and the monthly time-lapse
+    peekFrame(director, camera, input); // b11 (Mallow's house): a peek inside
     // flavor pass (watch): what the companion is doing while watched (Watch mode's lines follow it)
     setWatchDoing(input.watching ? director.watchDoing() : null);
     touch.update(dt, input.reduced);
