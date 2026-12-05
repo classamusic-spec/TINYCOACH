@@ -3,6 +3,8 @@
  * Asset names: ui__sticker__{key}.
  */
 import { Blob, Detail, Gloss, Sticker, Tube, bloom, circle, ellipse, leaf, midrib, poly, puffs, rrect, sparkle, star, type StickerProps } from './core';
+// (b11) the Supporter pack's hats
+import { SUPPORTER_HAT_STICKERS } from './wardrobeSupporter';
 
 /** A fluffy pom-pom: a ring of small puffs. */
 const pom = (cx: number, cy: number, r: number, n = 7) =>
@@ -448,6 +450,7 @@ export const WARDROBE_STICKERS = {
   'blossom-wreath': BlossomWreathSticker,
   'lemonade-visor': LemonadeVisorSticker,
   'acorn-cap': AcornCapSticker,
+  ...SUPPORTER_HAT_STICKERS,
 } as const;
 
 export type WardrobeSticker = keyof typeof WARDROBE_STICKERS;

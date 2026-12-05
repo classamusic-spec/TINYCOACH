@@ -262,6 +262,8 @@ export const FILES: Readonly<Record<string, 'voice' | 'plants' | 'explore' | 'wa
   'routine.ts': 'voice',
   // b10 house (registered in voicePools above)
   'house.ts': 'voice',
+  // b11 collection: the island themes' idle thoughts (merged into petLines.BY_WORLD, linted there)
+  'themes.ts': 'voice',
   'moments.ts': 'voice',
   'returns.ts': 'voice',
   'seasonHook.ts': 'no lines',

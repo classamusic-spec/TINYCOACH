@@ -25,7 +25,16 @@ export const HAT_IDS = [
   'hat-blossom',
   'hat-visor',
   'hat-acorn',
+  // (b11) Supporter pack hats (catalog `supporter`)
+  'hat-strawberry',
+  'hat-moth',
+  'hat-snail',
+  'hat-cloud',
+  'hat-sprout',
+  'hat-captain',
 ] as const;
+/** (b11) The Supporter pack's hats, in shelf order. */
+export const PACK_HAT_IDS = ['hat-strawberry', 'hat-moth', 'hat-snail', 'hat-cloud', 'hat-sprout', 'hat-captain'] as const satisfies readonly HatId[];
 export type HatId = (typeof HAT_IDS)[number];
 
 /**
@@ -122,6 +131,33 @@ function headRadiusAt(stage: number, y: number): number {
   const ry = head.drop + 0.07;
   const dy = (y + head.drop) / ry;
   return head.rx * Math.sqrt(Math.max(0, 1 - dy * dy));
+}
+
+/** Bake a part into place (Object3D-style position, rotation, scale) so several parts merge into one mesh. */
+function at(geo: THREE.BufferGeometry, p: [number, number, number], r: [number, number, number] = [0, 0, 0], s: number | [number, number, number] = 1): THREE.BufferGeometry {
+  const sc = typeof s === 'number' ? new THREE.Vector3(s, s, s) : new THREE.Vector3(...s);
+  return geo.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p), new THREE.Quaternion().setFromEuler(new THREE.Euler(...r)), sc));
+}
+
+/** Merge parts (indexed or not) into one geometry. */
+function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const flat = parts.map((x) => {
+    if (x.getAttribute('uv')) x.deleteAttribute('uv');
+    return x.index ? x.toNonIndexed() : x;
+  });
+  const out = mergeGeometries(flat)!;
+  for (const x of [...parts, ...flat]) if (x !== out) x.dispose();
+  return out;
+}
+
+/** A small part laid flat on a surface at `p`, its thin axis (z) along the surface normal `n`. */
+function onSurface(geo: THREE.BufferGeometry, p: THREE.Vector3, n: THREE.Vector3, spin = 0): THREE.BufferGeometry {
+  const o = new THREE.Object3D();
+  o.position.copy(p);
+  o.lookAt(p.clone().add(n));
+  o.rotateZ(spin);
+  o.updateMatrix();
+  return geo.applyMatrix4(o.matrix);
 }
 
 /** Hat scale per form (the Sprout's hats were too small on its big round head: ×1.3). */
@@ -498,6 +534,277 @@ function buildHatInner(id: string, stage: number): THREE.Group | null {
       leaf.rotation.set(0.25, -0.5, 0.35);
       g.add(leaf);
       g.position.y = -0.03;
+      break;
+    }
+    // ---------------------------------------------------------------- (b11) the Supporter pack's hats
+    // Each sits on the head like the beanie or the acorn cap (a low dome or a small piece on top, nothing below the
+    // brow), a few meshes with one ink each, so every form wears it by STAGE_SCALE and its crowned forms' tilted seat.
+    case 'hat-strawberry': {
+      // A berry-red knit dome a touch taller than the beanie, yellow seed dots, a ribbed leaf-green cuff, and a leafy
+      // calyx with a stalk on top.
+      const R = 0.262;
+      const SY = 1.1;
+      const domeGeo = new THREE.SphereGeometry(R, 36, 18, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, SY, 1);
+      domeGeo.deleteAttribute('uv');
+      g.add(inked(domeGeo, '#ff7a72', '#e2474a', '#8a2430', { yMax: R * SY }));
+      // seeds: three rings between the cuff and the calyx, each a little flattened lens on the dome
+      const seeds: THREE.BufferGeometry[] = [];
+      [
+        [0.5, 6, 0],
+        [0.78, 9, 0.3],
+        [1.04, 12, 0.1],
+      ].forEach(([phi, n, off]) => {
+        for (let i = 0; i < n!; i += 1) {
+          const a = ((i + off!) / n!) * Math.PI * 2;
+          const p = new THREE.Vector3(Math.sin(phi!) * Math.sin(a) * R, Math.cos(phi!) * R * SY, Math.sin(phi!) * Math.cos(a) * R);
+          const nrm = new THREE.Vector3(Math.sin(phi!) * Math.sin(a), Math.cos(phi!) / SY, Math.sin(phi!) * Math.cos(a)).normalize();
+          seeds.push(onSurface(new THREE.SphereGeometry(0.016, 6, 4).scale(0.75, 1.15, 0.4), p.addScaledVector(nrm, 0.004), nrm, a));
+        }
+      });
+      g.add(new THREE.Mesh(merged(seeds), createToonGloss({ top: '#fff2a0', bottom: '#f5c84a', rim: 0.1, spec: 0.2 })));
+      // ribbed cuff
+      const cuffGeo = new THREE.TorusGeometry(R, 0.05, 12, 60).rotateX(Math.PI / 2).scale(1, 1.2, 1);
+      const cp = cuffGeo.getAttribute('position');
+      for (let i = 0; i < cp.count; i += 1) {
+        const x = cp.getX(i);
+        const z = cp.getZ(i);
+        const r = Math.hypot(x, z);
+        const k = (r + 0.006 * Math.cos(Math.atan2(z, x) * 28)) / r;
+        cp.setX(i, x * k);
+        cp.setZ(i, z * k);
+      }
+      cuffGeo.computeVertexNormals();
+      const cuff = inked(cuffGeo, '#8fd36a', '#5fa046', '#2f5e2a', { yMax: 0.07 });
+      cuff.position.y = 0.035;
+      g.add(cuff);
+      // calyx: five drooping leaves round a short curly stalk
+      const top = R * SY;
+      const calyx: THREE.BufferGeometry[] = [];
+      for (let i = 0; i < 5; i += 1) {
+        const a = (i / 5) * Math.PI * 2 + 0.3;
+        calyx.push(new THREE.SphereGeometry(1, 10, 6).scale(0.032, 0.011, 0.07).translate(0, 0, 0.055).rotateX(0.32).rotateY(a).translate(0, top - 0.008, 0));
+      }
+      calyx.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, top - 0.01, 0), new THREE.Vector3(0.005, top + 0.04, 0), new THREE.Vector3(0.03, top + 0.07, 0.005)]), 8, 0.014, 8));
+      g.add(inked(merged(calyx), '#9ee072', '#5fa046', '#2f5e2a', { yMax: top + 0.07, thickness: 0.011 }));
+      g.position.y = -0.04;
+      break;
+    }
+    case 'hat-moth': {
+      // A fuzzy cream moth perched on top, facing forward, its butter wings open in a shallow V (amber eye-spots), a
+      // warm gold tail like a tiny lantern and two feathery antennae. (Built small, then grown by K to read on a phone.)
+      const K = 1.35;
+      const wingGeo = (len: number, wid: number, rear: boolean) => {
+        const w = new THREE.SphereGeometry(1, 16, 8).scale(len, 0.012, wid);
+        w.deleteAttribute('uv');
+        const butter = new THREE.Color('#ffe9a8');
+        const edge = new THREE.Color('#fff8e2');
+        const spot = new THREE.Color('#ffa65a');
+        const eye = new THREE.Color('#fff4d6');
+        shade(w, (x, _y, z) => {
+          const u = x / len;
+          const v = z / wid;
+          const d = Math.hypot(u - 0.52, v * 0.9);
+          if (d < 0.13) return eye.clone();
+          if (d < 0.27) return spot.clone();
+          return butter.clone().lerp(edge, THREE.MathUtils.smoothstep(Math.hypot(u, v), 0.75, 1) * (rear ? 0.4 : 0.8));
+        });
+        // the wing grows out from the body (its root at x 0)
+        return w.translate(len * 0.92, 0, 0);
+      };
+      const wings: THREE.BufferGeometry[] = [];
+      for (const s of [-1, 1]) {
+        const fore = wingGeo(0.088, 0.06, false).rotateY(s > 0 ? -0.38 : Math.PI + 0.38).rotateZ(s * 0.32);
+        const hind = wingGeo(0.066, 0.05, true).rotateY(s > 0 ? 0.42 : Math.PI - 0.42).rotateZ(s * 0.22);
+        wings.push(fore.translate(0, 0.06, 0.02), hind.translate(0, 0.05, -0.02));
+      }
+      g.add(inked(merged(wings).scale(K, K, K), '#ffffff', '#ffffff', '#9a6a2a', { vertexColors: true, thickness: 0.011 }));
+      // the body: thorax, a round head in front, and the abdomen behind with its gold lantern tail
+      const body = [fluff(0.05, 2, 0.12).scale(1, 0.9, 1.05).translate(0, 0.07, 0.01), fluff(0.045, 5, 0.12).scale(0.85, 0.8, 1.55).translate(0, 0.06, -0.075), new THREE.SphereGeometry(0.034, 14, 10).translate(0, 0.085, 0.065)];
+      const bodyGeo = merged(body);
+      const cream = new THREE.Color('#fff4de');
+      const gold = new THREE.Color('#ffc24a');
+      shade(bodyGeo, (_x, _y, z) => cream.clone().lerp(gold, THREE.MathUtils.smoothstep(-z, 0.08, 0.135)));
+      g.add(inked(bodyGeo.scale(K, K, K), '#ffffff', '#f2e6d0', '#8a6a3a', { vertexColors: true, yMax: 0.12 * K, thickness: 0.011 }));
+      // two dark eyes
+      const eyes = merged([new THREE.SphereGeometry(0.009, 8, 6).translate(-0.018, 0.093, 0.093), new THREE.SphereGeometry(0.009, 8, 6).translate(0.018, 0.093, 0.093)]);
+      g.add(new THREE.Mesh(eyes.scale(K, K, K), createToonGloss({ top: '#3a2a2a', rim: 0.05, spec: 0.6 })));
+      // feathery antennae: curled stalks with soft tufts
+      const ant: THREE.BufferGeometry[] = [];
+      for (const s of [-1, 1]) {
+        ant.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(s * 0.012, 0.11, 0.075), new THREE.Vector3(s * 0.03, 0.16, 0.09), new THREE.Vector3(s * 0.065, 0.19, 0.075)]), 8, 0.006, 6));
+        ant.push(new THREE.SphereGeometry(0.016, 8, 6).scale(1.3, 0.7, 0.8).translate(s * 0.07, 0.19, 0.072));
+      }
+      g.add(inked(merged(ant).scale(K, K, K), '#b07a4a', '#8a5a36', '#4a2e1a', { yMax: 0.2 * K, thickness: 0.008 }));
+      g.position.y = -0.03;
+      break;
+    }
+    case 'hat-snail': {
+      // A low caramel shell cap with a cream spiral ridge winding to a curled tip, a cream lip round its rim, and two
+      // little eye-stalks peeking out at the front.
+      const R = 0.265;
+      const H = R * 0.7;
+      const domeGeo = new THREE.SphereGeometry(R, 48, 18, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1);
+      domeGeo.deleteAttribute('uv');
+      const caramel = new THREE.Color('#e3a566');
+      const deep = new THREE.Color('#c27f45');
+      const pale = new THREE.Color('#f2c48a');
+      shade(domeGeo, (x, y, z) => {
+        // spiral bands seen from above: the angle and the distance from the axis wind together
+        const t = Math.atan2(x, z) / (Math.PI * 2) + Math.hypot(x, z) / (R * 0.4);
+        const band = 0.5 + 0.5 * Math.cos(t * Math.PI * 2);
+        return caramel.clone().lerp(deep, band * 0.55).lerp(pale, THREE.MathUtils.smoothstep(y / H, 0.75, 1) * 0.5);
+      });
+      g.add(inked(domeGeo, '#ffffff', '#ffffff', '#6e3e1a', { vertexColors: true, yMax: H }));
+      // the ridge: a spiral on the dome from the rim to the tip (two and a half turns)
+      const pts: THREE.Vector3[] = [];
+      const turns = 2.4;
+      for (let i = 0; i <= 60; i += 1) {
+        const t = i / 60;
+        const rho = R * 0.9 * (1 - t) + 0.012;
+        const a = t * turns * Math.PI * 2 + 0.6;
+        const y = H * Math.sqrt(Math.max(0, 1 - (rho / R) ** 2)) + 0.008;
+        pts.push(new THREE.Vector3(Math.sin(a) * rho, y, Math.cos(a) * rho));
+      }
+      const ridge = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 90, 0.017, 8);
+      g.add(inked(merged([ridge, new THREE.SphereGeometry(0.03, 12, 8).translate(0, H + 0.012, 0)]), '#fff6e2', '#f0dcb8', '#6e3e1a', { yMax: H, thickness: 0.011 }));
+      // the lip
+      const lip = inked(new THREE.TorusGeometry(R, 0.03, 10, 56).rotateX(Math.PI / 2).scale(1, 0.85, 1), '#fff3dc', '#ead6b4', '#6e3e1a', { yMax: 0.04, thickness: 0.011 });
+      lip.position.y = 0.012;
+      g.add(lip);
+      // eye-stalks at the front, leaning out and up
+      const stalks: THREE.BufferGeometry[] = [];
+      for (const s of [-1, 1]) {
+        const base = new THREE.Vector3(s * 0.07, 0.03, R * 0.93);
+        const tip = new THREE.Vector3(s * 0.11, 0.14, R * 1.02);
+        stalks.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, base.clone().lerp(tip, 0.5).add(new THREE.Vector3(0, 0.01, 0.02)), tip]), 8, 0.012, 8));
+        stalks.push(new THREE.SphereGeometry(0.024, 12, 8).translate(tip.x, tip.y + 0.012, tip.z));
+      }
+      g.add(inked(merged(stalks), '#d6e2b0', '#b2c488', '#4f5e2a', { yMax: 0.16, thickness: 0.01 }));
+      g.position.y = -0.03;
+      break;
+    }
+    case 'hat-cloud': {
+      // A plump cloud worn like a beret, tilted to one side, three little puffs on top and a sunny pin on its side.
+      const base = fluff(0.27, 11, 0.08).scale(1, 0.34, 1);
+      const puffs = [fluff(0.11, 4, 0.1).translate(-0.06, 0.085, 0.02), fluff(0.09, 8, 0.1).translate(0.07, 0.075, -0.03), fluff(0.07, 13, 0.1).translate(0.0, 0.12, -0.05)];
+      g.add(inked(merged([base, ...puffs]), '#ffffff', '#e2e9f6', '#4a6290', { yMax: 0.16 }));
+      // the sun pin: a disc and eight short rays, on the right of the front
+      const sun: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.042, 0.042, 0.018, 20).rotateX(Math.PI / 2)];
+      for (let i = 0; i < 8; i += 1) {
+        const a = (i / 8) * Math.PI * 2;
+        sun.push(new THREE.ConeGeometry(0.014, 0.03, 6).translate(0, 0.058, 0).rotateZ(a));
+      }
+      const pin = inked(merged(sun), '#ffe680', '#f5b829', '#9a6a12', { yMax: 0.07, thickness: 0.009 });
+      pin.position.set(0.16, 0.035, 0.2);
+      pin.rotation.set(-0.15, 0.6, 0);
+      g.add(pin);
+      g.rotation.set(-0.06, 0, -0.2);
+      g.position.set(-0.02, -0.005, 0);
+      break;
+    }
+    case 'hat-sprout': {
+      // A little terracotta pot with a rolled rim, dark soil and a two-leaf seedling growing out of it.
+      const potGeo = new THREE.LatheGeometry(
+        [
+          [0.0, 0.0],
+          [0.16, 0.0],
+          [0.172, 0.012],
+          [0.2, 0.15],
+          [0.232, 0.152],
+          [0.242, 0.17],
+          [0.24, 0.215],
+          [0.225, 0.226],
+          [0.205, 0.22],
+          [0.2, 0.2],
+        ].map(([r, y]) => new THREE.Vector2(r!, y!)),
+        40,
+      );
+      potGeo.deleteAttribute('uv');
+      potGeo.computeVertexNormals();
+      const clay = new THREE.Color('#ee9466');
+      const clayDeep = new THREE.Color('#c96a44');
+      const rim = new THREE.Color('#f6a776');
+      shade(potGeo, (_x, y) => (y > 0.148 ? rim.clone() : clayDeep.clone().lerp(clay, THREE.MathUtils.smoothstep(y, 0.0, 0.14))));
+      g.add(inked(potGeo, '#ffffff', '#ffffff', '#7a3a22', { vertexColors: true, yMax: 0.23 }));
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 32).translate(0, 0.205, 0), createToonGloss({ top: '#8a5c3c', bottom: '#6a4228', rim: 0.08, spec: 0.1 }));
+      g.add(soil);
+      // the seedling: a gently bent stem and two round leaves opening upward
+      const sprout: THREE.BufferGeometry[] = [new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.2, 0), new THREE.Vector3(0.01, 0.27, 0.005), new THREE.Vector3(-0.005, 0.33, 0)]), 10, 0.014, 8)];
+      for (const s of [-1, 1]) {
+        const leafGeo = new THREE.SphereGeometry(1, 14, 8).scale(0.075, 0.014, 0.05).translate(0.07, 0, 0);
+        leafGeo.rotateZ(0.55).rotateY(s > 0 ? -0.15 : Math.PI + 0.15);
+        sprout.push(leafGeo.translate(0, 0.33, 0));
+      }
+      g.add(inked(merged(sprout), '#a8e878', '#5fb04a', '#2f5e2a', { yMax: 0.38, thickness: 0.011 }));
+      g.position.y = -0.03;
+      break;
+    }
+    case 'hat-captain': {
+      // A navy peaked cap: a soft crown, a deep-navy band with a little gold star map (five stars and the lines
+      // between them), a glossy peak over the brow and a gold cord, and a gold star on the front.
+      const crownGeo = new THREE.LatheGeometry(
+        [
+          [0.24, 0.0],
+          [0.244, 0.06],
+          [0.262, 0.11],
+          [0.282, 0.15],
+          [0.272, 0.172],
+          [0.22, 0.19],
+          [0.13, 0.198],
+          [0.0, 0.2],
+        ].map(([r, y]) => new THREE.Vector2(r!, y!)),
+        44,
+      );
+      crownGeo.deleteAttribute('uv');
+      crownGeo.computeVertexNormals();
+      g.add(inked(crownGeo, '#5266b0', '#34457f', '#141c3a', { yMax: 0.2 }));
+      const bandGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.062, 44, 1, true);
+      bandGeo.deleteAttribute('uv');
+      const band = inked(bandGeo, '#26346a', '#1c2850', '#0c1430', { yMax: 0.07, thickness: 0.011 });
+      band.position.y = 0.035;
+      g.add(band);
+      // the peak: a crescent over the front, tilted down a little
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, 0.36, -0.95, 0.95, false);
+      shape.absarc(0, 0, 0.235, 0.95, -0.95, true);
+      const peakGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.012, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.008, bevelSegments: 2, curveSegments: 20 });
+      peakGeo.deleteAttribute('uv');
+      peakGeo.rotateX(-Math.PI / 2).rotateY(-Math.PI / 2);
+      const pp = peakGeo.getAttribute('position');
+      for (let i = 0; i < pp.count; i += 1) pp.setY(i, pp.getY(i) - Math.max(0, pp.getZ(i) - 0.24) * 0.3);
+      peakGeo.computeVertexNormals();
+      const peak = inked(peakGeo, '#2a3866', '#1a2448', '#0c1430', { yMax: 0.03, thickness: 0.011 });
+      peak.position.y = 0.004;
+      g.add(peak);
+      // gold: the star map on the band's front, the cord above the peak, the star on the crown
+      const gold: THREE.BufferGeometry[] = [];
+      const R = 0.258;
+      const stars: [number, number][] = [
+        [-0.62, 0.05],
+        [-0.33, 0.036],
+        [-0.05, 0.054],
+        [0.24, 0.034],
+        [0.52, 0.05],
+      ];
+      const onBand = ([a, y]: [number, number]) => new THREE.Vector3(Math.sin(a) * R, y, Math.cos(a) * R);
+      stars.forEach((s, i) => {
+        const p = onBand(s);
+        gold.push(onSurface(new THREE.OctahedronGeometry(0.014, 0).scale(1, 1, 0.5), p, p.clone().setY(0).normalize(), 0.785));
+        if (i > 0) gold.push(new THREE.TubeGeometry(new THREE.LineCurve3(onBand(stars[i - 1]!).multiplyScalar(0.995), p.clone().multiplyScalar(0.995)), 2, 0.0035, 4));
+      });
+      gold.push(new THREE.TorusGeometry(0.255, 0.008, 6, 40, Math.PI * 0.9).rotateX(Math.PI / 2).rotateY(-Math.PI * 0.05).translate(0, 0.014, 0));
+      const emblem = new THREE.Shape();
+      for (let i = 0; i < 10; i += 1) {
+        const a = Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? 0.045 : 0.02;
+        if (i === 0) emblem.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else emblem.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      const starGeo = new THREE.ExtrudeGeometry(emblem, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 });
+      starGeo.deleteAttribute('uv');
+      gold.push(at(starGeo, [0, 0.12, 0.276], [0.15, 0, 0]));
+      g.add(inked(merged(gold), '#ffe27a', '#f0b52a', '#7a4e0a', { yMax: 0.15, thickness: 0.007 }));
+      g.position.y = -0.035;
       break;
     }
     default:

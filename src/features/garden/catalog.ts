@@ -51,10 +51,20 @@ export const CATALOG: CatalogItem[] = [
   { id: 'hat-blossom', kind: 'hat', name: 'Blossom wreath', sticker: 'blossom-wreath', emoji: '🌸', price: 45, season: 'spring', description: 'A twig ring of cherry blossoms and fresh leaves.' },
   { id: 'hat-visor', kind: 'hat', name: 'Lemonade visor', sticker: 'lemonade-visor', emoji: '🍋', price: 50, season: 'summer', description: 'Minty stripes, a shady brim and a slice of lemon.' },
   { id: 'hat-acorn', kind: 'hat', name: 'Acorn cap', sticker: 'acorn-cap', emoji: '🌰', price: 40, season: 'autumn', description: 'A snug little acorn cup, stem and all.' },
+  // (b11) Supporter pack hats: no Dewdrop price, never seasonal or form-gated; whoever has the pack wears them.
+  { id: 'hat-strawberry', kind: 'hat', name: 'Strawberry beanie', sticker: 'strawberry-beanie', emoji: '🍓', price: 0, supporter: true, description: 'Knitted berry red, with seed dots and a leafy top.' },
+  { id: 'hat-moth', kind: 'hat', name: 'Lantern-moth clip', sticker: 'lantern-moth-clip', emoji: '🦋', price: 0, supporter: true, description: 'A fuzzy moth with butter wings and a lantern tail.' },
+  { id: 'hat-snail', kind: 'hat', name: 'Snail-shell cap', sticker: 'snail-shell-cap', emoji: '🐌', price: 0, supporter: true, description: 'A spiral shell, snug as a snail’s own home.' },
+  { id: 'hat-cloud', kind: 'hat', name: 'Cloud-puff beret', sticker: 'cloud-puff-beret', emoji: '☁️', price: 0, supporter: true, description: 'A soft cloud worn at a tilt, with a sunny pin.' },
+  { id: 'hat-sprout', kind: 'hat', name: 'Sprout-pot hat', sticker: 'sprout-pot-hat', emoji: '🪴', price: 0, supporter: true, description: 'A tiny clay pot with a seedling growing out the top.' },
+  { id: 'hat-captain', kind: 'hat', name: 'Star-map captain’s hat', sticker: 'star-map-captain', emoji: '⭐', price: 0, supporter: true, description: 'Navy and gold, with a little star map round the band.' },
   { id: 'env-meadow', kind: 'environment', name: 'Sunny meadow', sticker: 'sunny-meadow', emoji: '🌤️', price: 0, description: 'Your floating home island.' },
   { id: 'env-moonlight', kind: 'environment', name: 'Moonlight garden', sticker: 'moonlight-garden', emoji: '🌙', price: 60, description: 'Glowing mushrooms and fireflies, always night.' },
   { id: 'env-greenhouse', kind: 'environment', name: 'Rainy greenhouse', sticker: 'rainy-greenhouse', emoji: '🌧️', price: 80, description: 'Soft rain and cozy grey light.' },
   { id: 'env-woodland', kind: 'environment', name: 'Magical woodland', sticker: 'magical-woodland', emoji: '🌲', price: 100, description: 'Pines, spores, and teal-green light.' },
+  // (b11) Supporter pack island themes: whole places of their own, with the cottage (Mallow's house) standing in each.
+  { id: 'env-cherry', kind: 'environment', name: 'Cherry hillside', sticker: 'cherry-hillside', emoji: '🌸', price: 0, supporter: true, description: 'Soft pink trees, drifting petals and morning light.' },
+  { id: 'env-cove', kind: 'environment', name: 'Lantern cove', sticker: 'lantern-cove', emoji: '🏮', price: 0, supporter: true, description: 'A sandy shore, paper lanterns and a warm dusk glow.' },
   // Evolution realms: each later form's own world. (b11, owner) The form is always free; its world comes with the
   // Supporter pack (and a device keeps the worlds of the forms it reached before the pack's lock: supporter.ts).
   { id: 'env-blossom', kind: 'environment', name: 'Honey bloom garden', sticker: 'honey-bloom-garden', emoji: '🌼', price: 0, minStage: 3, supporter: true, description: 'Giant blooms, golden light and drifting petals.' },

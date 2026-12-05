@@ -13,6 +13,8 @@ import type { DayPart } from '@/utils/time';
 import type { HabitCategory } from '@/stores/habitStore';
 import type { CareAction } from '@/game/rules/care';
 import { stageDef, type StageId } from '@/game/rules/evolution';
+// (b11) the Supporter pack's island themes
+import { THEME_WORLD_LINES } from './lines/themes';
 
 // ------------------------------------------------------------------ lines
 
@@ -171,6 +173,7 @@ export const BY_WORLD: Record<string, readonly string[]> = {
     'Rainbow sparkles keep landing on my nose.',
     'The trees here have glitter on them. It stays on.',
   ],
+  ...THEME_WORLD_LINES,
 };
 
 /** Days since hatching (day 1 = hatch day). Never "in a row": this number only ever grows. */

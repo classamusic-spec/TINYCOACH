@@ -295,6 +295,89 @@ export function PrismIsleSticker(p: StickerProps) {
   );
 }
 
+/* -------------------------------------------------------- (b11) cherry hillside */
+
+/** A round cherry tree: a short trunk under a pink puff crown with a few lighter blossoms. */
+function CherryTree({ x, y, s }: { x: number; y: number; s: number }) {
+  return (
+    <g>
+      <path d={`M${x} ${y} V${y - 7 * s}`} stroke={INK} strokeWidth={3.6 * s} strokeLinecap="round" />
+      <path d={`M${x} ${y} V${y - 7 * s}`} stroke="#8e6140" strokeWidth={1.6 * s} strokeLinecap="round" />
+      <path d={puffs([[x - 5 * s, y - 9 * s, 4.2 * s], [x - 2 * s, y - 14 * s, 4.6 * s], [x + 3.5 * s, y - 13.5 * s, 4.4 * s], [x + 5.5 * s, y - 8.5 * s, 3.8 * s], [x, y - 7 * s, 4 * s]])} fill="#ffc2d4" {...ink} />
+      <circle cx={x - 2.6 * s} cy={y - 12.5 * s} r={1.3 * s} fill="#fff0f5" />
+      <circle cx={x + 2.4 * s} cy={y - 9.5 * s} r={1.1 * s} fill="#f59ab8" />
+      <circle cx={x - 4.4 * s} cy={y - 8.4 * s} r={1 * s} fill="#f59ab8" />
+    </g>
+  );
+}
+
+export function CherryHillsideSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      <Badge sky={['#a9d4f6', '#ffe2ea']}>
+        {/* a soft morning sun low on the left */}
+        <circle cx={17} cy={27} r={9} fill="#fff4cc" opacity={0.7} />
+        <circle cx={17} cy={27} r={4.6} fill="#ffe27a" {...ink} />
+        <path d="M4 44 C14 35 26 34 36 39 C44 34.5 54 33.5 62 38 V64 H4 Z" fill="#b6e08a" {...ink} />
+        <CherryTree x={44} y={41} s={1.05} />
+        <CherryTree x={27} y={44.5} s={0.85} />
+        <path d="M4 51 C18 45.5 36 46 62 50.5 V64 H4 Z" fill="#8fcc5e" {...ink} />
+        {/* petals in the air and on the grass */}
+        {[
+          [34, 18, 20],
+          [52, 24, -30],
+          [12, 40, 40],
+          [37, 30, -10],
+          [22, 54, 15],
+          [41, 56, -25],
+        ].map(([x, y, r]) => (
+          <ellipse key={`${x}-${y}`} cx={x} cy={y} rx={1.9} ry={1.1} transform={`rotate(${r} ${x} ${y})`} fill="#ff9fbe" />
+        ))}
+      </Badge>
+    </Sticker>
+  );
+}
+
+/* -------------------------------------------------------- (b11) lantern cove */
+
+export function LanternCoveSticker(p: StickerProps) {
+  const lanterns: readonly (readonly [number, number, string])[] = [
+    [17, 26.5, '#ff8a5c'],
+    [26.5, 30, '#ffc24a'],
+    [37, 30, '#ff8a5c'],
+    [46.5, 26.5, '#ffc24a'],
+  ];
+  return (
+    <Sticker {...p}>
+      <Badge sky={['#6f6fbe', '#ffbf96']}>
+        {[
+          [21, 14, 1.4],
+          [44, 13, 1.6],
+          [53, 21, 1.1],
+        ].map(([x, y, s]) => (
+          <path key={`${x}-${y}`} d={sparkle(x!, y!, s!)} fill="#fff1c4" />
+        ))}
+        {/* the sea, a sandy shore curving across, a pebble */}
+        <path d="M4 40 C18 37.5 40 37.5 62 40 V64 H4 Z" fill="#4f9fc4" {...ink} />
+        <path d="M10 43.5 Q18 42 26 43.5 M36 42.5 Q44 41 52 42.5" fill="none" stroke="#a6dcef" strokeWidth={1.3} strokeLinecap="round" />
+        <path d="M4 50 C16 44 34 44.5 62 49 V64 H4 Z" fill="#f2d39a" {...ink} />
+        <ellipse cx={44} cy={53} rx={3.4} ry={2} fill="#c9bfae" {...ink} />
+        {/* a string of paper lanterns between two poles */}
+        <path d="M10 49 V20 M54 49 V20" stroke={INK} strokeWidth={3.2} strokeLinecap="round" />
+        <path d="M10 49 V20 M54 49 V20" stroke="#a87c4f" strokeWidth={1.4} strokeLinecap="round" />
+        <path d="M10 21 Q32 34 54 21" fill="none" stroke={INK} strokeWidth={1.2} />
+        {lanterns.map(([x, y, c]) => (
+          <g key={x}>
+            <circle cx={x} cy={y + 3} r={5.4} fill={c} opacity={0.3} />
+            <ellipse cx={x} cy={y + 3} rx={3.4} ry={3.9} fill={c} {...ink} strokeWidth={1.4} />
+            <path d={`M${x - 3} ${y + 3} H${x + 3}`} stroke="#d8503f" strokeWidth={0.9} />
+          </g>
+        ))}
+      </Badge>
+    </Sticker>
+  );
+}
+
 /** Keyed by the catalog's `sticker` field. */
 export const PLACE_STICKERS = {
   'sunny-meadow': SunnyMeadowSticker,
@@ -304,6 +387,9 @@ export const PLACE_STICKERS = {
   'honey-bloom-garden': HoneyBloomGardenSticker,
   'starlight-grove': StarlightGroveSticker,
   'prism-isle': PrismIsleSticker,
+  // (b11) the Supporter pack's island themes
+  'cherry-hillside': CherryHillsideSticker,
+  'lantern-cove': LanternCoveSticker,
 } as const;
 
 export type PlaceSticker = keyof typeof PLACE_STICKERS;
