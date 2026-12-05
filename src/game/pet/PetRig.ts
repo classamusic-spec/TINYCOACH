@@ -6,6 +6,10 @@
  * (happy, celebrate, tap, water, sunlight, play, comfort, curious, excited,
  * wave, yawn, wake; bond tricks adore, twirl, peekaboo, sniff, bow; care's eat and nibble) + blink + look-at + spring-driven secondary motion on
  * every leaf/ear/flower/crystal. Evolution uses `setCharge`/`flash`.
+ *
+ * (b11 looks) Every form is built from its classic colors in pet/looks.ts (`CLASSIC`), each part tagged with its
+ * name there; `setFormLook` recolors those same materials for a season or the night (a 0.4 s cross-fade of the
+ * colors, a cut under reduced motion): no rebuild, nothing new allocated per change.
  */
 import * as THREE from 'three';
 import type { PetAction } from '@/game/core/events';
@@ -57,6 +61,9 @@ import { isMimicClip, MIMIC_ACTIONS, type MimicAction } from './mimicClips';
 // b7 energy: a slow day's calmer idle (slowDay.ts)
 import { SLOW_IDLE } from './slowDay';
 import { isTouchClip } from '@/game/rules/touch';
+// b11 looks: the forms' colors for every look (one table), and how a look moves the numbers and glows
+import type { FormLook } from '@/game/rules/looks';
+import { CLASSIC, formPalette, LOOK_FADE, LOOK_TUNE, lookGlow, type FormPalette, type Swatch } from './looks';
 
 export type BaseState = 'idle' | 'sleep' | 'focus';
 export type EyeState = 'open' | 'happy' | 'closed' | 'wide' | 'half';
@@ -852,16 +859,10 @@ interface FaceSpec {
   arcTube: number;
 }
 
-interface LeafLook {
-  top: string;
-  bottom: string;
-  vein: string;
-  inner?: string;
-  shade?: string;
-  rim?: string;
+/** A leaf's drawing (its colors are its part's in pet/looks.ts). */
+interface LeafShape {
   rimAmount?: number;
   spec?: number;
-  emissive?: string;
   leafInner?: number;
   leafShift?: number;
   veinAmount?: number;
@@ -872,6 +873,55 @@ interface LeafLook {
 }
 
 type Look = Omit<ToonGlossOptions, 'yMin' | 'yMax'>;
+
+/** (b11 looks) One color a look may change: the live value, classic's, and the cross-fade's ends. */
+interface LookChannel {
+  live: THREE.Color;
+  classic: THREE.Color;
+  from: THREE.Color;
+  to: THREE.Color;
+  /** The color in a look's palette (undefined: classic's). */
+  pick: (p: FormPalette) => string | undefined;
+  /** × the picked color (the crystals' and gems' dimmed resting glow). */
+  scale: number;
+}
+/** (b11 looks) One number a look nudges (pet/looks.ts LOOK_TUNE), as a factor on classic's. */
+interface LookNumber {
+  u: THREE.IUniform<number>;
+  key: 'gloss' | 'rim' | 'spec' | 'pattern';
+  classic: number;
+  from: number;
+  to: number;
+}
+/** Swatch color fields → the ToonGloss uniforms they set (`emissive` is the rig's base emissive). */
+const LOOK_UNIFORMS: readonly [keyof Swatch, string][] = [
+  ['top', 'uTop'],
+  ['bottom', 'uBottom'],
+  ['shade', 'uShade'],
+  ['rimColor', 'uRimColor'],
+  ['bandColor', 'uBandColor'],
+  ['veinColor', 'uVeinColor'],
+  ['innerRimColor', 'uInnerRim'],
+  ['glow', 'uGlowC'],
+  ['frost', 'uFrostC'],
+  ['fleck', 'uFleckC'],
+];
+const LOOK_NUMBERS: readonly [LookNumber['key'], string][] = [
+  ['gloss', 'uGloss'],
+  ['rim', 'uRim'],
+  ['spec', 'uSpec'],
+  ['pattern', 'uPatternStrength'],
+];
+/** A part's color in a palette, derived the way createToonGloss derives a missing one (bottom → top, band → bottom). */
+function pickField(slot: string, field: keyof Swatch): (p: FormPalette) => string | undefined {
+  return (p) => {
+    const sw = p.parts[slot];
+    if (!sw) return undefined;
+    if (field === 'bottom') return sw.bottom ?? sw.top;
+    if (field === 'bandColor') return sw.bandColor ?? sw.bottom ?? sw.top;
+    return sw[field] as string | undefined;
+  };
+}
 
 interface LimbOptions {
   armR?: number;
@@ -981,6 +1031,17 @@ export class PetRig {
   private extras: { dispose: () => void }[] = [];
   private hat: THREE.Object3D | null = null;
   private hatId: string | null = null;
+  /** (b11 looks) This form's classic colors (pet/looks.ts), which its builder reads. */
+  private pal: FormPalette = CLASSIC[0]!;
+  /** (b11 looks) The look worn, the parts tagged while building, each color and number a look moves, the fade (1 = done). */
+  private lookV: FormLook = 'classic';
+  private lookParts: { mat: ToonGlossMaterial; slot: string; scale: number }[] = [];
+  private lookChannels: LookChannel[] = [];
+  private lookNums: LookNumber[] = [];
+  private lookK = 1;
+  /** (b11 looks) The night look's glow strength, one uniform shared by every part (calm: half; reduced motion: still). */
+  private readonly lookGlowU = { value: 1 };
+  private lowStim = false;
 
   private base: BaseState = 'idle';
   private action: { def: ActionDef; name: string; start: number; fired: Set<string>; duration: number } | null = null;
@@ -1052,6 +1113,7 @@ export class PetRig {
   build(stage: number): void {
     this.clear();
     this.stage = stage;
+    this.pal = CLASSIC[Math.max(0, Math.min(CLASSIC.length - 1, stage))]!;
     switch (stage) {
       case 0:
         this.buildSeed();
@@ -1074,6 +1136,9 @@ export class PetRig {
     const s = 0.25 + this.footprint;
     this.shadow.scale.set(s, s * 0.82, 1);
     if (this.hatId) this.setHat(this.hatId);
+    // (b11 looks) built in classic; the look worn goes straight on (no fade on a new form)
+    this.finishLook();
+    if (this.lookV !== 'classic') this.retargetLook(true);
   }
 
   private clear() {
@@ -1096,6 +1161,10 @@ export class PetRig {
     this.stickerMats = [];
     this.appendages = [];
     this.armL = this.armR = null;
+    this.lookParts = [];
+    this.lookChannels = [];
+    this.lookNums = [];
+    this.lookK = 1;
     this.eyesBy = { open: [], happy: [], closed: [], wide: [], half: [] };
     this.openEyeMeshes = [];
     this.mouthBy = { smile: null, open: null, o: null, small: null, grin: null };
@@ -1120,16 +1189,105 @@ export class PetRig {
     return g;
   }
 
-  private toon(o: ToonGlossOptions): ToonGlossMaterial {
+  /**
+   * A ToonGloss part. (b11 looks) `slot`: its name in pet/looks.ts, so a look recolors it; `emissiveScale` dims the
+   * resting glow (crystals, gems). Every part shares the rig's night-glow strength.
+   */
+  private toon(o: ToonGlossOptions, slot?: string, emissiveScale = 1): ToonGlossMaterial {
     const m = createToonGloss(o);
+    if (emissiveScale !== 1) m.uniforms.uEmissive.value.multiplyScalar(emissiveScale);
+    m.uniforms.uLookGlow = this.lookGlowU;
     this.toonMats.push(m);
+    if (slot) this.lookParts.push({ mat: m, slot, scale: emissiveScale });
     return m;
   }
 
-  private ink(color: string, thickness: number): OutlineMaterial {
+  /** An ink line. (b11 looks) `key`: its name in the form's ink table (pet/looks.ts), so a look recolors it. */
+  private ink(color: string, thickness: number, key?: string): OutlineMaterial {
     const m = createOutline(color, thickness);
     this.outlineMats.push(m);
+    if (key && this.pal.ink[key]) this.lookColor(m.uniforms.uColor.value, (p) => p.ink[key]);
     return m;
+  }
+
+  /** (b11 looks) An outline's color: a key in the form's ink table (or a color as it is). */
+  private inkHex(key: string): string {
+    return this.pal.ink[key] ?? key;
+  }
+
+  /** (b11 looks) Tag a color a look may change (its classic value is read when the form is finished). */
+  private lookColor(live: THREE.Color, pick: (p: FormPalette) => string | undefined, scale = 1): void {
+    this.lookChannels.push({ live, classic: live.clone(), from: new THREE.Color(), to: new THREE.Color(), pick, scale });
+  }
+
+  /** (b11 looks) The form is built: tag every part's colors and numbers, with classic's values as they are now. */
+  private finishLook(): void {
+    for (const { mat, slot, scale } of this.lookParts) {
+      const u = mat.uniforms as Record<string, THREE.IUniform>;
+      for (const [field, name] of LOOK_UNIFORMS) this.lookColor(u[name]!.value as THREE.Color, pickField(slot, field));
+      // the resting glow is the base the pose's glow is added to each frame (update): that base is what a look moves
+      mat.userData.baseEmissive = (mat.uniforms.uEmissive.value as THREE.Color).clone();
+      this.lookColor(mat.userData.baseEmissive as THREE.Color, pickField(slot, 'emissive'), scale);
+      for (const [key, name] of LOOK_NUMBERS) {
+        const v = u[name]!.value as number;
+        this.lookNums.push({ u: u[name] as THREE.IUniform<number>, key, classic: v, from: v, to: v });
+      }
+    }
+    for (const c of this.lookChannels) c.classic.copy(c.live);
+  }
+
+  /**
+   * (b11 looks) Aim every tagged color and number at the look worn: from where it is now, to the look's palette
+   * (classic: exactly the values it was built with). `instant` (a new form, reduced motion) skips the fade.
+   */
+  private retargetLook(instant: boolean): void {
+    const pal = this.lookV === 'classic' ? null : formPalette(this.stage, this.lookV);
+    const tuneBy = LOOK_TUNE[this.lookV];
+    for (const c of this.lookChannels) {
+      c.from.copy(c.live);
+      const hex = pal ? c.pick(pal) : undefined;
+      if (hex) c.to.set(hex).multiplyScalar(c.scale);
+      else c.to.copy(c.classic);
+    }
+    for (const n of this.lookNums) {
+      n.from = n.u.value;
+      const f = tuneBy[n.key];
+      n.to = n.key === 'gloss' ? Math.min(Math.max(1, n.classic), n.classic * f) : n.classic * f;
+    }
+    this.lookK = instant || this.reducedMotion ? 1 : 0;
+    if (this.lookK >= 1) this.stepLook(1);
+  }
+
+  /** (b11 looks) The colors `k` of the way through the cross-fade (eased). */
+  private stepLook(k: number): void {
+    const e = easeInOut(clamp01(k));
+    for (const c of this.lookChannels) c.live.lerpColors(c.from, c.to, e);
+    for (const n of this.lookNums) n.u.value = n.from + (n.to - n.from) * e;
+  }
+
+  /**
+   * (b11 looks) Wear a look (pet/looks.ts; rules/looks.ts `lookNow` decides which): the same materials recolored, a
+   * soft 0.4 s cross-fade (a cut under reduced motion, or `instant`). The face, shape and silhouette never change.
+   */
+  setFormLook(look: FormLook, instant = false): void {
+    if (look === this.lookV) return;
+    this.lookV = look;
+    this.retargetLook(instant);
+  }
+
+  /** (b11 looks) The look worn (diagnostics). */
+  get formLook(): FormLook {
+    return this.lookV;
+  }
+
+  /** (b11 looks) A look change is still cross-fading. */
+  get lookFading(): boolean {
+    return this.lookK < 1;
+  }
+
+  /** (b11 looks) Calm mode's low stimulation: the night look's glow at half. */
+  setLowStim(v: boolean): void {
+    this.lowStim = v;
   }
 
   private sticker(color: string, opacity = 1): THREE.MeshBasicMaterial {
@@ -1159,8 +1317,9 @@ export class PetRig {
     if (outlines.length) {
       const hull = this.geo(hullGeometry(hullFrom ?? geometry));
       hullFrom?.dispose();
-      for (const [color, t] of outlines) {
-        const m = this.ink(color, t);
+      // (b11 looks: an outline names its ink in the form's table, pet/looks.ts)
+      for (const [key, t] of outlines) {
+        const m = this.ink(this.inkHex(key), t, key);
         const h = new THREE.Mesh(hull, m);
         h.name = `${name}-ink`;
         if (glass) {
@@ -1199,17 +1358,20 @@ export class PetRig {
     return pivot;
   }
 
-  private leaf(parent: THREE.Object3D, o: LeafOptions, c: LeafLook, outlines: [string, number][]): THREE.Mesh {
-    const mat = this.toon({
-      top: c.top,
-      bottom: c.bottom,
+  /** A leaf, colored by its part in the form's palette (`slot`, pet/looks.ts), drawn by `c`. */
+  private leaf(parent: THREE.Object3D, o: LeafOptions, slot: string, c: LeafShape, outlines: [string, number][]): THREE.Mesh {
+    const k = this.pal.parts[slot]!;
+    const mat = this.toon(
+      {
+      top: k.top,
+      bottom: k.bottom ?? k.top,
       yMin: 0,
       yMax: o.length,
-      bandColor: c.inner ?? c.bottom,
-      veinColor: c.vein,
-      shade: c.shade ?? '#b9c9b0',
+      bandColor: k.bandColor ?? k.bottom,
+      veinColor: k.veinColor,
+      shade: k.shade ?? '#b9c9b0',
       rim: c.rimAmount ?? 0.14,
-      rimColor: c.rim ?? '#f4ffd8',
+      rimColor: k.rimColor ?? '#f4ffd8',
       spec: c.spec ?? 0.12,
       leaf: true,
       side: THREE.DoubleSide,
@@ -1220,22 +1382,26 @@ export class PetRig {
       veinOffset: c.veinOffset ?? 0,
       veinBow: c.veinBow ?? 0.06,
       leafSparkle: c.sparkle ?? 0,
-      ...(c.emissive ? { emissive: c.emissive } : {}),
-    });
+      ...(k.emissive ? { emissive: k.emissive } : {}),
+      },
+      slot,
+    );
     return this.part(parent, leafGeometry(o), mat, outlines, 'leaf');
   }
 
-  /** Chunky cookie flower (one outline around the silhouette) + a soft domed centre. */
-  private bloom(parent: THREE.Object3D, radius: number, petal: string, inkColor: string, center: string, inkT: number, rot = 0): void {
-    const mat = this.toon({ top: petal, bottom: petal, yMin: -radius, yMax: radius, shade: '#ece2d2', rim: 0.12, rimColor: '#ffffff', spec: 0.08 });
-    const petals = this.part(parent, puffyFlowerGeometry(radius, radius * 0.17), mat, [[inkColor, inkT]], 'petals');
+  /** Chunky cookie flower (one outline around the silhouette) + a soft domed centre (parts `petal`, `center`; ink `inkKey`). */
+  private bloom(parent: THREE.Object3D, radius: number, petal: string, inkKey: string, center: string, inkT: number, rot = 0): void {
+    const p = this.pal.parts[petal]!;
+    const mat = this.toon({ top: p.top, bottom: p.bottom ?? p.top, yMin: -radius, yMax: radius, shade: p.shade ?? '#ece2d2', rim: 0.12, rimColor: p.rimColor ?? '#ffffff', spec: 0.08 }, petal);
+    const petals = this.part(parent, puffyFlowerGeometry(radius, radius * 0.17), mat, [[inkKey, inkT]], 'petals');
     petals.rotation.z = rot;
     const cg = new THREE.SphereGeometry(radius * 0.33, 22, 14);
     cg.scale(1, 1, 0.42);
-    const cm = this.toon({ top: center, bottom: center, yMin: -radius * 0.33, yMax: radius * 0.33, shade: '#eed8a8', rim: 0.08, spec: 0.15 });
-    const c = new THREE.Mesh(this.geo(cg), cm);
-    c.position.z = radius * 0.12;
-    parent.add(c);
+    const c = this.pal.parts[center]!;
+    const cm = this.toon({ top: c.top, bottom: c.bottom ?? c.top, yMin: -radius * 0.33, yMax: radius * 0.33, shade: c.shade ?? '#eed8a8', rim: 0.08, rimColor: c.rimColor ?? '#ffffff', spec: 0.15 }, center);
+    const cMesh = new THREE.Mesh(this.geo(cg), cm);
+    cMesh.position.z = radius * 0.12;
+    parent.add(cMesh);
   }
 
   /** Soft glow card behind the companion (ref 2's golden aura). */
@@ -1250,6 +1416,14 @@ export class PetRig {
     this.extras.push(tex, mat);
     this.aura = { mat, base: opacity };
     mat.opacity = opacity * this.auraScale;
+    this.lookColor(mat.color, (p) => p.aura); // (b11 looks: a tint on the gold)
+  }
+
+  /** (b11 looks) The motes round the form, in its palette's color (a look recolors them). */
+  private addSparkles(o: Omit<Parameters<typeof createSparkleField>[0], 'color'>): void {
+    this.sparkles = createSparkleField({ ...o, color: this.pal.sparkle });
+    this.bodyGroup.add(this.sparkles.points);
+    this.lookColor((this.sparkles.points.material as THREE.ShaderMaterial).uniforms.uColor!.value as THREE.Color, (p) => p.sparkle);
   }
 
   /** Scale the form's aura (the Honey bloom garden is already golden: Blossom's glow is softened there). */
@@ -1320,6 +1494,7 @@ export class PetRig {
     // soft-edged blush (a feathered disc), drawn after the body so glass forms keep it
     blushTex ??= radialTexture('rgba(255,255,255,1)', 'rgba(255,255,255,0)', 64, 0.55);
     const blushMat = this.sticker(f.blushColor, 0.75);
+    this.lookColor(blushMat.color, (p) => p.blush); // (b11 looks: winter's rosy cheeks, autumn's warmer ones)
     blushMat.alphaMap = blushTex;
     blushMat.transparent = true;
     blushMat.depthWrite = false;
@@ -1413,7 +1588,7 @@ export class PetRig {
       blushY: headY - 0.053 * k,
       blushW: 0.049 * k,
       blushH: 0.035 * k,
-      blushColor: '#ffb2a8',
+      blushColor: this.pal.blush,
       blushBase: 0.95,
       arcTube: 0.011 * k,
       ...o,
@@ -1435,7 +1610,7 @@ export class PetRig {
     // (soft underside occlusion: 0.4 drew a dark belt under the head)
     // (b4 r3, world: the ink hulls from the same profile and feet at hull detail — about a third of the triangles)
     const hullFrom = ink.length ? chibiHullGeometry(spec, o.feet ?? FEET_CARVE) : undefined;
-    this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }), ink, 'body', hullFrom);
+    this.part(this.bodyGroup, carved, this.toon({ occ: 0.12, ...look, yMin: 0, yMax: lathe.height }, 'body'), ink, 'body', hullFrom);
     // arms: chunky nubs right under the crease, pointing down and out (~35°). Their ink is lighter than the
     // body's: a full-weight ring around a nub seen end-on (three-quarter view, spins) read as a C-curl.
     const armR = (o.armR ?? 0.13) * rx;
@@ -1443,7 +1618,7 @@ export class PetRig {
     const y = (spec.neckY - 0.12) * rx;
     const geo = new THREE.CapsuleGeometry(armR, armLen, 6, 16);
     geo.translate(0, -armLen / 2, 0);
-    const armMat = this.toon({ occ: 0.12, ...limbs, yMin: -armLen - armR, yMax: armR });
+    const armMat = this.toon({ occ: 0.12, ...limbs, yMin: -armLen - armR, yMax: armR }, 'arm');
     const armInk = ink.map(([c, t]) => [c, t * ARM_INK] as [string, number]);
     for (const side of [-1, 1] as const) {
       const r = this.body.radiusAt(y) * 0.86;
@@ -1483,37 +1658,33 @@ export class PetRig {
     this.body = latheBody(seedProfile);
     this.height = 0.95;
     this.footprint = 0.72;
-    const mat = this.toon({
-      top: '#f3fbdf',
-      bottom: '#d3ecb0',
-      yMax: 0.82,
-      shade: '#b7c9a8',
-      rim: 0.35,
-      rimColor: '#fffbe6',
-      bandColor: '#9ccf72',
-      band: 0.35,
-      gloss: 1,
-      glossPos: [-0.38, 0.5],
-      glossSize: [0.17, 0.09],
-      pattern: 3,
-    });
+    // (b11 looks: every color from the form's palette, pet/looks.ts CLASSIC[0])
+    const P = this.pal.parts;
+    const mat = this.toon(
+      {
+        ...P.body!,
+        yMax: 0.82,
+        rim: 0.35,
+        band: 0.35,
+        gloss: 1,
+        glossPos: [-0.38, 0.5],
+        glossSize: [0.17, 0.09],
+        pattern: 3,
+      },
+      'body',
+    );
     // (b4 r3, world: its ink hull from the same profile at hull detail)
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#2f5e2a', 0.022]], 'body', latheBody(seedProfile, ...HULL_DETAIL.lathe).geometry);
+    this.part(this.bodyGroup, this.body.geometry, mat, [['main', 0.022]], 'body', latheBody(seedProfile, ...HULL_DETAIL.lathe).geometry);
     // tiny curled sprout on top
     const stem = new THREE.CapsuleGeometry(0.022, 0.07, 4, 10);
     stem.translate(0, 0.05, 0);
-    const stemMat = this.toon({ top: '#9fd47a', bottom: '#6fae44', yMax: 0.1, shade: '#8fa889' });
+    const stemMat = this.toon({ ...P.stem!, yMax: 0.1 }, 'stem');
     const top = new THREE.Group();
     top.position.set(0, 0.8, 0);
     this.headGroup.add(top);
-    this.part(top, stem, stemMat, [['#2f5e2a', 0.016]], 'stem');
+    this.part(top, stem, stemMat, [['main', 0.016]], 'stem');
     const lp = this.addAppendage(top, [0.01, 0.09, 0], [0.1, 0, -0.9], { stiffness: 120, floppiness: 1.4 });
-    this.leaf(
-      lp,
-      { length: 0.17, width: 0.075, cup: 0.4, curl: 0.12 },
-      { top: '#b4e07c', bottom: '#8cc657', inner: '#6fae44', vein: '#4e8a33', leafInner: 0.75, leafShift: -0.3 },
-      [['#2f5e2a', 0.014]],
-    );
+    this.leaf(lp, { length: 0.17, width: 0.075, cup: 0.4, curl: 0.12 }, 'leaf', { leafInner: 0.75, leafShift: -0.3 }, [['main', 0.014]]);
     this.addFace({
       y: 0.36,
       eyeX: 0.11,
@@ -1529,7 +1700,7 @@ export class PetRig {
       blushX: 0.2,
       blushY: 0.3,
       blushW: 0.045,
-      blushColor: '#f4a0a0',
+      blushColor: this.pal.blush,
       blushBase: 0.9,
       arcTube: 0.0085,
     });
@@ -1542,28 +1713,29 @@ export class PetRig {
     const SQ = 0.913;
     this.body = sphereBody(R, SQ);
     const H = 2 * R * SQ;
-    const mat = this.toon({
-      top: '#e8f8b0',
-      bottom: '#dcf0a2',
-      yMax: H,
-      // flat sticker shading like sheet 1 (the jelly crescent, not the light falloff, darkens the bottom)
-      shade: '#e4ecd0',
-      rim: 0.16,
-      rimColor: '#f4ffd8',
-      // ref 1: a crisp jelly crescent along the bottom and a pale rim just inside the ink
-      bandColor: '#a6cd7a',
-      band: 1,
-      bandCrescent: 0.15,
-      innerRim: ['#f0ffcc', 0.5],
-      occ: 0.12,
-      spec: 0.15,
-      gloss: 1,
-      glossPos: [-0.5, 0.58],
-      glossSize: [0.2, 0.1],
-      glossAngle: -0.55,
-    });
+    const body = this.pal.parts.body!;
+    const mat = this.toon(
+      {
+        // (the palette's colors, pet/looks.ts CLASSIC[1]) flat sticker shading like sheet 1 (the jelly crescent, not
+        // the light falloff, darkens the bottom); ref 1: a crisp jelly crescent along the bottom and a pale rim just
+        // inside the ink
+        ...body,
+        yMax: H,
+        rim: 0.16,
+        band: 1,
+        bandCrescent: 0.15,
+        innerRim: [body.innerRimColor!, 0.5],
+        occ: 0.12,
+        spec: 0.15,
+        gloss: 1,
+        glossPos: [-0.5, 0.58],
+        glossSize: [0.2, 0.1],
+        glossAngle: -0.55,
+      },
+      'body',
+    );
     // (b4 r3, world: its ink hull from the same sphere at hull detail)
-    this.part(this.bodyGroup, this.body.geometry, mat, [['#28552c', SPROUT_INK]], 'body', sphereBody(R, SQ, ...HULL_DETAIL.sphere).geometry);
+    this.part(this.bodyGroup, this.body.geometry, mat, [['main', SPROUT_INK]], 'body', sphereBody(R, SQ, ...HULL_DETAIL.sphere).geometry);
     this.inkWeight = SPROUT_INK;
     const crown = new THREE.Group();
     crown.position.set(0, H - 0.03, -0.015);
@@ -1575,24 +1747,13 @@ export class PetRig {
       this.leaf(
         p,
         { length: leafL, width: 0.122, cup: 0.16, curl: 0.03, taper: 0.3, flipU: side > 0 },
-        {
-          top: '#a2cd6a',
-          bottom: '#94c260',
-          inner: '#76a656',
-          vein: '#c9e67d',
-          leafInner: 1,
-          leafShift: -0.2,
-          veinAmount: 0.7,
-          veinRange: [0.14, 0.84],
-          veinOffset: 0.74,
-          veinBow: 0.04,
-        },
-        [['#28552c', SPROUT_INK * 0.85]],
+        'leaf',
+        { leafInner: 1, leafShift: -0.2, veinAmount: 0.7, veinRange: [0.14, 0.84], veinOffset: 0.74, veinBow: 0.04 },
+        [['main', SPROUT_INK * 0.85]],
       );
     }
     this.addFace(this.sproutFace(R, R * SQ));
-    this.sparkles = createSparkleField({ count: 8, color: '#f4ffd0', radius: 0.62, height: [0.6, 1.2], size: 0.045 });
-    this.bodyGroup.add(this.sparkles.points);
+    this.addSparkles({ count: 8, radius: 0.62, height: [0.6, 1.2], size: 0.045 });
     this.height = H - 0.03 + leafL * Math.cos(leafA);
     this.footprint = 2 * R;
     this.headTop.set(0, H - 0.02, 0.02);
@@ -1602,12 +1763,13 @@ export class PetRig {
   private buildBudling() {
     const spec: ChibiSpec = { rx: 0.5, ryTop: 0.8, ryBot: 0.77, neckY: 0.92, neckR: 0.7, hipR: 0.66, hipY: 0.45, baseY: 0 };
     const rx = spec.rx;
-    const ink: [string, number][] = [['#1f4a2e', 0.032]];
+    const P = this.pal.parts; // (b11 looks: pet/looks.ts CLASSIC[2])
+    const ink: [string, number][] = [['main', 0.032]];
     this.chibi(
       spec,
-      { top: '#b6e46c', bottom: '#b0e166', shade: '#e4edd2', rim: 0.12, rimColor: '#efffd0', spec: 0.03, gloss: 0.85, glossPos: [-0.6, 0.48], glossSize: [0.15, 0.09], glossAngle: -0.6 },
+      { ...P.body!, rim: 0.12, spec: 0.03, gloss: 0.85, glossPos: [-0.6, 0.48], glossSize: [0.15, 0.09], glossAngle: -0.6 },
       ink,
-      { top: '#b0e166', bottom: '#acdf63', shade: '#e4edd2', rim: 0.1, rimColor: '#efffd0', spec: 0.02 },
+      { ...P.arm!, rim: 0.1, spec: 0.02 },
       { armR: 0.13, armLen: 0.24 },
     );
     const topY = chibiTopY(spec);
@@ -1621,20 +1783,8 @@ export class PetRig {
       this.leaf(
         p,
         { length: leafL, width: 0.26 * rx, cup: 0.14, curl: 0.03, taper: 0.3, flipU: side > 0 },
-        {
-          top: '#4aa63e',
-          bottom: '#3c9a36',
-          inner: '#2d8a2d',
-          vein: '#1d6a25',
-          leafInner: 0.55,
-          leafShift: -0.45,
-          veinAmount: 1,
-          veinRange: [0.05, 0.8],
-          veinOffset: 0.04,
-          veinBow: 0.16,
-          shade: '#b9c9b0',
-          rim: '#e6ffd0',
-        },
+        'leaf',
+        { leafInner: 0.55, leafShift: -0.45, veinAmount: 1, veinRange: [0.05, 0.8], veinOffset: 0.04, veinBow: 0.16 },
         ink,
       );
     }
@@ -1642,21 +1792,14 @@ export class PetRig {
     const stalk = this.addAppendage(this.headGroup, [0, topY - 0.04, 0.0], [-0.06, 0, 0], { stiffness: 150, floppiness: 0.9, perkScale: 0.18 });
     const stemGeo = new THREE.CapsuleGeometry(0.045 * rx, 0.62 * rx, 4, 10);
     stemGeo.translate(0, 0.31 * rx, 0);
-    this.part(
-      stalk,
-      stemGeo,
-      this.toon({ top: '#dcf3c6', bottom: '#c6e9aa', yMax: 0.7 * rx, shade: '#d4e2ba', rim: 0.1, spec: 0.05 }),
-      [['#1f4a2e', 0.016]],
-      'stem',
-    );
+    this.part(stalk, stemGeo, this.toon({ ...P.stem!, yMax: 0.7 * rx, rim: 0.1, spec: 0.05 }, 'stem'), [['main', 0.016]], 'stem');
     const bloom = new THREE.Group();
     bloom.position.set(0, 0.71 * rx + 0.04, 0.02);
     bloom.rotation.x = -0.12;
     stalk.add(bloom);
-    this.bloom(bloom, 0.49 * rx, '#fbf6d4', '#1f4a2e', '#f4d977', 0.022);
+    this.bloom(bloom, 0.49 * rx, 'petal', 'main', 'center', 0.022);
     this.addFace(this.sproutFace(rx, chibiHeadY(spec)));
-    this.sparkles = createSparkleField({ count: 8, color: '#f4ffd0', radius: 0.75, height: [0.5, 1.6], size: 0.05 });
-    this.bodyGroup.add(this.sparkles.points);
+    this.addSparkles({ count: 8, radius: 0.75, height: [0.5, 1.6], size: 0.05 });
     this.height = topY + 1.2 * rx;
     this.headTop.set(0, topY - 0.02, 0.06);
   }
@@ -1665,14 +1808,9 @@ export class PetRig {
   private buildBlossom() {
     const spec: ChibiSpec = { rx: 0.52, ryTop: 0.84, ryBot: 0.76, neckY: 0.82, neckR: 0.68, hipR: 0.6, hipY: 0.42, baseY: 0 };
     const rx = spec.rx;
-    const ink: [string, number][] = [['#cf8f09', 0.04]];
-    this.chibi(
-      spec,
-      { top: '#ffd43a', bottom: '#fdcc2c', shade: '#fbe9c4', rim: 0.28, rimColor: '#fff3b0', spec: 0.03, gloss: 0, emissive: '#261a00' },
-      ink,
-      { top: '#fdcc2c', bottom: '#fcc828', shade: '#fbe9c4', rim: 0.22, rimColor: '#fff3b0', spec: 0.02, emissive: '#261a00' },
-      { armR: 0.13, armLen: 0.24 },
-    );
+    const P = this.pal.parts; // (b11 looks: pet/looks.ts CLASSIC[3])
+    const ink: [string, number][] = [['main', 0.04]];
+    this.chibi(spec, { ...P.body!, rim: 0.28, spec: 0.03, gloss: 0 }, ink, { ...P.arm!, rim: 0.22, spec: 0.02 }, { armR: 0.13, armLen: 0.24 });
     const headY = chibiHeadY(spec);
     const topY = chibiTopY(spec);
     // long leaf ears flung out in a wide V, a crease line down the middle
@@ -1686,19 +1824,8 @@ export class PetRig {
       this.leaf(
         p,
         { length: 2.0 * rx, width: 0.36 * rx, cup: 0.1, curl: -0.02, taper: 0.25, flipU: side > 0 },
-        {
-          top: '#fbc624',
-          bottom: '#f8c322',
-          vein: '#cf8f09',
-          veinAmount: 0.95,
-          veinRange: [0.0, 0.74],
-          veinOffset: 0.12,
-          veinBow: 0.06,
-          shade: '#f6dc9c',
-          rim: '#fff3b0',
-          rimAmount: 0.2,
-          emissive: '#1c1300',
-        },
+        'ear',
+        { veinAmount: 0.95, veinRange: [0.0, 0.74], veinOffset: 0.12, veinBow: 0.06, rimAmount: 0.2 },
         ink,
       );
     }
@@ -1706,13 +1833,14 @@ export class PetRig {
     const crown = new THREE.Group();
     crown.position.set(0, topY, 0);
     this.headGroup.add(crown);
-    const stalkMat = this.toon({ top: '#e2a81e', bottom: '#d69a14', yMax: 1, shade: '#ead0a0', rim: 0.08, spec: 0.05 });
-    const back: [number, number, number, string, string, number, number][] = [
-      [-0.64, 1.12, 0.43, '#f38d9a', '#c65a6e', -0.08, 0.22],
-      [0.59, 1.07, 0.46, '#82d9f4', '#2a9fd0', -0.08, -0.18],
-      [0, 1.3, 0.45, '#a47bca', '#5d3a9a', -0.035, 0],
+    const stalkMat = this.toon({ ...P.stalk!, yMax: 1, rim: 0.08, spec: 0.05 }, 'stalk');
+    // (each bloom's petals and ink are its part in the palette: pink, sky, lilac)
+    const back: [number, number, number, string, number, number][] = [
+      [-0.64, 1.12, 0.43, 'pink', -0.08, 0.22],
+      [0.59, 1.07, 0.46, 'sky', -0.08, -0.18],
+      [0, 1.3, 0.45, 'lilac', -0.035, 0],
     ];
-    for (const [x, y, r, petal, inkC, z, rot] of back) {
+    for (const [x, y, r, petal, z, rot] of back) {
       const pivot = this.addAppendage(crown, [x * 0.25 * rx, -0.04, z], [0, 0, 0], { stiffness: 150, floppiness: 0.8, perkScale: 0.12 });
       const tip = new THREE.Vector3(x * 0.75 * rx, y * rx + 0.04, 0);
       const len = tip.length();
@@ -1725,13 +1853,13 @@ export class PetRig {
       b.position.copy(tip);
       b.rotation.x = -0.1;
       pivot.add(b);
-      this.bloom(b, r * rx, petal, inkC, '#f4dc7a', 0.024, rot);
+      this.bloom(b, r * rx, petal, petal, 'center', 0.024, rot);
     }
     const daisy = this.addAppendage(crown, [0, -0.02, 0.1], [-0.18, 0, 0], { stiffness: 190, floppiness: 0.6, perkScale: 0.12 });
     const dg = new THREE.Group();
     dg.position.set(0, 0.4 * rx, 0);
     daisy.add(dg);
-    this.bloom(dg, 0.49 * rx, '#fff6dc', '#c98c21', '#ffd63c', 0.027);
+    this.bloom(dg, 0.49 * rx, 'daisy', 'daisy', 'daisyCenter', 0.027);
     this.addFace({
       y: headY + 0.065 * rx,
       eyeX: 0.345 * rx,
@@ -1748,13 +1876,12 @@ export class PetRig {
       blushY: headY - 0.1 * rx,
       blushW: 0.1 * rx,
       blushH: 0.065 * rx,
-      blushColor: '#ff9e6e',
+      blushColor: this.pal.blush,
       blushBase: 0,
       arcTube: 0.028 * rx,
     });
     this.addAura('255,206,60', 3.0, headY, 0.42);
-    this.sparkles = createSparkleField({ count: 14, color: '#ffe07a', radius: 1.0, height: [0.3, 2.0], size: 0.085 });
-    this.bodyGroup.add(this.sparkles.points);
+    this.addSparkles({ count: 14, radius: 1.0, height: [0.3, 2.0], size: 0.085 });
     this.height = topY + 1.84 * rx;
     this.headTop.set(0, topY, 0.1);
   }
@@ -1763,51 +1890,37 @@ export class PetRig {
   private buildStarbloom() {
     const spec: ChibiSpec = { rx: 0.54, ryTop: 0.824, ryBot: 0.7, neckY: 0.85, neckR: 0.68, hipR: 0.62, hipY: 0.45, baseY: 0 };
     const rx = spec.rx;
-    const gold = '#c69713';
+    const P = this.pal.parts; // (b11 looks: pet/looks.ts CLASSIC[4])
     // sheet 3: a dark green line (~3.5% of the head) inside an equally bold gold one (art audit 2026-11-30: at 0.03
     // the dark line measured 2.5% of the head's width)
     const ink: [string, number][] = [
-      ['#134939', 0.042],
-      [gold, 0.084],
+      ['main', 0.042],
+      ['gold', 0.084],
     ];
     this.chibi(
       spec,
-      {
-        top: '#26449a',
-        bottom: '#1f74a6',
-        shade: '#c4cbee',
-        rim: 0.3,
-        rimColor: '#8fd0ff',
-        spec: 0.04,
-        gloss: 1,
-        glossPos: [-0.6, 0.46],
-        glossSize: [0.17, 0.11],
-        glossAngle: -0.45,
-        pattern: 1,
-        patternStrength: 1.05,
-        emissive: '#030a1c',
-      },
+      { ...P.body!, rim: 0.3, spec: 0.04, gloss: 1, glossPos: [-0.6, 0.46], glossSize: [0.17, 0.11], glossAngle: -0.45, pattern: 1, patternStrength: 1.05 },
       ink,
-      { top: '#2068a2', bottom: '#1f78a9', shade: '#c4cbee', rim: 0.25, rimColor: '#8fd0ff', spec: 0.03, pattern: 1, patternStrength: 0.9, emissive: '#030a1c' },
+      { ...P.arm!, rim: 0.25, spec: 0.03, pattern: 1, patternStrength: 0.9 },
       { armR: 0.14, armLen: 0.24 },
     );
     const topY = chibiTopY(spec);
-    // crystal crown: magenta + aqua leaning out, the sapphire spire in the middle
-    const crystals: [number, number, number, number, string, string, string, number][] = [
-      [-0.42, 1.5, 0.27, 0.62, '#b93fc2', '#f08ef0', '#5a2378', -0.12],
-      [0.42, 1.5, 0.27, -0.62, '#1fb4d0', '#8ff4f2', '#1a5a8a', -0.12],
-      [0, 1.66, 0.38, 0, '#2c63d2', '#7cc0f8', '#163a7c', -0.06],
+    // crystal crown: magenta + aqua leaning out, the sapphire spire in the middle (each its part and inner ink)
+    const crystals: [number, number, number, number, string, number][] = [
+      [-0.42, 1.5, 0.27, 0.62, 'crystalL', -0.12],
+      [0.42, 1.5, 0.27, -0.62, 'crystalR', -0.12],
+      [0, 1.66, 0.38, 0, 'crystalC', -0.06],
     ];
-    for (const [x, h, r, tilt, bottom, top, inner, z] of crystals) {
+    for (const [x, h, r, tilt, slot, z] of crystals) {
       const p = this.addAppendage(this.headGroup, [x * rx, topY - (x === 0 ? 0.26 : 0.2) * rx, z], [0, 0, tilt], {
         stiffness: 240,
         floppiness: 0.3,
         perkScale: 0.06,
       });
-      const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#9a9ad8', rim: 0.45, rimColor: '#e8fbff', spec: 0.8, flat: true, emissive: bottom, pattern: 1, patternStrength: 0.35 });
-      mat.uniforms.uEmissive.value.multiplyScalar(0.12);
+      // (the resting glow is the crystal's deep color × 0.12)
+      const mat = this.toon({ ...P[slot]!, yMax: h * rx, rim: 0.45, spec: 0.8, flat: true, pattern: 1, patternStrength: 0.35 }, slot, 0.12);
       // (the gold band around the crown matches the body's: one sticker outline around the whole silhouette)
-      this.part(p, crystalGeometry(h * rx, r * rx), mat, [[inner, 0.022], [gold, 0.062]], 'crystal');
+      this.part(p, crystalGeometry(h * rx, r * rx), mat, [[slot, 0.022], ['gold', 0.062]], 'crystal');
     }
     // broad green leaves, nearly level, in front of the side crystals
     for (const side of [-1, 1]) {
@@ -1818,20 +1931,11 @@ export class PetRig {
       this.leaf(
         p,
         { length: 1.34 * rx, width: 0.24 * rx, cup: 0.18, curl: 0.04, taper: 0.35, flipU: side > 0 },
-        {
-          top: '#52a442',
-          bottom: '#479838',
-          vein: '#16493a',
-          veinAmount: 1,
-          veinRange: [0.0, 0.8],
-          veinOffset: 0.0,
-          veinBow: 0.25,
-          shade: '#b0c4a8',
-          rim: '#e0ffd0',
-        },
+        'leaf',
+        { veinAmount: 1, veinRange: [0.0, 0.8], veinOffset: 0.0, veinBow: 0.25 },
         [
-          ['#134939', 0.022],
-          [gold, 0.062],
+          ['main', 0.022],
+          ['gold', 0.062],
         ],
       );
     }
@@ -1843,11 +1947,10 @@ export class PetRig {
         mouthColor: '#ffffff',
         openColor: '#2a1a4e',
         mouthRim: '#ffffff',
-        blushColor: '#ff9fcf',
+        blushColor: this.pal.blush,
       }),
     );
-    this.sparkles = createSparkleField({ count: 22, color: '#cfefff', radius: 1.05, height: [0.4, 2.3], size: 0.075 });
-    this.bodyGroup.add(this.sparkles.points);
+    this.addSparkles({ count: 22, radius: 1.05, height: [0.4, 2.3], size: 0.075 });
     this.height = topY + 1.4 * rx;
     this.headTop.set(0, topY - 0.04, 0.2);
   }
@@ -1862,25 +1965,20 @@ export class PetRig {
     const rx = spec.rx;
     const headY = chibiHeadY(spec);
     const topY = chibiTopY(spec);
-    const brown = '#4f5f9e'; // cool periwinkle ink for the crystal form
-    const ink: [string, number][] = [[brown, 0.04]];
+    const P = this.pal.parts; // (b11 looks: pet/looks.ts CLASSIC[5]; the cool periwinkle ink is `main`)
+    const ink: [string, number][] = [['main', 0.04]];
     const glass = {
-      top: '#ffffff',
-      bottom: '#d9e4fb',
-      shade: '#dfe6f6',
-      bandColor: '#8199e0',
       rim: 0.5,
-      rimColor: '#ffffff',
       spec: 0.6,
       pattern: 5 as const,
       // a clear centre at 0.9 (0.76 read as a clear plastic bag)
       opacity: 0.9,
       transparent: true,
-      emissive: '#080a14',
     };
     this.chibi(
       spec,
       {
+        ...P.body!,
         ...glass,
         gloss: 1,
         glossPos: [-0.56, 0.55],
@@ -1889,29 +1987,28 @@ export class PetRig {
         rainbow: [0, headY - 0.28 * rx, 0.78 * rx, 0.09 * rx],
       },
       ink,
-      { ...glass, rainbow: [0, -9, 0.01, 0.001] },
+      { ...P.arm!, ...glass, rainbow: [0, -9, 0.01, 0.001] },
       { armR: 0.15, armLen: 0.26 },
     );
     // big pale diamond floating behind the gems
     const haloGeo = new THREE.OctahedronGeometry(1, 0);
     haloGeo.scale(0.72 * rx, 0.77 * rx, 0.1 * rx);
-    const haloMat = this.toon({
-      top: '#ffffff',
-      bottom: '#eef3ff',
-      yMin: -0.77 * rx,
-      yMax: 0.77 * rx,
-      shade: '#e6ecfa',
-      rim: 0.85,
-      rimColor: '#ffffff',
-      spec: 0.9,
-      flat: true,
-      opacity: 0.85,
-      transparent: true,
-      depthWrite: false,
-      emissive: '#3a3c48',
-    });
+    const haloMat = this.toon(
+      {
+        ...P.diamond!,
+        yMin: -0.77 * rx,
+        yMax: 0.77 * rx,
+        rim: 0.85,
+        spec: 0.9,
+        flat: true,
+        opacity: 0.85,
+        transparent: true,
+        depthWrite: false,
+      },
+      'diamond',
+    );
     // a thin pale-gold rim like the sheet's diamond (one extra draw)
-    const halo = this.part(this.headGroup, haloGeo, haloMat, [['#e8dca8', 0.014]], 'diamond');
+    const halo = this.part(this.headGroup, haloGeo, haloMat, [['diamond', 0.014]], 'diamond');
     this.haloY = topY + 0.87 * rx;
     halo.position.set(0, this.haloY, -0.3);
     halo.renderOrder = -1;
@@ -1922,49 +2019,33 @@ export class PetRig {
         stiffness: 120,
         floppiness: 1.2,
       });
+      // icy aqua crystal leaves to match the glass body
       this.leaf(
         p,
         { length: 1.28 * rx, width: 0.34 * rx, cup: 0.16, curl: 0.04, taper: 0.2, flipU: side > 0 },
-        {
-          // icy aqua crystal leaves to match the glass body
-          top: '#bdeee2',
-          bottom: '#94d8cc',
-          inner: '#6cbcc2',
-          leafInner: 0.6,
-          leafShift: -0.4,
-          vein: '#ffffff',
-          veinAmount: 0.45,
-          veinRange: [0.05, 0.85],
-          veinOffset: 0.05,
-          veinBow: 0.05,
-          sparkle: 0.5,
-          shade: '#c4d6dc',
-          rim: '#ffffff',
-          rimAmount: 0.35,
-          emissive: '#04100e',
-        },
-        [['#3f7f8a', 0.03]],
+        'leaf',
+        { leafInner: 0.6, leafShift: -0.4, veinAmount: 0.45, veinRange: [0.05, 0.85], veinOffset: 0.05, veinBow: 0.05, sparkle: 0.5, rimAmount: 0.35 },
+        [['leaf', 0.03]],
       );
     }
     // three faceted gems sitting in the crown: amber, rose-lilac (centre), periwinkle
-    const gems: [number, number, number, number, number, string, string][] = [
-      [-0.65, 0.3, 0.95, 0.27, 0.2, '#f2a63c', '#ffdc84'],
-      [0.64, 0.33, 0.95, 0.27, -0.2, '#8f9fe0', '#c6def6'],
-      [0, 0.54, 1.19, 0.38, 0, '#c290d2', '#f8b4a8'],
+    const gems: [number, number, number, number, number, string][] = [
+      [-0.65, 0.3, 0.95, 0.27, 0.2, 'gemL'],
+      [0.64, 0.33, 0.95, 0.27, -0.2, 'gemR'],
+      [0, 0.54, 1.19, 0.38, 0, 'gemC'],
     ];
-    for (const [x, yc, h, r, tilt, bottom, top] of gems) {
+    for (const [x, yc, h, r, tilt, slot] of gems) {
       const p = this.addAppendage(this.headGroup, [x * rx, topY + (yc - h / 2) * rx, x === 0 ? 0.02 : -0.03], [0, 0, tilt], {
         stiffness: 240,
         floppiness: 0.3,
         perkScale: 0.06,
       });
-      const mat = this.toon({ top, bottom, yMax: h * rx, shade: '#d8b8b0', rim: 0.5, rimColor: '#fffdf0', spec: 1, flat: true, emissive: top });
-      mat.uniforms.uEmissive.value.multiplyScalar(0.1);
-      this.part(p, gemGeometry(h * rx, r * rx, 0.27, 0.2), mat, [[brown, 0.028]], 'gem');
+      // (the resting glow is the gem's top color × 0.1)
+      const mat = this.toon({ ...P[slot]!, yMax: h * rx, rim: 0.5, spec: 1, flat: true }, slot, 0.1);
+      this.part(p, gemGeometry(h * rx, r * rx, 0.27, 0.2), mat, [['main', 0.028]], 'gem');
     }
     this.addFace(this.sproutFace(rx, headY));
-    this.sparkles = createSparkleField({ count: 30, color: '#fff6d8', radius: 1.05, height: [0.3, 2.3], size: 0.08, rainbow: true });
-    this.bodyGroup.add(this.sparkles.points);
+    this.addSparkles({ count: 30, radius: 1.05, height: [0.3, 2.3], size: 0.08, rainbow: true });
     this.height = this.haloY + 0.77 * rx;
     this.headTop.set(0, topY - 0.04, 0.22);
   }
@@ -2234,6 +2315,12 @@ export class PetRig {
     const step = Number.isFinite(dt) && dt > 0 ? Math.min(dt, 1 / 20) : 0;
     this.time += step;
     const t = this.time;
+    // (b11 looks) a look change's cross-fade, and the night look's glow (it breathes slowly; calm halves it)
+    if (this.lookK < 1) {
+      this.lookK = this.reducedMotion ? 1 : Math.min(1, this.lookK + step / LOOK_FADE);
+      this.stepLook(this.lookK);
+    }
+    this.lookGlowU.value = lookGlow(t, { lowStim: this.lowStim, reduced: this.reducedMotion });
     const p: Pose = {
       hop: 0,
       sx: 1,

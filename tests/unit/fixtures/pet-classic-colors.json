@@ -1,0 +1,4253 @@
+{
+ "0": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.351533,
+     0.351533
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.351533,
+     0.351533
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.012983,
+     0.024158,
+     0.011612
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "stem",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.346704,
+     0.658375,
+     0.194618
+    ],
+    "uBottom": [
+     0.158961,
+     0.423268,
+     0.057805
+    ],
+    "uShade": [
+     0.274677,
+     0.391572,
+     0.250158
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.158961,
+     0.423268,
+     0.057805
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.25,
+    "uSpec": 0.35,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "stem-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "thickness": 0.016
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.456411,
+     0.745404,
+     0.201556
+    ],
+    "uBottom": [
+     0.262251,
+     0.564712,
+     0.095307
+    ],
+    "uShade": [
+     0.48515,
+     0.584078,
+     0.434154
+    ],
+    "uRimColor": [
+     0.904661,
+     1,
+     0.686685
+    ],
+    "uBandColor": [
+     0.158961,
+     0.423268,
+     0.057805
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.076185,
+     0.254152,
+     0.033105
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "thickness": 0.014
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.896269,
+     0.964686,
+     0.73791
+    ],
+    "uBottom": [
+     0.651406,
+     0.838799,
+     0.434154
+    ],
+    "uShade": [
+     0.473531,
+     0.584078,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     0.964686,
+     0.791298
+    ],
+    "uBandColor": [
+     0.332452,
+     0.62396,
+     0.168269
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.35,
+    "uSpec": 0.35,
+    "uGloss": 1,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0.35,
+    "uOpacity": 1
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "thickness": 0.022
+   }
+  ],
+  "triangles": 23332
+ },
+ "1": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.361307,
+     0.610496,
+     0.144128
+    ],
+    "uBottom": [
+     0.296138,
+     0.539479,
+     0.116971
+    ],
+    "uShade": [
+     0.48515,
+     0.584078,
+     0.434154
+    ],
+    "uRimColor": [
+     0.904661,
+     1,
+     0.686685
+    ],
+    "uBandColor": [
+     0.181164,
+     0.381326,
+     0.093059
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.584078,
+     0.791298,
+     0.205079
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.021219,
+     0.090842,
+     0.025187
+    ],
+    "thickness": 0.034
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.361307,
+     0.610496,
+     0.144128
+    ],
+    "uBottom": [
+     0.296138,
+     0.539479,
+     0.116971
+    ],
+    "uShade": [
+     0.48515,
+     0.584078,
+     0.434154
+    ],
+    "uRimColor": [
+     0.904661,
+     1,
+     0.686685
+    ],
+    "uBandColor": [
+     0.181164,
+     0.381326,
+     0.093059
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.584078,
+     0.791298,
+     0.205079
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.021219,
+     0.090842,
+     0.025187
+    ],
+    "thickness": 0.034
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.806952,
+     0.938686,
+     0.434154
+    ],
+    "uBottom": [
+     0.715694,
+     0.871367,
+     0.361307
+    ],
+    "uShade": [
+     0.775822,
+     0.838799,
+     0.630757
+    ],
+    "uRimColor": [
+     0.904661,
+     1,
+     0.686685
+    ],
+    "uBandColor": [
+     0.381326,
+     0.610496,
+     0.194618
+    ],
+    "uInnerRim": [
+     0.871367,
+     1,
+     0.603827
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.16,
+    "uSpec": 0.15,
+    "uGloss": 1,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0.5,
+    "uBand": 1,
+    "uOpacity": 1
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.021219,
+     0.090842,
+     0.025187
+    ],
+    "thickness": 0.04
+   },
+   {
+    "name": "Points",
+    "type": "Points",
+    "kind": "sparkles",
+    "color": [
+     0.904661,
+     1,
+     0.630757
+    ]
+   }
+  ],
+  "triangles": 22008
+ },
+ "2": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.068478,
+     0.381326,
+     0.048172
+    ],
+    "uBottom": [
+     0.045186,
+     0.323143,
+     0.036889
+    ],
+    "uShade": [
+     0.48515,
+     0.584078,
+     0.434154
+    ],
+    "uRimColor": [
+     0.791298,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.026241,
+     0.254152,
+     0.026241
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.012286,
+     0.144128,
+     0.0185
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.032
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.068478,
+     0.381326,
+     0.048172
+    ],
+    "uBottom": [
+     0.045186,
+     0.323143,
+     0.036889
+    ],
+    "uShade": [
+     0.48515,
+     0.584078,
+     0.434154
+    ],
+    "uRimColor": [
+     0.791298,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.026241,
+     0.254152,
+     0.026241
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.012286,
+     0.144128,
+     0.0185
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.032
+   },
+   {
+    "name": "stem",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.715694,
+     0.896269,
+     0.564712
+    ],
+    "uBottom": [
+     0.564712,
+     0.814847,
+     0.401978
+    ],
+    "uShade": [
+     0.658375,
+     0.760525,
+     0.491021
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.564712,
+     0.814847,
+     0.401978
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.1,
+    "uSpec": 0.05,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "stem-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.016
+   },
+   {
+    "name": "petals",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.964686,
+     0.921582,
+     0.658375
+    ],
+    "uBottom": [
+     0.964686,
+     0.921582,
+     0.658375
+    ],
+    "uShade": [
+     0.838799,
+     0.760525,
+     0.64448
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.964686,
+     0.921582,
+     0.658375
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.08,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.904661,
+     0.693872,
+     0.184475
+    ],
+    "uBottom": [
+     0.904661,
+     0.693872,
+     0.184475
+    ],
+    "uShade": [
+     0.854993,
+     0.686685,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.904661,
+     0.693872,
+     0.184475
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.15,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.467784,
+     0.775822,
+     0.14996
+    ],
+    "uBottom": [
+     0.434154,
+     0.752942,
+     0.132868
+    ],
+    "uShade": [
+     0.775822,
+     0.846873,
+     0.64448
+    ],
+    "uRimColor": [
+     0.863157,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.434154,
+     0.752942,
+     0.132868
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.03,
+    "uGloss": 0.85,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.032
+   },
+   {
+    "name": "armL",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.434154,
+     0.752942,
+     0.132868
+    ],
+    "uBottom": [
+     0.412543,
+     0.73791,
+     0.124772
+    ],
+    "uShade": [
+     0.775822,
+     0.846873,
+     0.64448
+    ],
+    "uRimColor": [
+     0.863157,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.412543,
+     0.73791,
+     0.124772
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.1,
+    "uSpec": 0.02,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armL-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.0192
+   },
+   {
+    "name": "armR",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.434154,
+     0.752942,
+     0.132868
+    ],
+    "uBottom": [
+     0.412543,
+     0.73791,
+     0.124772
+    ],
+    "uShade": [
+     0.775822,
+     0.846873,
+     0.64448
+    ],
+    "uRimColor": [
+     0.863157,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.412543,
+     0.73791,
+     0.124772
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.1,
+    "uSpec": 0.02,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armR-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.013702,
+     0.068478,
+     0.027321
+    ],
+    "thickness": 0.0192
+   },
+   {
+    "name": "Points",
+    "type": "Points",
+    "kind": "sparkles",
+    "color": [
+     0.904661,
+     1,
+     0.630757
+    ]
+   }
+  ],
+  "triangles": 38992
+ },
+ "3": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.341914,
+     0.155926
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.341914,
+     0.155926
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.181164,
+     0.066626,
+     0.004391
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.964686,
+     0.564712,
+     0.017642
+    ],
+    "uBottom": [
+     0.938686,
+     0.545724,
+     0.015996
+    ],
+    "uShade": [
+     0.921582,
+     0.715694,
+     0.332452
+    ],
+    "uRimColor": [
+     1,
+     0.896269,
+     0.434154
+    ],
+    "uBandColor": [
+     0.938686,
+     0.545724,
+     0.015996
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "emissive": [
+     0.011612,
+     0.006512,
+     0
+    ],
+    "uRim": 0.2,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "thickness": 0.04
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.964686,
+     0.564712,
+     0.017642
+    ],
+    "uBottom": [
+     0.938686,
+     0.545724,
+     0.015996
+    ],
+    "uShade": [
+     0.921582,
+     0.715694,
+     0.332452
+    ],
+    "uRimColor": [
+     1,
+     0.896269,
+     0.434154
+    ],
+    "uBandColor": [
+     0.938686,
+     0.545724,
+     0.015996
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "emissive": [
+     0.011612,
+     0.006512,
+     0
+    ],
+    "uRim": 0.2,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "thickness": 0.04
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.760525,
+     0.391572,
+     0.012983
+    ],
+    "uBottom": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uShade": [
+     0.822786,
+     0.630757,
+     0.351533
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.05,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.896269,
+     0.266356,
+     0.323143
+    ],
+    "uBottom": [
+     0.896269,
+     0.266356,
+     0.323143
+    ],
+    "uShade": [
+     0.838799,
+     0.760525,
+     0.64448
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.896269,
+     0.266356,
+     0.323143
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.08,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.102242,
+     0.155926
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uBottom": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uShade": [
+     0.854993,
+     0.686685,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.15,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.760525,
+     0.391572,
+     0.012983
+    ],
+    "uBottom": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uShade": [
+     0.822786,
+     0.630757,
+     0.351533
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.05,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.223228,
+     0.693872,
+     0.904661
+    ],
+    "uBottom": [
+     0.223228,
+     0.693872,
+     0.904661
+    ],
+    "uShade": [
+     0.838799,
+     0.760525,
+     0.64448
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.223228,
+     0.693872,
+     0.904661
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.08,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.023153,
+     0.346704,
+     0.630757
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uBottom": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uShade": [
+     0.854993,
+     0.686685,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.15,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.760525,
+     0.391572,
+     0.012983
+    ],
+    "uBottom": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uShade": [
+     0.822786,
+     0.630757,
+     0.351533
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.672443,
+     0.323143,
+     0.006995
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.05,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.371238,
+     0.198069,
+     0.590619
+    ],
+    "uBottom": [
+     0.371238,
+     0.198069,
+     0.590619
+    ],
+    "uShade": [
+     0.838799,
+     0.760525,
+     0.64448
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.371238,
+     0.198069,
+     0.590619
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.08,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.109462,
+     0.042311,
+     0.323143
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uBottom": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uShade": [
+     0.854993,
+     0.686685,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.904661,
+     0.715694,
+     0.194618
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.15,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     0.921582,
+     0.715694
+    ],
+    "uBottom": [
+     1,
+     0.921582,
+     0.715694
+    ],
+    "uShade": [
+     0.838799,
+     0.760525,
+     0.64448
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     1,
+     0.921582,
+     0.715694
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.12,
+    "uSpec": 0.08,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "petals-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.584078,
+     0.262251,
+     0.015209
+    ],
+    "thickness": 0.027
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     0.672443,
+     0.045186
+    ],
+    "uBottom": [
+     1,
+     0.672443,
+     0.045186
+    ],
+    "uShade": [
+     0.854993,
+     0.686685,
+     0.391572
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     1,
+     0.672443,
+     0.045186
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.08,
+    "uSpec": 0.15,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     0.658375,
+     0.042311
+    ],
+    "uBottom": [
+     0.982251,
+     0.603827,
+     0.025187
+    ],
+    "uShade": [
+     0.964686,
+     0.814847,
+     0.552011
+    ],
+    "uRimColor": [
+     1,
+     0.896269,
+     0.434154
+    ],
+    "uBandColor": [
+     0.982251,
+     0.603827,
+     0.025187
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.019382,
+     0.01033,
+     0
+    ],
+    "uRim": 0.28,
+    "uSpec": 0.03,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "thickness": 0.04
+   },
+   {
+    "name": "armL",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.982251,
+     0.603827,
+     0.025187
+    ],
+    "uBottom": [
+     0.973445,
+     0.57758,
+     0.021219
+    ],
+    "uShade": [
+     0.964686,
+     0.814847,
+     0.552011
+    ],
+    "uRimColor": [
+     1,
+     0.896269,
+     0.434154
+    ],
+    "uBandColor": [
+     0.973445,
+     0.57758,
+     0.021219
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.019382,
+     0.01033,
+     0
+    ],
+    "uRim": 0.22,
+    "uSpec": 0.02,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armL-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "armR",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.982251,
+     0.603827,
+     0.025187
+    ],
+    "uBottom": [
+     0.973445,
+     0.57758,
+     0.021219
+    ],
+    "uShade": [
+     0.964686,
+     0.814847,
+     0.552011
+    ],
+    "uRimColor": [
+     1,
+     0.896269,
+     0.434154
+    ],
+    "uBandColor": [
+     0.973445,
+     0.57758,
+     0.021219
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.019382,
+     0.01033,
+     0
+    ],
+    "uRim": 0.22,
+    "uSpec": 0.02,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armR-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.62396,
+     0.274677,
+     0.002732
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "Sprite",
+    "type": "Sprite",
+    "kind": "sprite",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 0.42
+   },
+   {
+    "name": "Points",
+    "type": "Points",
+    "kind": "sparkles",
+    "color": [
+     1,
+     0.745404,
+     0.194618
+    ]
+   }
+  ],
+  "triangles": 56264
+ },
+ "4": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.346704,
+     0.62396
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.346704,
+     0.62396
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.01033,
+     0.076185
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.01033,
+     0.076185
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.01033,
+     0.076185
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "crystal",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.871367,
+     0.270498,
+     0.871367
+    ],
+    "uBottom": [
+     0.48515,
+     0.049707,
+     0.539479
+    ],
+    "uShade": [
+     0.323143,
+     0.323143,
+     0.686685
+    ],
+    "uRimColor": [
+     0.806952,
+     0.964686,
+     1
+    ],
+    "uBandColor": [
+     0.48515,
+     0.049707,
+     0.539479
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.058218,
+     0.005965,
+     0.064738
+    ],
+    "uRim": 0.45,
+    "uSpec": 0.8,
+    "uGloss": 0,
+    "uPatternStrength": 0.35,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.102242,
+     0.016807,
+     0.187821
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.062
+   },
+   {
+    "name": "crystal",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.274677,
+     0.904661,
+     0.887923
+    ],
+    "uBottom": [
+     0.013702,
+     0.456411,
+     0.630757
+    ],
+    "uShade": [
+     0.323143,
+     0.323143,
+     0.686685
+    ],
+    "uRimColor": [
+     0.806952,
+     0.964686,
+     1
+    ],
+    "uBandColor": [
+     0.013702,
+     0.456411,
+     0.630757
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.001644,
+     0.054769,
+     0.075691
+    ],
+    "uRim": 0.45,
+    "uSpec": 0.8,
+    "uGloss": 0,
+    "uPatternStrength": 0.35,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.01033,
+     0.102242,
+     0.254152
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.062
+   },
+   {
+    "name": "crystal",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.201556,
+     0.527115,
+     0.938686
+    ],
+    "uBottom": [
+     0.025187,
+     0.124772,
+     0.64448
+    ],
+    "uShade": [
+     0.323143,
+     0.323143,
+     0.686685
+    ],
+    "uRimColor": [
+     0.806952,
+     0.964686,
+     1
+    ],
+    "uBandColor": [
+     0.025187,
+     0.124772,
+     0.64448
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.003022,
+     0.014973,
+     0.077338
+    ],
+    "uRim": 0.45,
+    "uSpec": 0.8,
+    "uGloss": 0,
+    "uPatternStrength": 0.35,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.008023,
+     0.042311,
+     0.201556
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "crystal-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.062
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.084376,
+     0.371238,
+     0.05448
+    ],
+    "uBottom": [
+     0.06301,
+     0.313989,
+     0.039546
+    ],
+    "uShade": [
+     0.434154,
+     0.552011,
+     0.391572
+    ],
+    "uRimColor": [
+     0.745404,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.06301,
+     0.313989,
+     0.039546
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.008023,
+     0.066626,
+     0.042311
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.006512,
+     0.066626,
+     0.040915
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.062
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.084376,
+     0.371238,
+     0.05448
+    ],
+    "uBottom": [
+     0.06301,
+     0.313989,
+     0.039546
+    ],
+    "uShade": [
+     0.434154,
+     0.552011,
+     0.391572
+    ],
+    "uRimColor": [
+     0.745404,
+     1,
+     0.630757
+    ],
+    "uBandColor": [
+     0.06301,
+     0.313989,
+     0.039546
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.008023,
+     0.066626,
+     0.042311
+    ],
+    "emissive": [
+     0,
+     0,
+     0
+    ],
+    "uRim": 0.14,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.006512,
+     0.066626,
+     0.040915
+    ],
+    "thickness": 0.022
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.062
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.019382,
+     0.057805,
+     0.323143
+    ],
+    "uBottom": [
+     0.013702,
+     0.174647,
+     0.381326
+    ],
+    "uShade": [
+     0.552011,
+     0.597202,
+     0.854993
+    ],
+    "uRimColor": [
+     0.274677,
+     0.630757,
+     1
+    ],
+    "uBandColor": [
+     0.013702,
+     0.174647,
+     0.381326
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.000911,
+     0.003035,
+     0.011612
+    ],
+    "uRim": 0.3,
+    "uSpec": 0.04,
+    "uGloss": 1,
+    "uPatternStrength": 1.05,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.006512,
+     0.066626,
+     0.040915
+    ],
+    "thickness": 0.042
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.084
+   },
+   {
+    "name": "armL",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.014444,
+     0.138432,
+     0.361307
+    ],
+    "uBottom": [
+     0.013702,
+     0.187821,
+     0.396755
+    ],
+    "uShade": [
+     0.552011,
+     0.597202,
+     0.854993
+    ],
+    "uRimColor": [
+     0.274677,
+     0.630757,
+     1
+    ],
+    "uBandColor": [
+     0.013702,
+     0.187821,
+     0.396755
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.000911,
+     0.003035,
+     0.011612
+    ],
+    "uRim": 0.25,
+    "uSpec": 0.03,
+    "uGloss": 0,
+    "uPatternStrength": 0.9,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armL-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.006512,
+     0.066626,
+     0.040915
+    ],
+    "thickness": 0.0252
+   },
+   {
+    "name": "armL-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.0504
+   },
+   {
+    "name": "armR",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.014444,
+     0.138432,
+     0.361307
+    ],
+    "uBottom": [
+     0.013702,
+     0.187821,
+     0.396755
+    ],
+    "uShade": [
+     0.552011,
+     0.597202,
+     0.854993
+    ],
+    "uRimColor": [
+     0.274677,
+     0.630757,
+     1
+    ],
+    "uBandColor": [
+     0.013702,
+     0.187821,
+     0.396755
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.000911,
+     0.003035,
+     0.011612
+    ],
+    "uRim": 0.25,
+    "uSpec": 0.03,
+    "uGloss": 0,
+    "uPatternStrength": 0.9,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "armR-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.006512,
+     0.066626,
+     0.040915
+    ],
+    "thickness": 0.0252
+   },
+   {
+    "name": "armR-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.564712,
+     0.309469,
+     0.006512
+    ],
+    "thickness": 0.0504
+   },
+   {
+    "name": "Points",
+    "type": "Points",
+    "kind": "sparkles",
+    "color": [
+     0.62396,
+     0.863157,
+     1
+    ]
+   }
+  ],
+  "triangles": 41750
+ },
+ "5": {
+  "colors": [
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     1,
+     1
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     1,
+     0.445201,
+     0.391572
+    ],
+    "opacity": 0.75
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.023153,
+     0.046665,
+     0.025187
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.904661,
+     0.254152,
+     0.323143
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "Mesh",
+    "type": "Mesh",
+    "kind": "sticker",
+    "color": [
+     0.194618,
+     0.028426,
+     0.042311
+    ],
+    "opacity": 1
+   },
+   {
+    "name": "diamond",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     1,
+     1
+    ],
+    "uBottom": [
+     0.854993,
+     0.896269,
+     1
+    ],
+    "uShade": [
+     0.791298,
+     0.838799,
+     0.955973
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.854993,
+     0.896269,
+     1
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.042311,
+     0.045186,
+     0.064803
+    ],
+    "uRim": 0.85,
+    "uSpec": 0.9,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 0.85
+   },
+   {
+    "name": "diamond-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.806952,
+     0.715694,
+     0.391572
+    ],
+    "thickness": 0.014
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.508881,
+     0.854993,
+     0.760525
+    ],
+    "uBottom": [
+     0.296138,
+     0.686685,
+     0.603827
+    ],
+    "uShade": [
+     0.552011,
+     0.672443,
+     0.715694
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.14996,
+     0.502886,
+     0.539479
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     1,
+     1,
+     1
+    ],
+    "emissive": [
+     0.001214,
+     0.005182,
+     0.004391
+    ],
+    "uRim": 0.35,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.049707,
+     0.212231,
+     0.254152
+    ],
+    "thickness": 0.03
+   },
+   {
+    "name": "leaf",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.508881,
+     0.854993,
+     0.760525
+    ],
+    "uBottom": [
+     0.296138,
+     0.686685,
+     0.603827
+    ],
+    "uShade": [
+     0.552011,
+     0.672443,
+     0.715694
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.14996,
+     0.502886,
+     0.539479
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     1,
+     1,
+     1
+    ],
+    "emissive": [
+     0.001214,
+     0.005182,
+     0.004391
+    ],
+    "uRim": 0.35,
+    "uSpec": 0.12,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "leaf-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.049707,
+     0.212231,
+     0.254152
+    ],
+    "thickness": 0.03
+   },
+   {
+    "name": "gem",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     0.715694,
+     0.23074
+    ],
+    "uBottom": [
+     0.887923,
+     0.381326,
+     0.045186
+    ],
+    "uShade": [
+     0.686685,
+     0.47932,
+     0.434154
+    ],
+    "uRimColor": [
+     1,
+     0.982251,
+     0.871367
+    ],
+    "uBandColor": [
+     0.887923,
+     0.381326,
+     0.045186
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.1,
+     0.071569,
+     0.023074
+    ],
+    "uRim": 0.5,
+    "uSpec": 1,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "gem-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.028
+   },
+   {
+    "name": "gem",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.564712,
+     0.730461,
+     0.921582
+    ],
+    "uBottom": [
+     0.274677,
+     0.346704,
+     0.745404
+    ],
+    "uShade": [
+     0.686685,
+     0.47932,
+     0.434154
+    ],
+    "uRimColor": [
+     1,
+     0.982251,
+     0.871367
+    ],
+    "uBandColor": [
+     0.274677,
+     0.346704,
+     0.745404
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.056471,
+     0.073046,
+     0.092158
+    ],
+    "uRim": 0.5,
+    "uSpec": 1,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "gem-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.028
+   },
+   {
+    "name": "gem",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     0.938686,
+     0.456411,
+     0.391572
+    ],
+    "uBottom": [
+     0.539479,
+     0.278894,
+     0.64448
+    ],
+    "uShade": [
+     0.686685,
+     0.47932,
+     0.434154
+    ],
+    "uRimColor": [
+     1,
+     0.982251,
+     0.871367
+    ],
+    "uBandColor": [
+     0.539479,
+     0.278894,
+     0.64448
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.093869,
+     0.045641,
+     0.039157
+    ],
+    "uRim": 0.5,
+    "uSpec": 1,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 1
+   },
+   {
+    "name": "gem-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.028
+   },
+   {
+    "name": "body",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     1,
+     1
+    ],
+    "uBottom": [
+     0.693872,
+     0.775822,
+     0.964686
+    ],
+    "uShade": [
+     0.73791,
+     0.791298,
+     0.921582
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.219526,
+     0.318547,
+     0.745404
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.002428,
+     0.003035,
+     0.006995
+    ],
+    "uRim": 0.5,
+    "uSpec": 0.6,
+    "uGloss": 1,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 0.9
+   },
+   {
+    "name": "body-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.04
+   },
+   {
+    "name": "armL",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     1,
+     1
+    ],
+    "uBottom": [
+     0.693872,
+     0.775822,
+     0.964686
+    ],
+    "uShade": [
+     0.73791,
+     0.791298,
+     0.921582
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.219526,
+     0.318547,
+     0.745404
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.002428,
+     0.003035,
+     0.006995
+    ],
+    "uRim": 0.5,
+    "uSpec": 0.6,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 0.9
+   },
+   {
+    "name": "armL-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "armR",
+    "type": "Mesh",
+    "kind": "toon",
+    "uTop": [
+     1,
+     1,
+     1
+    ],
+    "uBottom": [
+     0.693872,
+     0.775822,
+     0.964686
+    ],
+    "uShade": [
+     0.73791,
+     0.791298,
+     0.921582
+    ],
+    "uRimColor": [
+     1,
+     1,
+     1
+    ],
+    "uBandColor": [
+     0.219526,
+     0.318547,
+     0.745404
+    ],
+    "uInnerRim": [
+     1,
+     1,
+     1
+    ],
+    "uVeinColor": [
+     0.028426,
+     0.111932,
+     0.023153
+    ],
+    "emissive": [
+     0.002428,
+     0.003035,
+     0.006995
+    ],
+    "uRim": 0.5,
+    "uSpec": 0.6,
+    "uGloss": 0,
+    "uPatternStrength": 1,
+    "uInnerRimAmt": 0,
+    "uBand": 0,
+    "uOpacity": 0.9
+   },
+   {
+    "name": "armR-ink",
+    "type": "Mesh",
+    "kind": "ink",
+    "color": [
+     0.078187,
+     0.114435,
+     0.341914
+    ],
+    "thickness": 0.024
+   },
+   {
+    "name": "Points",
+    "type": "Points",
+    "kind": "sparkles",
+    "color": [
+     1,
+     0.921582,
+     0.686685
+    ]
+   }
+  ],
+  "triangles": 32940
+ }
+}

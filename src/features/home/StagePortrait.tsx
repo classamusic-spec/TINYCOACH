@@ -9,6 +9,8 @@
  * In dark mode each form wears a cream die-cut rim (#fff8ec, like the sticker kit) so its ink stays readable on
  * dark tiles; Blossom's aura and loose sparkles stay outside it.
  * Asset names: pet__{stage}__happy__portrait__v2
+ * (b11 looks) `colors` repaints a form in one of its looks (the Wardrobe's Looks chips: features/garden/Looks.tsx); without
+ * it every portrait is drawn in its classic colors, exactly as before.
  */
 import { useId, type CSSProperties } from 'react';
 
@@ -217,10 +219,15 @@ function SproutFace({ cx, cy, s, ink = '#0d150b', sparkle = true, blush = '#ffb2
   );
 }
 
+/** (b11 looks) A look's colors for a portrait, keyed by the classic color each replaces (Looks.tsx `portraitColors`). */
+export type PortraitColors = Partial<Record<string, string>>;
+
 /** `sleeping` closes the eyes (the seed's are always closed), for the 2D companion asleep on the sky (D-082). */
-export function StagePortrait({ stage, size = 48, title, sleeping = false }: { stage: number; size?: number; title?: string; sleeping?: boolean }) {
+export function StagePortrait({ stage, size = 48, title, sleeping = false, colors }: { stage: number; size?: number; title?: string; sleeping?: boolean; colors?: PortraitColors }) {
   const uid = useId().replace(/:/g, '');
   const g = (n: string) => `${n}-${uid}`;
+  // (b11 looks) a classic color, or what the look repaints it with
+  const c = (classic: string) => colors?.[classic] ?? classic;
   // Dark mode only: a cream rim min(3, size/16) px wide around the silhouette (viewBox units = px × 100 / size).
   const rimWidth = Number(((Math.min(3, size / 16) * 100) / size).toFixed(2));
   const rim = { className: 'dark:[filter:var(--tc-rim)]', style: { '--tc-rim': `url(#${g('rim')})` } as CSSProperties };
@@ -245,13 +252,13 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
           </feMerge>
         </filter>
         <radialGradient id={g('jelly')} cx="42%" cy="36%" r="72%">
-          <stop offset="0" stopColor="#f0fbc4" />
-          <stop offset="1" stopColor="#d4ec9a" />
+          <stop offset="0" stopColor={c('#f0fbc4')} />
+          <stop offset="1" stopColor={c('#d4ec9a')} />
         </radialGradient>
         <linearGradient id={g('night')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#26449a" />
-          <stop offset="0.6" stopColor="#24519d" />
-          <stop offset="1" stopColor="#1f78a8" />
+          <stop offset="0" stopColor={c('#26449a')} />
+          <stop offset="0.6" stopColor={c('#24519d')} />
+          <stop offset="1" stopColor={c('#1f78a8')} />
         </linearGradient>
         <linearGradient id={g('rainbow')} x1="0" y1="0" x2="1" y2="0">
           {['#ff9aa8', '#ffc77a', '#fff08a', '#a8eeb0', '#9fd2ff', '#c9a6f2'].map((c, i) => (
@@ -259,28 +266,28 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
           ))}
         </linearGradient>
         <linearGradient id={g('teal')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#c4f1e6" />
-          <stop offset="1" stopColor="#86cdc8" />
+          <stop offset="0" stopColor={c('#c4f1e6')} />
+          <stop offset="1" stopColor={c('#86cdc8')} />
         </linearGradient>
         <radialGradient id={g('glass')} cx="44%" cy="38%" r="70%">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="0.62" stopColor="#eef3fe" />
-          <stop offset="1" stopColor="#b9c8f2" />
+          <stop offset="0" stopColor={c('#ffffff')} />
+          <stop offset="0.62" stopColor={c('#eef3fe')} />
+          <stop offset="1" stopColor={c('#b9c8f2')} />
         </radialGradient>
         <linearGradient id={g('egg')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#f6fce6" />
-          <stop offset="1" stopColor="#d2ecb0" />
+          <stop offset="0" stopColor={c('#f6fce6')} />
+          <stop offset="1" stopColor={c('#d2ecb0')} />
         </linearGradient>
         <radialGradient id={g('aura')} cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#ffd84a" stopOpacity="0.7" />
-          <stop offset="1" stopColor="#ffd84a" stopOpacity="0" />
+          <stop offset="0" stopColor={c('#ffd84a')} stopOpacity="0.7" />
+          <stop offset="1" stopColor={c('#ffd84a')} stopOpacity="0" />
         </radialGradient>
       </defs>
 
       {stage <= 0 && (
         <g {...rim}>
-          <path d="M50 20 C52 14 58 12 62 13 C60 18 55 21 50 22" fill="#b4e07c" stroke="#2f5e2a" strokeWidth={2.5} strokeLinejoin="round" />
-          <path d="M50 26 C64 26 72 44 72 60 C72 76 62 86 50 86 C38 86 28 76 28 60 C28 44 36 26 50 26 Z" fill={`url(#${g('egg')})`} stroke="#2f5e2a" strokeWidth={3.2} />
+          <path d="M50 20 C52 14 58 12 62 13 C60 18 55 21 50 22" fill={c('#b4e07c')} stroke={c('#2f5e2a')} strokeWidth={2.5} strokeLinejoin="round" />
+          <path d="M50 26 C64 26 72 44 72 60 C72 76 62 86 50 86 C38 86 28 76 28 60 C28 44 36 26 50 26 Z" fill={`url(#${g('egg')})`} stroke={c('#2f5e2a')} strokeWidth={3.2} />
           {[
             [40, 44, 3],
             [60, 48, 2.6],
@@ -288,12 +295,12 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
             [64, 72, 3],
             [52, 36, 2],
           ].map(([x, y, r]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill="#9ccf72" opacity={0.7} />
+            <circle key={`${x}-${y}`} cx={x} cy={y} r={r} fill={c('#9ccf72')} opacity={0.7} />
           ))}
           <ellipse cx={40} cy={42} rx={5.5} ry={3} transform="rotate(-30 40 42)" fill="#fff" opacity={0.85} />
           <path d="M40 61 Q43 64 46 61 M54 61 Q57 64 60 61" stroke="#1e2b1c" strokeWidth={2.2} strokeLinecap="round" fill="none" />
-          <ellipse cx={35} cy={67} rx={3.6} ry={2.1} fill="#f4a0a0" />
-          <ellipse cx={65} cy={67} rx={3.6} ry={2.1} fill="#f4a0a0" />
+          <ellipse cx={35} cy={67} rx={3.6} ry={2.1} fill={c('#f4a0a0')} />
+          <ellipse cx={65} cy={67} rx={3.6} ry={2.1} fill={c('#f4a0a0')} />
           <path d="M48 68 Q50 70 52 68" stroke="#1e2b1c" strokeWidth={1.8} strokeLinecap="round" fill="none" />
         </g>
       )}
@@ -301,27 +308,27 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
       {stage === 1 && (
         <g {...rim}>
           {/* ref 1: two long almond leaves in a wide V, a lime jelly ball, one sparkle per eye */}
-          <Leaf x={48} y={37} angle={-141} len={33} w={7} fill="#a0cc68" ink="#28552c" sw={2.8} shade="#77a656" />
-          <Leaf x={52} y={37} angle={-39} len={33} w={7} fill="#a0cc68" ink="#28552c" sw={2.8} shade="#77a656" />
-          <ellipse cx={50} cy={64} rx={31} ry={28.4} fill={`url(#${g('jelly')})`} stroke="#28552c" strokeWidth={3.4} />
-          <path d="M22 74 A30 26 0 0 0 78 74 A34 18 0 0 1 22 74 Z" fill="#a6cd7a" opacity={0.6} />
+          <Leaf x={48} y={37} angle={-141} len={33} w={7} fill={c('#a0cc68')} ink={c('#28552c')} sw={2.8} shade={c('#77a656')} />
+          <Leaf x={52} y={37} angle={-39} len={33} w={7} fill={c('#a0cc68')} ink={c('#28552c')} sw={2.8} shade={c('#77a656')} />
+          <ellipse cx={50} cy={64} rx={31} ry={28.4} fill={`url(#${g('jelly')})`} stroke={c('#28552c')} strokeWidth={3.4} />
+          <path d="M22 74 A30 26 0 0 0 78 74 A34 18 0 0 1 22 74 Z" fill={c('#a6cd7a')} opacity={0.6} />
           <ellipse cx={37} cy={48} rx={8.4} ry={4.2} transform="rotate(-32 37 48)" fill="#fff" opacity={0.9} />
-          <SproutFace cx={50} cy={64} s={31} sleeping={sleeping} />
+          <SproutFace cx={50} cy={64} s={31} sleeping={sleeping} blush={c('#ffb2a8')} />
         </g>
       )}
 
       {stage === 2 && (
         <g {...rim}>
           {/* owner's Budling: lime chibi, two dark leaves, one cream flower on a pale stalk, the Sprout's face */}
-          <Leaf x={41} y={38.5} angle={-142} len={30} w={6.5} fill="#47a43c" ink="#1f4a2e" sw={2.4} shade="#2d8a2d" vein="#1d6a25" />
-          <Leaf x={59} y={38.5} angle={-38} len={30} w={6.5} fill="#47a43c" ink="#1f4a2e" sw={2.4} shade="#2d8a2d" vein="#1d6a25" />
-          <path d="M50 39 L50 23" stroke="#1f4a2e" strokeWidth={4.2} strokeLinecap="round" />
-          <path d="M50 39 L50 23" stroke="#dcf3c6" strokeWidth={2} strokeLinecap="round" />
-          <Bloom cx={50} cy={19.5} r={12} petal="#fbf6d4" ink="#1f4a2e" center="#f4d977" sw={1.3} />
-          <Arms cx={50} cy={58} s={25} fill="#addf64" ink="#1f4a2e" sw={2.4} />
-          <path d={chibiPath(50, 58, 25, 0.8)} fill="#b2e268" stroke="#1f4a2e" strokeWidth={2.6} strokeLinejoin="round" />
+          <Leaf x={41} y={38.5} angle={-142} len={30} w={6.5} fill={c('#47a43c')} ink={c('#1f4a2e')} sw={2.4} shade={c('#2d8a2d')} vein={c('#1d6a25')} />
+          <Leaf x={59} y={38.5} angle={-38} len={30} w={6.5} fill={c('#47a43c')} ink={c('#1f4a2e')} sw={2.4} shade={c('#2d8a2d')} vein={c('#1d6a25')} />
+          <path d="M50 39 L50 23" stroke={c('#1f4a2e')} strokeWidth={4.2} strokeLinecap="round" />
+          <path d="M50 39 L50 23" stroke={c('#dcf3c6')} strokeWidth={2} strokeLinecap="round" />
+          <Bloom cx={50} cy={19.5} r={12} petal={c('#fbf6d4')} ink={c('#1f4a2e')} center={c('#f4d977')} sw={1.3} />
+          <Arms cx={50} cy={58} s={25} fill={c('#addf64')} ink={c('#1f4a2e')} sw={2.4} />
+          <path d={chibiPath(50, 58, 25, 0.8)} fill={c('#b2e268')} stroke={c('#1f4a2e')} strokeWidth={2.6} strokeLinejoin="round" />
           <ellipse cx={35} cy={47.5} rx={3.8} ry={2.2} transform="rotate(-35 35 47.5)" fill="#fff" opacity={0.75} />
-          <SproutFace cx={50} cy={58} s={25} sleeping={sleeping} />
+          <SproutFace cx={50} cy={58} s={25} sleeping={sleeping} blush={c('#ffb2a8')} />
         </g>
       )}
 
@@ -330,21 +337,21 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
           {/* ref 2: golden chibi, long leaf ears, daisy + pink / lilac / sky blooms, brown face */}
           <circle cx={50} cy={50} r={48} fill={`url(#${g('aura')})`} />
           <g {...rim}>
-            <Leaf x={38} y={45} angle={-137.4} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={0.5} />
-            <Leaf x={62} y={45} angle={-42.6} len={44} w={7.9} fill="#fbc624" ink="#cf8f09" sw={2.4} vein="#cf8f09" veinBow={-0.5} />
+            <Leaf x={38} y={45} angle={-137.4} len={44} w={7.9} fill={c('#fbc624')} ink={c('#cf8f09')} sw={2.4} vein={c('#cf8f09')} veinBow={0.5} />
+            <Leaf x={62} y={45} angle={-42.6} len={44} w={7.9} fill={c('#fbc624')} ink={c('#cf8f09')} sw={2.4} vein={c('#cf8f09')} veinBow={-0.5} />
             {[
               [36, 19],
               [63, 20],
               [50, 15],
             ].map(([x, y]) => (
-              <path key={`s${x}`} d={`M50 40 L${x} ${y}`} stroke="#d69a14" strokeWidth={1.4} />
+              <path key={`s${x}`} d={`M50 40 L${x} ${y}`} stroke={c('#d69a14')} strokeWidth={1.4} />
             ))}
-            <Bloom cx={36} cy={19} r={9.5} petal="#f38d9a" ink="#c65a6e" center="#f4dc7a" sw={1.2} rot={12} />
-            <Bloom cx={63.5} cy={20} r={10.1} petal="#82d9f4" ink="#2a9fd0" center="#f4dc7a" sw={1.2} rot={-10} />
-            <Bloom cx={50} cy={14} r={9.9} petal="#a47bca" ink="#5d3a9a" center="#f4dc7a" sw={1.2} />
-            <Arms cx={50} cy={61} s={22} fill="#fdcb2a" ink="#cf8f09" sw={2.4} />
-            <path d={chibiPath(50, 61, 22, 0.84)} fill="#fdcc2c" stroke="#cf8f09" strokeWidth={2.6} strokeLinejoin="round" />
-            <Bloom cx={50} cy={33.5} r={10.8} petal="#fff6dc" ink="#c98c21" center="#ffd63c" sw={1.3} />
+            <Bloom cx={36} cy={19} r={9.5} petal={c('#f38d9a')} ink={c('#c65a6e')} center={c('#f4dc7a')} sw={1.2} rot={12} />
+            <Bloom cx={63.5} cy={20} r={10.1} petal={c('#82d9f4')} ink={c('#2a9fd0')} center={c('#f4dc7a')} sw={1.2} rot={-10} />
+            <Bloom cx={50} cy={14} r={9.9} petal={c('#a47bca')} ink={c('#5d3a9a')} center={c('#f4dc7a')} sw={1.2} />
+            <Arms cx={50} cy={61} s={22} fill={c('#fdcb2a')} ink={c('#cf8f09')} sw={2.4} />
+            <path d={chibiPath(50, 61, 22, 0.84)} fill={c('#fdcc2c')} stroke={c('#cf8f09')} strokeWidth={2.6} strokeLinejoin="round" />
+            <Bloom cx={50} cy={33.5} r={10.8} petal={c('#fff6dc')} ink={c('#c98c21')} center={c('#ffd63c')} sw={1.3} />
             {[-1, 1].map((sd) =>
               sleeping ? (
                 <path key={sd} d={`M${50 + sd * 7.6 - 3.2} 59.6 Q${50 + sd * 7.6} 62.8 ${50 + sd * 7.6 + 3.2} 59.6`} stroke="#76490e" strokeWidth={1.7} strokeLinecap="round" fill="none" />
@@ -354,9 +361,9 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
             )}
             <path d="M46.3 62.9 Q50 66.4 53.7 62.9" stroke="#76490e" strokeWidth={1.6} strokeLinecap="round" fill="none" />
           </g>
-          <Star4 x={88} y={46} s={4.2} fill="#ffe27a" />
-          <Star4 x={12} y={56} s={3.4} fill="#ffe27a" />
-          <Star4 x={84} y={74} s={2.6} fill="#ffe27a" />
+          <Star4 x={88} y={46} s={4.2} fill={c('#ffe27a')} />
+          <Star4 x={12} y={56} s={3.4} fill={c('#ffe27a')} />
+          <Star4 x={84} y={74} s={2.6} fill={c('#ffe27a')} />
         </g>
       )}
 
@@ -365,20 +372,20 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
           {/* ref 3: midnight starry chibi, double ink, crystal crown, green leaves; the Sprout's face in white.
               The side crystals are wide and tall enough (tips at y ≈ 14) to show beside the leaves, as on the sheet. */}
           <g transform="translate(40 44) rotate(-35)">
-            <Crystal h={36.5} r={8.5} main="#d152d3" light="#f6a6ee" dark="#9b3aa0" inner="#5a2378" gold="#c69713" />
+            <Crystal h={36.5} r={8.5} main={c('#d152d3')} light={c('#f6a6ee')} dark={c('#9b3aa0')} inner={c('#5a2378')} gold={c('#c69713')} />
           </g>
           <g transform="translate(60 44) rotate(35)">
-            <Crystal h={36.5} r={8.5} main="#37d4e0" light="#b4f4f3" dark="#1e9bc0" inner="#1a5a8a" gold="#c69713" />
+            <Crystal h={36.5} r={8.5} main={c('#37d4e0')} light={c('#b4f4f3')} dark={c('#1e9bc0')} inner={c('#1a5a8a')} gold={c('#c69713')} />
           </g>
           <g transform="translate(50 42)">
-            <Crystal h={37} r={9} main="#3986de" light="#8ccaf8" dark="#1e4fb0" inner="#163a7c" gold="#c69713" />
+            <Crystal h={37} r={9} main={c('#3986de')} light={c('#8ccaf8')} dark={c('#1e4fb0')} inner={c('#163a7c')} gold={c('#c69713')} />
           </g>
-          <Leaf x={40} y={41} angle={-153} len={32} w={6} fill="#52a442" ink="#134939" sw={2.2} vein="#16493a" veinBow={0.6} outer={['#c69713', 5.4]} />
-          <Leaf x={60} y={41} angle={-27} len={32} w={6} fill="#52a442" ink="#134939" sw={2.2} vein="#16493a" veinBow={-0.6} outer={['#c69713', 5.4]} />
-          <Arms cx={50} cy={59} s={24} fill="#1f72a6" ink="#c69713" sw={5} />
-          <Arms cx={50} cy={59} s={24} fill="#1f72a6" ink="#134939" sw={2} />
-          <path d={chibiPath(50, 59, 24, 0.85)} fill="#c69713" stroke="#c69713" strokeWidth={5.6} strokeLinejoin="round" />
-          <path d={chibiPath(50, 59, 24, 0.85)} fill={`url(#${g('night')})`} stroke="#134939" strokeWidth={2.2} strokeLinejoin="round" />
+          <Leaf x={40} y={41} angle={-153} len={32} w={6} fill={c('#52a442')} ink={c('#134939')} sw={2.2} vein={c('#16493a')} veinBow={0.6} outer={[c('#c69713'), 5.4]} />
+          <Leaf x={60} y={41} angle={-27} len={32} w={6} fill={c('#52a442')} ink={c('#134939')} sw={2.2} vein={c('#16493a')} veinBow={-0.6} outer={[c('#c69713'), 5.4]} />
+          <Arms cx={50} cy={59} s={24} fill={c('#1f72a6')} ink={c('#c69713')} sw={5} />
+          <Arms cx={50} cy={59} s={24} fill={c('#1f72a6')} ink={c('#134939')} sw={2} />
+          <path d={chibiPath(50, 59, 24, 0.85)} fill={c('#c69713')} stroke={c('#c69713')} strokeWidth={5.6} strokeLinejoin="round" />
+          <path d={chibiPath(50, 59, 24, 0.85)} fill={`url(#${g('night')})`} stroke={c('#134939')} strokeWidth={2.2} strokeLinejoin="round" />
           <ellipse cx={36} cy={49} rx={5} ry={3.4} transform="rotate(-25 36 49)" fill="#e8f2ff" opacity={0.95} />
           {/* stars kept clear of the face */}
           {[
@@ -391,34 +398,34 @@ export function StagePortrait({ stage, size = 48, title, sleeping = false }: { s
             [58, 67, 1.4],
             [58, 84, 1.4],
           ].map(([x, y, s]) => (
-            <Star4 key={`${x}-${y}`} x={x} y={y} s={s} fill="#dff4ff" />
+            <Star4 key={`${x}-${y}`} x={x} y={y} s={s} fill={c('#dff4ff')} />
           ))}
-          <SproutFace cx={50} cy={59} s={24} ink="#ffffff" sparkle={false} blush="#ff9fcf" sleeping={sleeping} />
+          <SproutFace cx={50} cy={59} s={24} ink="#ffffff" sparkle={false} blush={c('#ff9fcf')} sleeping={sleeping} />
         </g>
       )}
 
       {stage >= 5 && (
         <g {...rim}>
           {/* ref 4 silhouette in clear crystal glass (owner request): three gems, pale diamond, icy leaves, the Sprout's face under a rainbow arch */}
-          <path d="M50 3.5 L66.6 21.1 L50 38.8 L33.4 21.1 Z" fill="#fffbe8" stroke="#eadfa8" strokeWidth={1.3} strokeLinejoin="round" opacity={0.95} />
+          <path d="M50 3.5 L66.6 21.1 L50 38.8 L33.4 21.1 Z" fill={c('#fffbe8')} stroke={c('#eadfa8')} strokeWidth={1.3} strokeLinejoin="round" opacity={0.95} />
           <Star4 x={50} y={12} s={2.6} fill="#fff" />
-          <Leaf x={37} y={41} angle={-139} len={29} w={7.8} fill={`url(#${g('teal')})`} ink="#3f7f8a" sw={2.2} />
-          <Leaf x={63} y={41} angle={-41} len={29} w={7.8} fill={`url(#${g('teal')})`} ink="#3f7f8a" sw={2.2} />
+          <Leaf x={37} y={41} angle={-139} len={29} w={7.8} fill={`url(#${g('teal')})`} ink={c('#3f7f8a')} sw={2.2} />
+          <Leaf x={63} y={41} angle={-41} len={29} w={7.8} fill={`url(#${g('teal')})`} ink={c('#3f7f8a')} sw={2.2} />
           <Star4 x={22} y={31} s={1.8} />
           <Star4 x={78} y={31} s={1.8} />
-          <Arms cx={50} cy={60} s={23} fill="#e8eefc" ink="#4f5f9e" sw={2.4} />
-          <path d={chibiPath(50, 60, 23, 0.82)} fill={`url(#${g('glass')})`} stroke="#4f5f9e" strokeWidth={2.6} strokeLinejoin="round" />
+          <Arms cx={50} cy={60} s={23} fill={c('#e8eefc')} ink={c('#4f5f9e')} sw={2.4} />
+          <path d={chibiPath(50, 60, 23, 0.82)} fill={`url(#${g('glass')})`} stroke={c('#4f5f9e')} strokeWidth={2.6} strokeLinejoin="round" />
           {/* window streaks on the glass */}
           <path d="M37 66 L47 47 M42 70 L49 57" stroke="#ffffff" strokeWidth={1.6} strokeLinecap="round" opacity={0.85} />
           <path d="M34 58 Q50 37 66 58" stroke={`url(#${g('rainbow')})`} strokeWidth={4.2} fill="none" opacity={0.55} strokeLinecap="round" />
           <g transform="translate(35.5 35) rotate(-12)">
-            <Gem h={22} r={6.2} top="#ffe39a" bottom="#f2a63c" ink="#4f5f9e" id={g('gemA')} />
+            <Gem h={22} r={6.2} top={c('#ffe39a')} bottom={c('#f2a63c')} ink={c('#4f5f9e')} id={g('gemA')} />
           </g>
           <g transform="translate(64.5 34.4) rotate(12)">
-            <Gem h={22} r={6.2} top="#d6e8f8" bottom="#8f9fe0" ink="#4f5f9e" id={g('gemC')} />
+            <Gem h={22} r={6.2} top={c('#d6e8f8')} bottom={c('#8f9fe0')} ink={c('#4f5f9e')} id={g('gemC')} />
           </g>
           <g transform="translate(50 28.7)">
-            <Gem h={27.4} r={8.7} top="#fbd0c8" bottom="#c290d2" ink="#4f5f9e" id={g('gemB')} />
+            <Gem h={27.4} r={8.7} top={c('#fbd0c8')} bottom={c('#c290d2')} ink={c('#4f5f9e')} id={g('gemB')} />
           </g>
           <ellipse cx={35.5} cy={50} rx={5.2} ry={3.2} transform="rotate(-30 35.5 50)" fill="#fff" opacity={0.85} />
           <Star4 x={68} y={48} s={2.4} />

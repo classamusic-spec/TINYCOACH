@@ -16,6 +16,9 @@ import { useDecorFocus } from './decorFocus';
 import { useSettings, prefersReducedMotion, type GraphicsQuality } from '@/stores/settingsStore';
 import { useProgress } from '@/stores/progressStore';
 import { usePet } from '@/stores/petStore';
+// b11 looks: the look the companion wears (rules/looks.ts lookNow; classic without the Supporter pack)
+import { FORM_LOOKS, lookNow, type FormLook } from '@/game/rules/looks';
+import { selectHasSupporter, useSupporter } from '@/stores/supporterStore';
 import { useProfile } from '@/stores/profileStore';
 import { companionAsleep } from '@/game/rules/care';
 // b10 (Mallow's house): where it sleeps (the person's choice), handed to the director
@@ -260,6 +263,8 @@ const testState: {
   focusAlong?: boolean;
   /** b7 together: Mallow mimics this category's task (`together=household`), or nothing (`together=off`). */
   together?: string | null;
+  /** b11 looks: the look worn, forced (`look=spring`; `look=auto` follows the person's choice again). */
+  look?: FormLook;
 } = {};
 
 /**
@@ -545,6 +550,23 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get weather() {
         return { ...director.weatherInfo(), day: weather.current?.day ?? null };
       },
+      /**
+       * b11 looks: the look the companion wears now and whether it is still cross-fading; what the person chose (the
+       * Wardrobe's Looks), the night look, the Supporter pack, the island's season and the world's night that decided it.
+       */
+      get look() {
+        const pet = usePet.getState();
+        return {
+          worn: director.pet.formLook,
+          fading: director.pet.lookFading,
+          forced: testState.look ?? useStage.getState().override?.look ?? null,
+          choice: pet.look,
+          nightLook: pet.nightLook,
+          supporter: selectHasSupporter(useSupporter.getState()),
+          season: lastInput.current?.season ?? null,
+          night: +director.nightNow.toFixed(3),
+        };
+      },
       /** b4 light: the Sunshine care moment (active, time, glow) and the face kept clear of falling particles. */
       get sunshine() {
         return director.sunshine.info();
@@ -646,6 +668,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * (b7 morning) Weather: "weather=clear|mist|rain|rainbow|snow|shooting-stars|aurora|auto". A QA still is
        * reproducible: once these hooks have pinned the world (any key but `weather` alone), the weather is clear unless
        * `weather=` names a kind, and the morning reveal stands down unless asked for (`__TC_MOMENTS__.morning()`).
+       * b11 looks: "look=classic|spring|summer|autumn|winter|night|auto" (the look worn, whatever was chosen; auto follows it).
        */
       setState: (spec: string) => {
         if (spec.split(/[;,]/).some((part) => (part.split('=')[0] ?? '').trim() && (part.split('=')[0] ?? '').trim() !== 'weather')) pinWeather(true);
@@ -727,6 +750,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           }
           // (b7 morning) the weather: a kind, or `auto` (the schedule; clear while the world is pinned)
           if (k === 'weather') setWeatherOverride(isWeatherKind(v) ? v : null);
+          // b11 looks: the look worn, forced (or `auto`)
+          if (k === 'look') testState.look = (FORM_LOOKS as readonly string[]).includes(v ?? '') ? (v as FormLook) : undefined;
         }
         return true;
       },
@@ -854,6 +879,12 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       // (b7 morning) today's island weather
       weather: weather.current,
     };
+    // b11 looks: the look worn — QA's or the studio's, or what rules/looks.ts `lookNow` makes of the person's choice, the
+    // night look (the world's night, last frame), the island's season and the Supporter pack (classic without it)
+    input.look =
+      testState.look ??
+      override.look ??
+      lookNow({ choice: pet.look, nightLook: pet.nightLook, season: input.season ?? null, night: director.nightNow, supporter: selectHasSupporter(useSupporter.getState()) });
     // b10 (Mallow's house): it sleeps inside when the person chose it (Settings / the tuck-in's question: settingsStore
     // `sleepPlace`; outside until chosen), or as QA's `sleepInside=1|0` says
     input.sleepInside = testState.sleepInside !== undefined ? input.asleep && testState.sleepInside : sleepsInside(input.asleep, settings.sleepPlace);

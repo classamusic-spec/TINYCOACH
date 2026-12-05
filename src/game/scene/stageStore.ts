@@ -5,6 +5,7 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { PetAction } from '@/game/core/events';
+import type { FormLook } from '@/game/rules/looks';
 
 export type StageView = 'hidden' | 'home' | 'garden' | 'onboarding' | 'focus' | 'studio';
 
@@ -14,6 +15,8 @@ export interface PetOverride {
   asleep?: boolean;
   environment?: string;
   hour?: number;
+  /** b11 looks: the studio previews a look (rules/looks.ts); missing: the look the companion wears. */
+  look?: FormLook;
 }
 
 export type CinematicPhase = 'charging' | 'swap' | 'reveal';

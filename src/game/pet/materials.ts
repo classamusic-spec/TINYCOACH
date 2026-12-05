@@ -14,6 +14,9 @@
  * half-vector glint is kept for gems, crystals and leaves), the Sprout's jelly band is a crisp view-space
  * crescent with a pale rim inside the ink, night adds a cool moonlight rim, the seed draws one crack per
  * hatch breath, and `uDissolve` crossfades two forms pixel by pixel (reduced-motion hatch / evolution).
+ * (b11 looks: pet/looks.ts) Three small touches a look may add, all off (black) in classic: winter's frosted edge
+ * (`uFrostC`), spring's blossom flecks (`uFleckC`) and the night look's soft glow in the accents (`uGlowC` × the rig's
+ * `uLookGlow`: calm halves it, reduced motion stills its breath).
  *
  * `Outline` — inverted-hull ink line (BackSide, normal-extruded) giving the
  * thick sticker outlines from the references.
@@ -98,6 +101,17 @@ bool tcDissolved(vec2 dissolve){
 }
 // (degenerate normals must never become NaN: one NaN pixel spreads through the bloom and blanks the frame)
 vec3 tcSafeNormalize(vec3 v, vec3 fallback){ float l = dot(v, v); return l > 1e-12 ? v * inversesqrt(l) : fallback; }
+// (b11 looks) Spring's blossom flecks: a few tiny five-petal flowers, one per cell at most (x = petals, y = the heart).
+vec2 tcBlossoms(vec2 uv, float density){
+  vec2 id = floor(uv); vec2 f = fract(uv) - 0.5;
+  vec2 d = f - (tcHash22(id + 2.3) - 0.5) * 0.46;
+  float present = step(1.0 - density, tcHash12(id + 6.1));
+  float a = atan(d.y, d.x) + tcHash12(id + 0.7) * 6.2831;
+  float l = length(d);
+  float aa = fwidth(l) + 1e-3;
+  float rad = 0.27 * (0.7 + 0.3 * cos(5.0 * a));
+  return present * vec2(1.0 - smoothstep(rad - aa, rad + aa, l), 1.0 - smoothstep(0.065 - aa, 0.065 + aa, l));
+}
 // Small round dots between the stars.
 float tcDots(vec2 uv, float scale, float density){
   vec2 g = uv * scale; vec2 id = floor(g); vec2 f = fract(g) - 0.5;
@@ -184,6 +198,10 @@ uniform float uNight;
 uniform vec3 uHeroRim;
 uniform float uOcc;
 uniform vec4 uFaceClear;
+uniform vec3 uGlowC;
+uniform vec3 uFrostC;
+uniform vec3 uFleckC;
+uniform float uLookGlow;
 varying vec3 vNormalV;
 varying vec3 vViewPos;
 varying vec3 vObjPos;
@@ -336,6 +354,42 @@ void main() {
   // (b4 light) the hour's rim, softer across the face
   col += uHeroRim * fres * (1.0 - 0.5 * faceMask);
 
+  // (b11 looks) a look's touches, all off (black) in classic. Lit like the surface they sit on, kept off the face.
+  float lookEdge = 1.0 - facing;
+  #ifdef USE_LEAF
+  float leafRim = smoothstep(0.7, 1.0, abs(vLeaf.x));
+  #endif
+  if (uFrostC.r + uFrostC.g + uFrostC.b > 0.001) {
+    // winter: a soft frosted edge on leaf tips and edges, petal edges and crystal tips, with a little grain
+    #ifdef USE_LEAF
+    float frost = max(leafRim * 0.8, smoothstep(0.74, 1.0, vLeaf.y));
+    #else
+    float frost = max(smoothstep(0.5, 0.95, lookEdge), uFlat > 0.5 ? smoothstep(0.7, 1.0, h) : 0.0);
+    #endif
+    frost *= 0.72 + 0.28 * tcNoise(vObjPos.xy * 46.0 + vObjPos.z * 13.0);
+    col = mix(col, uFrostC * mix(uAmbient * 0.8, lightC, diff), clamp(frost, 0.0, 1.0) * 0.82 * (1.0 - faceMask));
+  }
+  if (uFleckC.r + uFleckC.g + uFleckC.b > 0.001) {
+    // spring: a few tiny blossoms on leaves (clear of the ink at the rim) and petals
+    #ifdef USE_LEAF
+    vec2 fl = tcBlossoms(vObjPos.xy * 11.0, 0.34) * (1.0 - smoothstep(0.62, 0.86, abs(vLeaf.x)));
+    #else
+    vec2 fl = tcBlossoms(vObjPos.xy * 18.0, 0.24);
+    #endif
+    vec3 fleckLit = mix(uAmbient * 0.85, lightC, diff);
+    col = mix(col, uFleckC * fleckLit, fl.x * (1.0 - faceMask));
+    col = mix(col, vec3(1.0, 0.86, 0.45) * fleckLit, fl.y * (1.0 - faceMask));
+  }
+  if (uGlowC.r + uGlowC.g + uGlowC.b > 0.001) {
+    // night: a soft glow in the accents (leaf veins and edges, petal edges, crystals within), bright enough for the bloom
+    #ifdef USE_LEAF
+    float glow = max(vein * uLeafA.z, leafRim * 0.55);
+    #else
+    float glow = uFlat > 0.5 ? 0.35 + 0.65 * smoothstep(0.3, 0.95, lookEdge) : smoothstep(0.45, 0.97, lookEdge);
+    #endif
+    col += uGlowC * glow * uLookGlow * 1.8 * (1.0 - faceMask);
+  }
+
   // Crisp specular glint: small and sharp, on gems, crystals and leaves only. Bodies carry the oval gloss,
   // and the half-vector glint landed beside it as a second disc.
   vec3 Hh = normalize(L + V);
@@ -444,6 +498,10 @@ export interface ToonGlossOptions {
   /** Rainbow arch for pattern 2: [centreX, centreY, radius, halfWidth] in object space. */
   rainbow?: [number, number, number, number];
   emissive?: THREE.ColorRepresentation;
+  /** (b11 looks) The night look's accent glow, winter's frost and spring's flecks (pet/looks.ts Swatch); off when absent. */
+  glow?: THREE.ColorRepresentation;
+  frost?: THREE.ColorRepresentation;
+  fleck?: THREE.ColorRepresentation;
   pattern?: 0 | 1 | 2 | 3 | 5;
   /** Underside occlusion strength (default 0.4; 0 for crystals, gems and glass). */
   occ?: number;
@@ -466,6 +524,10 @@ export type ToonGlossMaterial = THREE.ShaderMaterial & {
     uCrackGlow: THREE.IUniform<number>;
     uDissolve: THREE.IUniform<THREE.Vector2>;
     uOpacity: THREE.IUniform<number>;
+    uGlowC: THREE.IUniform<THREE.Color>;
+    uFrostC: THREE.IUniform<THREE.Color>;
+    uFleckC: THREE.IUniform<THREE.Color>;
+    uLookGlow: THREE.IUniform<number>;
   };
 };
 
@@ -511,6 +573,11 @@ export function createToonGloss(o: ToonGlossOptions): ToonGlossMaterial {
       uOpacity: { value: o.opacity ?? 1 },
       uOcc: { value: o.occ ?? (o.flat || o.pattern === 5 ? 0 : o.leaf ? 0.15 : 0.4) },
       uFaceClear: { value: new THREE.Vector4(0, 1, 1, 0) },
+      // (b11 looks) a look's touches (black: off); the rig shares one `uLookGlow` across its parts
+      uGlowC: { value: col(o.glow ?? '#000000') },
+      uFrostC: { value: col(o.frost ?? '#000000') },
+      uFleckC: { value: col(o.fleck ?? '#000000') },
+      uLookGlow: { value: 1 },
       uTime: PET_GLOBALS.uTime,
       uLightDirV: PET_GLOBALS.uLightDirV,
       uLightColor: PET_GLOBALS.uLightColor,
