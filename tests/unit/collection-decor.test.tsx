@@ -184,12 +184,13 @@ describe('the decor sets in 3D', () => {
       expect(layer.info().shown, set.id).toEqual(expect.arrayContaining(set.pieces.map((p) => p.id)));
       expect(layer.info().tris, set.id).toBeLessThan(12000);
       expect(layer.info().inkTris, set.id).toBeLessThan(9000);
-      // the cottage: still one kit draw, its ink, the window and the door's leaf
+      // the cottage: its walls and their ink, the roof lid (liftable for a peek inside, b11) and its ink, the window and
+      // the door's leaf — the set's paint adds no mesh
       let meshes = 0;
       cottage.group.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) meshes += 1;
       });
-      expect(meshes, set.id).toBe(4);
+      expect(meshes, set.id).toBe(6);
       // where the cottage is replaced, the paint waits and the rest stands
       layer.set(placed, 'env-prism', false);
       expect(layer.info().shown).not.toContain(set.pieces[3]!.id);
