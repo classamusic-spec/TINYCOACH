@@ -1051,11 +1051,6 @@ export class WorldDirector {
    * while it is up it casts no shadow into the room, the chimney's smoke stops and winter's snow cap on the roof goes
    * (it would float where the roof was). Found again by name after a decor repaint rebuilds the cottage.
    */
-  /** b11: 0 by day … 1 at night, as the world shows it now (the peek's room lights its lamp from it). */
-  get nightNow(): number {
-    return this.night;
-  }
-
   private applyLid(): void {
     let fresh = false;
     if (!this.lid || this.lid.parent !== this.cottage) {
@@ -1320,7 +1315,10 @@ export class WorldDirector {
     return Math.min(1, c.t / 0.8) * (c.greeted || c.revealed ? 0.4 : 1);
   }
 
-  /** b11 looks: how dark the world is now (0 day … 1 night; the night look shows from rules/looks.ts NIGHT_LOOK_AT). */
+  /**
+   * b11: how dark the world is now (0 day … 1 night): the night look shows from rules/looks.ts NIGHT_LOOK_AT, and the
+   * peek's room lights its lamp from it.
+   */
   get nightNow(): number {
     return this.night;
   }
