@@ -28,7 +28,7 @@ import { batchStatic } from './batch';
 import { WIND, WORLD_TIME, smoothByPosition } from './foliage';
 import { groundHeight } from './island';
 import { NIGHT } from './palette';
-import { BENCH, COTTAGE_YAW, HOUSE, LANTERN } from './layout';
+import { BENCH, COTTAGE_SCALE, COTTAGE_YAW, HOUSE, LANTERN } from './layout';
 import { seededRandom } from './noise';
 import {
   buildBench,
@@ -43,6 +43,7 @@ import {
   rbox,
   ROOF_H,
   ROOF_R,
+  ROOF_Y,
   softExtrude,
   tube,
   type CottagePaint,
@@ -647,18 +648,21 @@ function cottageMatrix(): THREE.Matrix4 {
   return new THREE.Matrix4().compose(
     new THREE.Vector3(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), COTTAGE_YAW),
-    new THREE.Vector3(0.95, 0.95, 0.95),
+    new THREE.Vector3(COTTAGE_SCALE, COTTAGE_SCALE, COTTAGE_SCALE),
   );
 }
 
 /** Eave height and reach in the cottage's own frame (the roof cone's base). */
-const EAVE_Y = 1.05 - ROOF_H / 2;
+const EAVE_Y = ROOF_Y - ROOF_H / 2;
 const EAVE_R = ROOF_R + 0.042;
 
-/** Wind chime under the eaves, between the door and the window: a disc, five glassy tubes, a bead and a little sail. */
+/**
+ * Wind chime under the eaves by the door: a disc, five glassy tubes, a bead and a little sail. (b10: on the door's left,
+ * clear of the open leaf; between the door and the window, where it hung, Mallow's wider door leaves no room.)
+ */
 function windChime(): THREE.BufferGeometry[] {
   const local: THREE.BufferGeometry[] = [];
-  const a = 0.34;
+  const a = -0.54;
   const r = 0.7;
   const hx = Math.sin(a) * r;
   const hz = Math.cos(a) * r;
@@ -932,11 +936,12 @@ const FRAMING: Record<string, { at: [number, number, number]; from: [number, num
   bench: { at: [BENCH.x + 0.05, 0.36, BENCH.z + 0.1], from: [-0.55, 1.75, 3.9] },
   lantern: { at: [LANTERN.x + 0.05, 0.4, LANTERN.z], from: [0.8, 1.75, 3.5] },
   bed: { at: [DECOR_SPOTS.bed.x - 0.1, 0.12, DECOR_SPOTS.bed.z - 0.15], from: [0.3, 2.5, 3.0] },
-  paint: { at: [HOUSE.x - 0.2, 0.62, HOUSE.z + 0.25], from: [-0.4, 1.7, 5.2] },
-  // (centred on the window: the chime hangs left of it, the bunting above)
-  cottage: { at: [HOUSE.x - 0.05, 0.52, HOUSE.z + 0.5], from: [0.1, 1.3, 3.7] },
-  // the frame gallery, right of the window (from the front-right, over the bush by the fence)
-  frames: { at: [HOUSE.x + 0.33, 0.42, HOUSE.z + 0.42], from: [1.2, 1.4, 3.3] },
+  // (b10: the bigger cottage, nearer, its door facing the clearing: framed from further back, a little to its left)
+  paint: { at: [HOUSE.x - 0.25, 0.95, HOUSE.z + 0.35], from: [-0.9, 2.4, 7.4] },
+  // (the door, with the chime hanging left of it and the bunting along the eaves above)
+  cottage: { at: [HOUSE.x - 0.45, 0.88, HOUSE.z + 0.7], from: [-0.7, 1.8, 5.3] },
+  // the frame gallery, right of the window (from the front-right)
+  frames: { at: [HOUSE.x + 0.55, 0.65, HOUSE.z + 0.65], from: [1.6, 1.9, 4.6] },
   birdbath: { at: [DECOR_SPOTS.birdbath.x, 0.28, DECOR_SPOTS.birdbath.z], from: [0.6, 1.6, 3.8] },
   blanket: { at: [DECOR_SPOTS.blanket.x + 0.1, 0.08, DECOR_SPOTS.blanket.z - 0.15], from: [0.1, 2.5, 3.0] },
 };

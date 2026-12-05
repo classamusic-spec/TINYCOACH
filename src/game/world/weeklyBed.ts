@@ -12,7 +12,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { puffyFlowerGeometry } from '@/game/pet/geometry';
 import { WEEK_COLORS } from '@/game/rules/week';
 import { groundHeight } from './island';
-import { HOUSE } from './layout';
+import { HOUSE, WEEK_BED } from './layout';
 import { WIND, WORLD_TIME } from './foliage';
 import { kitShade } from './kit';
 import { seededRandom } from './noise';
@@ -24,18 +24,19 @@ export { WEEK_COLORS, weekBloom, weekStartOf } from '@/game/rules/week';
 
 // ------------------------------------------------------------------ layout (around the cottage pad: no grass, no meadow flowers)
 
-const R_IN = 0.77;
-const R_OUT = 1.01;
+// (b10, Mallow's house: the ring's numbers live in layout.ts WEEK_BED, which the walk map and the marks read too)
+const R_IN = WEEK_BED.rIn;
+const R_OUT = WEEK_BED.rOut;
 const R_MID = (R_IN + R_OUT) / 2;
 /** Planting rows: Mon, Wed, Fri, Sun in front; Tue, Thu, Sat just behind, peeking between them. */
-const R_FRONT = 0.945;
-const R_BACK = 0.83;
+const R_FRONT = WEEK_BED.front;
+const R_BACK = WEEK_BED.back;
 /**
- * Arc ends in degrees around the cottage (90° = straight toward the camera): Monday sits just right of the
- * door, Sunday before the bush on the right, so the whole week reads left → right from Home and the Garden.
+ * Arc ends in degrees around the cottage (90° = straight toward the camera): Monday sits right of the snowman's corner
+ * by the door, Sunday before the bush on the right, so the whole week reads left → right from Home and the Garden.
  */
-const A_MON = 99;
-const A_SUN = 53;
+const A_MON = WEEK_BED.mon;
+const A_SUN = WEEK_BED.sun;
 const deg = THREE.MathUtils.degToRad;
 
 /** World position of a day's planting spot (0 = Monday). */

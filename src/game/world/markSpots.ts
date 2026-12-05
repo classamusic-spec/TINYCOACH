@@ -19,7 +19,7 @@
  *   the front, the patches nearest the front lawn first (where the phone's Home camera looks), each patch from its
  *   middle out before the next begins, so the island fills outward from the companion in visible patches.
  */
-import { BENCH, BUSH_REACH, BUSHES, GROVE, HOUSE, ISLAND_R, LANTERN, MAILBOX, PATH, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, pathDistance, pathX } from './layout';
+import { BENCH, BUSH_REACH, BUSHES, GROVE, HOUSE, ISLAND_R, LANTERN, MAILBOX, PATH, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, TREE_A, TREE_B, WEEK_BED, pathDistance, pathX } from './layout';
 import { FIND_SPOTS, FIND_SPOTS_IN } from './findSpots';
 
 export type MarkZone = 'path' | 'meadow' | 'rim';
@@ -58,12 +58,12 @@ type Circle = readonly [number, number, number];
  */
 const PLACE_PIECES: Readonly<Record<string, readonly Circle[]>> = {
   'env-meadow': [],
-  'env-moonlight': [[0.9, 0.9, 0.21], [-1, 0.5, 0.2], [1.9, 1.9, 0.28], [-2.2, -0.4, 0.24]],
-  'env-greenhouse': [[2.05, -1.95, 0.77]],
-  'env-woodland': [[-2.4, -0.9, 0.65], [2.6, 0.2, 0.53], [-0.2, -2.95, 0.7], [-2.9, 1.5, 0.47], [1.6, 0.7, 0.44], [-0.9, 2.2, 0.36], [1.75, 0.15, 0.34]],
-  'env-blossom': [[-2.4, -1.45, 0.66], [-2.25, -2.2, 0.53], [-2.75, -0.4, 0.42], [-2.8, 0.25, 0.38], [2.55, -0.25, 0.58], [2.95, -0.75, 0.35], [2.85, 0.95, 0.36], [-1.75, -1.55, 0.51], [1.05, -2.45, 0.51], [-1.35, -2.6, 0.4], [0.95, -2.95, 0.38], [2.476, -0.123, 0.13], [0.86, 1.062, 0.16], [1.174, -2.895, 0.14], [1.46, 2.032, 0.15], [0.135, -2.567, 0.13], [-0.783, 1.407, 0.11], [0.325, 3.157, 0.17], [-2.499, -1.076, 0.12], [-1.111, 1.896, 0.15], [2.793, 0.907, 0.13], [-2.378, -0.66, 0.13], [0.18, -1.554, 0.14], [0.459, 1.993, 0.12], [0.136, -1.576, 0.14], [-0.974, -2.181, 0.13], [3.047, -0.074, 0.16], [-2.363, -0.723, 0.17], [0.978, 2.326, 0.18]],
-  'env-starbloom': [[-1.75, -1.55, 0.65], [1.75, -2.62, 0.49], [2.05, -1.95, 1.0], [-0.649, -2.057, 0.25], [0.553, -2.349, 0.28], [-1.161, -2.066, 0.22], [1.92, 1.44, 0.23], [-2.855, -0.886, 0.21], [2.957, 0.944, 0.19], [0.314, -1.658, 0.34], [-2.051, 2.097, 0.27], [1.941, -0.798, 0.23], [-0.898, -1.624, 0.28]],
-  'env-prism': [[-1.75, -1.55, 0.15], [1.05, -2.45, 0.13], [2.05, -1.95, 1.01], [-2.75, 0.3, 0.34], [2.9, 0.7, 0.31], [-2.383, -0.081, 0.18], [-0.145, -1.409, 0.21], [1.391, -0.165, 0.2], [-2.489, 1.719, 0.16], [-1.129, -1.431, 0.17], [-1.877, 2.107, 0.18], [1.554, -0.814, 0.15], [1.968, -0.746, 0.23]],
+  'env-moonlight': [[1, 1.2, 0.23], [-1, 0.5, 0.2], [1.9, 1.9, 0.27], [-2.2, -0.4, 0.24]],
+  'env-greenhouse': [[1.85, -1.2, 1.15]],
+  'env-woodland': [[-2.4, -0.9, 0.65], [-0.2, -2.95, 0.7], [-2.9, 1.5, 0.47], [1.6, 1, 0.44], [-0.9, 2.2, 0.36]],
+  'env-blossom': [[-2.4, -1.45, 0.66], [-2.25, -2.2, 0.52], [-2.75, -0.4, 0.42], [-2.8, 0.25, 0.38], [2.85, 0.95, 0.37], [-1.75, -1.55, 0.51], [-1.35, -2.6, 0.4], [0.95, -2.95, 0.37], [-0.012, -2.215, 0.11], [0.86, 1.062, 0.16], [1.174, -2.895, 0.14], [1.46, 2.032, 0.15], [0.135, -2.567, 0.13], [-0.783, 1.407, 0.11], [0.325, 3.157, 0.17], [-2.499, -1.076, 0.12], [-1.111, 1.896, 0.15], [2.793, 0.907, 0.13], [-2.378, -0.66, 0.13], [0.18, -1.554, 0.14], [0.459, 1.993, 0.12], [0.136, -1.576, 0.14], [-0.974, -2.181, 0.13], [3.047, -0.074, 0.16], [-2.363, -0.723, 0.17]],
+  'env-starbloom': [[-1.75, -1.55, 0.65], [1.75, -2.62, 0.49], [1.85, -1.2, 1], [-0.649, -2.057, 0.25], [-1.161, -2.066, 0.22], [1.92, 1.44, 0.23], [-2.855, -0.886, 0.21], [2.957, 0.944, 0.19], [0.314, -1.658, 0.34], [-2.051, 2.097, 0.27], [-0.898, -1.624, 0.28]],
+  'env-prism': [[-1.75, -1.55, 0.15], [0.56, -2.7, 0.13], [1.85, -1.2, 1.01], [-2.75, 0.3, 0.34], [2.9, 0.7, 0.31], [-2.383, -0.081, 0.18], [-0.145, -1.409, 0.21], [-2.489, 1.719, 0.16], [-1.129, -1.431, 0.17], [-1.877, 2.107, 0.18]],
 };
 
 /**
@@ -71,13 +71,13 @@ const PLACE_PIECES: Readonly<Record<string, readonly Circle[]>> = {
  * along the ring), with their plot and name tag: no mark lies on a plot, whether or not a plant has grown there yet.
  */
 const PLANT_AT: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
-  'env-meadow': [[2.04, 2.005], [-1.809, 1.907], [2.3, 0.06], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.3, -2.84], [-2.57, -1.58]],
-  'env-moonlight': [[0.892, 2.844], [-1.809, 1.907], [2.3, 0.06], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.3, -2.84], [-2.57, -1.58]],
-  'env-greenhouse': [[2.04, 2.005], [-1.809, 1.907], [2.3, 0.06], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.3, -2.84], [-2.57, -1.58]],
-  'env-woodland': [[2.04, 2.005], [-1.809, 1.907], [2.227, -0.578], [-2.86, -0.04], [0.47, 2.98], [-0.86, 2.9], [-2.211, 2.06], [1.796, 1.356], [0.621, -2.479], [-2.521, -1.804]],
-  'env-blossom': [[2.04, 2.005], [-1.809, 1.907], [2.237, 0.538], [-1.735, 1.882], [0.677, 2.94], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.105, -2.974], [-0.745, -2.923]],
-  'env-starbloom': [[2.04, 2.005], [-0.824, 2.337], [2.3, 0.06], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.477, 1.731], [2.039, 0.952], [0.3, -2.84], [-2.674, -1.396]],
-  'env-prism': [[2.04, 2.005], [-0.824, 2.337], [2.3, 0.06], [-2.826, -0.439], [0.47, 2.98], [-0.86, 2.9], [-2.942, -0.689], [1.86, 1.21], [0.3, -2.84], [-2.57, -1.58]],
+  'env-meadow': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
+  'env-moonlight': [[0.892, 2.844], [-1.809, 1.907], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
+  'env-greenhouse': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
+  'env-woodland': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-2.86, -0.04], [0.47, 2.98], [-0.86, 2.9], [-2.211, 2.06], [2.33, 0.203], [0.802, -2.6], [-1.686, -2.13]],
+  'env-blossom': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-1.735, 1.882], [0.677, 2.94], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [-0.436, -2.259], [-0.745, -2.923]],
+  'env-starbloom': [[2.04, 2.005], [-0.824, 2.337], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.541, 1.776], [2.119, 0.989], [0.05, -2.6], [-2.674, -1.396]],
+  'env-prism': [[2.04, 2.005], [-0.824, 2.337], [2.18, 0.55], [-2.826, -0.439], [0.47, 2.98], [-0.86, 2.9], [-2.942, -0.689], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
 };
 /** A plant's plot (0.21) and its tag beside it (in front and to the right), with a little air. */
 const PLANT_CLEAR = 0.34;
@@ -104,7 +104,8 @@ const BRIDGE_CLEAR = 0.4;
 /** Winter's snow drifts (world/atmosphere.ts DRIFTS): x, z, reach. A mark is never buried in winter. */
 const DRIFTS: readonly Circle[] = [
   [-0.62, 0.72, 0.2], [0.42, -0.98, 0.17], [-1.6, 0.08, 0.24], [1.3, 0.9, 0.22], [0.98, 2.06, 0.19], [-1.18, 1.86, 0.18],
-  [-2.35, -0.6, 0.26], [2.45, 0.6, 0.22], [-0.3, -2.3, 0.25],
+  // (b10: the right lawn's drift lies at the bush's foot now, as atmosphere.ts DRIFTS)
+  [-2.35, -0.6, 0.26], [2.45, 0.95, 0.22], [-0.3, -2.3, 0.25],
 ];
 
 /** The visitors who sit on the lawn (world/visitors.ts VISITOR_SPOTS: hedgehog, bunny, ladybug, snail), with their roam. */
@@ -115,12 +116,31 @@ const VISITOR_CORNERS: readonly Circle[] = [
   [-1.05, -1.5, 0.23],
 ];
 
-/** The week bed's soil arc round the cottage pad (world/weeklyBed.ts: radii 0.77–1.01, 46°–106° from +x toward +z). */
+/** The week bed's soil arc round the cottage pad (world/weeklyBed.ts, layout.ts WEEK_BED; degrees from +x toward +z). */
 function inBed(x: number, z: number, pad: number): boolean {
   const r = Math.hypot(x - HOUSE.x, z - HOUSE.z);
-  if (r < 0.77 - 0.035 - pad || r > 1.01 + 0.035 + pad) return false;
+  if (r < WEEK_BED.rIn - 0.035 - pad || r > WEEK_BED.rOut + 0.035 + pad) return false;
   const a = (Math.atan2(z - HOUSE.z, x - HOUSE.x) * 180) / Math.PI;
-  return a <= 99 + 7 + pad * 60 && a >= 53 - 7 - pad * 60;
+  return a <= WEEK_BED.mon + 7 + pad * 60 && a >= WEEK_BED.sun - 7 - pad * 60;
+}
+
+/**
+ * b10 (Mallow's house): the cottage's reach on the ground round its middle, in 16 directions (sector k: atan2(dz, dx)
+ * from −π + k·22.5°), measured from its mesh (walkMeasure.ts measureFootprint; tests/unit/marks.test.ts measures it
+ * again). The bigger cottage's wall and footing reach 0.92, its rain barrel and woodpile 1.19 at the back, its
+ * doorstep 1.28 in front of the door: one radius for all of it (it was 1.01 round the old cottage) left the lawn
+ * beside its wall bare. Places without the cottage (the greenhouse, a realm's shrine) keep this pad too.
+ */
+export const COTTAGE_FOOT: readonly number[] = [0.92, 0.92, 0.92, 0.92, 1.11, 1.1, 1.19, 1.14, 0.92, 0.92, 0.92, 0.99, 1.04, 1.28, 1.27, 0.92];
+/** Is (x, z) on the cottage's pad (its footprint in that direction, plus `pad`)? */
+function onCottage(x: number, z: number, pad: number): boolean {
+  const dx = x - HOUSE.x;
+  const dz = z - HOUSE.z;
+  const k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * COTTAGE_FOOT.length) % COTTAGE_FOOT.length;
+  // (the neighbouring sectors too: a mark straddles a sector's edge)
+  const n = COTTAGE_FOOT.length;
+  const reach = Math.max(COTTAGE_FOOT[k]!, COTTAGE_FOOT[(k + 1) % n]!, COTTAGE_FOOT[(k + n - 1) % n]!);
+  return dx * dx + dz * dz < (reach + pad) * (reach + pad);
 }
 
 /** The pond with its rim stones (they reach about 0.1 past the water), as an ellipse test with a pad. */
@@ -146,7 +166,7 @@ function sharedClear(x: number, z: number): boolean {
   if (z > PATH.start - 0.3 && pathDistance(x, z) < PATH.halfWidth + 0.02 + h) return false;
   // the pond and its rim stones, the cottage pad (the greenhouse, a shrine), the trees
   if (nearPond(x, z, 0.14 + h)) return false;
-  if (near(x, z, HOUSE.x, HOUSE.z, 1.01 + h)) return false;
+  if (onCottage(x, z, 0.03 + h)) return false;
   if (near(x, z, TREE_A.x, TREE_A.z, 0.3 + m) || near(x, z, TREE_B.x, TREE_B.z, 0.27 + m)) return false;
   // the island's own props (every bench and lantern style at its largest)
   for (let i = 0; i < BUSHES.length; i += 1) if (near(x, z, BUSHES[i]![0], BUSHES[i]![1], (BUSH_REACH[i] ?? 0.6) + h)) return false;
@@ -272,6 +292,12 @@ function scatter(seed: number, spacing: number, radius: number): { x: number; z:
  */
 export const RIM_R = 2.5;
 export const FRONT_CAP = 2.2;
+/**
+ * The lawn's patches have their middles within this of the island's middle. b10 (Mallow's house): 2.55, from 2.35
+ * (RIM_R − 0.15): the bigger cottage stands on lawn that held patches, so they reach a little further toward the rim
+ * (where the fairy rings lean to mushrooms).
+ */
+const LAWN_R = 2.55;
 /** The pebble border: this far from the path's middle line, a pebble every PATH_STEP along it. */
 const PATH_EDGE = 0.43;
 const PATH_STEP = 0.2;
@@ -372,7 +398,7 @@ export function markSpots(env = 'env-meadow'): readonly MarkSpot[] {
   // every place however its own pieces crowd the lawn
   const laid: Record<Exclude<MarkKind, 'pebble'>, number> = { clover: 0, petal: 0, firefly: 0, mushroom: mushrooms };
   const lawn = middles()
-    .filter((c) => Math.hypot(c.x, c.z) < RIM_R - 0.15 && Math.hypot(c.x - PET_SPOT.x, c.z - PET_SPOT.z) > HOME_CLEAR + 0.35 && pathDistance(c.x, c.z) > PATH_EDGE + 0.2)
+    .filter((c) => Math.hypot(c.x, c.z) < LAWN_R && Math.hypot(c.x - PET_SPOT.x, c.z - PET_SPOT.z) > HOME_CLEAR + 0.35 && pathDistance(c.x, c.z) > PATH_EDGE + 0.2)
     .map((c) => ({ x: c.x, z: c.z, d: Math.hypot(c.x - FRONT.x, (c.z - FRONT.z) * 1.15) + patch(c.x * 2.3 + 11, c.z * 2.3 + 5) * 0.4 }))
     .sort((a, b) => a.d - b.d);
   for (const c of lawn) {

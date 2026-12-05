@@ -99,8 +99,9 @@ export function groundHeight(x: number, z: number): number {
   // flatten the companion's stage and the house pad
   const pet = Math.hypot(x - PET_SPOT.x, z - PET_SPOT.z);
   h *= THREE.MathUtils.smoothstep(pet, 0.7, 1.6);
+  // (b10: the bigger cottage's pad, flat out to 1.0 and easing back by 1.75; it was 0.7 → 1.3)
   const house = Math.hypot(x - HOUSE.x, z - HOUSE.z);
-  h = THREE.MathUtils.lerp(0.06, h, THREE.MathUtils.smoothstep(house, 0.7, 1.3));
+  h = THREE.MathUtils.lerp(0.06, h, THREE.MathUtils.smoothstep(house, 1.0, 1.75));
   // pond bowl
   const dx = (x - POND.x) / POND.rx;
   const dz = (z - POND.z) / POND.rz;
@@ -145,7 +146,8 @@ function islandTop(): THREE.Mesh {
       const pd = Math.sqrt(dx * dx + dz * dz);
       if (pd < 1.35) tmp.lerp(moss, (1.35 - pd) * 0.6);
       const hx = Math.hypot(x - HOUSE.x, z - HOUSE.z);
-      if (hx < 0.9) tmp.lerp(sand, (0.9 - hx) * 0.6);
+      // (b10: the sandy ring round the bigger cottage's foot; it was within 0.9)
+      if (hx < 1.3) tmp.lerp(sand, (1.3 - hx) * 0.42);
       if (r > ISLAND_R - 0.3) tmp.lerp(grassDark, (r - (ISLAND_R - 0.3)) * 2.2);
       col.push(tmp.r, tmp.g, tmp.b);
     }

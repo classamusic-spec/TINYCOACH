@@ -57,6 +57,8 @@ import { isSnackId, type SnackId } from '@/game/rules/snacks';
 import { createTouchBridge } from './touchBridge';
 // (b8 stories) a tap on a plant on the island opens its story
 import { plantTapsFor } from './plantTaps';
+// b10 (Mallow's house): the knock (a tap on the cottage), the "inside" flag, QA and diagnostics
+import { bindHouse, cottageTapsFor, houseDiagnostics, houseFrame, houseQa } from './houseBridge';
 // flavor pass (watch): Watch mode (features/watch): the drift, the pottering, and what the companion is doing
 import { isWatching, setWatchDoing, setWatching, WATCH_LINE_EVENT } from '@/features/watch/watchStore';
 // world (batch 4): the world material kit's QA switches (outlines, the toon ramp) and diagnostics
@@ -518,6 +520,13 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
         return director.quilt.info();
       },
       /**
+       * b10 (Mallow's house): inside or not, the phase (out, going-in, inside, coming-out) and why, the door's angle, the
+       * windows' glow, a peek under way, the rig hidden or squished, knocks heard and the last answer.
+       */
+      get house() {
+        return houseDiagnostics(director);
+      },
+      /**
        * b4 light: the grade this frame — the first morning (1 on onboarding, easing to 0 on day one's first Home), the
        * hour shown, its bands, the post (saturation, bloom), lamps, frost, and the key, fill, rim, sky light and fog.
        */
@@ -606,7 +615,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     w.__THREE_GAME_TEST_HOOKS__ = {
       /** Reseed the companion's strolls (deterministic QA). */
       seed: (n: number) => {
-        director.wander.seed(Number(n) || 1);
+        director.seedStrolls(Number(n) || 1);
         return true;
       },
       /** Trips: the same as a tap on the island mailbox (opens a waiting story, or wiggles). */
@@ -651,6 +660,8 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (findsQa(k, v, prefersReducedMotion(useSettings.getState().motion))) continue;
           // (b7 marks) "marks=<days>[:<look>+…]|year|none|auto", "marksDay=<YYYY-MM-DD>|auto" (marksBridge.ts)
           if (marksQa(k, v)) continue;
+          // b10 (Mallow's house): "house=in|out" (a visit now, or out again), "knock" (as if the cottage were tapped)
+          if (houseQa(director, k, v)) continue;
           if (touch.qa(k, v)) continue;
           if (k === 'hour') testState.hour = Number(v);
           if (k === 'stage') testState.stage = Number(v);
@@ -679,9 +690,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'sapling') testState.grove = !v || v === 'auto' ? undefined : { count: testState.grove?.count ?? 1, step: Math.max(1, Math.min(TREE_STEPS, Number(v) || 1)) };
           if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
           if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
-          if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
+          // (b10: the house's dice too, so a QA stroll's knock at the door goes the same way every run)
+          if (k === 'wanderSeed') director.seedStrolls(Number(v) || 1);
           if (k === 'decorFocus') testState.decorFocus = !v || v === 'auto' ? undefined : v === 'none' ? null : v;
-          if (k === 'walkTo' && v) director.wander.walkTo(v);
+          // (b10: a scripted walk: its knock at the door never turns into a visit)
+          if (k === 'walkTo' && v) director.walkTo(v);
           // (opening) "intro=replay|hold|0..1|off": the first-run establishing shot, on the onboarding view
           if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;
@@ -756,6 +769,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
   useEffect(() => {
     gl.info.autoReset = false;
   }, [gl]);
+
+  // b10 (Mallow's house): every knock (a tap on the cottage, the app's Knock button, QA) gets the world's answer
+  useEffect(() => bindHouse(director), [director]);
 
   useFrame((_s, dtRaw) => {
     gl.info.reset();
@@ -867,6 +883,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     director.setOrbit(input.view === 'studio');
     director.setViewport(size.height * gl.getPixelRatio());
     director.update(dt, input);
+    houseFrame(director); // b10 (Mallow's house): useStage.inside
     // home (b4 r3): whether the tiny step's moment is playing, for the open Today sheet, which rests at its peek until
     // the moment is over (features/home/sheetRest.ts); published only when it changes
     if (stage.stepping !== director.step.active) useStage.setState({ stepping: director.step.active });
@@ -928,6 +945,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       <primitive object={director.hitTarget} onPointerDown={touch.down} onPointerMove={touch.move} onPointerUp={touch.up} />
       <primitive object={director.mailbox.hit} onPointerDown={onMailboxTap} />
       <primitive object={plantTapsFor(director).group} onPointerDown={plantTapsFor(director).down} />
+      <primitive object={cottageTapsFor(director).group} onPointerDown={cottageTapsFor(director).down} />
     </>
   );
 }

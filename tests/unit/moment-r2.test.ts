@@ -26,6 +26,7 @@ import { buildWalkMap, cottageShown, HOME, inView, isRealm, walkable, type Piece
 import { ASIDE_PACE, FACE_FIRST, WanderBrain, WELCOME_REST, wrapAngle } from '@/game/pet/wander';
 import { gaitFor } from '@/game/pet/gait';
 import { insideProp } from '@/game/world/sightBounds';
+import { visitorPlaces } from '@/game/world/visitors';
 
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
@@ -175,6 +176,28 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
     expect(cam.leading).toBe(true); // the look leads the glide once it starts
   });
 
+  // b10 (Mallow's house): the bigger cottage and its week bed stand where it used to step aside to, right of home. From
+  // the pond's bank on a wide screen, what is still out of the frame is a strip between the bed and the front lawn,
+  // which the sixteen ways round all miss: focusCamera.ts takeAside looks again, finer, before settling for a spot on
+  // screen (tests/e2e/moment-r2.spec.ts, the same case through the real app)
+  it('wide screens, Mallow on the pond’s bank right by the sea glass: it still steps aside to a spot wholly out of the frame', () => {
+    const cam = new IslandFocusCamera();
+    const bank = buildWalkMap({ env: 'env-meadow', visitors: visitorPlaces(['frog', 'bunny', 'snail']), pieces: [...TREES, COTTAGE], body: g.body, crown: g.crown });
+    const pond = bank.spots.find((s) => s.id === 'pond')!;
+    const pet = petAt(pond.x, pond.z);
+    const o = { view: 'home', portrait: false, band: WIDE, fov: 30, cinematic: false, tour: false, aspect: 1.6, pet, from: from(), obstacles: bank.obstacles };
+    setIslandFocus({ kind: 'find', id: 'sea-glass' });
+    run(cam, 1 / 30, o);
+    expect(cam.info().aside).toBe(true);
+    const aside = cam.takeAside(bank, pet)!;
+    expect(walkable(bank, aside.x, aside.z)).toBe(true);
+    const after = run(cam, ASIDE_WAIT_MAX + 0.1, o);
+    const proj = new ShotProjector().set(after.target, after.offset, after.shown.x, after.shown.y, 30, 1.6);
+    const box = { top: 0, bottom: 0, left: 0, right: 0 };
+    const seen = proj.petBox(petAt(aside.x, aside.z), box);
+    expect(!seen || box.right < -0.03 || box.left > 1.03 || box.bottom < -0.03 || box.top > 1.03).toBe(true);
+  });
+
   it('Mallow at home: the thing’s own view (or one turned a little) leaves it out; the look leads the glide for LEAD_S', () => {
     const cam = new IslandFocusCamera();
     const pet = petAt(0, 0);
@@ -285,8 +308,10 @@ describe('Mallow faces you on Home (wander.ts, walkMap.ts)', () => {
     const time = (aside: boolean) => {
       const b = new WanderBrain(map, 2, 3);
       b.update(1 / 30, roam());
-      expect(walkable(map, 0.95, 0.25)).toBe(true);
-      const ok = aside ? b.stepAside(0.95, 0.25, 0) : b.visit({ id: 'there', x: 0.95, z: 0.25, face: 0, activity: 'look', weight: 1 });
+      // (b10, Mallow's house: a lawn spot right of home, a little further forward than (0.95, 0.25), where the bigger
+      // cottage's doorstep reaches now)
+      expect(walkable(map, 0.95, 0.45)).toBe(true);
+      const ok = aside ? b.stepAside(0.95, 0.45, 0) : b.visit({ id: 'there', x: 0.95, z: 0.45, face: 0, activity: 'look', weight: 1 });
       expect(ok).toBe(true);
       let t = 0;
       let fr = b.update(1 / 30, roam());

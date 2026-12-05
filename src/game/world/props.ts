@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { seededRandom, noise3 } from './noise';
 import { groundHeight } from './island';
-import { HOUSE, POND, pathX } from './layout';
+import { COTTAGE_DOOR, COTTAGE_SCALE, COTTAGE_YAW, HOUSE, POND, pathX } from './layout';
 import { canopy, smoothByPosition, WORLD_TIME } from './foliage';
 import { NIGHT, SEASON_UNIFORMS } from './palette';
 import { puffyFlowerGeometry, radialTexture } from '@/game/pet/geometry';
@@ -526,7 +526,23 @@ export interface Cottage {
   group: THREE.Group;
   window: THREE.MeshStandardMaterial;
   chimneyTop: THREE.Vector3;
+  /**
+   * b10 (Mallow's house): the door's hinge (`COTTAGE_DOOR_HINGE`, a child of `group`, kept out of static batching):
+   * turn it about y to open the door (0 shut, −COTTAGE_DOOR.open wide open, outward). It holds the leaf
+   * (`cottage-door-leaf`: one kit draw, its ink in the same draw). Beside it in `group`, the doorway's warm glow
+   * (`cottage-door-glow`, a sprite drawn only while the door is open and the house is lit), and the window's halo
+   * (`cottage-window-glow`, drawn only while Mallow is inside).
+   */
+  door: THREE.Group;
+  /** b10: just outside the round window's middle (world): a sleeping Mallow's "z"s rise from here (scene/houseWorld.ts). */
+  windowAt: THREE.Vector3;
 }
+
+/** b10: the names the director finds the door's parts by (decor repaints rebuild the cottage, door and all). */
+export const COTTAGE_DOOR_HINGE = 'cottage-door-hinge';
+export const COTTAGE_DOOR_LEAF = 'cottage-door-leaf';
+export const COTTAGE_DOOR_GLOW = 'cottage-door-glow';
+export const COTTAGE_WINDOW_GLOW = 'cottage-window-glow';
 
 // ------------------------------------------------------------------ vertex-coloured kit pieces
 
@@ -566,7 +582,10 @@ function onWall(geo: THREE.BufferGeometry, a: number, y: number, out: number): T
   return geo.rotateY(a).translate(Math.sin(a) * r, y, Math.cos(a) * r);
 }
 
-const WALL_H = 0.78;
+/** (b10: the wall stands 0.07 taller under a roof raised as much, so Mallow's taller door shows under the eaves) */
+const WALL_H = 0.85;
+/** The round window's place on the wall: radians round from the door (b10: 0.66, from 0.62, beside the wider door). */
+const COTTAGE_WINDOW_A = 0.68;
 /** The cottage wall's radius at height y: a gentle taper with a 6% belly. */
 function wallR(y: number): number {
   const t = THREE.MathUtils.clamp(y / 0.75, 0, 1.05);
@@ -611,7 +630,7 @@ function cottageWall(look: CottagePaint = CLASSIC_PAINT): THREE.BufferGeometry {
     c
       .copy(plaster)
       .lerp(warm, (noise3(p.x * 6, p.y * 6, p.z * 6, 41) - 0.35) * 0.5 + THREE.MathUtils.smoothstep(0.32, 0.12, p.y) * 0.25)
-      .multiplyScalar(1 - 0.24 * THREE.MathUtils.smoothstep(p.y, 0.5, 0.78) - 0.12 * THREE.MathUtils.smoothstep(p.y, 0.14, 0.0)),
+      .multiplyScalar(1 - 0.24 * THREE.MathUtils.smoothstep(p.y, 0.57, 0.85) - 0.12 * THREE.MathUtils.smoothstep(p.y, 0.14, 0.0)),
   );
 }
 
@@ -655,6 +674,8 @@ function cottageFooting(): THREE.BufferGeometry {
 
 const ROOF_R = 0.8;
 const ROOF_H = 0.75;
+/** The roof cone's middle above the cottage's foot (b10: 1.12, from 1.05: Mallow's taller door shows under the eaves). */
+const ROOF_Y = 1.12;
 /** Shingle rows, apex → eave: [top y, bottom y, tabs around, flare at the lower edge] in roof space. */
 const ROOF_ROWS: [number, number, number, number][] = [
   [ROOF_H / 2, 0.11, 8, 0.022],
@@ -714,73 +735,90 @@ function cottageRoof(look: CottagePaint = CLASSIC_PAINT, radial = 96): THREE.Con
   return g;
 }
 
-/** An arched door of four rounded planks on a dark recess, a wooden arch trim, iron straps and a brass knob. */
-function cottageDoor(parts: THREE.BufferGeometry[], look: CottagePaint = CLASSIC_PAINT) {
-  const bottom = 0.05;
-  const springY = 0.36;
-  const archR = 0.15;
+/**
+ * b10 (Mallow's house): Mallow's round-topped door — a dark doorway, a wooden arch trim and a doorstep on the wall
+ * (`frame`), and a leaf of five rounded planks with two iron straps and a brass knob (`leaf`), hinged on its left as
+ * you face it so it swings outward. Every part is in the cottage's frame; the leaf's hinge line is `hinge` (x, z).
+ * It was 0.3 wide and 0.46 tall (less than half of Mallow); now 0.4 by 0.55 in the cottage's frame, on a cottage 1.5
+ * times the size (layout.ts COTTAGE_DOOR, COTTAGE_SCALE).
+ */
+function cottageDoor(look: CottagePaint = CLASSIC_PAINT): { frame: THREE.BufferGeometry[]; trim: THREE.BufferGeometry[]; leaf: THREE.BufferGeometry[]; hinge: { x: number; z: number } } {
+  const { half: archR, bottom, spring: springY } = COTTAGE_DOOR;
   const archAt = (x: number, R: number) => springY + Math.sqrt(Math.max(0, R * R - x * x));
-  // recess, bent to the wall
-  const recess = new THREE.PlaneGeometry(0.3, 0.48, 12, 10);
+  const frame: THREE.BufferGeometry[] = [];
+  const trim: THREE.BufferGeometry[] = [];
+  const leaf: THREE.BufferGeometry[] = [];
+  // the doorway: a dark recess bent to the wall (what shows while the leaf stands open)
+  const recess = new THREE.PlaneGeometry(archR * 2, COTTAGE_DOOR.top - bottom + 0.02, 14, 12);
   const rp = recess.getAttribute('position');
   for (let i = 0; i < rp.count; i += 1) {
     const x = rp.getX(i);
-    const y = Math.min(bottom + rp.getY(i) + 0.24, archAt(x, archR));
+    const y = Math.min(bottom + rp.getY(i) + (COTTAGE_DOOR.top - bottom + 0.02) / 2, archAt(x, archR));
     const r = wallR(y) + 0.004;
     const a = Math.asin(x / r);
     rp.setXYZ(i, Math.sin(a) * r, y, Math.cos(a) * r);
   }
   recess.computeVertexNormals();
-  parts.push(paint(recess, '#4a2f1d'));
-  // planks
+  frame.push(paint(recess, (p) => new THREE.Color('#3a2416').lerp(new THREE.Color('#57361f'), THREE.MathUtils.smoothstep(p.y, bottom, COTTAGE_DOOR.top) * 0.6)));
+  // the leaf: five planks, each up to the round top
   const rand = seededRandom(11);
-  [-0.108, -0.036, 0.036, 0.108].forEach((x, k) => {
+  const planks = 5;
+  const pw = (archR * 2) / planks;
+  for (let k = 0; k < planks; k += 1) {
+    const x = -archR + pw * (k + 0.5);
     const top = archAt(x, archR - 0.012);
     const h = top - bottom;
     const y = bottom + h / 2;
-    const plank = rbox(0.064, h, 0.03, 0.011);
+    const plank = rbox(pw - 0.008, h, 0.03, 0.011);
     const a = Math.asin(x / wallR(y));
-    parts.push(paint(onWall(plank, a, y, 0.014), new THREE.Color(k % 2 ? look.door[1] : look.door[0]).offsetHSL(0, 0, (rand() - 0.5) * 0.03)));
-  });
-  // arch trim
+    leaf.push(paint(onWall(plank, a, y, 0.014), new THREE.Color(k % 2 ? look.door[1] : look.door[0]).offsetHSL(0, 0, (rand() - 0.5) * 0.03)));
+  }
+  // iron straps from the hinge side, and the knob on the free side
+  for (const y of [0.15, 0.43]) leaf.push(paint(onWall(rbox(0.25, 0.024, 0.012, 0.005), Math.asin(-0.06 / wallR(y)), y, 0.034), '#3b3431'));
+  leaf.push(paint(onWall(new THREE.SphereGeometry(0.022, 8, 6), Math.asin(0.125 / wallR(0.3)), 0.3, 0.042), '#ffd23f'));
+  // the arch trim round the doorway
   const pts: THREE.Vector3[] = [];
   const outline: [number, number][] = [[-archR, bottom]];
-  for (let i = 0; i <= 12; i += 1) {
-    const t = Math.PI - (i / 12) * Math.PI;
+  for (let i = 0; i <= 14; i += 1) {
+    const t = Math.PI - (i / 14) * Math.PI;
     outline.push([Math.cos(t) * archR, springY + Math.sin(t) * archR]);
   }
   outline.push([archR, bottom]);
   for (const [x, y] of outline) {
-    const r = wallR(y) + 0.01;
+    const r = wallR(y) + 0.012;
     const a = Math.asin(x / r);
     pts.push(new THREE.Vector3(Math.sin(a) * r, y, Math.cos(a) * r));
   }
-  parts.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 32, 0.016, 5), look.trim));
-  // iron straps and the knob
-  for (const y of [0.13, 0.36]) parts.push(paint(onWall(rbox(0.17, 0.022, 0.012, 0.005), Math.asin(-0.04 / wallR(y)), y, 0.034), '#3b3431'));
-  parts.push(paint(onWall(new THREE.SphereGeometry(0.019, 8, 6), Math.asin(0.085 / wallR(0.25)), 0.25, 0.04), '#ffd23f'));
-  // doorstep
-  const step = new THREE.LatheGeometry([new THREE.Vector2(0, 0.05), new THREE.Vector2(0.19, 0.05), new THREE.Vector2(0.214, 0.036), new THREE.Vector2(0.222, 0.0)], 20);
+  trim.push(paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), 36, 0.019, 5), look.trim));
+  // the doorstep, wide enough for Mallow
+  const R = COTTAGE_DOOR.step;
+  const step = new THREE.LatheGeometry([new THREE.Vector2(0, 0.05), new THREE.Vector2(R - 0.03, 0.05), new THREE.Vector2(R - 0.006, 0.036), new THREE.Vector2(R, 0.0)], 22);
   step.scale(1, 1, 0.72);
   step.translate(0, -0.005, wallR(0) + 0.1);
-  parts.push(paint(step, '#e3d6bd'));
+  trim.push(paint(step, '#e3d6bd'));
+  // the hinge: the leaf's left edge, half way up (the bellied wall is about this far out there)
+  const ya = 0.3;
+  const ra = wallR(ya) + 0.014;
+  const ah = Math.asin(-archR / wallR(ya));
+  return { frame, trim, leaf, hinge: { x: Math.sin(ah) * ra, z: Math.cos(ah) * ra } };
 }
 
 /** Round window (the glass is the director's glowing pane) with a frame, cross bars and a flower box. */
 function cottageWindow(parts: THREE.BufferGeometry[], glass: THREE.MeshStandardMaterial): THREE.Mesh {
-  const a = 0.62;
-  const y = 0.48;
+  // (b10: a little further round from the wider door; it was 0.62)
+  const a = COTTAGE_WINDOW_A;
+  const y = 0.52;
   const pane = new THREE.Mesh(onWall(new THREE.CircleGeometry(0.1, 28), a, y, 0.008), glass);
   parts.push(paint(onWall(new THREE.TorusGeometry(0.1, 0.019, 6, 24), a, y, 0.012), '#8a5a36'));
   parts.push(paint(onWall(rbox(0.19, 0.016, 0.012, 0.005), a, y, 0.016), '#8a5a36'));
   parts.push(paint(onWall(rbox(0.016, 0.19, 0.012, 0.005), a, y, 0.016), '#8a5a36'));
   // flower box under the sill, with five puffy flowers and a few leaves
-  parts.push(paint(onWall(rbox(0.25, 0.055, 0.075, 0.014), a, 0.36, 0.04), '#9a6a3f'));
+  parts.push(paint(onWall(rbox(0.25, 0.055, 0.075, 0.014), a, 0.4, 0.04), '#9a6a3f'));
   const rand = seededRandom(3);
   const colors = ['#ff8fb0', '#ffe27a', '#ffffff', '#c9b3f2'];
   for (let i = 0; i < 4; i += 1) {
     const da = (i - 1.5) * 0.095;
-    const hy = 0.405 + rand() * 0.03;
+    const hy = 0.445 + rand() * 0.03;
     const tilt = -0.5 + (rand() - 0.5) * 0.3;
     const head = puffyFlowerGeometry(0.032, 0.009, 5, 0.56, 5, 2);
     head.rotateX(tilt);
@@ -792,7 +830,7 @@ function cottageWindow(parts: THREE.BufferGeometry[], glass: THREE.MeshStandardM
     if (i % 2 === 0) {
       const leaf = new THREE.SphereGeometry(0.026, 6, 4);
       leaf.scale(1.1, 0.5, 0.7);
-      parts.push(paint(onWall(leaf, a + da + 0.04, 0.39, 0.06), '#5fae4e'));
+      parts.push(paint(onWall(leaf, a + da + 0.04, 0.43, 0.06), '#5fae4e'));
     }
   }
   return pane;
@@ -831,6 +869,29 @@ function cottageBack(): THREE.BufferGeometry[] {
   return out;
 }
 
+let doorGlowTex: THREE.DataTexture | null = null;
+/**
+ * b10: the doorway's soft glow, an oval that fades out from its middle (worked out in code, no canvas: the cottage is
+ * built in tests too). One shared texture.
+ */
+function doorGlowTexture(): THREE.DataTexture {
+  if (doorGlowTex) return doorGlowTex;
+  const N = 32;
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      const d = Math.hypot((x + 0.5) / N - 0.5, (y + 0.5) / N - 0.5) * 2;
+      const a = Math.round(255 * Math.pow(Math.max(0, 1 - d), 1.6));
+      data.set([255, 255, 255, a], (y * N + x) * 4);
+    }
+  }
+  doorGlowTex = new THREE.DataTexture(data, N, N);
+  doorGlowTex.magFilter = THREE.LinearFilter;
+  doorGlowTex.minFilter = THREE.LinearFilter;
+  doorGlowTex.needsUpdate = true;
+  return doorGlowTex;
+}
+
 /** The cottage (`look`, `windowMat`: island decor repaints it and keeps the director's glowing window — world/decor.ts). */
 export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std('#ffe9b0', 0.4, { emissive: '#ffb84a', emissiveIntensity: 0.15 })): Cottage {
   const g = new THREE.Group();
@@ -838,21 +899,21 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const wall = cottageWall(look);
   const footing = cottageFooting();
   const parts: THREE.BufferGeometry[] = [wall, footing];
-  cottageDoor(parts, look);
-  const doorParts = parts.slice(2);
+  const door = cottageDoor(look);
+  parts.push(...door.frame, ...door.trim);
   const pane = cottageWindow(parts, windowMat);
   // brick chimney with a darker cap, and a little finial on the roof's tip
   const chimney = new THREE.CylinderGeometry(0.07, 0.08, 0.35, 12, 6);
   const brick = [new THREE.Color('#cf8061'), new THREE.Color('#bb6c4f')];
-  const chim = paint(chimney.translate(-0.28, 1.25, -0.05), (p) => brick[Math.floor((p.y - 1.075) / 0.058) % 2 === 0 ? 0 : 1]!);
-  const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, 1.42, -0.05), '#94503c');
+  const chim = paint(chimney.translate(-0.28, ROOF_Y + 0.2, -0.05), (p) => brick[Math.floor((p.y - ROOF_Y - 0.025) / 0.058) % 2 === 0 ? 0 : 1]!);
+  const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, ROOF_Y + 0.37, -0.05), '#94503c');
   parts.push(chim, chimCap);
-  parts.push(paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, 1.05 + ROOF_H / 2 + 0.012, 0), '#ffd23f'));
+  parts.push(paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, ROOF_Y + ROOF_H / 2 + 0.012, 0), '#ffd23f'));
   // behind the cottage (a trip place): a rain barrel under the eaves and a little woodpile, against the back wall and
   // inside the cottage's footprint (the doorstep reaches further: the walk map and the finds keep their room)
   const back = cottageBack();
   parts.push(...back);
-  // sticker ink (world kit): the walls and footing, the chimney, the door's planks, trim and step
+  // sticker ink (world kit): the walls and footing, the chimney, the door's trim and step (the leaf has its own)
   const ink = inkOf(look.door[1], 0.95);
   const shellOf = (list: THREE.BufferGeometry[], c: THREE.Color, w: number) => {
     const merged = mergeKit(list.map((x) => x.clone()));
@@ -863,7 +924,7 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const shells = [
     shellOf([wall, footing], ink, INK.big),
     shellOf([chim, chimCap], inkOf('#94503c'), INK.prop),
-    shellOf(doorParts.slice(1, 6).concat(doorParts.slice(-1)), inkOf(look.door[0]), INK.small),
+    shellOf(door.trim, inkOf(look.door[0]), INK.small),
     shellOf(back, inkOf('#7a5235'), INK.small),
   ];
   const body = new THREE.Mesh(mergeKit(parts), kit);
@@ -878,7 +939,7 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   body.add(bodyInk);
   // (72 around: three to nine segments a shingle tab; world batch 4 trimmed it from 96)
   const roof = new THREE.Mesh(surface(cottageRoof(look, 72)), kit);
-  roof.position.y = 1.05;
+  roof.position.y = ROOF_Y;
   roof.castShadow = true;
   roof.receiveShadow = true;
   kitShadow(roof);
@@ -888,13 +949,49 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   roofInk.name = 'roof-ink';
   roofInk.userData.kitInk = true;
   roof.add(roofInk);
-  g.add(body, roof, pane);
+  // b10: the door's leaf on its hinge (dynamic: batching leaves it whole, so it can swing). One draw: the planks, straps
+  // and knob with their ink shell in the same geometry (the shadow pass skips the shell: kit.ts kitDepthMaterial).
+  const hinge = new THREE.Group();
+  hinge.name = COTTAGE_DOOR_HINGE;
+  hinge.userData.dynamic = true;
+  hinge.position.set(door.hinge.x, 0, door.hinge.z);
+  const leafSurface = mergeKit(door.leaf);
+  const leafInk = inkShell(leafSurface, inkOf(look.door[0]), { width: INK.small });
+  const leaf = new THREE.Mesh(mergeKit([leafSurface, leafInk]).translate(-door.hinge.x, 0, -door.hinge.z), kit);
+  leafSurface.dispose();
+  leafInk.dispose();
+  for (const p of door.leaf) p.dispose();
+  leaf.name = COTTAGE_DOOR_LEAF;
+  leaf.castShadow = true;
+  leaf.receiveShadow = true;
+  kitShadow(leaf);
+  // the doorway's warm light while the door stands open in a lit house (the director sets its opacity; 0: not drawn)
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: doorGlowTexture(), color: '#ffc77a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  glow.name = COTTAGE_DOOR_GLOW;
+  glow.visible = false;
+  const midY = (COTTAGE_DOOR.bottom + COTTAGE_DOOR.top) / 2;
+  glow.scale.set(COTTAGE_DOOR.half * 3.2, (COTTAGE_DOOR.top - COTTAGE_DOOR.bottom) * 1.6, 1);
+  hinge.add(leaf);
+  g.add(body, roof, pane, hinge);
+  // (the glow stays put in the doorway while the leaf turns: a sibling of the hinge, positioned in the cottage's frame)
+  glow.position.set(0, midY, wallR(midY) + 0.06);
+  g.add(glow);
+  // and the round window's warm halo while Mallow is inside (the director sets its opacity; 0: not drawn)
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: doorGlowTexture(), color: '#ffcf86', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  halo.name = COTTAGE_WINDOW_GLOW;
+  halo.visible = false;
+  const hr = wallR(0.52) + 0.05;
+  halo.position.set(Math.sin(COTTAGE_WINDOW_A) * hr, 0.52, Math.cos(COTTAGE_WINDOW_A) * hr);
+  halo.scale.setScalar(0.5);
+  g.add(halo);
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
-  g.rotation.y = -0.55;
-  g.scale.setScalar(0.95);
+  g.rotation.y = COTTAGE_YAW;
+  g.scale.setScalar(COTTAGE_SCALE);
   g.updateMatrixWorld(true);
-  const chimneyTop = new THREE.Vector3(-0.28, 1.47, -0.05).applyMatrix4(g.matrixWorld);
-  return { group: g, window: windowMat, chimneyTop };
+  const chimneyTop = new THREE.Vector3(-0.28, ROOF_Y + 0.42, -0.05).applyMatrix4(g.matrixWorld);
+  const wr = wallR(0.52) + 0.06;
+  const windowAt = new THREE.Vector3(Math.sin(COTTAGE_WINDOW_A) * wr, 0.56, Math.cos(COTTAGE_WINDOW_A) * wr).applyMatrix4(g.matrixWorld);
+  return { group: g, window: windowMat, chimneyTop, door: hinge, windowAt };
 }
 
 /** A soft extrusion: a generous rounded bevel all round, smooth-shaded (ExtrudeGeometry alone shades flat). */
@@ -1031,7 +1128,7 @@ export function buildBench(x: number, z: number, rotY: number) {
 /**
  * Glass greenhouse (Rainy Greenhouse place) — swaps in for the cottage. World kit: a stone footing, a white-painted
  * frame and three potted plants as kit pieces with sticker ink (the frame reads as a drawn greenhouse), the glass as
- * before; same footprint.
+ * before; same footprint (b10: scaled with the bigger cottage).
  */
 export function buildGreenhouse(): THREE.Group {
   const g = new THREE.Group();
@@ -1103,7 +1200,9 @@ export function buildGreenhouse(): THREE.Group {
     g.add(pot, plant);
   }
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
-  g.rotation.y = -0.55;
+  // (b10, Mallow's house: as big as the bigger cottage it stands in for, on its pad, turned as it is)
+  g.rotation.y = COTTAGE_YAW;
+  g.scale.setScalar(COTTAGE_SCALE / 0.95);
   return g;
 }
 
@@ -1126,4 +1225,4 @@ export function buildPuddles(): THREE.Group {
 }
 
 // Island decor (world/decor.ts) builds its pieces from the same kit: one vertex-coloured look, rounded and bevelled.
-export { kitMaterial, paint, rbox, lathe, tube, softExtrude, roundRect, onWall, wallR, KIT_GOLD, LANTERN_IRON, LANTERN_WOOD, ROOF_R, ROOF_H };
+export { kitMaterial, paint, rbox, lathe, tube, softExtrude, roundRect, onWall, wallR, KIT_GOLD, LANTERN_IRON, LANTERN_WOOD, ROOF_R, ROOF_H, ROOF_Y };

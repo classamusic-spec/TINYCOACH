@@ -25,7 +25,7 @@ import {
 import { POSTCARD_SETS, withoutRiding } from '@/game/rules/postcards';
 import { normalizePet, PET_PERSIST, usePet } from '@/stores/petStore';
 import { DECOR_BUILDERS, DECOR_SPOTS, DecorLayer, decorWalk, FRAME_SLOTS, underPiece } from '@/game/world/decor';
-import { buildCottage } from '@/game/world/props';
+import { buildCottage, COTTAGE_DOOR_LEAF } from '@/game/world/props';
 import { buildRealms } from '@/game/world/realms';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
@@ -372,12 +372,14 @@ describe('island decor in 3D', () => {
     expect(layer.info().tris).toBeLessThan(12000);
     expect(layer.info().inkTris).toBeLessThan(9000);
     // the cottage: one kit draw (walls, roof, frames), its ink (world kit: one non-casting draw) + the director's glowing
-    // window, still the same material
+    // window, still the same material; (b10, Mallow's house) and its door's leaf, which swings open (kept out of the
+    // batch: one draw, its ink in the same geometry), rebuilt in the new paint
     const meshes: THREE.Mesh[] = [];
     cottage.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
-    expect(meshes).toHaveLength(3);
+    expect(meshes).toHaveLength(4);
+    expect(meshes.filter((x) => x.name === COTTAGE_DOOR_LEAF)).toHaveLength(1);
     expect(meshes.filter((x) => x.material === windowMat)).toHaveLength(1);
     expect(meshes.filter((x) => !x.castShadow && x.material !== windowMat)).toHaveLength(1);
     // grass never pokes through the blanket or the herb planter; the clearing keeps its blades

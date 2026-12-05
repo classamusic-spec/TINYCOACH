@@ -29,20 +29,22 @@ export interface PlaceDressing {
 /** Woodland pines: x, z, scale. */
 export const WOODLAND_PINES: readonly (readonly [number, number, number])[] = [
   [-2.4, -0.9, 1.1],
-  [2.6, 0.2, 0.9],
+  // (b10: the right-hand pine at (2.6, 0.2) stood under the bigger cottage's eaves and on the right lawn's plant; the
+  // cottage frames the woodland's right side now)
   [-0.2, -2.95, 1.2],
   [-2.9, 1.5, 0.8],
 ];
 /** Woodland's big glowing toadstools: x, z, seed. */
 export const WOODLAND_SHROOMS: readonly (readonly [number, number, number])[] = [
-  [1.6, 0.7, 1.6],
+  // (b10: from (1.6, 0.7), a little forward: with the bigger cottage nearer, it closed the lawn's way to the right side)
+  [1.6, 1.0, 1.6],
   [-0.9, 2.2, -0.9],
-  // (stood on the week bed's front edge; moved onto the right lawn, same look)
-  [1.75, 0.15, 2.2],
+  // (b10: the third, on the right lawn at (1.75, 0.15), stood where the bigger cottage's week bed and door are now)
 ];
 /** Moonlit meadow's glowing toadstools: x, z. */
 export const MOON_SHROOMS: readonly (readonly [number, number])[] = [
-  [0.9, 0.9],
+  // (b10: from (0.9, 0.9), a little forward: with the bigger cottage nearer, it closed the lawn's way to the right side)
+  [1.0, 1.2],
   [-1.0, 0.5],
   [1.9, 1.9],
   [-2.2, -0.4],

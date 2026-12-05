@@ -15,7 +15,7 @@ import { PET_GLOBALS } from '@/game/pet/materials';
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { buildIsland, groundHeight } from '@/game/world/island';
 import { buildBush, buildFlowers, buildGrass, buildMushrooms, WORLD_TIME, WIND, type FlowerField } from '@/game/world/foliage';
-import { buildCottage, buildFence, buildPathStones, buildPond, type Lantern } from '@/game/world/props';
+import { buildCottage, buildFence, buildPathStones, buildPond, ROOF_H, ROOF_R, ROOF_Y, type Lantern } from '@/game/world/props';
 // trips: the mailbox whose flag stands up while a story waits (world/mailboxFlag.ts)
 import { buildMailboxFlag3D, type MailboxFlag } from '@/game/world/mailboxFlag';
 // care: the striped toy ball (play), the snacks (feed) and (b6) the watering can live in their own module (world/careProps.ts)
@@ -31,8 +31,8 @@ import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, SEASON_UNIFORMS, type Palette } from '@/game/world/palette';
 // (b4 light) the seasonal lighting model: the post grade, the first morning and its ease into the real hour
 import { firstLightHold, firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
-// (b4/home: HOUSE, where every place's landmark stands, for the phone Home framing)
-import { BUSHES, HOUSE, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+// (b4/home: where every place's landmark stands, for the phone Home framing — b10: LANDMARK, the cottage's door side)
+import { BUSHES, COTTAGE_SCALE, doorAt, HOUSE, LANDMARK, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
@@ -58,7 +58,7 @@ import type { StageView } from './stageStore';
 // (opening) the first-run establishing shot and the returning settle bend the camera's framing
 import { IntroCamera } from './introCamera';
 // plants: "Show me on the island" — a page's request frames one spot on the island (focusCamera.ts)
-import { IslandFocusCamera, LOOK_RATE } from './focusCamera';
+import { DOCK_W, IslandFocusCamera, LOOK_RATE } from './focusCamera';
 // flavor pass (watch): Watch mode's slow drift (watchCamera.ts) and the companion's pottering and naps (watchPotter.ts)
 import { WatchCamera } from './watchCamera';
 // (b7 marks) the monthly time-lapse frames the whole island while a month replays (timelapseCamera.ts)
@@ -96,6 +96,9 @@ import { applyWeather, WeatherWorld } from '@/game/world/weatherWorld';
 import type { IslandWeather } from '@/game/rules/weather';
 import { SkyBeat } from './skyBeat';
 import { MorningWorld } from './morningBridge';
+// b10 (Mallow's house): going in and out of the cottage, the door, the windows' glow, the knock's answers
+import { HouseWorld, type HouseContext } from './houseWorld';
+import type { KnockAnswer } from '@/game/pet/houseVisit';
 
 export interface DirectorInput {
   view: StageView;
@@ -181,8 +184,17 @@ export type DirectorEvent =
   | { type: 'woke' };
 
 const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
-/** b4/home: the landmark's middle (on HOUSE, about the cottage's eaves) that the phone Home framing keeps in view. */
-const HOME_LANDMARK = { x: HOUSE.x, y: 0.8, z: HOUSE.z } as const;
+/** b4/home: the landmark's middle that the phone Home framing keeps in view (b10: layout.ts LANDMARK, the door side). */
+const HOME_LANDMARK = LANDMARK;
+/**
+ * b10 (Mallow's house): wide screens' Home keeps the place's landmark (the bigger cottage, its roof's eave the widest of
+ * it) clear of the care dock along the free band's right edge: the framing moves left of the band's middle as far as
+ * that needs (`dockClear`), never more than this share of the screen. Where it is already clear, nothing moves.
+ */
+export const WIDE_DOCK_SHIFT_MAX = 0.12;
+/** b10: the eave's ring (radius, height above the cottage's foot), world units, a hair past the shingles' tabs. */
+const EAVE_R = (ROOF_R + 0.06) * COTTAGE_SCALE;
+const EAVE_Y = (ROOF_Y - ROOF_H / 2) * COTTAGE_SCALE;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const PHONE_DIR = new THREE.Vector3().copy(phoneHomeDir());
 /** The camera never looks down less than this (degrees): the island's underside must not fill the frame. */
@@ -420,9 +432,15 @@ export class WorldDirector {
   private cottagePieces: Piece[] = [];
   /** Where the Home camera frames: follows the companion with a dead-zone (x, ground y, z). */
   private follow = new THREE.Vector3();
+  /** b10: the Home camera's pose for `dockClear` (never drawn with), and a point to project. */
+  private readonly dockCam = new THREE.PerspectiveCamera(30, 1.6, 0.1, 200);
+  private readonly dockV = new THREE.Vector3();
   private followW = 0;
   private followIdle = 0;
   private night = 0;
+  /** b10 (Mallow's house): going in and out of the cottage (scene/houseWorld.ts, pet/houseVisit.ts). */
+  readonly house: HouseWorld;
+  private readonly houseCtx: HouseContext = { view: 'hidden', stage: 0, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: true, night: 0 };
   /** (b7 morning) The island's weather (sky, light, fog, rain and snow), the reveal's sky beat, its spots and reactions. */
   readonly weather = new WeatherWorld();
   readonly skyBeat = new SkyBeat();
@@ -568,6 +586,8 @@ export class WorldDirector {
 
     this.atmosphere = buildAtmosphere(cottage.chimneyTop);
     this.root.add(this.atmosphere.group);
+    // b10: the cottage's door, windows and chimney for Mallow's comings and goings
+    this.house = new HouseWorld(this.cottage, cottage.chimneyTop.clone(), cottage.windowAt.clone());
     this.windowColor.copy(this.cottageWindow.emissive);
     this.windowWarm.copy(this.windowColor).lerp(WINDOW_WARM, 0.6);
 
@@ -593,6 +613,11 @@ export class WorldDirector {
       new THREE.MeshBasicMaterial({ visible: false }),
     );
     this.hitTarget.position.set(0, 0.65, 0);
+    // (b10: a tap finds it only while it is drawn — not while Mallow is inside the cottage)
+    const hitRaycast = this.hitTarget.raycast.bind(this.hitTarget);
+    this.hitTarget.raycast = (rc, hits) => {
+      if (this.hitTarget.visible) hitRaycast(rc, hits);
+    };
     this.root.add(this.hitTarget);
 
     // Care props / VFX
@@ -689,6 +714,8 @@ export class WorldDirector {
         this.vfx.burst('sparkle', head, { count: 10, color: ['#fff6c8', '#d8f5a8', '#ffffff'], speed: 1.8, size: 0.1, life: 0.9 });
         break;
       case 'zzz': {
+        // (b10: asleep inside the cottage, its "z"s come from the window instead: houseWorld.ts)
+        if (this.house.swallowsZ()) break;
         const p = head.clone().add(new THREE.Vector3(0.25, 0.1, 0));
         this.vfx.burst('z', p, { count: 1, color: '#e8eeff', speed: 0.35, up: 2, gravity: 0.25, size: 0.15, life: 2.6, spread: 0.4, drag: 0.5 });
         break;
@@ -723,6 +750,9 @@ export class WorldDirector {
       this.step.beat(this, { reduced: !!i?.reduced, lowStim: !!i?.lowStim, view: i?.view ?? 'hidden', watching: !!i?.watching, cinematic: !!i?.cinematic || this.cine.active });
       return;
     }
+    // (b10: inside the cottage, out of sight, care and tricks wait — the app's "inside" cue says so; going to sleep
+    // and waking still come through)
+    if (this.house.rigHidden && action !== 'sleep' && action !== 'wake') return;
     // any reaction stops a stroll: it turns to you, acts where it stands, lingers, then carries on
     if (action !== 'sleep' && action !== 'focus') this.wander.interrupt();
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
@@ -740,6 +770,8 @@ export class WorldDirector {
 
   /** Project the companion's head to normalized device coords (for UI anchoring / look-at). */
   petScreen(out = new THREE.Vector3()): THREE.Vector3 {
+    // (b10: inside the cottage, its doorway: a line from Mallow then points at the door)
+    if (this.house.rigHidden) return this.house.doorway(out).project(this.camera);
     return this.pet.root.localToWorld(out.set(0, this.pet.height * 0.55, 0)).project(this.camera);
   }
 
@@ -848,7 +880,11 @@ export class WorldDirector {
       asleep: input.asleep,
       busy: !!input.cinematic || this.cine.active || alongHome(input),
     });
+    // b10 (Mallow's house): the house's timeline first (it reads where the stroll held Mallow last frame), the stroll
+    // (which walks it to the door and holds it there when the house wants it), then the house moves the rig
+    this.updateHouse(dt, input);
     this.updateWander(dt, input);
+    this.house.apply(dt, this.pet, this.pet.root.position, this.wander.doorSpot, this.houseCtx, this.vfx);
     // moment batch: the tiny-step moment (the wave toward the plant, its growth, the turn back)
     this.step.update(dt, this, input);
     // (b7 morning) the reveal's small change and reaction; Mallow looks up at the rain, sits to watch the stars
@@ -875,8 +911,14 @@ export class WorldDirector {
     if (input.view === 'focus' || (alongHome(input) && !togetherHome(input) && !this.cine.active)) {
       if (atHome && base !== 'focus') this.pet.setBase('focus');
       else if (!atHome && base !== 'idle') this.pet.setBase('idle');
+    } else if (shouldSleep && this.house.frame.wantDoor && this.house.frame.phase !== 'inside') {
+      // (b10: off to sleep inside the cottage, it walks to its door and squishes in awake, and settles once inside: no
+      // quilt at home first, no sleepwalking; asleep outside when the choice turns to inside, it gets up and goes)
+      if (base === 'sleep') this.pet.play('wake');
+      if (base !== 'idle') this.pet.setBase('idle');
     } else if (shouldSleep && base !== 'sleep') {
-      if (!this.pet.busy && atHome) this.pet.setBase('sleep');
+      // (b10: asleep inside the cottage, it settles there, out of sight)
+      if (!this.pet.busy && (atHome || this.house.frame.phase === 'inside')) this.pet.setBase('sleep');
       else if (base === 'focus') this.pet.setBase('idle');
     } else if (!shouldSleep && base !== 'idle') {
       if (base === 'sleep') this.pet.play('wake');
@@ -914,10 +956,11 @@ export class WorldDirector {
     this.mimic.update(dt, this.pet, { idle: !this.cine.active && !input.cinematic, ground: groundHeight });
     this.updateCrossfade(dt);
     this.vfx.update(dt);
-    // the tap target walks with it
+    // the tap target walks with it (b10: and is off while Mallow is inside the cottage, out of sight)
     const P = this.pet.root.position;
     this.hitTarget.scale.setScalar(this.stageScale() * (0.75 + this.pet.height * 0.3));
     this.hitTarget.position.set(P.x, P.y + this.pet.height * this.stageScale() * 0.42, P.z);
+    this.hitTarget.visible = !this.house.rigHidden;
     // (b4 light) falling snow, petals, leaves, rain and motes never cross the companion's face (atmosphere.ts)
     const fy = this.pet.faceY;
     const face = this.pet.root.localToWorld(this.faceV.set(0, fy, 0));
@@ -955,7 +998,8 @@ export class WorldDirector {
     // (b6 care) the quilt while it sleeps on the island (tucked in, its bedtime, a Watch nap; never the seed's doze on
     // onboarding); on the first frames (already asleep at load) it is simply there
     this.quilt.update(dt, this.pet, {
-      want: this.pet.getBase() === 'sleep' && this.pet.stage > 0 && input.view !== 'onboarding',
+      // (b10: asleep inside the cottage, no quilt)
+      want: this.pet.getBase() === 'sleep' && this.pet.stage > 0 && input.view !== 'onboarding' && !this.house.busy,
       reduced: input.reduced,
       calm: input.reduced || !!input.lowStim,
       snap: this.time < 1.2,
@@ -969,7 +1013,65 @@ export class WorldDirector {
     this.updateCamera(dt, input);
     // world (b4 r2): props between the camera and the companion's face dither away (world/faceFade.ts)
     this.camera.updateMatrixWorld();
-    this.faceFade.update(this.camera, this.faceV, input.view === 'onboarding' && this.pet.stage === 0 ? 0 : this.faceR);
+    // (b10: not while Mallow squishes through the doorway or is inside: the cottage stands between its face and the camera)
+    this.faceFade.update(this.camera, this.faceV, (input.view === 'onboarding' && this.pet.stage === 0) || this.house.busy ? 0 : this.faceR);
+  }
+
+  /**
+   * b10 (Mallow's house): what the house's timeline needs this frame (houseWorld.ts `HouseContext`), and the timeline.
+   * Asleep inside where the stroll has no door spot (a form or a crowd that leaves none) it sleeps outside, as before.
+   */
+  private updateHouse(dt: number, input: DirectorInput): void {
+    const c = this.houseCtx;
+    const env = input.environment;
+    const door = this.wander.doorSpot;
+    c.view = input.view;
+    c.stage = this.pet.stage;
+    c.cottage = cottageShown(env) && !this.realms[env]?.hideCottage;
+    c.sleepInside = !!input.sleepInside && input.asleep && !!door && !this.napping;
+    c.reduced = input.reduced;
+    c.lowStim = !!input.lowStim;
+    c.cinematic = !!input.cinematic || this.cine.active;
+    c.busy = this.step.active || alongHome(input) || togetherHome(input) || this.napping || this.care.showing || this.sunshine.active;
+    // (asleep where it doesn't sleep inside — the choice is outside, or no door here: a visit ends, it comes out and goes
+    // to bed at home as before)
+    c.bedtime = input.asleep && !c.sleepInside;
+    c.tour = input.roam === false;
+    c.rain = input.weather?.kind === 'rain';
+    c.snap = this.time < 1.2;
+    c.night = this.night;
+    const f = this.house.update(dt, c, this.wander.frame.atDoor);
+    // (inside already — the app opened with it asleep in there: it is simply at its door, out of sight)
+    if (f.phase === 'inside' && !this.wander.frame.atDoor && !input.reduced) this.wander.placeAtDoor();
+  }
+
+  /** QA: reseed the strolls and (b10) the house's dice (a knock at the door becoming a visit), so a run repeats. */
+  seedStrolls(seed: number): void {
+    this.wander.seed(seed);
+    this.house.visit.seed(seed);
+  }
+
+  /** QA: walk to a named spot now (wander.ts walkTo); b10: a scripted walk's knock at the door never becomes a visit. */
+  walkTo(id: string): boolean {
+    this.house.quietDoor = true;
+    return this.wander.walkTo(id);
+  }
+
+  /**
+   * b10 (Mallow's house): a knock on the cottage (a tap on it, or the app's Knock button: both emit `house:knock`;
+   * scene/houseBridge.ts). On a visit Mallow comes out and waves; asleep inside, a sleepy peek from the doorway; outside,
+   * the door rattles and Mallow turns to it.
+   */
+  knock(): KnockAnswer {
+    const reduced = !!this.lastIn?.reduced;
+    const answer = this.house.knock(reduced);
+    if (answer === 'rattle' && !reduced && this.house.frame.phase === 'out') {
+      const P = this.pet.root.position;
+      const d = doorAt(0.9);
+      this.wander.interrupt();
+      this.wander.faceToward(Math.atan2(d.x - P.x, d.z - P.z));
+    }
+    return answer;
   }
 
   /** Rebuild the walk map when the place, season, year trees, visitors, form or bed change; run the brain; place the rig. */
@@ -1009,6 +1111,10 @@ export class WorldDirector {
     c.preview = input.preview;
     const w = this.wanderIn;
     w.want = this.wantNow = wanderWant(c);
+    // b10 (Mallow's house): going in, inside and coming out, it walks to the cottage door and holds there (a snap or a
+    // cinematic's glide still come first; QA's "no strolls" isn't a snap for this: the door isn't a stroll)
+    const qaStill = w.want === 'snap' && c.force === 'off' && !c.reduced && c.view !== 'onboarding' && c.stage > 0;
+    if (this.house.frame.wantDoor && w.want !== 'glide' && (w.want !== 'snap' || qaStill)) w.want = this.wantNow = 'door';
     // (moment, b4 r2: day one — the first-run tour has just ended on Home: it stays home facing you a good while, and
     // strolls that keep facing you after that: wander.ts `welcome`)
     if (this.lastRoam === false && input.roam === true && input.view === 'home') this.wander.welcome();
@@ -1035,7 +1141,9 @@ export class WorldDirector {
     this.pet.setLocomotion(f.stepping, f.moving, f.phase, f.pace, f.turnRate);
     this.pet.setLookWeight(f.lookWeight);
     this.pet.setChatter(f.chatter);
-    if (f.activity) this.pet.playActivity(f.activity, f.hold);
+    // (b10: now and then the knock at the cottage door becomes a short visit inside: houseWorld.ts maybeVisit)
+    if (f.activity === 'knock' && f.spot === 'door' && this.house.maybeVisit(this.houseCtx)) this.wander.interrupt();
+    else if (f.activity) this.pet.playActivity(f.activity, f.hold);
     if (f.greet) this.visitors.react(f.greet);
     // the cinematic's pull home leaves a faint trail of sparkles
     if (f.glide >= 0 && f.glide < 0.9 && !input.reduced && Math.random() < dt * 24) {
@@ -1278,8 +1386,11 @@ export class WorldDirector {
       (l.glow.material as THREE.SpriteMaterial).opacity = lit * 0.7;
     }
     // Winter: the cottage window glows warm all day, and a light frost lifts the lawn (less at night).
-    this.cottageWindow.emissive.copy(this.windowColor).lerp(this.windowWarm, this.winterK);
-    this.cottageWindow.emissiveIntensity = 0.15 + Math.max(lit, this.winterK * 0.42) * 2.2;
+    // b10 (Mallow's house): while Mallow is inside, a soft warm light by day and a brighter one at night (the bloom
+    // catches it), easing in once it is through the door and out once it has gone (houseVisit.ts glow)
+    const inside = this.house.frame.glow;
+    this.cottageWindow.emissive.copy(this.windowColor).lerp(this.windowWarm, Math.max(this.winterK, inside));
+    this.cottageWindow.emissiveIntensity = 0.15 + Math.max(lit, this.winterK * 0.42) * 2.2 + inside * (0.85 + 1.6 * lit);
     // (b4 light: by the hour's frost, about half by day, so the lawn stays green under frosted tips)
     const frost = SEASON_UNIFORMS.uFrost.value * (1 - p.night * 0.6);
     this.grassMat.emissive.copy(FROST).multiplyScalar(frost);
@@ -1607,6 +1718,8 @@ export class WorldDirector {
       const dist = h / (2 * frac * Math.tan(THREE.MathUtils.degToRad(shot.fov / 2)));
       offset.setLength(THREE.MathUtils.clamp(dist, 3.4, 15));
       target.y = h * 0.46;
+      // (b10: wide screens keep the bigger cottage's roof clear of the care dock: WIDE_DOCK_SHIFT_MAX)
+      if (!portrait && input.view === 'home') fx -= this.dockClear(b.right, target, offset, shot.fov, input.aspect, fx);
     } else if (input.view === 'home') {
       fx = portrait ? 0.5 : 0.38;
       fy = portrait ? 0.37 : 0.52;
@@ -1877,8 +1990,44 @@ export class WorldDirector {
     this.followIdle = fr.moving || fr.state === 'turn' || fr.state === 'glide' ? 0 : this.followIdle + dt;
     // (flavor pass, watch: a looser follow while Watch mode's framing shows: watchCamera.ts)
     const portrait = input.aspect < 0.95;
-    followStep(f, P.x, P.z, this.followIdle, dt, this.watchCam.followTuning(portrait) ?? (portrait ? FOLLOW : FOLLOW_WIDE));
-    f.y += (P.y - f.y) * (1 - Math.exp(-dt * 2));
+    // (b10: while Mallow is inside the cottage the framing eases a little toward the house — its door's line, between
+    // Mallow's spot by the door and the doorstep — rather than resting on an empty lawn: houseWorld.ts INSIDE_LOOK_D)
+    const T = this.house.followTarget() ?? P;
+    followStep(f, T.x, T.z, this.followIdle, dt, this.watchCam.followTuning(portrait) ?? (portrait ? FOLLOW : FOLLOW_WIDE));
+    f.y += (T.y - f.y) * (1 - Math.exp(-dt * 2));
+  }
+
+  /**
+   * b10 (Mallow's house): how far left of where it would stand (`fx`) wide screens' Home framing moves so the
+   * landmark's eave — every place has its landmark on the cottage's spot; the bigger cottage's roof is the widest —
+   * lands left of the care dock along the free band's right edge (`bandRight`), seen from the Home camera's own pose
+   * (the follow anchor, `target` and `offset`). 0 when it is clear already; never more than WIDE_DOCK_SHIFT_MAX. No
+   * allocation (24 points round the eave).
+   */
+  private dockClear(bandRight: number, target: THREE.Vector3, offset: THREE.Vector3, fov: number, aspect: number, fx: number): number {
+    const cam = this.dockCam;
+    if (cam.fov !== fov || cam.aspect !== aspect) {
+      cam.fov = fov;
+      cam.aspect = aspect;
+      cam.updateProjectionMatrix();
+    }
+    const F = this.follow;
+    const w = this.followW;
+    cam.position.set(target.x + offset.x + F.x * w, target.y + offset.y + F.y * w, target.z + offset.z + F.z * w);
+    cam.lookAt(target.x + F.x * w, target.y + F.y * w, target.z + F.z * w);
+    cam.updateMatrixWorld();
+    const gy = groundHeight(HOUSE.x, HOUSE.z) + EAVE_Y;
+    const v = this.dockV;
+    let right = -Infinity;
+    for (let k = 0; k < 24; k += 1) {
+      const a = (k / 24) * Math.PI * 2;
+      v.set(HOUSE.x + Math.cos(a) * EAVE_R, gy, HOUSE.z + Math.sin(a) * EAVE_R).project(cam);
+      // (in front of the camera only; the lens shift moves every point by the same share: its screen x is fx + x/2)
+      if (v.z > -1 && v.z < 1) right = Math.max(right, fx + v.x / 2);
+    }
+    if (right === -Infinity) return 0;
+    const dockL = bandRight - DOCK_W - 0.01;
+    return THREE.MathUtils.clamp(right - dockL, 0, WIDE_DOCK_SHIFT_MAX);
   }
 
   /** Point-sprite scale for sparkles/VFX: drawing-buffer height / (2·tan(fov/2)). */

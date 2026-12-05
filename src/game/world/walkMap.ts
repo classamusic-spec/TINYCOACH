@@ -19,7 +19,7 @@
  */
 import type { VisitorId } from '@/game/rules/visitors';
 import type { Season } from './seasons';
-import { BENCH, BUSH_REACH, BUSHES, COTTAGE_YAW, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, pathX } from './layout';
+import { BENCH, BUSH_REACH, BUSHES, COTTAGE_YAW, doorAt, GROVE, HOUSE, LANTERN, MAILBOX, PET_SPOT, POND, SEASON_NOOK, SNOWMAN, TOADSTOOLS, WEEK_BED, pathX } from './layout';
 
 // (b7 morning) `stargaze`: it sits and watches the sky (a night of shooting stars, an aurora); never picked on a stroll
 export type Activity = 'smell' | 'peek' | 'sky' | 'sit' | 'stretch' | 'greet' | 'admire' | 'knock' | 'look' | 'stargaze';
@@ -47,6 +47,18 @@ export interface Obstacle {
    * the art-checked spot, so anywhere at least this far from it (moving away from it) is fine for that crown.
    */
   homeDist?: number;
+  /**
+   * b10 (Mallow's house): the sector in front of a door — its heading from the obstacle's middle (`dir`, as
+   * atan2(dx, dz)) ± `half` radians — where the crown test is skipped. The walking form faces the door there, its
+   * leaves and ears to its sides, clear of the round eaves above; the body test still applies. The cottage has one.
+   */
+  door?: { dir: number; half: number };
+  /**
+   * b10: its reach at body height in each of CROWN_SECTORS directions (sector of atan2(dz, dx) from its centre), where it
+   * is far from round — the bigger cottage's doorstep reaches 1.27 in front of its door, its wall 0.92 elsewhere — so
+   * the lawn beside it stays walkable; else `r` all round (walkMeasure.ts measures it for the cottage).
+   */
+  foot?: readonly number[];
 }
 
 /** A piece of scenery measured from its meshes (walkMeasure.ts). */
@@ -164,8 +176,37 @@ export const REALMS = ['env-blossom', 'env-starbloom', 'env-prism'] as const;
 export const isRealm = (env: string) => (REALMS as readonly string[]).includes(env);
 export const cottageShown = (env: string) => env !== 'env-greenhouse' && env !== 'env-starbloom' && env !== 'env-prism';
 
-/** Week bed (weeklyBed.ts): an arc around the cottage, radii 0.735–1.045, from 46° to 106° (90° = toward +z). */
-const BED = { r: 0.89, half: 0.155, a0: 46, a1: 106 } as const;
+/**
+ * Week bed (weeklyBed.ts, layout.ts WEEK_BED): an arc around the cottage, its soil and edging out to 7° past Sunday and
+ * Monday (90° = toward +z). b10: radii 0.965–1.275 from 31° to 87° round the bigger cottage (it was 0.735–1.045 from
+ * 46° to 106°).
+ */
+const BED = { r: (WEEK_BED.rIn + WEEK_BED.rOut) / 2, half: (WEEK_BED.rOut - WEEK_BED.rIn) / 2 + 0.035, a0: WEEK_BED.sun - 7, a1: WEEK_BED.mon + 7 } as const;
+/**
+ * b10 (Mallow's house): where Mallow stands at the cottage door, as distances in front of the cottage's middle and
+ * offsets to the door's right (layout.ts doorAt), best first: on the door's line, just past the doorstep (it reaches
+ * 1.27 from the cottage's middle) and the walking body (≈ 0.5), and clear of the leaf, which swings open to the left.
+ */
+export const DOOR_TRIES: readonly (readonly [number, number])[] = [
+  [1.8, 0],
+  [1.8, 0.06],
+  [1.86, 0.1],
+  [1.92, 0],
+  [1.92, 0.15],
+  [2.0, 0.1],
+  [2.1, 0.15],
+];
+
+/**
+ * b10: the lawn's decor slots at their largest footprints (the flower bed, the picnic blanket, the birdbath): the same
+ * list as world/rooted.ts DECOR_RESERVED (kept in step with world/decor.ts DECOR_SPOTS; tests/unit/house-world.test.ts
+ * checks this copy), here because the walk map stays free of three.js.
+ */
+export const DECOR_SLOTS: readonly { x: number; z: number; r: number }[] = [
+  { x: 1.55, z: 2.5, r: 0.33 },
+  { x: -1.53, z: 2.47, r: 0.36 },
+  { x: -1.75, z: -0.1, r: 0.2 },
+];
 
 /** Season props by the cottage door (the snowman's spot) and in the bench nook: [radius, height] (seasonDressing.ts). */
 const SEASON_PROPS: Record<Season, { door: [number, number]; nook: [number, number] | null }> = {
@@ -191,7 +232,7 @@ export function baseObstacles(winter = false, season: Season | null = winter ? '
   add('mailbox', MAILBOX.x, MAILBOX.z, 0.17, 0, 0.64);
   add('lantern', LANTERN.x, LANTERN.z, 0.27, 0.27, 0.8);
   // the week bed's soil arc (always there: it rings the cottage pad in every place)
-  for (let a = BED.a0; a <= BED.a1 + 1e-6; a += 7.5) {
+  for (let a = BED.a0; a <= BED.a1 + 1e-6; a += 7) {
     const t = (a * Math.PI) / 180;
     add('bed', HOUSE.x + Math.cos(t) * BED.r, HOUSE.z + Math.sin(t) * BED.r, BED.half + 0.045, 0, 0.32);
   }
@@ -258,11 +299,11 @@ export function walkable(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' | 'cr
     const dx = x - ob.x;
     const dz = z - ob.z;
     const d2 = dx * dx + dz * dz;
-    const rb = ob.r + map.body - slack;
+    const rb = (ob.foot ? footReach(ob.foot, dx, dz) : ob.r) + map.body - slack;
     if (d2 < rb * rb) return false;
     if (ob.rTop > 0) {
       const far = ob.rTop + map.crownMax - slack;
-      if (d2 < far * far) {
+      if (d2 < far * far && !(ob.door && inDoorway(ob.door, dx, dz))) {
         const d = Math.sqrt(d2);
         // never deeper into a crown than home (the spot it has always stood on); farther away is always fine
         if (ob.homeDist === undefined || d < ob.homeDist - 1e-9) {
@@ -273,6 +314,26 @@ export function walkable(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' | 'cr
   }
   return true;
 }
+
+/**
+ * b10: an obstacle's reach toward (dx, dz) from its middle (`Obstacle.foot`): the most of that direction's sector and
+ * its two neighbours, so a body passing a sector's edge keeps the wider reach.
+ */
+function footReach(foot: readonly number[], dx: number, dz: number): number {
+  const n = foot.length;
+  const k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * n) % n;
+  return Math.max(foot[k]!, foot[(k + 1) % n]!, foot[(k + n - 1) % n]!);
+}
+
+/** b10: is (dx, dz) from an obstacle's middle inside its door's sector (`Obstacle.door`)? */
+function inDoorway(door: { dir: number; half: number }, dx: number, dz: number): boolean {
+  let a = Math.atan2(dx, dz) - door.dir;
+  a -= Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+  return Math.abs(a) < door.half;
+}
+
+/** b10: the cottage's door sector (`Obstacle.door`): ±0.7 rad about the way its door faces. */
+export const COTTAGE_DOOR_SECTOR = { dir: COTTAGE_YAW, half: 0.7 } as const;
 
 /** Every sample along a → b is walkable (the ends get a hair of slack for rounding). */
 export function segmentClear(map: Pick<WalkMap, 'obstacles' | 'body' | 'crown' | 'crownMax'>, ax: number, az: number, bx: number, bz: number): boolean {
@@ -377,16 +438,21 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
   // Along the path toward the camera: look up at the sky.
   push(spotAt('path', firstFree(map, [[pathX(1.45), 1.45], [pathX(1.3), 1.3], [pathX(1.15), 1.15]]), 0, 'sky', 0.8));
 
-  // The cottage door — or the greenhouse — and this week's flower bed.
-  const door = [Math.sin(COTTAGE_YAW), Math.cos(COTTAGE_YAW)] as const;
-  const doorAt = (d: number, side = 0): [number, number] => [HOUSE.x + door[0] * d + door[1] * side, HOUSE.z + door[1] * d - door[0] * side];
-  const doorTries = [doorAt(1.3), doorAt(1.4), doorAt(1.5), doorAt(1.5, -0.15), doorAt(1.62), doorAt(1.62, -0.2), doorAt(1.75, -0.25)];
-  if (cottageShown(env)) push(spotAt('door', firstFree(map, doorTries), [HOUSE.x, HOUSE.z], 'knock', 0.9));
+  // The cottage door — or the greenhouse — and this week's flower bed. (b10: the door spot faces the doorway itself,
+  // where Mallow squishes in and out: pet/houseVisit.ts.)
+  const doorTries = DOOR_TRIES.map(([d, side]) => {
+    const p = doorAt(d, side);
+    return [p.x, p.z] as [number, number];
+  });
+  const doorway = doorAt(0.9);
+  if (cottageShown(env)) push(spotAt('door', firstFree(map, doorTries), [doorway.x, doorway.z], 'knock', 0.9));
   else if (env === 'env-greenhouse') push(spotAt('greenhouse', firstFree(map, doorTries), [HOUSE.x, HOUSE.z], 'peek', 0.9));
   if ((input.bedBlooms ?? 0) > 0) {
     const bedAt = (deg: number, r: number): [number, number] => [HOUSE.x + Math.cos((deg * Math.PI) / 180) * r, HOUSE.z + Math.sin((deg * Math.PI) / 180) * r];
-    const p = firstFree(map, [bedAt(100, 1.62), bedAt(100, 1.7), bedAt(96, 1.7), bedAt(104, 1.65), bedAt(108, 1.65), bedAt(94, 1.78), bedAt(110, 1.75)]);
-    push(spotAt('week-bed', p, [HOUSE.x + Math.cos(1.33) * BED.r, HOUSE.z + Math.sin(1.33) * BED.r], 'smell', 0.9));
+    // (b10: in front of the bed's Monday half, out past its soil on the lawn before the cottage, within the stroll radius)
+    const mid = (WEEK_BED.mon + WEEK_BED.sun) / 2;
+    const p = firstFree(map, [bedAt(mid + 12, 1.8), bedAt(mid + 12, 1.9), bedAt(mid + 8, 1.85), bedAt(mid + 16, 1.8), bedAt(mid + 4, 1.85), bedAt(mid + 20, 1.85), bedAt(mid, 1.8)]);
+    push(spotAt('week-bed', p, [HOUSE.x + Math.cos((mid * Math.PI) / 180) * BED.r, HOUSE.z + Math.sin((mid * Math.PI) / 180) * BED.r], 'smell', 0.9));
   }
 
   // The mailbox (look up at its flag) and the bench (sit by it — or greet whoever perches there).
@@ -446,8 +512,11 @@ function buildSpots(map: WalkMap, input: WalkMapInput): Spot[] {
   for (const piece of pieces) {
     if (n >= 3) break;
     const near = piece.r + reach;
-    const p = firstFree(map, ringAround(piece.x, piece.z, [near, near + 0.15, near + 0.3, near + 0.5, near + 0.75]), [piece.x, piece.z]);
-    if (!p || spots.some((s) => Math.hypot(s.x - p[0], s.z - p[1]) < 0.45)) continue;
+    // (b10: never by a lawn decor slot, placed or not, so buying a piece never takes a visit away)
+    const ring = ringAround(piece.x, piece.z, [near, near + 0.15, near + 0.3, near + 0.5, near + 0.75]).filter(([x, z]) => DECOR_SLOTS.every((d) => Math.hypot(x - d.x, z - d.z) >= d.r + reach));
+    const p = firstFree(map, ring, [piece.x, piece.z]);
+    // (b10: the cottage door's spot doesn't count here: it stands nearer home now, by the doorway, not on the lawn)
+    if (!p || spots.some((s) => s.id !== 'door' && Math.hypot(s.x - p[0], s.z - p[1]) < 0.45)) continue;
     const activity: Activity = env === 'env-blossom' && piece.top < 0.6 ? 'smell' : piece.top > 1.2 ? 'sky' : 'admire';
     push(spotAt(`piece-${n}`, p, [piece.x, piece.z], activity, 0.9));
     n += 1;
@@ -489,7 +558,8 @@ export function buildWalkMap(input: WalkMapInput): WalkMap {
     if (v.perch === 'pond') continue; // the pond itself keeps everyone out
     obstacles.push({ tag: `visitor-${v.id}`, x: v.x, z: v.z, r: v.r, rTop: 0, top: 0.3 });
   }
-  for (const p of input.pieces ?? []) obstacles.push({ ...p, tag: p.tag ?? 'piece' });
+  // (b10: the cottage has its door's sector, where a walking form's crown passes under the eaves to the door)
+  for (const p of input.pieces ?? []) obstacles.push({ ...p, tag: p.tag ?? 'piece', ...(p.tag === 'cottage' ? { door: COTTAGE_DOOR_SECTOR } : {}) });
   for (const o of input.decor?.obstacles ?? []) obstacles.push({ ...o });
   for (const p of input.plants ?? []) obstacles.push({ tag: 'plant', x: p.x, z: p.z, r: p.r, rTop: 0, top: p.top });
   const crown = input.crown ?? DEFAULT_CROWN;

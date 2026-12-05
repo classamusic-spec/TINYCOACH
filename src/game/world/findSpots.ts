@@ -71,9 +71,10 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   'acorn-cap': { x: -2.048, z: -1.581, yaw: 0.2, r: 0.05 },
   pinecone: { x: -1.958, z: -1.766, yaw: 1.0, r: 0.06 },
   conker: { x: -1.817, z: -1.863, yaw: -0.5, r: 0.04 },
-  // round the blossom tree's foot (beyond the stroll reach)
-  eggshell: { x: 0.842, z: -2.666, yaw: 0.6, r: 0.04 },
-  'lace-leaf': { x: 1.172, z: -2.680, yaw: -0.9, r: 0.07, look: { turn: -Math.PI / 2 } },
+  // round the blossom tree's foot (beyond the stroll reach). b10: the tree moved in to (0.56, −2.7), clear of the
+  // bigger cottage's roof, and these two with it, in front of its trunk
+  eggshell: { x: 0.6, z: -2.31, yaw: 0.6, r: 0.04 },
+  'lace-leaf': { x: 0.34, z: -2.38, yaw: -0.9, r: 0.07, look: { turn: -Math.PI / 2 } },
   // beside the stepping stones, on the front lawn past the front cap
   'poppy-pod': { x: 0.293, z: 2.620, yaw: 0.2, r: 0.13 },
   'heart-pebble': { x: 0.260, z: 2.420, yaw: 0.3, r: 0.05 },
@@ -99,8 +100,9 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   pinwheel: { x: 3.275, z: 0.725, yaw: -1.2, r: 0.06 },
   'tiny-pumpkin': { x: 2.75, z: 1.95, yaw: 0.8, r: 0.06 },
   'seed-packet': { x: -0.175, z: -2.025, yaw: 0.4, r: 0.05 },
-  'sand-bucket': { x: 0.125, z: -2.25, yaw: -0.3, r: 0.06 },
-  'red-leaf': { x: 0.475, z: -2.025, yaw: 1.1, r: 0.06 },
+  // (b10: the bucket and the red leaf step aside for the year trees, which moved here from where the bigger cottage stands)
+  'sand-bucket': { x: 0.2, z: -2.25, yaw: -0.3, r: 0.06 },
+  'red-leaf': { x: 0.1, z: -2.05, yaw: 1.1, r: 0.06 },
   mitten: { x: -0.925, z: -3.25, yaw: -0.5, r: 0.06 },
   'willow-twig': { x: -1.225, z: 1.6, yaw: 0.7, r: 0.07 },
   'snow-globe': { x: -1.425, z: 1.7, yaw: 0, r: 0.05 },
@@ -118,8 +120,7 @@ export const FIND_SPOTS_IN: Readonly<Record<string, Partial<Record<FindId, reado
     'acorn-cap': [-1.231, -1.760],
     pinecone: [-1.824, -2.607],
     'maple-key': [-0.354, -2.727],
-    eggshell: [0.582, -2.720],
-    'lace-leaf': [1.453, -2.867],
+    // (b10: the eggshell and the lace leaf need no spot of their own here now: no bloom stands where the blossom tree is)
     conker: [-1.995, -2.704],
   },
   'env-starbloom': {

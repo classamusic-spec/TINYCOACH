@@ -922,6 +922,11 @@ export class CareProps {
   }
 
   /** QA / diagnostics. */
+  /** b10 (Mallow's house): a care prop is out (the ball, the can or a snack): no visit to the cottage starts meanwhile. */
+  get showing(): boolean {
+    return this.toyTilt.visible || this.can.visible || this.snack.visible;
+  }
+
   info() {
     return {
       toy: { visible: this.toyTilt.visible, kind: 'beach-ball', tiltDeg: TOY_TILT_DEG, spin: +this.toySpin.toFixed(2), scale: +this.toyK.toFixed(3) },

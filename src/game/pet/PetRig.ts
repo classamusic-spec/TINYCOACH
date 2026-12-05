@@ -934,6 +934,12 @@ let blushTex: THREE.CanvasTexture | null = null;
 export class PetRig {
   readonly root = new THREE.Group();
   readonly yawGroup = new THREE.Group();
+  /**
+   * b10 (Mallow's house): squash and stretch along the way it faces as it squishes through the cottage door
+   * (`setSqueeze`; the house's timeline, pet/houseVisit.ts). Between the turn and the rig's own motion, so the squish
+   * runs along its way whatever pose it is in.
+   */
+  readonly squeezeGroup = new THREE.Group();
   readonly hopGroup = new THREE.Group();
   readonly squashGroup = new THREE.Group();
   readonly bodyGroup = new THREE.Group();
@@ -1035,7 +1041,8 @@ export class PetRig {
     this.shadow.renderOrder = 1;
     this.root.add(this.shadow);
     this.root.add(this.yawGroup);
-    this.yawGroup.add(this.hopGroup);
+    this.yawGroup.add(this.squeezeGroup);
+    this.squeezeGroup.add(this.hopGroup);
     this.hopGroup.add(this.squashGroup);
     this.squashGroup.add(this.bodyGroup);
     this.build(stage);
@@ -2194,6 +2201,14 @@ export class PetRig {
   /** The held breath on the hatch step (0..1): the seed swells up to +6% and its cracks glow. */
   setBreath(v: number): void {
     this.breath = Math.min(1, Math.max(0, v));
+  }
+
+  /**
+   * b10 (Mallow's house): squish across (x), up (y) and along the way it faces (z) — 1, 1, 1 is its own shape. The
+   * contact shadow stays as it is (the squish is brief, through a doorway).
+   */
+  setSqueeze(x: number, y: number, z: number): void {
+    this.squeezeGroup.scale.set(x, y, z);
   }
 
   /**

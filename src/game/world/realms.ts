@@ -15,7 +15,7 @@ import { crystalGeometry, gemGeometry, puffyFlowerGeometry } from '@/game/pet/ge
 import { POINT_MAX, POINT_SCALE } from '@/game/pet/sparkles';
 import { canopy, paintTrunk, trunkGeometry, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
-import { blocked, HOUSE, TREE_A, TREE_B } from './layout';
+import { blocked, HOUSE, inPond, ISLAND_R, pathDistance, PET_SPOT, TREE_A, TREE_B } from './layout';
 import { noise3, seededRandom } from './noise';
 import { createKitMaterial, INK, inked, inkOf, inkShell, kitInkMaterial, kitMaterial, kitShadow, mergeKit, surface } from './kit';
 import { paintStone, rockGeometry } from './rocks';
@@ -48,6 +48,22 @@ export const CRYSTAL_GLOW = 0.6;
 export function scaleValue(hex: string, k: number): THREE.Color {
   const s = new THREE.Color(hex).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
   return new THREE.Color().setRGB(s.r * k, s.g * k, s.b * k, THREE.SRGBColorSpace);
+}
+
+/**
+ * b10 (Mallow's house): the island as it was laid out before b10 — the cottage at (2.05, −1.95) with a 0.95 pad, the
+ * blossom tree at (1.05, −2.45) — which the realms' seeded scatters below judge their candidates by, so each keeps the
+ * very picks it made then (the same random sequence: the finds, marks and plants were measured round them); a pick the
+ * re-laid island stands on now (layout.ts `blocked`: the bigger cottage, the moved blossom tree) is then left out.
+ */
+function blockedAsBuilt(x: number, z: number, pad: number): boolean {
+  if (Math.hypot(x - PET_SPOT.x, z - PET_SPOT.z) < PET_SPOT.r + pad) return true;
+  if (pathDistance(x, z) < 0.3 + pad) return true;
+  if (inPond(x, z, 0.12 + pad)) return true;
+  if (Math.hypot(x - 2.05, z + 1.95) < 0.95 + pad) return true;
+  if (Math.hypot(x - TREE_A.x, z - TREE_A.z) < 0.28 + pad) return true;
+  if (Math.hypot(x - 1.05, z + 2.45) < 0.25 + pad) return true;
+  return Math.hypot(x, z) > ISLAND_R - 0.18;
 }
 
 function on<T extends THREE.Object3D>(o: T, x: number, z: number, lift = 0): T {
@@ -342,11 +358,12 @@ export const GIANT_BLOOMS: readonly BloomSpot[] = [
   [-2.25, -2.2, 1.5, 0.46, 'lilac', -0.08, 0.2],
   [-2.75, -0.4, 1.3, 0.42, 'pink', -0.2, 0.5],
   [-2.8, 0.25, 0.95, 0.32, 'sky', -0.12, 0.7],
-  [2.55, -0.25, 1.7, 0.5, 'sky', 0.14, -0.45],
-  [2.95, -0.75, 1.1, 0.36, 'lilac', 0.15, -0.6],
+  // (b10, Mallow's house: the tall sky bloom at (2.55, −0.25) and the lilac at (2.95, −0.75) stood where the bigger
+  // cottage's eaves and week bed are now; on the right the cottage itself frames the garden)
   [2.85, 0.95, 0.75, 0.28, 'cream', 0.1, -0.7],
   [TREE_A.x, TREE_A.z, 0.5, 0.4, 'pink', -0.1, 0.25],
-  [TREE_B.x, TREE_B.z, 0.66, 0.42, 'lilac', 0.08, -0.1],
+  // (b10: the blossom tree moved in behind the companion's crown, x 0.6, so no bloom stands in its place; the pink one
+  // just behind it keeps the garden's back)
   [-1.35, -2.6, 0.55, 0.34, 'cream', -0.05, 0.3],
   [0.95, -2.95, 0.62, 0.32, 'pink', 0.06, -0.2],
 ];
@@ -440,9 +457,11 @@ function buildBlossomRealm(): Realm {
     const r = 1.25 + rand() * 1.95;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (blocked(x, z, 0.12)) continue;
+    if (blockedAsBuilt(x, z, 0.12)) continue;
     placed += 1;
     bloom(x, z, 0.14 + rand() * 0.22, 0.08 + rand() * 0.06, kinds[placed % kinds.length]!, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.8, false);
+    // (b10: where the bigger cottage or the moved blossom tree stands now, this one is left out)
+    if (blocked(x, z, 0.12)) group.remove(group.children[group.children.length - 1]!);
   }
   // distant flower islets (far away and small on screen: a lighter head than the lawn's blooms)
   const isletHeads = new Map<Petal, THREE.BufferGeometry>();
@@ -570,12 +589,17 @@ function buildStarbloomRealm(): Realm {
     const r = 1.4 + rand() * 1.8;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (blocked(x, z, 0.18)) continue;
+    if (blockedAsBuilt(x, z, 0.18)) continue;
     // keep the camera's view of the companion clear
     if (z > 0.6 && Math.abs(x) < 1.6) continue;
     placed += 1;
     const main = palette[placed % 3]!;
-    cluster(x, z, 0.38 + rand() * 0.3, main, [palette[(placed + 1) % 3]!, palette[(placed + 2) % 3]!], rand() > 0.4);
+    const c = cluster(x, z, 0.38 + rand() * 0.3, main, [palette[(placed + 1) % 3]!, palette[(placed + 2) % 3]!], rand() > 0.4);
+    // (b10: where the bigger cottage's pad (the grand cluster's) or the moved blossom tree is now, this one is left out)
+    if (blocked(x, z, 0.18)) {
+      group.remove(c);
+      clusters.pop();
+    }
   }
   // distant crystal islets
   DISTANT.forEach(([x, y, z, s], i) => {
@@ -765,9 +789,11 @@ function buildPrismRealm(): Realm {
     const r = 1.3 + rand() * 1.9;
     const x = Math.cos(a) * r;
     const z = Math.sin(a) * r;
-    if (blocked(x, z, 0.15) || (z > 0.6 && Math.abs(x) < 1.6)) continue;
+    if (blockedAsBuilt(x, z, 0.15) || (z > 0.6 && Math.abs(x) < 1.6)) continue;
     placed += 1;
-    gemCluster(x, z, 0.22 + rand() * 0.12, list[placed % 3]!, [list[(placed + 1) % 3]!]);
+    const c = gemCluster(x, z, 0.22 + rand() * 0.12, list[placed % 3]!, [list[(placed + 1) % 3]!]);
+    // (b10: where the bigger cottage's pad (the gem shrine's) or the moved blossom tree is now, this one is left out)
+    if (blocked(x, z, 0.15)) group.remove(c);
   }
   // pastel distant islets with gems
   DISTANT.forEach(([x, y, z, s], i) => {
