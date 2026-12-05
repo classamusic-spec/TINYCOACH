@@ -196,6 +196,8 @@ describe('real saves from before this change still load, unchanged (build 400cd9
           'tc.bond.v1': { counts: { ...((env.state as { counts?: object }).counts ?? {}), feed: 0 } },
           // arc batch: the memories record remembers the last monthly recap and one waiting (none yet)
           'tc.memories.v1': { recapMonth: null, recapDue: null },
+          // b11: the pet's look, night look and room style, at the classic defaults (how it looked before)
+          'tc.pet.v1': { look: 'classic', nightLook: false, room: 'room-classic' },
         };
         if (key !== 'tc.metrics.v1' && key !== 'tc.expeditions.v1') expect(once).toEqual({ ...env.state, ...grown[key] });
       }

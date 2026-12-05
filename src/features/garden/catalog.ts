@@ -1,7 +1,9 @@
 /**
  * Garden catalog — cosmetic only, bought with earned Dewdrops, fully
  * deterministic (no loot boxes, no paid currency, no limited-time pressure).
- * Nothing here is required to use any wellness feature.
+ * Nothing here is required to use any wellness feature. (b11) Items marked
+ * `supporter` come with the Supporter pack, a one-time purchase, instead of
+ * Dewdrops (game/rules/supporter.ts); whatever a person owns stays theirs.
  *
  * Seasonal items (one or two hats a season) are on the shelf only in their season and simply come back every
  * year: out of season the card says "Returns next spring" (summer, autumn, winter) — never "Limited!", never a
@@ -28,6 +30,8 @@ export interface CatalogItem {
   season?: Season;
   /** Island decor: the slot the piece fills, one piece per slot (game/rules/decor.ts). */
   slot?: string;
+  /** (b11) In the Supporter pack: no Dewdrop price; it is the person's with the pack (game/rules/supporter.ts `itemOwned`). */
+  supporter?: boolean;
 }
 
 export const CATALOG: CatalogItem[] = [
@@ -51,10 +55,11 @@ export const CATALOG: CatalogItem[] = [
   { id: 'env-moonlight', kind: 'environment', name: 'Moonlight garden', sticker: 'moonlight-garden', emoji: '🌙', price: 60, description: 'Glowing mushrooms and fireflies, always night.' },
   { id: 'env-greenhouse', kind: 'environment', name: 'Rainy greenhouse', sticker: 'rainy-greenhouse', emoji: '🌧️', price: 80, description: 'Soft rain and cozy grey light.' },
   { id: 'env-woodland', kind: 'environment', name: 'Magical woodland', sticker: 'magical-woodland', emoji: '🌲', price: 100, description: 'Pines, spores, and teal-green light.' },
-  // Evolution realms: free, and opened by growing into the form they were made for.
-  { id: 'env-blossom', kind: 'environment', name: 'Honey bloom garden', sticker: 'honey-bloom-garden', emoji: '🌼', price: 0, minStage: 3, description: 'Giant blooms, golden light and drifting petals.' },
-  { id: 'env-starbloom', kind: 'environment', name: 'Starlight grove', sticker: 'starlight-grove', emoji: '🌌', price: 0, minStage: 4, description: 'Glowing crystals under a sky that stays starry.' },
-  { id: 'env-prism', kind: 'environment', name: 'Prism isle', sticker: 'prism-isle', emoji: '🌈', price: 0, minStage: 5, description: 'A rainbow, floating gems and a pale diamond.' },
+  // Evolution realms: each later form's own world. (b11, owner) The form is always free; its world comes with the
+  // Supporter pack (and a device keeps the worlds of the forms it reached before the pack's lock: supporter.ts).
+  { id: 'env-blossom', kind: 'environment', name: 'Honey bloom garden', sticker: 'honey-bloom-garden', emoji: '🌼', price: 0, minStage: 3, supporter: true, description: 'Giant blooms, golden light and drifting petals.' },
+  { id: 'env-starbloom', kind: 'environment', name: 'Starlight grove', sticker: 'starlight-grove', emoji: '🌌', price: 0, minStage: 4, supporter: true, description: 'Glowing crystals under a sky that stays starry.' },
+  { id: 'env-prism', kind: 'environment', name: 'Prism isle', sticker: 'prism-isle', emoji: '🌈', price: 0, minStage: 5, supporter: true, description: 'A rainbow, floating gems and a pale diamond.' },
   // Island decor (kind 'decor': benches, lanterns, a flower bed, cottage paint, little extras and framed postcard sets)
   // lives in ./decorCatalog.ts, which only the Garden's Island shelf and the 3D world load, so its 27 pieces stay out
   // of the first load. Same rules as above: fixed prices, cosmetic only, nothing timed.

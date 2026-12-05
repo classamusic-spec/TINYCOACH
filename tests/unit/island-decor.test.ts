@@ -180,7 +180,8 @@ describe('pet v2: island decor', () => {
 
   it('moves v1’s always-on lanterns to the lantern slot’s free default, and keeps everything else', () => {
     // v3 (care batch: 'feed' may sit in lastCare) changes no field; decor's v1 → v2 move still runs from v1
-    expect(PET_PERSIST.version).toBe(3);
+    // (b11: v4 adds the look, night look and room; still no decor change)
+    expect(PET_PERSIST.version).toBe(4);
     const s = PET_PERSIST.migrate(v1, 1);
     expect(s.decor).toEqual([]);
     expect(s.owned).toEqual(v1.owned);

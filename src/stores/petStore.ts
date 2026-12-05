@@ -3,8 +3,9 @@ import { persist } from 'zustand/middleware';
 import { applyCare, CARE_ACTIONS, decayedJoy, JOY_FLOOR, type CareAction } from '@/game/rules/care';
 import { syncAcrossTabs } from '@/stores/crossTab';
 import { safeJSONStorage } from '@/stores/safeStorage';
-import { bool, dict, id, int, num, rec, strList, type PersistSpec } from '@/stores/shape';
+import { bool, dict, id, int, num, oneOf, rec, strList, type PersistSpec } from '@/stores/shape';
 import { migrateDecorV1, normalizeDecor, placeDecor, removeDecor, isPlaced } from '@/game/rules/decor';
+import { LOOK_CHOICES, type LookChoice } from '@/game/rules/looks';
 
 export interface PetData {
   joy: number;
@@ -21,6 +22,12 @@ export interface PetData {
   environment: string;
   /** Island decor on the island, at most one piece per slot (game/rules/decor.ts; v2 — v1 held 'decor-lanterns'). */
   decor: string[];
+  /** (v4, b11) The form's look: classic, follow the seasons, or one season (game/rules/looks.ts; a Supporter pack extra). */
+  look: LookChoice;
+  /** (v4, b11) Also glow softly at night (game/rules/looks.ts). */
+  nightLook: boolean;
+  /** (v4, b11) The room style inside Mallow's house ('room-classic' is the free default; the others are pack items). */
+  room: string;
 }
 
 export interface PetState extends PetData {
@@ -32,6 +39,9 @@ export interface PetState extends PetData {
   setEnvironment: (envId: string) => void;
   /** Put an island piece in its slot (whatever was there goes back on the shelf); a slot's default clears it. */
   placeDecor: (itemId: string) => void;
+  setLook: (look: LookChoice) => void;
+  setNightLook: (on: boolean) => void;
+  setRoom: (roomId: string) => void;
   /** Take an island piece off (its slot shows its free default, or plain lawn). */
   removeDecor: (itemId: string) => void;
   /** Place it, or take it off if it is already on the island. */
@@ -50,6 +60,9 @@ const defaults = (): PetData => ({
   equippedHat: null as string | null,
   environment: 'env-meadow',
   decor: [] as string[],
+  look: 'classic' as LookChoice,
+  nightLook: false,
+  room: 'room-classic',
 });
 
 /** Any saved companion care state → a well-formed one (data audit 2026-11-30: `owned: null` crashed Garden). */
@@ -67,6 +80,9 @@ export function normalizePet(raw: unknown): PetData {
     equippedHat: id(s.equippedHat),
     environment: id(s.environment) ?? d.environment,
     decor: normalizeDecor(s.decor),
+    look: oneOf(s.look, LOOK_CHOICES, d.look),
+    nightLook: bool(s.nightLook, d.nightLook),
+    room: id(s.room) ?? d.room,
   };
 }
 
@@ -77,17 +93,20 @@ export function normalizePet(raw: unknown): PetData {
  * v3 (care: feed): `lastCare` may hold 'feed', the last snack that grew joy. Older saves have simply never had a
  * snack, so nothing moves; the version tells an older build (another tab, a restored backup) that this save holds a
  * kind of care it doesn't know.
+ * v4 (b11, the Supporter pack's extras): `look`, `nightLook` and `room`. Older saves have none: classic, no night
+ * look, the classic room — exactly how they looked before.
  */
 export function migratePet(state: unknown, version: number): PetData {
   let s = normalizePet(state);
   if (version < 2) s = { ...s, decor: migrateDecorV1(rec(state).decor) };
   // v2 → v3: no field changes; an absent `lastCare.feed` means "never fed", which is right for every older save.
+  // v3 → v4: the new fields' defaults (normalizePet) are the old look.
   return s;
 }
 
 export const PET_PERSIST: PersistSpec<PetData> = {
   name: 'tc.pet.v1',
-  version: 3,
+  version: 4,
   normalize: normalizePet,
   migrate: migratePet,
 };
@@ -116,6 +135,9 @@ export const usePet = create<PetState>()(
       grant: (itemId) => set((s) => (s.owned.includes(itemId) ? s : { owned: [...s.owned, itemId] })),
       equipHat: (itemId) => set({ equippedHat: itemId }),
       setEnvironment: (envId) => set({ environment: envId }),
+      setLook: (look) => set({ look }),
+      setNightLook: (on) => set({ nightLook: on }),
+      setRoom: (roomId) => set({ room: roomId }),
       placeDecor: (itemId) => set((s) => ({ decor: placeDecor(s.decor, itemId) })),
       removeDecor: (itemId) => set((s) => ({ decor: removeDecor(s.decor, itemId) })),
       toggleDecor: (itemId) => set((s) => ({ decor: isPlaced(s.decor, itemId) ? removeDecor(s.decor, itemId) : placeDecor(s.decor, itemId) })),

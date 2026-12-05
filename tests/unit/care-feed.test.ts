@@ -81,7 +81,8 @@ describe('pet store v3', () => {
   const v1 = { joy: 3, joyUpdatedAt: 1, lastCare: { water: 5 }, careCount: 4, asleep: false, wokeAt: 0, owned: ['env-meadow', 'decor-lanterns'], equippedHat: null, environment: 'env-meadow', decor: ['decor-lanterns'] };
 
   it('bumps the version; older saves load with nothing lost (decor still moves from v1)', () => {
-    expect(PET_PERSIST.version).toBe(3);
+    // (b11: v4 adds the Supporter pack's look, night look and room, defaults = the old look; nothing else moves)
+    expect(PET_PERSIST.version).toBe(4);
     const fromV1 = PET_PERSIST.migrate(v1, 1);
     expect(fromV1.lastCare).toEqual({ water: 5 });
     expect(fromV1.decor).toEqual([]);
@@ -99,7 +100,7 @@ describe('pet store v3', () => {
     expect(s.lastCare).toEqual({ feed: 1234, water: 5 });
     expect(normalizePet(JSON.parse(JSON.stringify(s)))).toEqual(s);
     expect(trialLoad('tc.pet.v1', JSON.stringify({ state: v3, version: 3 }))).toMatchObject({ lastCare: { feed: 1234, water: 5 } });
-    expect(() => trialLoad('tc.pet.v1', JSON.stringify({ state: v3, version: 4 }))).toThrow(TrialLoadError);
+    expect(() => trialLoad('tc.pet.v1', JSON.stringify({ state: v3, version: 5 }))).toThrow(TrialLoadError);
   });
 });
 
