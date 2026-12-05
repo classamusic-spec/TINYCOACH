@@ -9,7 +9,7 @@
  * - `inside` from through the door until out again; the chimney's puffs (none when calm).
  */
 import { describe, expect, it } from 'vitest';
-import { HOUSE_T, HouseVisit, PEEK_OPEN, PUFF_EVERY, SQUISH, VISIT, visitChance, type HouseFrame, type HouseInput } from '@/game/pet/houseVisit';
+import { HOUSE_T, HouseVisit, PEEK_OPEN, PUFF_EVERY, SQUISH, SQUISH_AT, squishAt, VISIT, visitChance, type HouseFrame, type HouseInput } from '@/game/pet/houseVisit';
 
 const DT = 1 / 30;
 
@@ -328,3 +328,46 @@ describe('the chimney', () => {
     expect(outPuffs).toBe(0);
   });
 });
+
+describe('popping out of the door (b11, the owner: “fix when Mallow pops out the house”)', () => {
+  it('is squished only while its body is in the doorway: its own shape the moment it is through, never a flat pill', () => {
+    const h = new HouseVisit(7);
+    run(h, 6, (t) => input({ sleepInside: true, atDoor: t > 0.2 }));
+    expect(h.frame.phase).toBe('inside');
+    const out: { travel: number; sx: number; sy: number; sz: number; visible: boolean }[] = [];
+    run(h, 4, input({ sleepInside: false, atDoor: true }), (f) => {
+      if (f.phase === 'coming-out' && f.rig.visible) out.push({ travel: f.rig.travel, sx: f.rig.sx, sy: f.rig.sy, sz: f.rig.sz, visible: f.rig.visible });
+    });
+    expect(out.length).toBeGreaterThan(10);
+    for (const r of out) {
+      // never flatter than the squish (it was 0.7 tall: a pill on its side), never longer
+      expect(r.sy).toBeGreaterThanOrEqual(SQUISH.y - 1e-6);
+      expect(r.sz).toBeLessThanOrEqual(SQUISH.z + 1e-6);
+      // out of the doorway: its own shape (or the pop's small bounce once it is out)
+      if (r.travel <= SQUISH_AT.free) expect(r.sx).toBeGreaterThan(0.9);
+    }
+    // in the doorway it is squished, and it squeezes through narrow
+    expect(Math.min(...out.filter((r) => r.travel >= SQUISH_AT.full).map((r) => r.sx))).toBeCloseTo(SQUISH.x, 2);
+    expect(h.frame.phase).toBe('out');
+  });
+
+  it('goes in the same way: up out of its squat on the doorstep, squished only once its body meets the doorway', () => {
+    const h = new HouseVisit(3);
+    const seen: { travel: number; sx: number; sz: number }[] = [];
+    run(h, 6, (t) => input({ sleepInside: true, atDoor: t > 0.2 }), (f) => {
+      if (f.phase === 'going-in' && f.rig.visible && f.rig.travel > 0) seen.push({ travel: f.rig.travel, sx: f.rig.sx, sz: f.rig.sz });
+    });
+    expect(seen.length).toBeGreaterThan(5);
+    for (const r of seen) if (r.travel <= SQUISH_AT.free) expect(r.sz).toBeLessThan(1.1);
+    expect(Math.max(...seen.map((r) => r.sz))).toBeCloseTo(SQUISH.z, 2);
+  });
+
+  it('squishes by where the body is: none out on the lawn, all of it from the doorway in', () => {
+    expect(squishAt(0)).toBe(0);
+    expect(squishAt(SQUISH_AT.free)).toBe(0);
+    expect(squishAt(SQUISH_AT.full)).toBe(1);
+    expect(squishAt(1)).toBe(1);
+    expect(squishAt((SQUISH_AT.free + SQUISH_AT.full) / 2)).toBeCloseTo(0.5, 6);
+  });
+});
+

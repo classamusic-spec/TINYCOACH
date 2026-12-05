@@ -14,7 +14,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { buildCottage, COTTAGE_DOOR_HINGE, COTTAGE_DOOR_LEAF, COTTAGE_WINDOW_GLOW, ROOF_H, ROOF_R, ROOF_Y } from '@/game/world/props';
+import { buildCottage, COTTAGE_DOOR_GLOW, COTTAGE_DOOR_HINGE, COTTAGE_DOOR_LEAF, COTTAGE_WINDOW_GLOW, ROOF_H, ROOF_R, ROOF_Y } from '@/game/world/props';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildRealms } from '@/game/world/realms';
 import { measureFootprint, measurePiece, measurePieces } from '@/game/world/walkMeasure';
@@ -365,6 +365,26 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     expect(house.followTarget()).toBeNull();
     expect(halo.visible).toBe(false);
     pet.dispose();
+  });
+
+  it('(b11) never lights the doorway by day — over a sunlit doorstep its glow was a grey smear — and does at night', () => {
+    const lit = (night: number) => {
+      const { c, house, pet, door } = setup();
+      const { vfx: fx } = vfx();
+      const glow = c.group.getObjectByName(COTTAGE_DOOR_GLOW)!;
+      let shown = 0;
+      for (const [sleepInside, seconds] of [[true, 5], [false, 5]] as const) {
+        for (let t = 0; t < seconds; t += 1 / 30) {
+          house.update(1 / 30, ctx({ sleepInside, night }), true);
+          house.apply(1 / 30, pet, pet.root.position, door, ctx({ sleepInside, night }), fx);
+          if (glow.visible) shown += 1;
+        }
+      }
+      pet.dispose();
+      return shown;
+    };
+    expect(lit(0)).toBe(0);
+    expect(lit(1)).toBeGreaterThan(10);
   });
 
   it('reduced motion: a soft fade where it stands — no squash, no swing, nothing moved', () => {

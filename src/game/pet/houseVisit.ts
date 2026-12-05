@@ -61,10 +61,23 @@ export const PEEK_OPEN = 0.22;
 export const RATTLE_SWING = 0.1;
 
 /**
- * Mallow's squish as it passes the doorway (scale across, up and along its way; the body keeps about its volume):
- * long and narrow, a little lower.
+ * Mallow's squish as it passes the doorway (scale across, up and along its way): narrow, a little lower, a little
+ * longer. (b11, the owner: "fix when Mallow pops out the house": it was 0.6 × 0.7 × 1.4 — so flat and long it read as
+ * a pill lying on its side, and it kept that shape well out on the lawn.)
  */
-export const SQUISH = { x: 0.6, y: 0.7, z: 1.4 } as const;
+export const SQUISH = { x: 0.64, y: 0.86, z: 1.22 } as const;
+
+/**
+ * How far along the way in (`travel`: 0 at the door spot … 1 inside) Mallow's body meets the doorway: squished from
+ * `full` in, its own shape again by `free` (out on the doorstep, clear of the wall). The squish follows where the body
+ * is, not the clock, so it is round again the moment it is through.
+ */
+export const SQUISH_AT = { free: 0.28, full: 0.48 } as const;
+
+/** The squish for a body this far along the way in (0: its own shape … 1: fully squished). */
+export function squishAt(travel: number): number {
+  return clamp01((travel - SQUISH_AT.free) / (SQUISH_AT.full - SQUISH_AT.free));
+}
 
 /** Chance that a knock at the door on a stroll becomes a visit (`rain`: today's island weather is rain; `calm`: Calm mode). */
 export function visitChance(o: { rain: boolean; calm: boolean }): number {
@@ -403,8 +416,11 @@ export class HouseVisit {
         f.door = 1;
         const k = this.t / T.travel;
         r.travel = smooth(k);
-        // long and narrow along the way in, easing into the squish from the squat
-        squish(r, clamp01(k * 4));
+        // (b11: up out of the squat on the doorstep, then the squish as the body meets the doorway — by where it is, not
+        // the clock)
+        const s = squishAt(r.travel);
+        if (s > 0) squish(r, s);
+        else squat(r, 1 - clamp01(k / 0.2));
         if (k >= 1) {
           r.visible = false;
           r.travel = 1;
@@ -482,7 +498,8 @@ export class HouseVisit {
         r.visible = true;
         r.fade = 1;
         r.travel = 1 - easeOut(k);
-        squish(r, 1 - clamp01((k - 0.75) * 4));
+        // (b11: squished while the body is in the doorway, its own shape again as soon as it is through)
+        squish(r, squishAt(r.travel));
         if (k >= 1) {
           r.travel = 0;
           this.frame.popped = true;

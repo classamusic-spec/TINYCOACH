@@ -10,6 +10,8 @@
   the house". Change it any time in Settings or from the bedtime note.
 - **Always know where Mallow is.** While it's inside, a small note says so, with a Knock button; care waits until it
   comes out.
+- **A cleaner pop.** Mallow now squeezes through the doorway and pops back to its shape as soon as it's out (it used to
+  come out flat and stretched), and the doorway no longer shows a grey haze by day.
 
 ## Unreleased — Tools for one thing at a time (2026-12-04)
 - **One at a time.** Each routine on Today has a "One at a time" button: a strip of pictures shows what's done, what's

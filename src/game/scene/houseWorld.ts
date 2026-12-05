@@ -208,9 +208,11 @@ export class HouseWorld {
     if (!this.glowSprite || this.glowSprite.parent !== this.cottage) this.glowSprite = (this.cottage.getObjectByName(COTTAGE_DOOR_GLOW) as THREE.Sprite | undefined) ?? null;
     if (!this.haloSprite || this.haloSprite.parent !== this.cottage) this.haloSprite = (this.cottage.getObjectByName(COTTAGE_WINDOW_GLOW) as THREE.Sprite | undefined) ?? null;
     if (this.hinge) this.hinge.rotation.y = -(f.door * COTTAGE_DOOR.open + f.rattle);
-    // the doorway's warm light while the door stands open (brighter with Mallow inside, and at night)
+    // the doorway's warm light while the door stands open, from dusk on (brighter with Mallow inside). b11: never by
+    // day — over a sunlit doorstep the additive glow read as a grey smear, and it tinted Mallow as it came out
     if (this.glowSprite) {
-      const o = f.door * (0.25 + 0.75 * Math.max(f.glow, ctx.night)) * 0.85;
+      const dusk = THREE.MathUtils.smoothstep(ctx.night, 0.25, 0.6);
+      const o = f.door * dusk * (0.45 + 0.55 * f.glow) * 0.8;
       this.glowSprite.visible = o > 0.01;
       (this.glowSprite.material as THREE.SpriteMaterial).opacity = o;
     }

@@ -970,7 +970,8 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   glow.name = COTTAGE_DOOR_GLOW;
   glow.visible = false;
   const midY = (COTTAGE_DOOR.bottom + COTTAGE_DOOR.top) / 2;
-  glow.scale.set(COTTAGE_DOOR.half * 3.2, (COTTAGE_DOOR.top - COTTAGE_DOOR.bottom) * 1.6, 1);
+  // (b11: about the doorway's own size — it spilled well past the frame onto the wall and the step)
+  glow.scale.set(COTTAGE_DOOR.half * 2.4, (COTTAGE_DOOR.top - COTTAGE_DOOR.bottom) * 1.25, 1);
   hinge.add(leaf);
   g.add(body, roof, pane, hinge);
   // (the glow stays put in the doorway while the leaf turns: a sibling of the hinge, positioned in the cottage's frame)
