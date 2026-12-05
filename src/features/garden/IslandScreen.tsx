@@ -114,7 +114,7 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
   }, [tab, page, onLanding]);
 
   const api = useMemo<IslandScreenApi>(() => ({ preview, setPreview }), [preview]);
-  const subtitle = tab === 'wardrobe' ? 'Hats and pieces for the island.' : tab === 'places' ? `Places ${petName} can live.` : `Everything you and ${petName} keep.`;
+  const subtitle = tab === 'wardrobe' ? 'Looks, hats and pieces for the island.' : tab === 'places' ? `Places ${petName} can live.` : `Everything you and ${petName} keep.`;
   const tabs: { value: IslandTab; label: string }[] = [
     { value: 'journal', label: 'Journal' },
     ...(wardrobeOpen ? [{ value: 'wardrobe' as const, label: 'Wardrobe' }] : []),

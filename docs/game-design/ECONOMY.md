@@ -33,7 +33,9 @@ is 0 or 1×. Level and evolution Dewdrops use high-water marks so XP dips can't 
 XP or Dewdrops. Unit tests: `tests/unit/progression.test.ts`.
 
 **Spending:** Garden cosmetics 20–120 Dewdrops (`src/features/garden/catalog.ts`). Some are flavored by growth stage
-(e.g. crown at Blossom) — never pay-to-unlock.
+(e.g. crown at Blossom) — Dewdrops can never be bought. (D-194) A separate set of cosmetic extras comes with the optional
+Supporter pack, paid once with money (items marked `supporter`); never anything that helps a person do things, never a
+form, and never Dewdrops.
 
 **Sunbeam goal (since 2026-11-29):** the day's goal is the number of tiny steps planned for that day (habits still
 expected — met weekly goals don't count), clamped to 1–5 and fixed at the day's first step. Rest days and a chosen

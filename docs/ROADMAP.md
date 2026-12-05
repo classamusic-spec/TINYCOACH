@@ -234,7 +234,37 @@ sleeps be the person's choice: a house Mallow fits, going in and out, a knock (D
 - **Visit frequency** (35 % of a stroll's knocks) wasn't measured over a real day: tune it if it feels busy.
 - **First load:** +1.3 KB (264.1 KB gz): the care dock's house logic and the knock's host; they could ride the care
   chunk.
-- **Step 2, optional:** a peek inside (the roof lifts off like a toy) with Mallow's bed and a shelf for its finds.
+- ~~**Step 2, optional:** a peek inside (the roof lifts off like a toy) with Mallow's bed and a shelf for its finds.~~
+  Done in b11 (D-195).
+
+## Mallow's room, looks, more to collect and the Supporter pack (b11, 5 Dec)
+The owner chose a free app with one optional Supporter pack paid once (D-194), and asked for the house interior (D-195),
+looks for every form (D-196), and more hats, decor sets and island themes (D-197). The pack's lock stays off until the
+App Store purchase exists, so everything is open today.
+
+**The purchase batch (next for the pack):**
+- Apple in-app purchase (one non-consumable), Restore purchases, and App Store Connect's product; turn `SUPPORTER_GATE`
+  on and call `useSupporter.getState().setUnlocked(true)`; replace "Coming with the app" in `SupporterScreen.tsx` with
+  the real button. Google Play billing for Android.
+- **Keep what's in use when the lock first turns on** (recommended; "anything you have stays yours"): today only the
+  worlds of reached forms are kept. A pack hat worn, pack pieces placed, a pack theme lived in, a look or a room style
+  chosen while the lock was off would stay as they are but couldn't be chosen again. A one-time pass at the first
+  launch with the lock on should add whatever is in use to `owned` (and keep the look and room).
+- `docs/legal/refund.md` and `LAUNCH_REVIEW_CHECKLIST.md` still speak of paid plans and auto-renewing subscriptions:
+  rewrite for a one-time in-app purchase (with counsel).
+
+**Open after b11:**
+- **First load +4.7 KB** (268.8 KB gz, from 264.1): about half new code (the pack's keep pass, the house entry, the
+  looks' table), the rest the bundler splitting the shared store chunk into smaller pieces. Worth a pass to pull the
+  pack's checks and the house entry into lazy chunks.
+- **The phone budget with every older decor extra placed:** a year-in island passes 280k triangles in spring even in
+  the woodland (288k; not new in b11). Decide: lighter extras, or count placed decor in the budget.
+- **The two new island themes are subtler than the realms** (a grade, a sky tint and a few props each); they could get
+  one signature piece each (a cherry arch, a little pier).
+- **Mallow's line on a look change** isn't built (the speech lane is on Home, the choice on the Island screen): it
+  needs a small Home host.
+- **Lantern cove** is held at dusk, but Home's greeting still follows the clock ("Good morning"), as in Moonlight garden.
+- **The roof lid** costs two draws, always (the roof left the cottage's batch so it can lift).
 
 ## Week by week
 | Week | Focus | Notes |

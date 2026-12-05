@@ -1,6 +1,19 @@
 # Changelog
 
-## Unreleased — Mallow's house (2026-12-05)
+## Unreleased — Mallow's room, looks and the Supporter pack (2026-12-05)
+- **Look inside Mallow's house.** Tap "Look inside" and the roof lifts off like a toy: Mallow's bed, a shelf with the
+  keepsakes, pressed flowers and postcards you've collected, a lamp and a little stove. Mallow is curled up in bed when
+  it sleeps inside, or on its rug by the shelf. Tap anything on the shelf to see what it is.
+- **Looks for every form.** Spring, summer, autumn and winter colors for every form, and a soft glow at night. Choose a
+  season, or let Mallow follow the island's seasons (Island → Wardrobe → Looks).
+- **More to collect.** Six new hats, two matching decor sets you can place in one tap (Seaside and Mushroom), and two
+  new places to live: Cherry hillside and Lantern cove.
+- **Room styles.** Starry night, Mossy nook and Sunny loft for Mallow's room.
+- **The Supporter pack (coming with the app).** The app stays free. An optional pack, paid once, will hold the extras:
+  each later form's own world, looks, the new hats, sets, places and room styles. Every form Mallow grows into stays
+  free, and anything you already have stays yours. In this preview, everything in the pack is open to try.
+
+## Mallow's house (2026-12-05)
 - **A house Mallow fits.** The cottage is bigger, with a round door just Mallow's size, and the island has been
   rearranged around it.
 - **In and out.** Mallow walks to its door, squishes through and goes inside: the windows glow and the chimney puffs.

@@ -126,11 +126,13 @@ Garden (wardrobe, places, forms gallery with 3D preview, keepsakes, achievements
 
 ---
 
-## 9. Monetization (future, configurable)
+## 9. Monetization (D-194, 2026-12-05)
 
-Free core forever: habits, routines, mood, focus, companion growth, accessibility, safety, privacy, deletion. Premium
-(later) may add cosmetic places/accessories, expanded coaching, insights, sound packs. No paid randomness, no child
-purchases, no paywalled safety. Prices are not set in code.
+Free core forever: habits, routines, mood, focus, every companion form, accessibility, safety, privacy, deletion. One
+optional **Supporter pack**, paid once (no subscription): each later form's own world, looks for every form, extra hats,
+decor sets, island themes and room styles for Mallow's house. Anything a person owns stays theirs. No paid randomness,
+no currency packs, no paywalled safety. Prices are not set in code; the pack's lock stays off until the App Store
+purchase exists (`game/rules/supporter.ts`).
 
 ---
 

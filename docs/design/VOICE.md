@@ -110,6 +110,8 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Trips and finds (explore) | `lines/trips.ts` | Names the island place it went and what it found, and where it put it. Never "adventure", "journey" or "faraway". | "I went to the reeds. I found a blue marble. It is by the pond now." | "What an adventure! I traveled so far!" |
 | Plants and tending (plants) | `lines/islands.ts` | Names your habit's plant (in “quotes”) and one small change. Plants only grow. (b8) After a tend, the one thing the plant grew that day, counted as the island draws it. | "New leaf on “Read”. The fourth one." · "One more green berry on “Eat fruit”." | "Your plant is thirsty! Don't let it wilt!" |
 | A plant's story (b8 stories) | `lines/plantStory.ts` | One line at the top of the plant's story sheet, the same all day: what it has, counted, or one small true thing about it. | "I counted 22 berries on “Eat fruit”." | "Your plant is so proud of you!" |
+| A look inside (b11) | `lines/houseInside.ts` | One glad line when you look into its house: on a visit, about its room and shelf; when it's outside, that its bed is made. None while it sleeps. | "This is my room. The shelf is my favorite." | "Welcome to my cozy home!" |
+| Island themes (b11) | `lines/themes.ts` (merged into petLines `BY_WORLD`) | One small true thing about Cherry hillside or Lantern cove. | "The lanterns are on. I counted six." | "What a magical place!" |
 | Mallow's house (b10) | `lines/house.ts` | A knock gets one line by where Mallow is: inside, it answers and comes out; asleep inside, a sleepy mumble; outside, it says where it is. A rainy or snowy visit may bring one quiet line going in, and one coming out. | "Coming. The door is just my size." · "Rain on the roof. I am going in." | "Hey! Let me sleep!" |
 | A routine, one at a time (b9 routine) | `lines/routine.ts` | One line as the run starts and one on its end card: what Mallow is doing, or the strip's ticks noticed. Never what is left. | "One at a time. I will watch from here." · "Every picture has a tick now. I checked." | "Only 2 left, keep going!" |
 | Watch mode (watch) | `lines/watch.ts` | Rarely; Mallow talks to itself about what it sees. No "you", no questions. | "That cloud is a spoon." · "Seven bees. No, eight." | "Hey, are you still there?" |
@@ -183,6 +185,8 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | A plant's story (b8) | `src/features/home/lines/plantStory.ts` | stories | with the story sheet |
 | A routine, one at a time (b9) | `src/features/home/lines/routine.ts` | routine | with the run's sheet |
 | Mallow's house (b10) | `src/features/home/lines/house.ts` | house | with the house's lines host, on the first knock or visit |
+| A look inside (b11) | `src/features/home/lines/houseInside.ts` | interior | with the peek |
+| Island themes (b11) | `src/features/home/lines/themes.ts` | collection | with petLines (BY_WORLD) |
 | Trips and finds | `src/features/home/lines/trips.ts` | explore | |
 | Watch mode | `src/features/home/lines/watch.ts` | watch | |
 

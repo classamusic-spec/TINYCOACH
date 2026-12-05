@@ -37,7 +37,7 @@ export const TICKET_CATEGORIES: TicketCategoryMeta[] = [
   { id: 'sound', label: 'Sound & accessibility', requiresHuman: false, priority: 'normal' },
   // Little Sprouts was retired (D-098).
   { id: 'little-sprouts', label: 'Little Sprouts & parent controls', requiresHuman: false, priority: 'normal', retired: true },
-  { id: 'billing', label: 'Subscriptions & refunds', requiresHuman: true, priority: 'high' },
+  { id: 'billing', label: 'Purchases & refunds', requiresHuman: true, priority: 'high' },
   { id: 'privacy', label: 'Privacy, export & deletion', requiresHuman: true, priority: 'high' },
   { id: 'bug', label: 'Something isn’t working', requiresHuman: false, priority: 'normal' },
   { id: 'safety', label: 'Safety concern', requiresHuman: true, priority: 'high' },
