@@ -6,7 +6,7 @@
 import { sleepPlaceOf } from '@/game/rules/house';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
-import { sleepSettingLabel } from './rules';
+import { sleepSettingLabel } from './words';
 import { SleepPlaceOptions } from './SleepPlaceOptions';
 
 export function SleepPlaceSetting() {

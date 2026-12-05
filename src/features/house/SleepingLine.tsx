@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
-import { sleepingWhere } from './rules';
+import { sleepingWhere } from './words';
 import { SleepPlaceCard } from './SleepPlaceCard';
 
 export function SleepingLine() {
@@ -28,7 +28,7 @@ export function SleepingLine() {
           Change
         </button>
       </p>
-      <SleepPlaceCard open={open} mode="change" onDone={() => setOpen(false)} />
+      <SleepPlaceCard open={open} mode="change" name={name} onDone={() => setOpen(false)} />
     </>
   );
 }

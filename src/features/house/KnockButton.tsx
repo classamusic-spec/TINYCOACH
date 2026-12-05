@@ -12,7 +12,7 @@ import { haptic } from '@/design-system';
 import { gameEvents } from '@/game/core/events';
 import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
-import { knockLabel } from './rules';
+import { knockLabel } from './words';
 
 /** How long the button says "Knocked" after a tap (ms). */
 export const KNOCKED_MS = 2200;

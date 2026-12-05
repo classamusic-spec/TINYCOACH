@@ -8,12 +8,13 @@ import onboarded from './fixtures/saves/onboarded-400cd95.json';
 import demo from './fixtures/saves/demo-400cd95.json';
 import dayone from './fixtures/saves/dayone-6699d8a.json';
 import { normalizeSettings, useSettings } from '@/stores/settingsStore';
-import { asksWhereToSleep, careWaitsForKnock, houseCue, houseCueText, insideCareText, knockAnswer, knockLabel, outsideAgainText, sleepingWhere, SLEEP_CHOICES, SLEEP_PLACE_LABEL, sleepQuestion, sleepSettingLabel } from '@/features/house/rules';
+import { asksWhereToSleep, careWaitsForKnock, houseCue, insideCareText, knockAnswer } from '@/features/house/rules';
+import { houseCueText, knockLabel, outsideAgainText, sleepingWhere, SLEEP_CHOICES, SLEEP_PLACE_LABEL, sleepQuestion, sleepSettingLabel } from '@/features/house/words';
 import { HOUSE_LINES, houseLine, knockLine, resetHouseTurns } from '@/features/home/lines/house';
-import { answerKnock, HOUSE_LINE_MS, KNOCK_LINE_MS, onInside, quietForExtra, resetHouseLines } from '@/features/house/houseLines';
+import { answerKnock, HOUSE_LINE_MS, KNOCK_LINE_MS, onInside, resetHouseLines, type HouseHost } from '@/features/house/houseLines';
+import { houseHost } from '@/features/house/HouseSlot';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { useStage } from '@/game/scene/stageStore';
-import { setWeatherOverride } from '@/game/services/islandWeather';
 import { usePet } from '@/stores/petStore';
 
 type Save = Record<string, string>;
@@ -98,7 +99,7 @@ describe('where Mallow sleeps, saved (settingsStore `sleepPlace`)', () => {
 
 /* ------------------------------------------------------------------ the app's house rules */
 
-describe('the app’s house rules (features/house/rules.ts)', () => {
+describe('the app’s house rules and words (features/house/rules.ts, words.ts)', () => {
   it('asks where Mallow sleeps until a place is saved (Not now saves outside)', () => {
     expect(asksWhereToSleep(undefined)).toBe(true);
     expect(asksWhereToSleep(null)).toBe(true);
@@ -169,8 +170,10 @@ describe('Mallow’s house lines (lines/house.ts)', () => {
 
 /* ------------------------------------------------------------------ when Mallow speaks about its house */
 
-describe('when Mallow speaks about its house (houseLines.ts)', () => {
+describe('when Mallow speaks about its house (houseLines.ts, with HouseSlot’s host)', () => {
   const NOW = new Date('2026-12-03T10:00:00Z');
+  /** The real host, with the visit's weather as the world would tell it. */
+  const host = (weather: 'rain' | 'snow' | null = null): HouseHost => ({ ...houseHost, visitWeather: () => weather });
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
     vi.setSystemTime(NOW);
@@ -180,18 +183,16 @@ describe('when Mallow speaks about its house (houseLines.ts)', () => {
     useSettings.setState({ timeZone: 'UTC', bedtimeHour: 22, wakeHour: 7, calm: { lowStim: false, fewerSurprises: false } } as never);
     useStage.setState({ view: 'home', cinematic: null, stepping: false, inside: false });
     usePetLineStore.setState({ text: null, ambient: false, sleepTalk: false, waiting: false });
-    setWeatherOverride(null);
   });
   afterEach(() => {
     resetHouseLines();
-    setWeatherOverride(null);
     usePetLineStore.setState({ text: null, ambient: false, sleepTalk: false });
     vi.useRealTimers();
   });
   const line = () => usePetLineStore.getState();
 
   it('a knock on a visit: “Coming…”, a moment after the knock (the door answers first)', () => {
-    answerKnock(true);
+    answerKnock(host(), true);
     expect(line().text).toBeNull();
     vi.advanceTimersByTime(KNOCK_LINE_MS);
     expect(line().text).toBe('Coming. I was sorting pebbles.');
@@ -201,17 +202,19 @@ describe('when Mallow speaks about its house (houseLines.ts)', () => {
 
   it('asleep inside, a mumble that shows while it sleeps; outside, where it is (mumbled if it sleeps)', () => {
     usePet.setState({ asleep: true });
-    answerKnock(true);
+    expect(houseHost.asleep()).toBe(true);
+    answerKnock(host(), true);
     vi.advanceTimersByTime(KNOCK_LINE_MS);
     expect(HOUSE_LINES.asleepInside).toContain(line().text);
     expect(line().sleepTalk).toBe(true);
     usePetLineStore.setState({ text: null });
-    answerKnock(false);
+    answerKnock(host(), false);
     vi.advanceTimersByTime(KNOCK_LINE_MS);
     expect(HOUSE_LINES.asleepOutside).toContain(line().text);
     usePet.setState({ asleep: false, wokeAt: Date.now() });
+    expect(houseHost.asleep()).toBe(false);
     usePetLineStore.setState({ text: null });
-    answerKnock(false);
+    answerKnock(host(), false);
     vi.advanceTimersByTime(KNOCK_LINE_MS);
     expect(line().text).toBe('I am out here. The door is fine.');
     expect(line().sleepTalk).toBe(false);
@@ -219,74 +222,73 @@ describe('when Mallow speaks about its house (houseLines.ts)', () => {
 
   it('never over a reply that is still showing: it waits its turn, then is said', () => {
     line().say('Cold! Good cold.', 4200);
-    answerKnock(true);
+    answerKnock(host(), true);
     vi.advanceTimersByTime(KNOCK_LINE_MS + 1000);
     expect(line().text).toBe('Cold! Good cold.');
     vi.advanceTimersByTime(4200);
     expect(line().text).toBe('Coming. I was sorting pebbles.');
   });
 
-  it('going in on a rainy or snowy visit brings one quiet line; a clear day, none', () => {
-    setWeatherOverride('clear');
-    expect(onInside(true)).toBe(false);
+  it('going in for a rainy or snowy visit brings one quiet line; otherwise (or not known), none', () => {
+    expect(houseHost.visitWeather()).toBeNull(); // (the first load doesn't know the weather: the lead's to wire)
+    expect(onInside(host(), true)).toBe(false);
     expect(line().text).toBeNull();
-    onInside(false); // (out again, a visit: its own line)
+    onInside(host(), false); // (out again, a visit: its own line)
     usePetLineStore.setState({ text: null });
-    setWeatherOverride('rain');
-    expect(onInside(true)).toBe(true);
+    expect(onInside(host('rain'), true)).toBe(true);
     expect(HOUSE_LINES.goInRain).toContain(line().text);
     expect(line().ambient).toBe(true);
     usePetLineStore.setState({ text: null });
-    onInside(false);
+    onInside(host(), false);
     usePetLineStore.setState({ text: null });
-    setWeatherOverride('snow');
-    expect(onInside(true)).toBe(true);
+    expect(onInside(host('snow'), true)).toBe(true);
     expect(line().text).toBe(HOUSE_LINES.goInSnow[0]);
   });
 
   it('coming out after a visit brings one quiet line, but not after a knock (its answer was the line)', () => {
-    setWeatherOverride('clear');
-    onInside(true);
-    expect(onInside(false)).toBe(true);
+    onInside(host(), true);
+    expect(onInside(host(), false)).toBe(true);
     expect(HOUSE_LINES.comeOut).toContain(line().text);
     usePetLineStore.setState({ text: null });
-    onInside(true);
-    answerKnock(true);
+    onInside(host(), true);
+    answerKnock(host(), true);
     vi.advanceTimersByTime(KNOCK_LINE_MS);
     usePetLineStore.setState({ text: null });
-    expect(onInside(false)).toBe(false);
+    expect(onInside(host(), false)).toBe(false);
     expect(line().text).toBeNull();
   });
 
   it('going in to sleep and waking bring none (the tuck-in and the morning have their own moments)', () => {
-    setWeatherOverride('rain');
     usePet.setState({ asleep: true });
-    expect(onInside(true)).toBe(false);
+    expect(onInside(host('rain'), true)).toBe(false);
     usePet.setState({ asleep: false, wokeAt: Date.now() });
-    expect(onInside(false)).toBe(false);
+    expect(onInside(host('rain'), false)).toBe(false);
     expect(line().text).toBeNull();
   });
 
   it('Calm mode’s fewer surprises: no extra line going in or out', () => {
-    setWeatherOverride('rain');
     useSettings.setState({ calm: { lowStim: false, fewerSurprises: true } } as never);
-    expect(onInside(true)).toBe(false);
-    expect(onInside(false)).toBe(false);
+    expect(houseHost.fewerSurprises()).toBe(true);
+    expect(onInside(host('rain'), true)).toBe(false);
+    expect(onInside(host('rain'), false)).toBe(false);
     expect(line().text).toBeNull();
   });
 
-  it('only when Home is calm: never over another line, off Home or during a cinematic, the moment or Watch', () => {
-    setWeatherOverride('rain');
+  it('only when Home is calm: never over another line, off Home, during a cinematic or the tiny-step moment, or before the moments’ calm gap', () => {
     line().say('That cloud is a spoon.', 4200, true);
-    expect(quietForExtra()).toBe(false);
-    expect(onInside(true)).toBe(false);
+    expect(houseHost.quiet()).toBe(false);
+    expect(onInside(host('rain'), true)).toBe(false);
     expect(line().text).toBe('That cloud is a spoon.');
     usePetLineStore.setState({ text: null });
     useStage.setState({ view: 'garden' });
-    expect(quietForExtra()).toBe(false);
+    expect(houseHost.quiet()).toBe(false);
     useStage.setState({ view: 'home', stepping: true });
-    expect(quietForExtra()).toBe(false);
-    useStage.setState({ stepping: false });
-    expect(quietForExtra()).toBe(true);
+    expect(houseHost.quiet()).toBe(false);
+    useStage.setState({ stepping: false, cinematic: { kind: 'evolve', from: 2, to: 3, phase: 'charge' } } as never);
+    expect(houseHost.quiet()).toBe(false);
+    useStage.setState({ cinematic: null });
+    expect(houseHost.quiet()).toBe(false); // the moments' calm gap after a cinematic (moments/sequence.ts GAP_MS)
+    vi.advanceTimersByTime(2000);
+    expect(houseHost.quiet()).toBe(true);
   });
 });

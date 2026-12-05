@@ -12,12 +12,16 @@ import { useEffect, useId } from 'react';
 import clsx from 'clsx';
 import { motion } from 'motion/react';
 import { HouseSticker } from '@/design-system/stickers/house';
-import { useReduceMotion } from '@/features/home/ExpeditionCard';
 import { KnockButton } from './KnockButton';
-import { houseCueText, type HouseCue as Cue } from './rules';
+import type { HouseCue as Cue } from './rules';
+import { houseCueText } from './words';
+
+// (the slot's announcements use the same words, from this chunk: HouseSlot.tsx)
+export { houseCueText, outsideAgainText } from './words';
 
 export function HouseCue({ cue, name, where }: { cue: Cue; name: string; where: 'home' | 'island' }) {
-  const reduce = useReduceMotion();
+  // reduced motion as SettingsSync resolves it on <html> (the app's setting, or the OS on "System"), like CareFan
+  const reduce = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
   const textId = useId();
   // Home measures its HUD again (the band, the lane and the care button move below it) once the cue has its height
   useEffect(() => void window.dispatchEvent(new Event('resize')), [cue]);

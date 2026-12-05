@@ -16,15 +16,13 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { focusQuietly, useLayer } from '@/design-system';
 import { HouseSticker } from '@/design-system/stickers/house';
-import { useReduceMotion } from '@/features/home/ExpeditionCard';
 import { sound } from '@/sound/soundEngine';
-import { useProfile } from '@/stores/profileStore';
 import { KnockButton } from './KnockButton';
 import { insideCareText } from './rules';
 
-export function InsideCareNote({ open, onClose, returnFocus }: { open: boolean; onClose: () => void; returnFocus?: RefObject<HTMLElement | null> }) {
-  const name = useProfile((s) => s.petName).trim() || 'Mallow';
-  const reduce = useReduceMotion();
+export function InsideCareNote({ open, name, onClose, returnFocus }: { open: boolean; name: string; onClose: () => void; returnFocus?: RefObject<HTMLElement | null> }) {
+  // reduced motion as SettingsSync resolves it on <html> (the app's setting, or the OS on "System"), like CareFan
+  const reduce = typeof document !== 'undefined' && document.documentElement.dataset.motion === 'reduced';
   const textId = useId();
   const knockRef = useRef<HTMLDivElement>(null);
 

@@ -14,9 +14,8 @@
  */
 import { Button, Dialog, haptic } from '@/design-system';
 import { sleepPlaceOf, type SleepPlace } from '@/game/rules/house';
-import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
-import { sleepQuestion } from './rules';
+import { sleepQuestion } from './words';
 import { SleepPlaceOptions } from './SleepPlaceOptions';
 
 export type SleepPlaceCardMode = 'ask' | 'change';
@@ -26,8 +25,7 @@ export function saveSleepPlace(place: SleepPlace): void {
   if (useSettings.getState().sleepPlace !== place) useSettings.getState().set({ sleepPlace: place });
 }
 
-export function SleepPlaceCard({ open, mode, onDone }: { open: boolean; mode: SleepPlaceCardMode; onDone: (place: SleepPlace | null) => void }) {
-  const name = useProfile((s) => s.petName).trim() || 'Mallow';
+export function SleepPlaceCard({ open, mode, name, onDone }: { open: boolean; mode: SleepPlaceCardMode; name: string; onDone: (place: SleepPlace | null) => void }) {
   const saved = useSettings((s) => s.sleepPlace);
 
   const choose = (place: SleepPlace) => {

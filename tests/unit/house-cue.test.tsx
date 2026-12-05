@@ -86,7 +86,7 @@ describe('the “inside” cue', () => {
     expect(box.getAttribute('data-house-cue')).toBe('visit');
     expect(box).toHaveTextContent('Mallow is inside the house.');
     expect(box.querySelector('svg')).not.toBeNull();
-    expect(said()).toBe('Mallow is inside the house.');
+    await waitFor(() => expect(said()).toBe('Mallow is inside the house.'));
     const knock = within(box).getByRole('button', { name: 'Knock on Mallow’s door' });
     expect(knock).toHaveTextContent('Knock');
     expect(knock).toHaveAccessibleDescription('Mallow is inside the house.');
@@ -101,17 +101,17 @@ describe('the “inside” cue', () => {
     cue();
     act(() => useStage.setState({ inside: true }));
     await waitFor(() => expect(document.querySelector('[data-house-cue="asleep"]')).toHaveTextContent('Mallow is asleep inside.'));
-    expect(said()).toBe('Mallow is asleep inside.');
+    await waitFor(() => expect(said()).toBe('Mallow is asleep inside.'));
     act(() => useStage.setState({ inside: false }));
     expect(document.querySelector('[data-house-cue]')).toBeNull();
-    expect(said()).toBe('Mallow is outside.');
+    await waitFor(() => expect(said()).toBe('Mallow is outside.'));
   });
 
-  it('a hidden slot (the Island screen’s form preview) shows no cue but still says where Mallow is', () => {
+  it('a hidden slot (the Island screen’s form preview) shows no cue but still says where Mallow is', async () => {
     render(createElement(MemoryRouter, null, createElement(HouseCueSlot, { where: 'island', hidden: true })));
     act(() => useStage.setState({ inside: true }));
     expect(document.querySelector('[data-house-cue]')).toBeNull();
-    expect(said()).toBe('Mallow is inside the house.');
+    await waitFor(() => expect(said()).toBe('Mallow is inside the house.'));
   });
 });
 

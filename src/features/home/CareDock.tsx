@@ -76,11 +76,13 @@ function LazySnackTray(props: TrayProps) {
 const houseCards = lazyModule(() => import('@/features/house/cards'));
 function LazyHouseCards({ care, returnFocus }: { care: ReturnType<typeof useCare>; returnFocus: RefObject<HTMLElement | null> }) {
   const mod = houseCards.use();
+  // (by name, read here so the cards' chunk needs no store of its own)
+  const name = useProfile((s) => s.petName).trim() || 'Mallow';
   if (!mod) return null;
   return (
     <>
-      <mod.SleepPlaceCard open={care.placeAsk} mode="ask" onDone={care.placeDone} />
-      <mod.InsideCareNote open={care.insideNote} onClose={() => care.setInsideNote(false)} returnFocus={returnFocus} />
+      <mod.SleepPlaceCard open={care.placeAsk} mode="ask" name={name} onDone={care.placeDone} />
+      <mod.InsideCareNote open={care.insideNote} name={name} onClose={() => care.setInsideNote(false)} returnFocus={returnFocus} />
     </>
   );
 }
@@ -158,7 +160,7 @@ export function useCare() {
       if (m) {
         setHouseUsed(true);
         setInsideNote(true);
-      } else toast({ title: insideCareText(petName) });
+      } else toast({ title: insideCareText(useProfile.getState().petName.trim() || 'Mallow') });
     });
   };
   // A visit begins: the chunk comes along; a snack tray that was open goes, and the note says why. Mallow out again

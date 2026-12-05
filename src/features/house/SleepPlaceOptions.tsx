@@ -14,7 +14,7 @@ import { Check } from 'lucide-react';
 import { SleepPlaceArt } from '@/design-system/stickers/house';
 import type { SleepPlace } from '@/game/rules/house';
 import { sound } from '@/sound/soundEngine';
-import { SLEEP_CHOICES, SLEEP_PLACE_LABEL } from './rules';
+import { SLEEP_CHOICES, SLEEP_PLACE_LABEL } from './words';
 
 const TILE =
   'relative flex min-h-11 w-full flex-col items-center gap-1 rounded-[1.25rem] px-2 pt-2.5 pb-2 text-center font-display text-[0.98rem] leading-tight font-semibold text-ink transition active:scale-[0.97]';
