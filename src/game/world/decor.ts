@@ -71,6 +71,18 @@ export const COTTAGE_PAINTS: Record<string, CottagePaint> = {
   'paint-butter': { plaster: '#ffe9a6', warm: '#f6d383', roof: ['#ec8e6a', '#de7d5c', '#ec8e6a'], underside: '#a2503f', door: ['#7eaedb', '#6f9fcd'], trim: '#e0a868' },
   'paint-rose': { plaster: '#ffdade', warm: '#f6c1c8', roof: ['#dc7492', '#cb6483', '#dc7492'], underside: '#8f3b5a', door: ['#a6dcc4', '#95ceb5'], trim: '#fff7ee' },
   'paint-sky': { plaster: '#d9ecfb', warm: '#c1dbf1', roof: ['#5070bd', '#4462ad', '#5070bd'], underside: '#28407e', door: ['#f6c95c', '#eab94c'], trim: '#fffcf4' },
+  // (b11) the decor sets' paints: seaside (white walls with a band of blue waves, a blue-and-white striped roof, a
+  // sea-glass door) and toadstool (cream walls under a red roof with cream spots)
+  'paint-seaside': {
+    plaster: '#f8fbff',
+    warm: '#e2ecf4',
+    roof: ['#3d78c2', '#f2f6fb', '#3d78c2'],
+    underside: '#24508f',
+    door: ['#7fcfc4', '#6cbfb3'],
+    trim: '#3d78c2',
+    band: { color: '#5b9be0', crest: '#d8ecff', y0: 0.15, y1: 0.31, waves: 9 },
+  },
+  'paint-toadstool': { plaster: '#fff4e2', warm: '#f2dec0', roof: ['#e6534a', '#d94640', '#e6534a'], underside: '#8f2a2a', door: ['#a5704a', '#94623e'], trim: '#f6eadc', roofSpots: '#fff6e8' },
 };
 
 /** Each lantern's glowing part: pane colour, its glow, and the glow sprite's tint. */
@@ -268,14 +280,91 @@ function swingSeat(): THREE.BufferGeometry[] {
   return out;
 }
 
+/**
+ * (b11, Seaside set) Bleached driftwood: three uneven seat planks, a long branch along the back (the songbird's perch)
+ * over a thinner one, crossed driftwood legs lashed with rope at each end, and a coral starfish resting on the seat.
+ */
+function driftwoodBench(): THREE.BufferGeometry[] {
+  const rand = seededRandom(73);
+  const out: THREE.BufferGeometry[] = [];
+  const drift = () => C('#d8cdb8').offsetHSL((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.06);
+  const grain = C('#b9ab92');
+  const c = new THREE.Color();
+  for (let k = 0; k < 3; k += 1) {
+    const base = drift();
+    const plank = rbox(0.62 - k * 0.02, 0.03, 0.054, 0.013).rotateY((rand() - 0.5) * 0.05).translate((rand() - 0.5) * 0.02, 0.208, -0.062 + k * 0.064);
+    out.push(part(plank, (q) => c.copy(base).lerp(grain, Math.sin(q.x * 90 + k) > 0.75 ? 0.5 : 0)));
+  }
+  // the backrest: the long branch on top (its top at the songbird's 0.405), a thinner one below
+  const branch = (y: number, r: number, bend: number) => {
+    const base = drift();
+    return part(tube([[-0.3, y - bend, -0.135], [-0.11, y + bend * 0.5, -0.138], [0.1, y, -0.134], [0.3, y - bend, -0.136]], r, 18, 7), (q) => c.copy(base).lerp(grain, Math.abs(Math.sin(q.x * 40)) < 0.15 ? 0.5 : 0));
+  };
+  out.push(branch(0.379, 0.026, 0.006));
+  out.push(branch(0.29, 0.018, 0.004));
+  // legs: a crossed pair at each end, and an upright at the back holding the branches; rope where they meet
+  const rope = '#e2cfa6';
+  for (const sx of [-0.27, 0.27]) {
+    for (const lean of [-1, 1]) out.push(part(tube([[sx - 0.02, 0.0, -0.06 * lean], [sx, 0.1, 0], [sx + 0.015, 0.2, 0.065 * lean]], 0.017, 6, 6), drift()));
+    out.push(part(tube([[sx, 0.0, -0.13], [sx + 0.006, 0.2, -0.134], [sx, 0.4, -0.136]], 0.019, 8, 6), drift()));
+    out.push(part(new THREE.TorusGeometry(0.024, 0.006, 5, 12).rotateY(Math.PI / 2).translate(sx, 0.1, 0), rope));
+    out.push(part(new THREE.TorusGeometry(0.026, 0.006, 5, 12).rotateX(Math.PI / 2).translate(sx + 0.004, 0.38, -0.135), rope));
+  }
+  // a coral starfish on the right of the seat (the owl sits on the left)
+  out.push(part(softExtrude(starShape(0.05, 0.022), 0.008, 0.006, 0.006, 2, 3).rotateX(-Math.PI / 2).rotateY(0.4).translate(0.21, 0.233, 0.01), '#ff9a7a'));
+  return out;
+}
+
+/**
+ * (b11, Mushroom set) A seat on two plump mushroom stems, and for a backrest a long red toadstool cap with cream spots,
+ * its top where the songbird perches; two baby toadstools by the feet.
+ */
+function toadstoolBench(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const cream = '#fff3df';
+  // the seat: a smooth pale slab, its top at the owl's 0.222
+  out.push(part(rbox(0.6, 0.04, 0.16, 0.02).translate(0, 0.202, -0.005), '#ecd2a8'));
+  out.push(part(rbox(0.56, 0.008, 0.12, 0.004).translate(0, 0.2235, -0.005), '#f4e0bc'));
+  // the stems under it: flared at the foot, gills under the seat
+  for (const sx of [-0.21, 0.21]) {
+    out.push(part(lathe([[0, 0], [0.07, 0], [0.074, 0.02], [0.056, 0.06], [0.05, 0.13], [0.056, 0.17], [0.08, 0.183], [0, 0.185]], 14).translate(sx, 0, -0.005), cream));
+  }
+  // two stems up the back into the cap
+  for (const sx of [-0.19, 0.19]) out.push(part(new THREE.CylinderGeometry(0.026, 0.03, 0.14, 10).translate(sx, 0.27, -0.125), cream));
+  // the cap: a long half-ellipsoid standing behind the seat, red with cream spots on its face and top
+  const capC = { x: 0, y: 0.31, z: -0.13 };
+  const capR = { x: 0.31, y: 0.104, z: 0.046 };
+  const red = C('#e6534a');
+  const deep = C('#c63c3c');
+  const c = new THREE.Color();
+  out.push(part(new THREE.SphereGeometry(1, 28, 14).scale(capR.x, capR.y, capR.z).translate(capC.x, capC.y, capC.z), (q) => c.copy(deep).lerp(red, THREE.MathUtils.smoothstep(q.y, capC.y - capR.y * 0.6, capC.y + capR.y * 0.4))));
+  const spots: [number, number][] = [[-0.2, 0.32], [-0.09, 0.36], [0.03, 0.33], [0.14, 0.36], [0.23, 0.31], [-0.15, 0.27], [0.09, 0.27]];
+  for (const [x, y] of spots) {
+    // on the cap's front face: z from the ellipsoid at (x, y)
+    const k = 1 - (x / capR.x) ** 2 - ((y - capC.y) / capR.y) ** 2;
+    if (k <= 0.02) continue;
+    const z = capC.z + capR.z * Math.sqrt(k);
+    const n = new THREE.Vector3(x / capR.x ** 2, (y - capC.y) / capR.y ** 2, (z - capC.z) / capR.z ** 2).normalize();
+    out.push(part(blob(0.018, 1, 1, 0.3).lookAt(n).translate(x, y, z + 0.001), '#fff8ec'));
+  }
+  // baby toadstools by the feet
+  for (const [x, z, sc] of [[-0.3, 0.06, 1], [0.31, 0.04, 0.8]] as const) {
+    out.push(part(new THREE.CylinderGeometry(0.01 * sc, 0.013 * sc, 0.045 * sc, 8).translate(x, 0.0225 * sc, z), cream));
+    out.push(part(new THREE.SphereGeometry(0.03 * sc, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.7, 1).translate(x, 0.04 * sc, z), '#ef5f57'));
+  }
+  return out;
+}
+
 const BENCHES: Record<string, () => THREE.BufferGeometry[]> = {
   'bench-classic': classicBench,
   'bench-log': logBench,
   'bench-painted': paintedBench,
   'bench-swing': swingSeat,
+  'bench-driftwood': driftwoodBench,
+  'bench-toadstool': toadstoolBench,
 };
 /** Highest point of each bench style (the walk map's line of sight). */
-const BENCH_TOP: Record<string, number> = { 'bench-classic': 0.44, 'bench-log': 0.42, 'bench-painted': 0.49, 'bench-swing': 0.83 };
+const BENCH_TOP: Record<string, number> = { 'bench-classic': 0.44, 'bench-log': 0.42, 'bench-painted': 0.49, 'bench-swing': 0.83, 'bench-driftwood': 0.43, 'bench-toadstool': 0.42 };
 
 // ------------------------------------------------------------------ lanterns (post at the origin, the hook toward +x)
 
@@ -399,12 +488,67 @@ function starLamp(): Lamp {
   return { kit, glass, glow: [0, 0.67, 0], glowSize: 0.6, look: { color: '#ffe48a', emissive: '#ffbf2e', glow: '#ffd96a' } };
 }
 
+/**
+ * (b11, Seaside set) A weathered pole wrapped in rope, on a few beach stones, with a red-and-white buoy hanging from
+ * its hook: the buoy's white middle is the glowing part.
+ */
+function buoyLamp(): Lamp {
+  const kit: THREE.BufferGeometry[] = [];
+  const pole = C('#a89a84');
+  const poleDark = C('#8c7e68');
+  const c = new THREE.Color();
+  kit.push(part(new THREE.CylinderGeometry(0.02, 0.025, 0.76, 10, 6).translate(0, 0.38, 0), (q) => c.copy(pole).lerp(poleDark, Math.sin(q.y * 50) > 0.7 ? 0.6 : 0)));
+  for (const y of [0.16, 0.19, 0.22, 0.52, 0.55]) kit.push(part(new THREE.TorusGeometry(0.026, 0.006, 5, 14).rotateX(Math.PI / 2).translate(0, y, 0), '#e2cfa6'));
+  // beach stones round the foot
+  for (const [x, z, r] of [[0.06, 0.03, 0.04], [-0.05, 0.05, 0.034], [-0.02, -0.06, 0.036]] as const) kit.push(part(blob(r, 1.3, 0.6, 1.1).translate(x, 0.01, z), x > 0 ? '#c9bfae' : '#b8ad9a'));
+  const hx = 0.17;
+  kit.push(part(tube([[0, 0.72, 0], [0.04, 0.765, 0], [0.11, 0.775, 0], [hx, 0.765, 0]], 0.012, 12, 6), pole));
+  kit.push(part(new THREE.CylinderGeometry(0.0035, 0.0035, 0.05, 4).translate(hx, 0.735, 0), '#4a4a52'));
+  // the buoy: a red cap and a red base round the glowing white middle, a ring on top
+  const cy = 0.6;
+  kit.push(part(lathe([[0.0, cy + 0.098], [0.02, cy + 0.096], [0.05, cy + 0.08], [0.066, cy + 0.052], [0.068, cy + 0.04], [0, cy + 0.04]], 18), '#e8524a'));
+  kit.push(part(lathe([[0, cy - 0.04], [0.068, cy - 0.04], [0.064, cy - 0.06], [0.044, cy - 0.085], [0.016, cy - 0.098], [0, cy - 0.1]], 18), '#e8524a'));
+  kit.push(part(new THREE.TorusGeometry(0.016, 0.005, 5, 12).translate(hx * 0, cy + 0.112, 0), '#4a4a52'));
+  for (const g of kit.slice(-3)) g.translate(hx, 0, 0);
+  const glass = new THREE.CylinderGeometry(0.066, 0.066, 0.082, 20, 1).translate(hx, cy, 0);
+  return { kit, glass, glow: [hx, cy, 0], glowSize: 0.5, look: { color: '#fff3dc', emissive: '#ffb04a', glow: '#ffd08a' } };
+}
+
+/**
+ * (b11, Mushroom set) A mossy stump with three slim glowcaps growing out of it, tall, middling and small, their bell
+ * caps lit softly teal from inside (the caps are the glowing part).
+ */
+function glowcapLamp(): Lamp {
+  const kit: THREE.BufferGeometry[] = [];
+  const bark = C('#7c4f2e');
+  const wood = C('#ecca94');
+  const c = new THREE.Color();
+  kit.push(part(new THREE.CylinderGeometry(0.075, 0.095, 0.12, 14).translate(0, 0.06, 0), (q, n) => (n.y > 0.7 ? c.copy(wood) : c.copy(bark).offsetHSL(0, 0, Math.sin(Math.atan2(q.z, q.x) * 9) > 0.6 ? 0.06 : 0))));
+  for (const [a, s] of [[0.4, 1], [2.3, 0.8], [4.1, 0.9]] as const) kit.push(part(blob(0.03 * s, 1.4, 0.5, 1).translate(Math.cos(a) * 0.08, 0.11 - s * 0.02, Math.sin(a) * 0.08), '#79b85a'));
+  const caps: THREE.BufferGeometry[] = [];
+  const stems: [number, number, number, number, number][] = [
+    // [foot x, foot z, top x, height, cap size]
+    [0.02, -0.01, 0.06, 0.7, 1],
+    [-0.035, 0.02, -0.1, 0.52, 0.85],
+    [0.04, 0.035, 0.13, 0.4, 0.72],
+  ];
+  for (const [fx, fz, tx, h, s] of stems) {
+    // (still: the glowing caps don't sway, so neither do their stems)
+    kit.push(part(tube([[fx, 0.1, fz], [fx + (tx - fx) * 0.3, 0.1 + (h - 0.1) * 0.5, fz], [tx, h, fz]], 0.011 * s + 0.004, 12, 6), '#f4ead6'));
+    caps.push(lathe([[0, 0.062 * s], [0.02 * s, 0.06 * s], [0.045 * s, 0.045 * s], [0.06 * s, 0.018 * s], [0.066 * s, 0], [0.058 * s, -0.004 * s], [0, 0.004 * s]], 16).translate(tx, h - 0.004, fz));
+  }
+  const glass = mergeGeometries(caps.map((g) => (g.index ? g.toNonIndexed() : g)))!;
+  return { kit, glass, glow: [0.03, 0.6, 0], glowSize: 0.58, look: { color: '#c4f6ef', emissive: '#4fd8c8', glow: '#9ff0e6' } };
+}
+
 const LAMPS: Record<string, () => Lamp> = {
   'lantern-classic': classicLamp,
   'lantern-paper': paperLamp,
   'lantern-mushroom': mushroomLamp,
   'lantern-bluebell': bluebellLamp,
   'lantern-star': starLamp,
+  'lantern-buoy': buoyLamp,
+  'lantern-glowcap': glowcapLamp,
 };
 
 // ------------------------------------------------------------------ flower beds (centred on DECOR_SPOTS.bed, front +z)
@@ -546,13 +690,103 @@ function herbPlanter(): THREE.BufferGeometry[] {
   return out;
 }
 
+/**
+ * (b11, Seaside set) A low mound of pale sand ringed with scallop shells (cream, blush and peach), sea-thrift pompoms on
+ * wiry stems, dune grass and a little starfish.
+ */
+function shellBed(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const rand = seededRandom(79);
+  const sand = C('#f2dcae');
+  const sandDark = C('#e2c48e');
+  const c = new THREE.Color();
+  out.push(swayed(mound(BED_RX * 0.96, BED_RZ * 0.96, 0.04, (p) => c.copy(sand).lerp(sandDark, Math.max(0, Math.sin(p.x * 55) * Math.sin(p.z * 61)) * 0.7))));
+  // scallop shells round the rim, each a ribbed fan facing outward
+  const shellColors = ['#fff3e4', '#ffc9c2', '#ffd9b0', '#fbe8d8'];
+  const N = 13;
+  for (let i = 0; i < N; i += 1) {
+    const a = (i / N) * Math.PI * 2 + 0.1;
+    const fan = new THREE.SphereGeometry(1, 12, 4, -Math.PI / 2, Math.PI, 0, Math.PI / 2);
+    const fp = fan.getAttribute('position');
+    for (let k = 0; k < fp.count; k += 1) {
+      const x = fp.getX(k);
+      const z = fp.getZ(k);
+      const rib = 1 + 0.12 * Math.abs(Math.sin(Math.atan2(z, x) * 5));
+      fp.setY(k, fp.getY(k) * rib);
+    }
+    fan.computeVertexNormals();
+    const shell = fan.scale(0.045, 0.024, 0.04).rotateY(-a + Math.PI / 2).translate(Math.cos(a) * BED_RX * 1.0, 0.004, Math.sin(a) * BED_RZ * 1.02);
+    out.push(part(shell, C(shellColors[i % shellColors.length]!).offsetHSL(0, 0, (rand() - 0.5) * 0.03)));
+  }
+  // sea thrift: pink pompoms on wiry stems, swaying
+  for (let i = 0; i < 9; i += 1) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand()) * 0.7;
+    const x = Math.cos(a) * BED_RX * r;
+    const z = Math.sin(a) * BED_RZ * r;
+    const h = 0.08 + rand() * 0.07;
+    const phase = rand() * 6;
+    out.push(swayed(paint(new THREE.CylinderGeometry(0.003, 0.004, h, 4).translate(x, 0.035 + h / 2, z), '#6f9a5a'), (p) => p.y * 0.05, phase));
+    out.push(swayed(paint(blob(0.022, 1, 0.9, 1).translate(x, 0.035 + h, z), i % 3 ? '#ff9fc2' : '#ffc1d8'), (p) => p.y * 0.05, phase));
+  }
+  // dune grass
+  for (let i = 0; i < 7; i += 1) {
+    const a = (i / 7) * Math.PI * 2 + rand();
+    const r = 0.45 + rand() * 0.35;
+    out.push(leafy(new THREE.ConeGeometry(0.012, 0.14, 4).rotateZ((rand() - 0.5) * 0.4).translate(Math.cos(a) * BED_RX * r, 0.1, Math.sin(a) * BED_RZ * r), i % 2 ? '#b6c27a' : '#9fb26a', 0.03, 0.08, a));
+  }
+  out.push(part(softExtrude(starShape(0.035, 0.015), 0.006, 0.005, 0.005, 2, 3).rotateX(-Math.PI / 2).rotateY(1.1).translate(0.12, 0.042, 0.05), '#ffb08a'));
+  return out;
+}
+
+/**
+ * (b11, Mushroom set) A soft mound of moss with three half-buried grey stones, a ring of tiny red and tan toadstools
+ * and two little ferns.
+ */
+function mossBed(): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const rand = seededRandom(83);
+  const moss = C('#6fae4a');
+  const mossLight = C('#93cc62');
+  const c = new THREE.Color();
+  const m = new THREE.SphereGeometry(1, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(BED_RX * 0.96, 0.06, BED_RZ * 0.96);
+  const mp = m.getAttribute('position');
+  for (let i = 0; i < mp.count; i += 1) {
+    const x = mp.getX(i);
+    const z = mp.getZ(i);
+    mp.setY(i, mp.getY(i) * (1 + 0.35 * Math.sin(x * 31 + 1) * Math.sin(z * 37)));
+  }
+  m.computeVertexNormals();
+  out.push(swayed(paint(m, (p) => c.copy(moss).lerp(mossLight, THREE.MathUtils.clamp(Math.sin(p.x * 47) * Math.sin(p.z * 43) * 0.6 + p.y * 6, 0, 1)))));
+  for (const [x, z, r] of [[-0.17, -0.03, 0.05], [0.18, 0.06, 0.04], [0.02, -0.1, 0.035]] as const) out.push(part(blob(r, 1.2, 0.7, 1).translate(x, 0.035, z), x > 0 ? '#b5b1a8' : '#a6a29a'));
+  // tiny toadstools
+  const spots: [number, number, number, string][] = [[-0.08, 0.08, 1, '#ef5f57'], [0.06, 0.1, 0.8, '#ef5f57'], [0.13, -0.05, 0.9, '#d9a36a'], [-0.2, 0.08, 0.75, '#ef5f57'], [0.22, -0.02, 0.7, '#d9a36a']];
+  for (const [x, z, s, cap] of spots) {
+    const y0 = 0.045;
+    out.push(part(new THREE.CylinderGeometry(0.008 * s, 0.011 * s, 0.05 * s, 8).translate(x, y0 + 0.025 * s, z), '#fff3df'));
+    out.push(part(new THREE.SphereGeometry(0.028 * s, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1).translate(x, y0 + 0.045 * s, z), cap));
+  }
+  // ferns: a few fronds fanning up from the moss, swaying
+  for (const [fx, fz] of [[-0.02, -0.02], [0.2, -0.09]] as const) {
+    const phase = rand() * 6;
+    for (let k = 0; k < 5; k += 1) {
+      const a = (k / 5) * Math.PI * 2 + rand();
+      const frond = new THREE.SphereGeometry(1, 8, 4).scale(0.012, 0.07, 0.004).translate(0, 0.065, 0).rotateZ(0.55).rotateY(a).translate(fx, 0.045, fz);
+      out.push(leafy(frond, k % 2 ? '#5fae4e' : '#4f9a45', 0.045, 0.08, phase));
+    }
+  }
+  return out;
+}
+
 const BEDS: Record<string, () => THREE.BufferGeometry[]> = {
   'bed-wildflower': wildflowerPatch,
   'bed-tulip': tulipBed,
   'bed-herb': herbPlanter,
+  'bed-shell': shellBed,
+  'bed-moss': mossBed,
 };
 /** Walk-map size of each bed (reach, height). */
-const BED_FOOT: Record<string, [number, number]> = { 'bed-wildflower': [0.33, 0.22], 'bed-tulip': [0.33, 0.22], 'bed-herb': [0.33, 0.33] };
+const BED_FOOT: Record<string, [number, number]> = { 'bed-wildflower': [0.33, 0.22], 'bed-tulip': [0.33, 0.22], 'bed-herb': [0.33, 0.33], 'bed-shell': [0.33, 0.2], 'bed-moss': [0.33, 0.18] };
 
 // ------------------------------------------------------------------ little extras
 
@@ -923,6 +1157,8 @@ function underPiece(id: string, x: number, z: number): boolean {
     return Math.abs(lx) < BLANKET_W / 2 + 0.01 && Math.abs(lz) < BLANKET_D / 2 + 0.01;
   }
   if (id === 'bed-tulip') return under(DECOR_SPOTS.bed, BED_RX * 1.1, BED_RZ * 1.12);
+  // (b11) the shell bed's sand and the moss bed's mound
+  if (id === 'bed-shell' || id === 'bed-moss') return under(DECOR_SPOTS.bed, BED_RX * 1.02, BED_RZ * 1.04);
   if (id === 'bed-herb') return under(DECOR_SPOTS.bed, 0.3, 0.15);
   if (id === 'decor-birdbath') return Math.hypot(x - DECOR_SPOTS.birdbath.x, z - DECOR_SPOTS.birdbath.z) < 0.13;
   return false;
@@ -1107,7 +1343,7 @@ export class DecorLayer {
     const arr = g.instanceMatrix.array as Float32Array;
     if (!this.grassBase) this.grassBase = arr.slice();
     const base = this.grassBase;
-    const hiders = ids.filter((id) => id === 'decor-blanket' || id === 'bed-tulip' || id === 'bed-herb' || id === 'decor-birdbath');
+    const hiders = ids.filter((id) => id === 'decor-blanket' || id === 'bed-tulip' || id === 'bed-herb' || id === 'bed-shell' || id === 'bed-moss' || id === 'decor-birdbath');
     for (let i = 0; i < g.count; i += 1) {
       const o = i * 16;
       const x = base[o + 12]!;

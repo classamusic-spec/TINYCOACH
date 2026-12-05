@@ -115,7 +115,8 @@ describe('island decor catalog', () => {
     for (const env of envs) {
       for (const i of ALL_DECOR) expect(decorShowsIn(i, env), `${i.id} in ${env}`).toBe(i.shows === 'everywhere' || cottageShown(env));
     }
-    expect(DECOR_ITEMS.filter((i) => i.shows === 'cottage').map((i) => i.slot)).toEqual(['paint', 'paint', 'paint', 'paint', 'paint', 'decor-chime', 'decor-bunting']);
+    // (b11: the decor sets' seaside and toadstool paints)
+    expect(DECOR_ITEMS.filter((i) => i.shows === 'cottage').map((i) => i.slot)).toEqual(['paint', 'paint', 'paint', 'paint', 'paint', 'paint', 'paint', 'decor-chime', 'decor-bunting']);
   });
 });
 

@@ -604,6 +604,10 @@ export interface CottagePaint {
   underside: string;
   door: readonly [string, string];
   trim: string;
+  /** (b11) A painted band round the wall's foot, its top edge in waves (the seaside paint), leaving the door clear. */
+  band?: { color: string; crest: string; y0: number; y1: number; waves: number };
+  /** (b11) Spots across the roof's lower two rows of shingles (the toadstool paint): their colour. */
+  roofSpots?: string;
 }
 
 export const CLASSIC_PAINT: CottagePaint = {
@@ -632,6 +636,84 @@ function cottageWall(look: CottagePaint = CLASSIC_PAINT): THREE.BufferGeometry {
       .lerp(warm, (noise3(p.x * 6, p.y * 6, p.z * 6, 41) - 0.35) * 0.5 + THREE.MathUtils.smoothstep(0.32, 0.12, p.y) * 0.25)
       .multiplyScalar(1 - 0.24 * THREE.MathUtils.smoothstep(p.y, 0.57, 0.85) - 0.12 * THREE.MathUtils.smoothstep(p.y, 0.14, 0.0)),
   );
+}
+
+/**
+ * (b11) The seaside paint's band: a strip of paint a hair proud of the wall from `y0` up to a wavy top edge near `y1`,
+ * all the way round except over the door (its doorway and trim stay as they are), a pale crest along the waves.
+ */
+function cottageBand(band: NonNullable<CottagePaint['band']>): THREE.BufferGeometry {
+  const rows = 6;
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= rows; i += 1) {
+    const y = THREE.MathUtils.lerp(band.y0, band.y1, i / rows);
+    pts.push(new THREE.Vector2(wallR(y) + 0.006, y));
+  }
+  // (lathe angle 0 faces +z, the door: leave its width and a little air either side)
+  const gap = Math.asin(Math.min(0.95, (COTTAGE_DOOR.half + 0.07) / wallR(band.y1))) + 0.04;
+  const g = new THREE.LatheGeometry(pts, 96, gap, Math.PI * 2 - gap * 2);
+  g.deleteAttribute('uv');
+  const pos = g.getAttribute('position');
+  const amp = (band.y1 - band.y0) * 0.22;
+  for (let i = 0; i < pos.count; i += 1) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const y = pos.getY(i);
+    const t = (y - band.y0) / (band.y1 - band.y0);
+    // the waves: the upper rows rise and fall round the wall, the lowest row stays on the footing
+    const wave = Math.sin(Math.atan2(x, z) * band.waves) * amp * t;
+    const r = wallR(y + wave) + 0.006;
+    const k = r / Math.hypot(x, z);
+    pos.setXYZ(i, x * k, y + wave, z * k);
+  }
+  g.computeVertexNormals();
+  const body = new THREE.Color(band.color);
+  const crest = new THREE.Color(band.crest);
+  const rowH = (band.y1 - band.y0) / rows;
+  const c = new THREE.Color();
+  return paint(g, (p) => {
+    // the crest: the top row of the band, wherever its wave has carried it
+    const wave = Math.sin(Math.atan2(p.x, p.z) * band.waves) * amp;
+    return c.copy(body).lerp(crest, p.y > band.y1 + wave - rowH * 0.9 ? 0.85 : 0);
+  });
+}
+
+/**
+ * (b11) The toadstool paint's spots: little flattened discs lying on the roof's lower two rows of shingles (in each
+ * row's middle, where the tabs don't flare), clear of the chimney, low enough to stay under winter's snow cap. In
+ * the cottage's frame, so they ride in its own batch.
+ */
+function roofSpots(color: string): THREE.BufferGeometry[] {
+  const out: THREE.BufferGeometry[] = [];
+  const chimney = Math.atan2(-0.28, -0.05);
+  const slope = ROOF_R / ROOF_H;
+  const rows: [number, number, number, number][] = [
+    // [row, spots round, size, turn]
+    [1, 7, 0.05, 0.2],
+    [2, 10, 0.062, 0.55],
+  ];
+  for (const [row, n, size, turn] of rows) {
+    const [top, bottom, , flare] = ROOF_ROWS[row]!;
+    const u = 0.42;
+    for (let i = 0; i < n; i += 1) {
+      const a = (i / n) * Math.PI * 2 + turn;
+      const d = Math.atan2(Math.sin(a - chimney), Math.cos(a - chimney));
+      if (Math.abs(d) < 0.45) continue;
+      // (a little up or down the row, so they don't line up like buttons; on the cone's surface at that height)
+      const y = THREE.MathUtils.lerp(top, bottom, u) + (i % 2 ? 0.012 : -0.01);
+      const r = (ROOF_R * (ROOF_H / 2 - y)) / ROOF_H + flare * u * u + 0.006;
+      const s = size * (0.85 + 0.3 * (((i * 7) % 5) / 5));
+      const spot = new THREE.SphereGeometry(1, 10, 6).scale(s, s * 0.8, s * 0.22);
+      const at = new THREE.Vector3(Math.sin(a) * r, ROOF_Y + y, Math.cos(a) * r);
+      const normal = new THREE.Vector3(Math.sin(a), slope, Math.cos(a)).normalize();
+      const o = new THREE.Object3D();
+      o.position.copy(at);
+      o.lookAt(at.clone().add(normal));
+      o.updateMatrix();
+      out.push(paint(spot.applyMatrix4(o.matrix), color));
+    }
+  }
+  return out;
 }
 
 /** Stone footing: two staggered courses of rounded stones around the wall's foot. */
@@ -901,6 +983,9 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const parts: THREE.BufferGeometry[] = [wall, footing];
   const door = cottageDoor(look);
   parts.push(...door.frame, ...door.trim);
+  // (b11) the decor sets' paints: the seaside band of waves, the toadstool's spotted roof
+  if (look.band) parts.push(cottageBand(look.band));
+  if (look.roofSpots) parts.push(...roofSpots(look.roofSpots));
   const pane = cottageWindow(parts, windowMat);
   // brick chimney with a darker cap, and a little finial on the roof's tip
   const chimney = new THREE.CylinderGeometry(0.07, 0.08, 0.35, 12, 6);
@@ -1227,3 +1312,5 @@ export function buildPuddles(): THREE.Group {
 
 // Island decor (world/decor.ts) builds its pieces from the same kit: one vertex-coloured look, rounded and bevelled.
 export { kitMaterial, paint, rbox, lathe, tube, softExtrude, roundRect, onWall, wallR, KIT_GOLD, LANTERN_IRON, LANTERN_WOOD, ROOF_R, ROOF_H, ROOF_Y };
+/** (b11) The decor sets' paint parts on their own, in the cottage's frame (tests). */
+export const PAINT_PARTS = { band: cottageBand, spots: roofSpots } as const;

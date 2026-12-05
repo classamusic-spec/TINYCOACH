@@ -9,6 +9,11 @@
  * Hidden until earned (flavor pass): only pieces you own and pieces you can get now show (journal/pages.ts
  * `wardrobeShows`: the form reached and within `budget`, the Dewdrops the Wardrobe opened with); a frame shows once its
  * postcard set is complete; a slot with nothing to show is left out. No padlocks, no "0/9 found".
+ *
+ * (b11) Sets: above the slots, a "Sets" row shows each decor set (four matching Supporter pack pieces) with its
+ * picture and one button: "Place the whole set" puts all four out at once, and then "Take the whole set off" puts
+ * them back. The pieces are on their slots' shelves too, to place one at a time. A pack piece is the person's with
+ * the pack (rules/supporter.ts `itemOwned`; everyone's while the lock is off) and is never granted by placing it.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
@@ -22,9 +27,12 @@ import { useStage } from '@/game/scene/stageStore';
 import { setDecorFocus } from '@/game/scene/decorFocus';
 import { withoutRiding } from '@/game/rules/postcards';
 import { framedSetsUnlocked, isPlaced } from '@/game/rules/decor';
+import { itemOwned } from '@/game/rules/supporter';
+import { useHasSupporter } from '@/stores/supporterStore';
+import { SupporterLabel } from '@/features/supporter/SupporterLabel';
 import { sound } from '@/sound/soundEngine';
 import { itemById } from './catalog';
-import { DECOR_SECTIONS, decorShowsIn, showsLabel, type DecorItem } from './decorCatalog';
+import { DECOR_SECTIONS, DECOR_SETS, decorShowsIn, setPlaced, showsLabel, toggleSet, type DecorItem, type DecorSet } from './decorCatalog';
 import { wardrobeShows } from './journal/pages';
 
 function DecorArt({ item, size, className }: { item: DecorItem; size: number; className?: string }) {
@@ -65,6 +73,45 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
   );
 }
 
+/**
+ * (b11) One decor set: its four pieces' pictures together, its name and what is in it, and the one button that places
+ * or takes off all four. Without the pack (once the lock is on), the pack's label instead of the button.
+ */
+function SetCard({ set, placed, owned, onPress }: { set: DecorSet; placed: boolean; owned: boolean; onPress: () => void }) {
+  return (
+    <div
+      data-testid={`decor-set-${set.id}`}
+      className={clsx('flex items-center gap-3 rounded-[1.4rem] p-3 ring-2', placed ? 'bg-mint/70 ring-primary dark:bg-[#22382a] hc:ring-ink' : 'bg-surface ring-line')}
+    >
+      <div aria-hidden className="grid size-[5.6rem] shrink-0 grid-cols-2 place-items-center gap-0.5 rounded-2xl bg-surface-2 p-1 ring-1 ring-line">
+        {set.pieces.map((p) => (
+          <DecorArt key={p.id} item={p} size={40} />
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+        <h4 className="font-display text-[0.95rem] leading-tight font-semibold text-ink">{set.name}</h4>
+        <p className="text-xs font-semibold text-ink-soft hc:text-ink">{set.description}</p>
+        {owned ? (
+          <button
+            type="button"
+            onClick={onPress}
+            aria-label={placed ? `Take the whole set off: ${set.name}` : `Place the whole set: ${set.name}`}
+            className={clsx(
+              'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-extrabold transition active:scale-[0.97] reduced:active:scale-100',
+              placed ? 'bg-surface text-ink ring-2 ring-primary hc:ring-ink' : 'bg-primary-strong text-on-primary hc:ring-2 hc:ring-ink',
+            )}
+          >
+            {placed && <Check size={16} aria-hidden />}
+            {placed ? 'Take the whole set off' : 'Place the whole set'}
+          </button>
+        ) : (
+          <SupporterLabel asLink />
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function IslandShelf({ budget: budgetProp, className }: { budget?: number; className?: string } = {}) {
   const owned = usePet((s) => s.owned);
   const placedIds = usePet((s) => s.decor);
@@ -80,6 +127,7 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
   const [openedWith] = useState(() => useProgress.getState().dew);
   const budget = budgetProp ?? Math.max(openedWith, dew);
   const trigger = useStage((s) => s.trigger);
+  const hasSupporter = useHasSupporter();
   const [confirm, setConfirm] = useState<DecorItem | null>(null);
   const [announce, setAnnounce] = useState('');
 
@@ -99,7 +147,8 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
 
   const cottageHere = decorShowsIn({ shows: 'cottage' }, env);
   const placeName = itemById(env)?.name ?? 'this place';
-  const isOwned = (item: DecorItem) => !!item.isDefault || owned.includes(item.id);
+  // (b11) a Supporter pack piece is the person's with the pack (every other piece as before)
+  const isOwned = (item: DecorItem) => !!item.isDefault || (item.supporter ? itemOwned(item, owned, hasSupporter) : owned.includes(item.id));
 
   const stateOf = (item: DecorItem): CardState => {
     if (isPlaced(placedIds, item.id)) return { kind: 'placed' };
@@ -110,6 +159,8 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
   const shows = (item: DecorItem) =>
     wardrobeShows({ id: item.id, price: item.price, minStage: item.minStage, isDefault: item.isDefault, set: item.set }, { owned, stage, budget, framesOffered });
   const sections = DECOR_SECTIONS.map((s) => ({ ...s, items: s.items.filter(shows) })).filter((s) => s.items.length > 0);
+  // (b11) a set shows when all four of its pieces do
+  const sets = DECOR_SETS.filter((set) => set.pieces.every(shows));
 
   const toggle = (item: DecorItem) => {
     const pet = usePet.getState();
@@ -124,11 +175,29 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
       setAnnounce(`${item.name} is back on the shelf.`);
       return;
     }
-    if (!item.isDefault) pet.grant(item.id);
+    // (a free piece you take is yours from then on; a pack piece stays the pack's: never granted)
+    if (!item.isDefault && !item.supporter) pet.grant(item.id);
     pet.placeDecor(item.id);
     sound.play('garden_unlock');
     trigger('happy');
     setAnnounce(`${item.name} placed.`);
+  };
+
+  /** (b11) "Place the whole set": all four pieces out in one change, or (all four out already) all four off. */
+  const pressSet = (set: DecorSet) => {
+    // (the whole island shows: the set's pieces stand in four places)
+    setSlot(null);
+    const decor = usePet.getState().decor;
+    const wasPlaced = setPlaced(decor, set);
+    usePet.setState({ decor: toggleSet(decor, set) });
+    if (wasPlaced) {
+      sound.play('ui_toggle_off');
+      setAnnounce(`${set.name} is back on the shelf.`);
+      return;
+    }
+    sound.play('garden_unlock');
+    trigger('happy');
+    setAnnounce(`${set.name} placed: ${set.pieces.map((p) => p.name).join(', ')}.`);
   };
 
   const press = (item: DecorItem) => {
@@ -185,6 +254,21 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
         </p>
       )}
       <div className="flex flex-col gap-5">
+        {sets.length > 0 && (
+          <div role="group" aria-labelledby="island-sets">
+            <div className="mb-2">
+              <h3 id="island-sets" className="font-display text-base font-semibold text-ink">
+                Sets
+              </h3>
+              <p className="text-xs font-semibold text-ink-soft">Four matching pieces. Place them all at once, or one at a time below.</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {sets.map((set) => (
+                <SetCard key={set.id} set={set} placed={setPlaced(placedIds, set)} owned={set.pieces.every(isOwned)} onPress={() => pressSet(set)} />
+              ))}
+            </div>
+          </div>
+        )}
         {sections.map((section) => (
           <div key={section.id} role="group" aria-labelledby={`island-${section.id}`}>
             <div className="mb-2">

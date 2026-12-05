@@ -71,7 +71,7 @@ export const CATALOG: CatalogItem[] = [
   { id: 'env-starbloom', kind: 'environment', name: 'Starlight grove', sticker: 'starlight-grove', emoji: '🌌', price: 0, minStage: 4, supporter: true, description: 'Glowing crystals under a sky that stays starry.' },
   { id: 'env-prism', kind: 'environment', name: 'Prism isle', sticker: 'prism-isle', emoji: '🌈', price: 0, minStage: 5, supporter: true, description: 'A rainbow, floating gems and a pale diamond.' },
   // Island decor (kind 'decor': benches, lanterns, a flower bed, cottage paint, little extras and framed postcard sets)
-  // lives in ./decorCatalog.ts, which only the Garden's Island shelf and the 3D world load, so its 27 pieces stay out
+  // lives in ./decorCatalog.ts, which only the Garden's Island shelf and the 3D world load, so its 35 pieces stay out
   // of the first load. Same rules as above: fixed prices, cosmetic only, nothing timed.
 ];
 

@@ -96,8 +96,9 @@ function builtBush(i: number): { points: THREE.Vector3[]; reach: number } {
 }
 
 describe('the garden bench and the bushes round it (b6)', () => {
-  it('measures four bench styles, each a little under 0.8 wide and 0.4 deep', () => {
-    expect(Object.keys(BENCHES).sort()).toEqual(['bench-classic', 'bench-log', 'bench-painted', 'bench-swing']);
+  it('measures six bench styles, each a little under 0.8 wide and 0.4 deep', () => {
+    // (b11: the decor sets' driftwood and toadstool benches)
+    expect(Object.keys(BENCHES).sort()).toEqual(['bench-classic', 'bench-driftwood', 'bench-log', 'bench-painted', 'bench-swing', 'bench-toadstool']);
     for (const [id, f] of Object.entries(BENCHES)) {
       expect(f.x1 - f.x0, id).toBeLessThan(0.8);
       expect(f.z1 - f.z0, id).toBeLessThan(0.4);
