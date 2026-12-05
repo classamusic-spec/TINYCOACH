@@ -3,10 +3,10 @@
 > **Draft — requires qualified legal review before publication.** Version [VERSION] · Effective [EFFECTIVE DATE]. Bracketed items are placeholders to be completed by the owner; nothing here claims a registration, certification, or compliance status.
 
 ## Who we are
-Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“we”). Privacy questions: [PRIVACY CONTACT EMAIL].
+Mallow Days is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“we”). Privacy questions: [PRIVACY CONTACT EMAIL].
 
 ## The short version
-- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, Memory Jar notes, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**. Calendar reminders are files you add to your own calendar; they hold no personal details, and your calendar keeps them.
+- This preview build of Mallow Days is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, Memory Jar notes, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**. Calendar reminders are files you add to your own calendar; they hold no personal details, and your calendar keeps them.
 - There are **no accounts, no analytics, no advertising, and no third-party tracking** in this build.
 - We do **not** send your data to AI providers. This build has no AI and no chat.
 - You can **export** or **delete** everything at any time in Settings → Your data.
@@ -28,7 +28,7 @@ Nothing in this build. When cloud accounts launch, this policy will be updated *
 Mood check-ins and notes can be sensitive. They stay on your device, are never included in logs or notifications, and will never be sent to an AI provider without your explicit choice and a clear disclosure.
 
 ## Children
-Tiny Coach no longer has a children’s mode: Little Sprouts, its parent-supervised play area, was retired on 1 December 2026. It never collected personal information from children. See the [Children’s Privacy Notice](/legal/childrens-privacy).
+Mallow Days no longer has a children’s mode: Little Sprouts, its parent-supervised play area, was retired on 1 December 2026. It never collected personal information from children. See the [Children’s Privacy Notice](/legal/childrens-privacy).
 
 ## Your choices and rights
 - **Access / portability:** Settings → Your data → Export my data.

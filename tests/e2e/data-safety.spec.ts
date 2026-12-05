@@ -109,7 +109,7 @@ test('blocked site storage: the app still opens, and onboarding runs in memory',
   await page.goto('/');
   await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Mallow Days' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
   await expect(page.getByLabel('Your name')).toBeVisible();

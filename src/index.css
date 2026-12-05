@@ -714,6 +714,8 @@
   background: linear-gradient(176deg, #fffffff2 16%, #fff0 52%); -webkit-background-clip: text; background-clip: text;
   animation: tcs-gloss .6s ease-out calc(var(--i) * 42ms + 660ms) both; }
 .tcs-dot { position: absolute; left: 50%; top: -.06em; width: .44em; height: .44em; transform: translateX(-42%); }
+/* (D-198) on an "l": the leaf grows from the top of the stem, a little to the right */
+.tcs-dot-l { top: -.3em; left: 62%; transform: translateX(-20%) rotate(-8deg); }
 .tcs-tag { margin-top: .55em; font-size: clamp(15px, 2.1vh, 20px); font-weight: 600; line-height: 1.3; letter-spacing: .01em; animation: tcs-in-up .6s cubic-bezier(.2,.8,.2,1) .7s both; }
 /* the title beat: once the letters land, one slow glint of light sweeps across them (a soft angled sheen, screen-blended
    so it brightens the letters; never a line through them), in step with the gloss */

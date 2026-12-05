@@ -104,7 +104,7 @@ export function IntroCarousel({ onDone }: { onDone: () => void }) {
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label="Welcome to Tiny Coach"
+      aria-label="Welcome to Mallow Days"
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight') go(i + 1);
         if (e.key === 'ArrowLeft') go(i - 1);

@@ -137,7 +137,7 @@ export function bookShareText(book: MonthBook, pet: string, includeNotes: boolea
     lines.push('');
     for (const n of fewNotes(book.notes)) lines.push(`“${n.text}”`);
   }
-  lines.push('', 'Small steps. Big growth. — Tiny Coach');
+  lines.push('', 'Small steps. Big growth. — Mallow Days');
   return lines.join('\n');
 }
 

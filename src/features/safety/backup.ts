@@ -47,10 +47,10 @@ export type BackupProblem =
 export const BACKUP_MESSAGES: Record<BackupProblem, string> = {
   'not-a-code': 'That doesn’t look like a transfer code. Codes start with “TC1:”.',
   damaged: 'This backup looks incomplete. Try copying or saving it again.',
-  'not-tiny-coach': 'This isn’t a Tiny Coach backup.',
-  'too-new': 'This backup comes from a newer Tiny Coach. Reopen the app to update it, then try again.',
-  'too-big': 'This backup is too big for Tiny Coach to open.',
-  'unknown-keys': 'This backup holds things Tiny Coach doesn’t recognize, so it stayed closed.',
+  'not-tiny-coach': 'This isn’t a Mallow Days backup.',
+  'too-new': 'This backup comes from a newer Mallow Days. Reopen the app to update it, then try again.',
+  'too-big': 'This backup is too big for Mallow Days to open.',
+  'unknown-keys': 'This backup holds things Mallow Days doesn’t recognize, so it stayed closed.',
   empty: 'This backup is empty. There’s no garden inside.',
   unsupported: 'This browser can’t open compressed codes. Try a backup file instead.',
 };
@@ -81,7 +81,7 @@ export function backupErrorMessage(err: unknown): string {
     return 'There isn’t enough room on this device for this backup.';
   }
   if (err instanceof DOMException && err.name === 'SecurityError') {
-    return 'This browser isn’t letting Tiny Coach save anything right now, so a backup can’t be restored here.';
+    return 'This browser isn’t letting Mallow Days save anything right now, so a backup can’t be restored here.';
   }
   return 'Something went wrong opening this backup. Nothing was changed.';
 }
@@ -278,7 +278,7 @@ export function readBackupText(text: string): Promise<Backup> {
 
 /**
  * A file picked in "Restore from a backup". A file that is neither a backup nor a saved transfer code just isn't a
- * Tiny Coach backup (data audit 2026-11-30: a photo was "not a transfer code").
+ * Mallow Days backup (data audit 2026-11-30: a photo was "not a transfer code").
  */
 export async function readBackupFile(file: Blob): Promise<Backup> {
   if (file.size > MAX_INPUT_CHARS) throw new BackupError('too-big');

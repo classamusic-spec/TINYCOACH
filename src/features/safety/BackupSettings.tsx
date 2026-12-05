@@ -85,7 +85,7 @@ export function BackupRows() {
         <LinkRow
           icon={<Smartphone size={20} />}
           label={`Keep ${petName} safe`}
-          description={path === 'ios' ? 'Add Tiny Coach to your Home Screen.' : 'Install Tiny Coach on this device.'}
+          description={path === 'ios' ? 'Add Mallow Days to your Home Screen.' : 'Install Mallow Days on this device.'}
           onClick={openInstall}
         />
       )}

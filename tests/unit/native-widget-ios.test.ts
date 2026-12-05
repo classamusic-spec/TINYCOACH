@@ -145,9 +145,9 @@ describe('shareImage’s native path: the system share sheet', () => {
 
   it('a plain file name with the image’s extension', async () => {
     const { shareFileName } = await import('@/native/nativeShare');
-    expect(shareFileName('Tiny Coach — June.png', 'image/png')).toBe('Tiny Coach — June.png');
+    expect(shareFileName('Mallow Days — June.png', 'image/png')).toBe('Mallow Days — June.png');
     expect(shareFileName('../a/b:c?.png', 'image/png')).toBe('.. a b c.png');
-    expect(shareFileName('', 'image/jpeg')).toBe('Tiny Coach.jpg');
+    expect(shareFileName('', 'image/jpeg')).toBe('Mallow Days.jpg');
     expect(shareFileName('postcard', 'image/png')).toBe('postcard.png');
     expect(shareFileName('x'.repeat(200), 'image/png')).toBe(`${'x'.repeat(80)}.png`);
   });

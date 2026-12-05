@@ -19,7 +19,7 @@ import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 
 const SKY_NAMES: SplashSky[] = ['dawn', 'day', 'dusk', 'night'];
-const splash = () => document.querySelector<HTMLElement>('[role="status"][aria-label="Loading Tiny Coach"]');
+const splash = () => document.querySelector<HTMLElement>('[role="status"][aria-label="Loading Mallow Days"]');
 const hero = () => document.querySelector<HTMLElement>('.tcs-hero');
 const level = () => [...(document.querySelector<HTMLElement>('.tcs-level')?.classList ?? [])].find((c) => c.startsWith('tcs-lv'));
 /** Fake timers at noon UTC (the settings follow UTC here), so a returning companion is awake. */

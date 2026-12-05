@@ -94,7 +94,7 @@ describe('blocked site storage (bug 1)', () => {
       } catch (e) {
         err = e;
       }
-      expect(backupErrorMessage(err)).toMatch(/isn’t letting Tiny Coach save/);
+      expect(backupErrorMessage(err)).toMatch(/isn’t letting Mallow Days save/);
     } finally {
       unblock();
     }

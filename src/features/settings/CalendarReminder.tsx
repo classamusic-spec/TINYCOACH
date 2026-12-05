@@ -1,6 +1,6 @@
 /**
  * "Remind me every day at …" — a daily reminder that lives in the person's own calendar (D-050).
- * Tiny Coach can't send notifications yet; the calendar can. The reminder file is the same for
+ * Mallow Days can't send notifications yet; the calendar can. The reminder file is the same for
  * everyone (no personal details), and afterwards the calendar owns it.
  */
 import { useMemo } from 'react';

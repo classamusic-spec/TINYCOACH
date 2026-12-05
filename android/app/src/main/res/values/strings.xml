@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Tiny Coach</string>
-    <string name="title_activity_main">Tiny Coach</string>
+    <string name="app_name">Mallow Days</string>
+    <string name="title_activity_main">Mallow Days</string>
     <string name="package_name">app.tinycoach.mobile</string>
     <string name="custom_url_scheme">app.tinycoach.mobile</string>
 </resources>

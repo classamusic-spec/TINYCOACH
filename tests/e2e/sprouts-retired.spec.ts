@@ -1,7 +1,7 @@
 /**
  * Little Sprouts was retired (D-098), through the real app (both projects):
  * - its old addresses land on Home, where the Today sheet says so once, word for word, and never again;
- * - a device that never set up Tiny Coach gets the same words as a toast over the welcome;
+ * - a device that never set up Mallow Days gets the same words as a toast over the welcome;
  * - nothing on Home, Settings or onboarding leads to Little Sprouts any more;
  * - what it saved stays until the person removes it: Settings → Your data shows a remove row only while it is here,
  *   asks first, and removes nothing else;
@@ -123,11 +123,11 @@ test('the old addresses land on Home, with the note once and never again', async
   }
 });
 
-test('a device that never set up Tiny Coach: the welcome, with the note as a toast', async ({ page }) => {
+test('a device that never set up Mallow Days: the welcome, with the note as a toast', async ({ page }) => {
   await skipSplash(page);
   await page.goto('/little-sprouts');
   await expect(page).toHaveURL(/\/welcome/);
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible({ timeout: 20_000 });
   const toast = page.locator('[data-toast]').filter({ hasText: 'Little Sprouts has been retired' });
   await expect(toast).toBeVisible({ timeout: 10_000 });
   await expect(toast).toContainText('Everything else works as before.');
@@ -233,7 +233,7 @@ test('"Delete all data" clears what Little Sprouts saved too', async ({ page }) 
   const erase = page.getByRole('alertdialog', { name: 'Delete everything?' });
   await erase.getByRole('button', { name: 'Delete all data' }).click();
   await expect(page).toHaveURL(/\/welcome/, { timeout: 20_000 });
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible({ timeout: 20_000 });
   expect(await legacyValue(page)).toBeNull();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tc.profile.v1') ?? '{"state":{}}').state.onboarded ?? false)).toBe(false);
 });

@@ -1,5 +1,5 @@
 /**
- * Tiny Coach sticker set (original 2D art, inline SVG): wardrobe, places, achievements, postcard stamp
+ * Mallow Days sticker set (original 2D art, inline SVG): wardrobe, places, achievements, postcard stamp
  * motifs, the six postcard scenes and the perforated stamp frame. Look: #244b3a ink, two-tone fills with a soft
  * gloss, a cream die-cut rim (#fff8ec) so every sticker stays crisp on dark tiles. See core.tsx.
  *

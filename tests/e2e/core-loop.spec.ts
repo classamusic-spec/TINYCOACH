@@ -31,7 +31,7 @@ test('onboarding, hatch, habit XP exactly once, undo', async ({ page }) => {
   await expect(page.getByRole('heading', { name: /forms to discover/ })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Get started' }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Mallow Days' })).toBeVisible();
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();
 

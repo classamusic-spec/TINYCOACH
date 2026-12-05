@@ -56,7 +56,7 @@ function fontPreload(): Plugin {
   };
 }
 
-// Tiny Coach front end. The backend (Express + Supabase) is intentionally not
+// Mallow Days front end. The backend (Express + Supabase) is intentionally not
 // wired yet — see DECISIONS.md D-002. Everything runs local-first.
 export default defineConfig({
   plugins: [
@@ -69,8 +69,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Tiny Coach',
-        short_name: 'Tiny Coach',
+        name: 'Mallow Days',
+        short_name: 'Mallow Days',
         description: 'Small steps. Big growth. A cozy companion that grows with you.',
         theme_color: '#fff8ec',
         // The launch screen matches the splash's day sky (it hands straight over to it).

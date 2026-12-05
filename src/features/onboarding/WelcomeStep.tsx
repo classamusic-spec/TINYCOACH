@@ -62,7 +62,7 @@ export function WelcomeStep({
   return (
     <>
       <Kicker>Before we begin</Kicker>
-      <StepTitle>Welcome to Tiny Coach</StepTitle>
+      <StepTitle>Welcome to Mallow Days</StepTitle>
       <p className="mt-1.5 text-[0.98rem] text-ink-soft">No sign-up needed. It takes about a minute.</p>
       <div
         ref={row}

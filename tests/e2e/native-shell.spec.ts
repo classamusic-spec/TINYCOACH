@@ -122,8 +122,8 @@ test('in the iPhone app: if the phone refuses notifications, Settings says so pl
   const card = page.getByTestId('native-reminders');
   await card.scrollIntoViewIfNeeded();
   await card.getByRole('switch', { name: /^Send hellos/ }).click();
-  await expect(card.getByRole('status')).toContainText('This phone has notifications turned off for Tiny Coach');
-  await expect(card.getByRole('status')).toContainText('Look for Tiny Coach, then Notifications.');
+  await expect(card.getByRole('status')).toContainText('This phone has notifications turned off for Mallow Days');
+  await expect(card.getByRole('status')).toContainText('Look for Mallow Days, then Notifications.');
   await expect(card.getByTestId('coming-up')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __TC_NATIVE__: NativeHooks }).__TC_NATIVE__.pending())).toEqual([]);
 });

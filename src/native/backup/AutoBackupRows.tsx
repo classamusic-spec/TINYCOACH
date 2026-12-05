@@ -79,8 +79,8 @@ export default function AutoBackupRows() {
         }
       >
         <p className="text-ink-soft">
-          Every day, Tiny Coach saves a copy of your garden on this phone. The phone keeps it in {where} along with your other
-          apps, if that is turned on. Nothing is sent anywhere by Tiny Coach itself.
+          Every day, Mallow Days saves a copy of your garden on this phone. The phone keeps it in {where} along with your other
+          apps, if that is turned on. Nothing is sent anywhere by Mallow Days itself.
         </p>
         <p className="mt-2 text-sm text-ink-soft">The three newest days are kept.</p>
         {files.length === 0 ? (

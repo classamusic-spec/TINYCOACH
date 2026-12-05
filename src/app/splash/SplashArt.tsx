@@ -281,16 +281,22 @@ export function Hero({ stage, mode }: { stage: number; mode: HeroMode }) {
   );
 }
 
-/** "Tiny Coach": letters that land one after another, a light streak and a gloss sweeping through them, and the tagline. */
+/**
+ * "Mallow Days" (renamed from Tiny Coach, D-198): letters that land one after another, a light streak and a gloss
+ * sweeping through them, and the tagline. The brand's leaf grows from the top of the second "l" (it dotted Tiny's "ı").
+ */
+/** Which letter of "MallowDays" carries the leaf (the second "l"). */
+const LEAF_AT = 3;
+
 export function Lockup({ sky }: { sky: SplashSky }) {
   const ink = INK[sky];
   const word = (letters: string, from: number, color: string) =>
     [...letters].map((ch, i) => (
       <span key={i} className="tcs-ch" data-ch={ch} style={{ '--i': from + i, color } as Vars}>
         {ch}
-        {ch === 'ı' && (
-          // the leaf that dots the "i", as in the brand wordmark
-          <svg viewBox="0 0 24 24" className="tcs-dot">
+        {from + i === LEAF_AT && (
+          // the leaf on the second "l", as in the brand wordmark
+          <svg viewBox="0 0 24 24" className="tcs-dot tcs-dot-l">
             <path d="M4 20C4 11 10 4 21 4c0 11-7 17-17 16Z" fill="#8cc65a" stroke="#2f5e2a" strokeWidth="2.4" strokeLinejoin="round" />
             <path d="M6 18c4-5 8-8 12-11" stroke="#2f5e2a" strokeWidth="1.8" strokeLinecap="round" fill="none" />
           </svg>
@@ -299,10 +305,10 @@ export function Lockup({ sky }: { sky: SplashSky }) {
     ));
   return (
     <div className="tcs-lockup font-display">
-      <span className="tcs-word" role="img" aria-label="Tiny Coach">
-        <span aria-hidden>{word('Tıny', 0, ink.tiny)}</span>
+      <span className="tcs-word" role="img" aria-label="Mallow Days">
+        <span aria-hidden>{word('Mallow', 0, ink.tiny)}</span>
         <span aria-hidden className="tcs-coach">
-          {word('Coach', 4, ink.coach)}
+          {word('Days', 6, ink.coach)}
         </span>
         {/* v4's title beat: once the letters have landed, a slow anamorphic streak of light crosses them once */}
         <i className="tcs-streak" aria-hidden />

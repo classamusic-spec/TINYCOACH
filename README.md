@@ -1,4 +1,4 @@
-# Tiny Coach
+# Mallow Days (formerly Tiny Coach)
 
 **Small steps. Big growth.** A cozy, tamagotchi-style habit and wellness app. A 3D botanical companion lives on a
 floating island, reacts to every tiny step you take, and evolves through six forms — Seedling Pod, Sprout, Budling,

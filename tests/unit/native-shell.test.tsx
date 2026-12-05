@@ -212,7 +212,7 @@ describe('the daily hello: a notification inside the app, the calendar on the we
     fake.grant = false;
     render(<CalendarReminder />);
     fireEvent.click(screen.getByRole('button', { name: 'Send me a hello at this time' }));
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/notifications turned off for Tiny Coach/));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/notifications turned off for Mallow Days/));
     expect(useSettings.getState().notifications.enabled).toBe(false);
   });
 

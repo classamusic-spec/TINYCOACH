@@ -19,7 +19,7 @@ export function shareFileName(name: string, type: string): string {
       .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
-      .slice(0, 80) || 'Tiny Coach';
+      .slice(0, 80) || 'Mallow Days';
   return `${base}.${ext}`;
 }
 

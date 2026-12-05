@@ -21,7 +21,7 @@ export function InstallSheet() {
   const petName = useProfile((s) => s.petName).trim() || 'Mallow';
 
   const title =
-    path === 'ios' ? `Keep ${petName} on your Home Screen` : path === 'prompt' ? 'Install Tiny Coach' : `Keep ${petName} safe`;
+    path === 'ios' ? `Keep ${petName} on your Home Screen` : path === 'prompt' ? 'Install Mallow Days' : `Keep ${petName} safe`;
 
   return (
     <Sheet
@@ -51,7 +51,7 @@ function HomeIcon() {
       <span className="grid size-16 place-items-center rounded-[1.1rem] bg-[linear-gradient(180deg,#fffdf6,#f1f8e4)] shadow-[0_10px_24px_-12px_rgba(36,75,58,0.55)] ring-1 ring-line dark:bg-[linear-gradient(180deg,#25392d,#1a2a21)]">
         <LogoMark size={48} />
       </span>
-      <span className="text-xs font-bold text-ink-soft">Tiny Coach</span>
+      <span className="text-xs font-bold text-ink-soft">Mallow Days</span>
     </div>
   );
 }
@@ -148,7 +148,7 @@ function IosSteps({ petName }: { petName: string }) {
         >
           <p>Share is in Safari’s toolbar, or under the ••• button. You may need to scroll the list a little.</p>
         </Step>
-        <Step n={3} title="Open Tiny Coach from your Home Screen">
+        <Step n={3} title="Open Mallow Days from your Home Screen">
           <p>It will offer to bring {petName} over. Just tap Paste.</p>
         </Step>
       </ol>
@@ -160,18 +160,18 @@ function PromptBody({ petName, onDone }: { petName: string; onDone: () => void }
   const install = () => {
     onDone(); // our sheet steps aside for the browser's own install dialog (prompt() still runs inside this tap)
     void promptInstall().then((accepted) => {
-      if (accepted) toast({ icon: <UiArt name="house" />, title: 'Tiny Coach is settling in', body: `${petName} comes along automatically.` });
+      if (accepted) toast({ icon: <UiArt name="house" />, title: 'Mallow Days is settling in', body: `${petName} comes along automatically.` });
     });
   };
   return (
     <div>
       <HomeIcon />
       <p className="text-center text-ink-soft">
-        Give {petName} a home on this device: Tiny Coach opens in its own window, works offline, and your garden comes
+        Give {petName} a home on this device: Mallow Days opens in its own window, works offline, and your garden comes
         along by itself.
       </p>
       <Button block size="lg" className="mt-5" icon={<HousePlus size={20} aria-hidden />} onClick={install} sfx="ui_tap_confirm">
-        Install Tiny Coach
+        Install Mallow Days
       </Button>
     </div>
   );

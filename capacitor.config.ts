@@ -4,7 +4,7 @@
  * inside the apps.
  *
  * Placeholders until the owner picks the app's name (BUILD_STATUS "Owner review" 6): the bundle id
- * `app.tinycoach.mobile` and the display name "Tiny Coach". Changing them later: here, then `npx cap sync`, plus the
+ * `app.tinycoach.mobile` and the display name "Mallow Days". Changing them later: here, then `npx cap sync`, plus the
  * Xcode target's bundle identifier and Android's `applicationId`/`namespace` (ios/App, android/app/build.gradle).
  *
  * Run the CLI with `CI=1` (no telemetry prompt). Signing, App Store Connect and Play Console are owner steps.
@@ -16,7 +16,7 @@ const DAY_SKY = '#a9d6f6';
 
 const config: CapacitorConfig = {
   appId: 'app.tinycoach.mobile',
-  appName: 'Tiny Coach',
+  appName: 'Mallow Days',
   webDir: 'dist-native',
   backgroundColor: DAY_SKY,
   ios: {

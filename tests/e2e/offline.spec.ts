@@ -18,14 +18,14 @@ test('the app shell loads with the network off', async ({ page, context }) => {
   });
   // Second load is controlled by the service worker and fills the runtime cache.
   await page.reload({ waitUntil: 'networkidle' });
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible({ timeout: 15_000 });
 
   await context.setOffline(true);
   // A deep link is answered by the cached app shell (navigateFallback), then routed in the app.
   await page.goto(`${PREVIEW}/`);
   await expect(page).toHaveURL(/\/welcome/, { timeout: 15_000 });
   await page.goto(`${PREVIEW}/welcome`);
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-10-offline-welcome.png` });
   await context.setOffline(false);
 });

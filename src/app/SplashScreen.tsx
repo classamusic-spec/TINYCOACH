@@ -174,7 +174,7 @@ const SplashBody = memo(function SplashBody({ sky, mode, low, deep, hero, level,
     <div
       ref={rootRef}
       role="status"
-      aria-label="Loading Tiny Coach"
+      aria-label="Loading Mallow Days"
       data-sky={sky}
       className={`tcs tcs-${mode}${low ? ' tcs-lowstim' : ''}${leaving ? ' tcs-leave' : ''}${deep ? ' tcs-deep' : ''}`}
       // From the first frame of the hand-off it takes no taps (audit: it swallowed taps while invisible).

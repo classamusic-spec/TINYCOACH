@@ -169,7 +169,7 @@ describe('transfer code', () => {
     expect((await readBackupText(wrapped)).entries['tc.profile.v1']).toBe(JSON.stringify(PROFILE));
   });
 
-  it('refuses things that are not a whole Tiny Coach code', async () => {
+  it('refuses things that are not a whole Mallow Days code', async () => {
     const good = await encodeTransferCode(payload());
     expect(await problemOf(decodeTransferCode('hello there'))).toBe('not-a-code');
     expect(await problemOf(decodeTransferCode('TC2:z:abcd'))).toBe('too-new');
@@ -257,7 +257,7 @@ describe('validation', () => {
   });
 
   it('turns problems into friendly words', () => {
-    expect(backupErrorMessage(new BackupError('too-new'))).toMatch(/newer Tiny Coach/);
+    expect(backupErrorMessage(new BackupError('too-new'))).toMatch(/newer Mallow Days/);
     expect(backupErrorMessage(new DOMException('full', 'QuotaExceededError'))).toMatch(/enough room/);
     expect(backupErrorMessage(new Error('boom'))).toMatch(/Nothing was changed/);
   });

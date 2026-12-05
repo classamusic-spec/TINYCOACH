@@ -106,12 +106,12 @@ export default function NativeReminderSettings() {
 
         {n.enabled && permission === 'denied' && (
           <p className="mt-1 rounded-2xl bg-[#fff1c7] p-3 text-sm font-semibold text-[#7a5408] dark:bg-[#4a3a12] dark:text-sun" role="status">
-            {DENIED_NOTE} {nativePlatform() === 'ios' ? 'Look for Tiny Coach, then Notifications.' : 'Look for Apps, then Tiny Coach, then Notifications.'}
+            {DENIED_NOTE} {nativePlatform() === 'ios' ? 'Look for Mallow Days, then Notifications.' : 'Look for Apps, then Mallow Days, then Notifications.'}
           </p>
         )}
         {n.enabled && (permission === 'prompt' || permission === 'unknown') && (
           <div className="mt-1 rounded-2xl bg-surface-2 p-3">
-            <p className="text-sm font-semibold text-ink">This phone hasn’t allowed notifications from Tiny Coach yet.</p>
+            <p className="text-sm font-semibold text-ink">This phone hasn’t allowed notifications from Mallow Days yet.</p>
             <Button size="sm" variant="secondary" className="mt-2" onClick={() => void turnOn()} disabled={asking}>
               Allow notifications
             </Button>

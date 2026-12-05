@@ -52,7 +52,7 @@ export function captureInstallPrompt(): void {
 
 export type InstallPath = 'ios' | 'prompt' | 'none';
 
-/** How this browser can give Tiny Coach a home of its own, if at all. */
+/** How this browser can give Mallow Days a home of its own, if at all. */
 export function installPath(opts: { standalone: boolean; ios: boolean; hasPrompt: boolean }): InstallPath {
   if (opts.standalone) return 'none';
   if (opts.ios) return 'ios';
@@ -162,7 +162,7 @@ export async function saveBackupFile(): Promise<ExportPayload | null> {
     const file = new File([json], name, { type: 'application/json' });
     if (navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'Tiny Coach backup' });
+        await navigator.share({ files: [file], title: 'Mallow Days backup' });
         return payload;
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return null;

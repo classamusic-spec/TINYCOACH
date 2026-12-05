@@ -19,7 +19,7 @@ async function record(page: Page) {
     const now = () => Math.round(performance.now());
     new MutationObserver(() => {
       const root = document.getElementById('root');
-      const el = document.querySelector('[role="status"][aria-label="Loading Tiny Coach"]');
+      const el = document.querySelector('[role="status"][aria-label="Loading Mallow Days"]');
       if (el && marks.splash == null) marks.splash = now();
       // the app behind is inert while the splash shows; the lift is the moment it comes back
       if (root?.hasAttribute('inert') && marks.inert == null) marks.inert = now();
@@ -63,10 +63,10 @@ test.beforeEach(async ({ page }) => {
 
 test('first run: the splash lifts by itself within its bounds, then the camera descends from the clouds once', async ({ page }) => {
   await page.goto('/welcome');
-  const splash = page.getByRole('status', { name: 'Loading Tiny Coach' });
+  const splash = page.getByRole('status', { name: 'Loading Mallow Days' });
   await expect(splash).toBeVisible();
   await expect(splash).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible();
   const m = await marks(page);
   // D-060, unchanged: never before the first run's 1400 ms minimum; the soft cap (4.5 s) at the latest once the
   // screen exists; the hand-off itself is 820 ms
@@ -99,7 +99,7 @@ test('first run: the splash lifts by itself within its bounds, then the camera d
 
   // a reload in the same session (no splash) never replays it
   await page.reload();
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible();
   await expect.poll(async () => (await intro(page))?.kind, { timeout: 15_000 }).toBe('none');
   await page.waitForTimeout(1500);
   const again = await samples(page);
@@ -157,7 +157,7 @@ test('a fresh Home Screen app offers the transfer code only once the camera has 
 test('returning: no flight, only a short settle into Home', async ({ page }) => {
   await seedReturning(page);
   await page.goto('/');
-  const splash = page.getByRole('status', { name: 'Loading Tiny Coach' });
+  const splash = page.getByRole('status', { name: 'Loading Mallow Days' });
   await expect(splash).toHaveCount(0, { timeout: 15_000 });
   const m = await marks(page);
   expect(m.lift! - m.splash!).toBeGreaterThanOrEqual(340); // the returning minimum, unchanged
@@ -177,7 +177,7 @@ test.describe('reduced motion', () => {
 
   test('the still splash and its crossfade, and no flight at all', async ({ page }) => {
     await page.goto('/welcome');
-    const splash = page.getByRole('status', { name: 'Loading Tiny Coach' });
+    const splash = page.getByRole('status', { name: 'Loading Mallow Days' });
     await expect(splash).toHaveCount(0, { timeout: 15_000 });
     const m = await marks(page);
     expect(m.lift! - m.splash!).toBeGreaterThanOrEqual(690); // reduced motion's first-run minimum, unchanged
@@ -186,6 +186,6 @@ test.describe('reduced motion', () => {
     const s = await samples(page);
     const ys = s.filter((x) => x.kind !== 'pending').map((x) => x.y);
     expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(0.3); // framings snap: the camera never travels
-    await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible();
   });
 });

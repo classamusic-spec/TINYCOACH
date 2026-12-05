@@ -19,8 +19,8 @@ export const FAQ: FaqItem[] = [
   {
     id: 'start-what',
     category: 'Getting started',
-    q: 'What is Tiny Coach?',
-    a: 'Tiny Coach is a cozy habit companion. You check off small steps, and your botanical companion grows, evolves, and makes your floating garden bloom. There’s no shame and no punishment — missed days simply don’t count against you.',
+    q: 'What is Mallow Days?',
+    a: 'Mallow Days is a cozy habit companion. You check off small steps, and your botanical companion grows, evolves, and makes your floating garden bloom. There’s no shame and no punishment — missed days simply don’t count against you.',
     tags: ['about', 'what', 'app'],
   },
   {
@@ -33,7 +33,7 @@ export const FAQ: FaqItem[] = [
   {
     id: 'start-devices',
     category: 'Getting started',
-    q: 'Can I use Tiny Coach on two devices?',
+    q: 'Can I use Mallow Days on two devices?',
     a: 'Not yet — progress lives in this browser’s local storage. You can export your data from Settings → Your data at any time.',
     tags: ['sync', 'devices', 'phone', 'tablet'],
   },
@@ -158,7 +158,7 @@ export const FAQ: FaqItem[] = [
     id: 'privacy-delete',
     category: 'Privacy & data',
     q: 'How do I export or delete my data?',
-    a: 'Settings → Your data. “Export my data” downloads everything as a JSON file; “Delete all data” erases every Tiny Coach item from this device. Deletion can’t be undone, so export first if you want a copy.',
+    a: 'Settings → Your data. “Export my data” downloads everything as a JSON file; “Delete all data” erases every Mallow Days item from this device. Deletion can’t be undone, so export first if you want a copy.',
     tags: ['delete', 'export', 'download', 'erase', 'remove', 'data', 'gdpr'],
   },
   {
@@ -217,7 +217,7 @@ export const FAQ: FaqItem[] = [
     id: 'safety-crisis',
     category: 'Safety',
     q: 'I’m not okay right now. Can support help?',
-    a: 'Please reach out to a real person now. If you’re in danger, call your local emergency number. In the US, call or text 988 (Suicide & Crisis Lifeline). Elsewhere, findahelpline.com lists free helplines. Tiny Coach support is not a crisis service and can’t monitor emergencies.',
+    a: 'Please reach out to a real person now. If you’re in danger, call your local emergency number. In the US, call or text 988 (Suicide & Crisis Lifeline). Elsewhere, findahelpline.com lists free helplines. Mallow Days support is not a crisis service and can’t monitor emergencies.',
     tags: ['crisis', 'help', 'emergency', 'suicide', 'unsafe', 'danger'],
   },
 ];

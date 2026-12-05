@@ -12,4 +12,4 @@
 - We will name the AI provider ([AI PROVIDER]) and update this disclosure before launch.
 
 ## Limits
-Tiny Coach is not a therapist, doctor, or emergency service. If AI features are added, they can be wrong, and this disclosure will say how they are checked.
+Mallow Days is not a therapist, doctor, or emergency service. If AI features are added, they can be wrong, and this disclosure will say how they are checked.

@@ -20,7 +20,7 @@ import { timeLabel } from './timeText';
 /** Morning to late evening in 15-minute steps (plus the saved time if it's outside that range). */
 const PICKER_SLOTS = reminderSlots().filter((t) => t >= '05:00');
 
-export const DENIED_NOTE = 'This phone has notifications turned off for Tiny Coach. You can turn them on in the phone’s Settings app.';
+export const DENIED_NOTE = 'This phone has notifications turned off for Mallow Days. You can turn them on in the phone’s Settings app.';
 
 export default function NativeHello() {
   const n = useSettings((s) => s.notifications);

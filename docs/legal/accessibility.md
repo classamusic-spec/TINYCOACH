@@ -2,7 +2,7 @@
 
 > **Draft — requires qualified legal review before publication.** Version [VERSION] · Effective [EFFECTIVE DATE]. Bracketed items are placeholders to be completed by the owner; nothing here claims a registration, certification, or compliance status.
 
-We want Tiny Coach to be comfortable for everyone. We aim for **WCAG 2.2 AA** where applicable (an aim, not a certification).
+We want Mallow Days to be comfortable for everyone. We aim for **WCAG 2.2 AA** where applicable (an aim, not a certification).
 
 ## Built in
 - Light and dark themes, plus a high-contrast mode.

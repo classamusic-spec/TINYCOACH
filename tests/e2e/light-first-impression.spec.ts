@@ -50,7 +50,7 @@ test('a first December evening opens on a bright first morning, and day one’s 
   await page.goto('/welcome');
   // the boot sky and the splash: the day sky for a first run, whatever the hour
   expect(await page.evaluate(() => document.documentElement.dataset.daypart)).toBe('day');
-  await expect(page.getByRole('status', { name: 'Loading Tiny Coach' })).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.getByRole('status', { name: 'Loading Mallow Days' })).toHaveCount(0, { timeout: 15_000 });
   await skipIntro(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Begin' }).click();

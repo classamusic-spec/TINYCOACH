@@ -8,13 +8,13 @@ import { skipIntro, skipSplash, skipTour } from './helpers';
 
 test('splash shows once per session and lifts by itself', async ({ page }) => {
   await page.goto('/welcome');
-  const splash = page.getByRole('status', { name: 'Loading Tiny Coach' });
+  const splash = page.getByRole('status', { name: 'Loading Mallow Days' });
   await expect(splash).toBeVisible();
   await expect(splash).toHaveCount(0, { timeout: 8_000 });
-  await expect(page.getByRole('region', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Welcome to Mallow Days' })).toBeVisible();
   await page.reload();
   await page.waitForTimeout(400);
-  await expect(page.getByRole('status', { name: 'Loading Tiny Coach' })).toHaveCount(0);
+  await expect(page.getByRole('status', { name: 'Loading Mallow Days' })).toHaveCount(0);
 });
 
 test('intro: dots, swipe and skip all reach the welcome card', async ({ page }) => {
@@ -22,7 +22,7 @@ test('intro: dots, swipe and skip all reach the welcome card', async ({ page }) 
   await page.goto('/welcome');
   await page.evaluate(() => localStorage.clear());
   await page.goto('/welcome');
-  const carousel = page.getByRole('region', { name: 'Welcome to Tiny Coach' });
+  const carousel = page.getByRole('region', { name: 'Welcome to Mallow Days' });
   await expect(carousel.getByRole('heading', { name: 'A tiny friend for tiny steps' })).toBeVisible();
   // Swipe left moves to the next slide.
   const box = (await carousel.getByRole('group').boundingBox())!;
@@ -55,7 +55,7 @@ test('welcome: Begin nudges until the box is ticked, and the Terms open in a she
   // A tap before ticking is a gentle nudge, not a dead button (it's aria-disabled, so force the tap).
   await begin.click({ force: true });
   await expect(page.getByText('Tick the box first, then tap Begin.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Mallow Days' })).toBeVisible();
   // Reading the Terms never leaves onboarding, so the tick survives.
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Terms', exact: true }).click();

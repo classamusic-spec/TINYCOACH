@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased — Mallow's room, looks and the Supporter pack (2026-12-05)
+## Unreleased — Mallow Days (2026-12-05)
+- **A new name: Mallow Days.** Tiny Coach is now Mallow Days, everywhere you see it. Your garden, your backups and
+  everything you've saved carry on exactly as before.
+
+## Mallow's room, looks and the Supporter pack (2026-12-05)
 - **Look inside Mallow's house.** Tap "Look inside" and the roof lifts off like a toy: Mallow's bed, a shelf with the
   keepsakes, pressed flowers and postcards you've collected, a lamp and a little stove. Mallow is curled up in bed when
   it sleeps inside, or on its rug by the shelf. Tap anything on the shelf to see what it is.

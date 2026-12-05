@@ -3,7 +3,7 @@
 > **Draft — requires qualified legal review before publication.** Version [VERSION] · Effective [EFFECTIVE DATE]. Bracketed items are placeholders to be completed by the owner; nothing here claims a registration, certification, or compliance status.
 
 ## License
-[LEGAL ENTITY NAME] grants you a personal, non-exclusive, non-transferable, revocable license to use Tiny Coach on devices you own or control, subject to the [Terms of Service](/legal/terms).
+[LEGAL ENTITY NAME] grants you a personal, non-exclusive, non-transferable, revocable license to use Mallow Days on devices you own or control, subject to the [Terms of Service](/legal/terms).
 
 ## Restrictions
 You may not copy, modify, distribute, sell, reverse engineer (except where the law allows), or remove notices from the app.

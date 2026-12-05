@@ -1,7 +1,7 @@
 /**
  * Reach a real person now: one tap to call or text 988, a free helpline finder for every other country, and what to
  * do in immediate danger. Shown at the top of Help & support (D-192: it used to live only inside the demo coach's
- * crisis reply; the demo coach is gone, and these links stay one tap away). Tiny Coach is not a crisis service and
+ * crisis reply; the demo coach is gone, and these links stay one tap away). Mallow Days is not a crisis service and
  * watches nothing: this is information, always shown, never triggered.
  */
 import { Globe, HeartHandshake, Phone } from 'lucide-react';

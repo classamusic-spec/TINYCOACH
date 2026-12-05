@@ -1,7 +1,7 @@
 /**
  * Gentle reminders without a server (D-050).
  *
- * Tiny Coach can't send notifications yet, so the person's own calendar does it: standard iCalendar events
+ * Mallow Days can't send notifications yet, so the person's own calendar does it: standard iCalendar events
  * (RFC 5545), one per weekday at the time they pick, each repeating weekly with its own warm line, with an alert
  * when it starts. Together they remind once a day; the words change through the week instead of repeating.
  *
@@ -37,7 +37,7 @@ export const REMINDER_LINES: readonly string[] = [
 /** The Google Calendar event stays a single daily event, with one line. */
 export const REMINDER_BODY = 'Hello from the island. One tiny step today, if you like.';
 /** For people who added the app to their Home Screen: the calendar's link opens the browser instead. */
-export const HOME_SCREEN_HINT = 'Open Tiny Coach from your Home Screen';
+export const HOME_SCREEN_HINT = 'Open Mallow Days from your Home Screen';
 const BYDAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 /** How long the calendar event lasts (it is "free" time, so it never blocks the day). */
 const EVENT_MINUTES = 10;
@@ -160,7 +160,7 @@ export function buildReminderIcs(e: ReminderEvent): string {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Tiny Coach//Gentle reminder//EN',
+    'PRODID:-//Mallow Days//Gentle reminder//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     ...events,

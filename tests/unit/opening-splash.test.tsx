@@ -15,7 +15,7 @@ import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useSettings } from '@/stores/settingsStore';
 
-const splash = () => document.querySelector<HTMLElement>('[role="status"][aria-label="Loading Tiny Coach"]');
+const splash = () => document.querySelector<HTMLElement>('[role="status"][aria-label="Loading Mallow Days"]');
 const fake = () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'] });
   vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
@@ -66,7 +66,7 @@ describe('v4 composition', () => {
     // the streak crosses the wordmark, and stays out of the accessible name
     const word = el.querySelector('.tcs-word')!;
     expect(word.querySelector('.tcs-streak')).toHaveAttribute('aria-hidden', 'true');
-    expect(word).toHaveAttribute('aria-label', 'Tiny Coach');
+    expect(word).toHaveAttribute('aria-label', 'Mallow Days');
     // every cloud knows which way it leaves the lens
     for (const c of el.querySelectorAll<HTMLElement>('.tcs-cloud, .tcs-fog')) expect(c.style.getPropertyValue('--fy')).toMatch(/^-?\d+vh$/);
   });

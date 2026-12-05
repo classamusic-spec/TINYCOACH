@@ -89,7 +89,7 @@ export default function SettingsScreen() {
   const NativeReminders = useNativeSlots((x) => x.reminders);
 
   return (
-    <Page title="Settings" subtitle="Change how Tiny Coach looks, sounds and works.">
+    <Page title="Settings" subtitle="Change how Mallow Days looks, sounds and works.">
       <div className="space-y-5">
         <SectionCard title="Appearance" icon={<Palette size={18} />}>
           <div className="space-y-4">
@@ -250,10 +250,10 @@ export default function SettingsScreen() {
         <SectionCard
           title="Reminders"
           icon={<Bell size={18} />}
-          description="Tiny Coach can’t send notifications yet, but your calendar can give you a gentle daily nudge."
+          description="Mallow Days can’t send notifications yet, but your calendar can give you a gentle daily nudge."
         >
           <CalendarReminder />
-          <p className="mt-5 text-sm font-bold text-ink-soft">Notifications from Tiny Coach · coming soon</p>
+          <p className="mt-5 text-sm font-bold text-ink-soft">Notifications from Mallow Days · coming soon</p>
           <Toggle
             checked={s.notifications.enabled}
             onChange={(enabled) => s.setNotifications({ enabled })}
@@ -333,7 +333,7 @@ export default function SettingsScreen() {
             <LinkRow icon={<RefreshCcw size={20} />} label="Replay welcome" description="See the onboarding again." onClick={() => setConfirm('replay')} />
             {/* only while Little Sprouts (retired, D-098) still has saved data on this device */}
             <LegacySproutsRow />
-            <LinkRow icon={<Trash2 size={20} />} label="Delete all data" description="Erase every Tiny Coach item on this device." onClick={() => setConfirm('delete')} />
+            <LinkRow icon={<Trash2 size={20} />} label="Delete all data" description="Erase every Mallow Days item on this device." onClick={() => setConfirm('delete')} />
           </div>
         </SectionCard>
 
@@ -344,7 +344,7 @@ export default function SettingsScreen() {
         </SectionCard>
 
         <SectionCard title="About" icon={<Info size={18} />}>
-          <p className="font-display text-lg font-semibold text-ink">Tiny Coach 0.1.0</p>
+          <p className="font-display text-lg font-semibold text-ink">Mallow Days 0.1.0</p>
           <p className="text-sm text-ink-soft">
             Local preview build · No account · No analytics · Small steps, big growth.
             {profile.demo ? ' · Demo data loaded' : ''}
@@ -381,8 +381,8 @@ export default function SettingsScreen() {
         }
       >
         {native
-          ? 'Everything Tiny Coach keeps on this phone will be erased: habits, progress, your companion, moods, chats and the automatic backups. Hellos stop. This can’t be undone — save a backup first if you want a copy.'
-          : 'Everything Tiny Coach keeps on this device will be erased: habits, progress, your companion, moods and chats. This can’t be undone — save a backup first if you want a copy.'}
+          ? 'Everything Mallow Days keeps on this phone will be erased: habits, progress, your companion, moods, chats and the automatic backups. Hellos stop. This can’t be undone — save a backup first if you want a copy.'
+          : 'Everything Mallow Days keeps on this device will be erased: habits, progress, your companion, moods and chats. This can’t be undone — save a backup first if you want a copy.'}
       </Dialog></Portal>
 
       <Portal><Dialog

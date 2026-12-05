@@ -208,7 +208,7 @@ describe('the old addresses', () => {
     expect(note()).toBeNull();
   });
 
-  it('a device that never set up Tiny Coach gets the toast (there is no Home yet)', () => {
+  it('a device that never set up Mallow Days gets the toast (there is no Home yet)', () => {
     useProfile.setState({ onboarded: false, tutorialDone: false });
     renderApp('/little-sprouts', { slot: false });
     wait(NOTE_SLOT_WAIT_MS + 300);

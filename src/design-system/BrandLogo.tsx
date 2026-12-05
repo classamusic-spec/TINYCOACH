@@ -1,5 +1,5 @@
 /**
- * Tiny Coach brand: the Sprout logomark (owner reference stage 1, refined as
+ * Mallow Days brand: the Sprout logomark (owner reference stage 1, refined as
  * a glossy sticker) and the wordmark with a leaf dotting the "i".
  * Asset names: ui__logo__mark, ui__logo__wordmark, ui__logo__lockup.
  */
@@ -9,7 +9,7 @@ import clsx from 'clsx';
 export function LogoMark({ size = 96, animated = false, className }: { size?: number; animated?: boolean; className?: string }) {
   const id = useId().replace(/:/g, '');
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" className={className} role="img" aria-label="Tiny Coach">
+    <svg width={size} height={size} viewBox="0 0 120 120" className={className} role="img" aria-label="Mallow Days">
       <defs>
         <radialGradient id={`body-${id}`} cx="38%" cy="32%" r="78%">
           <stop offset="0" stopColor="#f6fdde" />
@@ -56,9 +56,9 @@ export function LogoMark({ size = 96, animated = false, className }: { size?: nu
 }
 
 /** Small leaf used to dot the "i" in the wordmark. */
-function DotLeaf({ className }: { className?: string }) {
+function DotLeaf({ className, top = '-0.06em' }: { className?: string; top?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} style={{ width: '0.44em', height: '0.44em', top: '-0.06em' }} aria-hidden>
+    <svg viewBox="0 0 24 24" className={className} style={{ width: '0.44em', height: '0.44em', top }} aria-hidden>
       <path d="M4 20C4 11 10 4 21 4c0 11-7 17-17 16Z" fill="#8cc65a" stroke="#2f5e2a" strokeWidth="2.4" strokeLinejoin="round" />
       <path d="M6 18c4-5 8-8 12-11" stroke="#2f5e2a" strokeWidth="1.8" strokeLinecap="round" fill="none" />
     </svg>
@@ -72,19 +72,20 @@ export function Wordmark({ size = 40, className, tone = 'brand' }: { size?: numb
     <span
       className={clsx('inline-flex items-baseline font-display leading-none font-bold tracking-normal select-none', className)}
       style={{ fontSize: size }}
-      aria-label="Tiny Coach"
+      aria-label="Mallow Days"
       role="img"
     >
+      {/* (D-198) "Mallow Days": the leaf grows from the top of the second "l" (it dotted Tiny's "ı") */}
       <span aria-hidden style={{ color: tiny }}>
-        T
+        Mal
         <span className="relative inline-block">
-          ı
-          <DotLeaf className="absolute left-1/2 -translate-x-[42%]" />
+          l
+          <DotLeaf className="absolute left-[62%] -translate-x-[20%] -rotate-[8deg]" top="-0.3em" />
         </span>
-        ny
+        ow
       </span>
       <span aria-hidden style={{ color: coach, marginLeft: '0.22em' }}>
-        Coach
+        Days
       </span>
     </span>
   );

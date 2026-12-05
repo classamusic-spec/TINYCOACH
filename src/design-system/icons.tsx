@@ -1,6 +1,6 @@
 /**
  * Brand icons (original). Generic UI glyphs come from lucide-react; these
- * cover Tiny Coach-specific concepts so they match the companion art.
+ * cover Mallow Days-specific concepts so they match the companion art.
  * Naming follows ui__icon__{name}.
  */
 import type { SVGProps } from 'react';

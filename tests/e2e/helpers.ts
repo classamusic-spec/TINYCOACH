@@ -8,7 +8,7 @@ export async function skipSplash(page: Page) {
 /** Leave the intro carousel for the welcome card. */
 export async function skipIntro(page: Page) {
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Welcome to Tiny Coach' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Welcome to Mallow Days' })).toBeVisible();
 }
 
 /** The onboarding status line screen readers hear (breaths, the hatch). */

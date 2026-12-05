@@ -1,5 +1,5 @@
 /**
- * Local data portability: export every Tiny Coach store (`tc.*` keys) as
+ * Local data portability: export every Mallow Days store (`tc.*` keys) as
  * JSON, replace them all from a backup, or erase them all. Nothing here
  * touches the network.
  *
@@ -87,7 +87,7 @@ export function buildExportPayload(storage?: Storage, now: Date = new Date()): E
     kind: 'full-local-export',
     exportedAt: now.toISOString(),
     version: EXPORT_VERSION,
-    note: 'Everything Tiny Coach stores on this device. Mood notes and coach chats are included because they are yours.',
+    note: 'Everything Mallow Days stores on this device. Mood notes and coach chats are included because they are yours.',
     data,
   };
 }
@@ -134,7 +134,7 @@ function signalErase(storage: Storage): void {
 }
 
 /**
- * Erase every Tiny Coach key on this device (retired features' saved data too, `LEGACY_KEYS`), in
+ * Erase every Mallow Days key on this device (retired features' saved data too, `LEGACY_KEYS`), in
  * localStorage and in this tab's sessionStorage (onboarding draft, splash flag), so nothing pre-fills the next
  * onboarding. Other tabs reload.
  */
@@ -150,7 +150,7 @@ export function deleteAllLocalData(storage: Storage = appStorage(), session: Sto
 }
 
 /**
- * Replace every Tiny Coach key with `entries` (already validated, see
+ * Replace every Mallow Days key with `entries` (already validated, see
  * `features/safety/backup.ts`). Session keys are cleared too; device records
  * (`DEVICE_KEYS`) and retired features' saved data (`LEGACY_KEYS`) keep this
  * device's copy, and a copy of them in `entries` is ignored.

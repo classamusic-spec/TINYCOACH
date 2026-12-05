@@ -30,7 +30,7 @@ export function LegacySproutsRow() {
     toast(
       removed
         ? { title: 'Little Sprouts data removed', body: 'Everything else is as it was.' }
-        : { title: 'Nothing was removed', body: 'This browser isn’t letting Tiny Coach change its storage right now.' },
+        : { title: 'Nothing was removed', body: 'This browser isn’t letting Mallow Days change its storage right now.' },
     );
   };
   return (
