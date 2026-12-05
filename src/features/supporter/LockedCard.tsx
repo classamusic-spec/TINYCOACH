@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Button, Dialog, buttonClassName } from '@/design-system';
 import { sound } from '@/sound/soundEngine';
-import { SUPPORTER_PACK_PATH, SupporterLabel } from './SupporterLabel';
+import { SUPPORTER_PACK_PATH } from './SupporterLabel';
 
 /** The line every locked thing says, word for word. */
 export const COMES_WITH_PACK = 'It comes with the Supporter pack.';
@@ -16,7 +16,7 @@ export const COMES_WITH_PACK = 'It comes with the Supporter pack.';
 export interface LockedThing {
   name: string;
   description: string;
-  /** Drawn art at about 96 px (the item's own sticker: people can always see what it is). */
+  /** Drawn art at about 84 px (the item's own sticker: people can always see what it is). */
   art: ReactNode;
   /** An extra plain line (a world: which form it was made for). */
   note?: string;
@@ -48,10 +48,8 @@ export function LockedCard({ thing, onClose }: { thing: LockedThing | null; onCl
     >
       {thing && (
         <>
-          <div className="mx-auto mb-3 grid size-32 place-items-center rounded-[1.6rem] bg-surface-2 ring-1 ring-line">{thing.art}</div>
-          <p className="mb-2 flex justify-center">
-            <SupporterLabel />
-          </p>
+          {/* (the label is on the item it came from: the card says it in words) */}
+          <div className="mx-auto mb-3 grid size-28 place-items-center rounded-[1.5rem] bg-surface-2 ring-1 ring-line">{thing.art}</div>
           <p>{thing.description}</p>
           {thing.note && <p className="mt-1.5">{thing.note}</p>}
           <p className="mt-2 font-semibold text-ink">{COMES_WITH_PACK}</p>

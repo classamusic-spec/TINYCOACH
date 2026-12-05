@@ -58,7 +58,8 @@ export function ItemCard({ item, owned, equipped, onPress }: { item: CatalogItem
           <Check size={14} aria-hidden /> On
         </span>
       ) : locked ? (
-        <SupporterLabel />
+        // (two tidy centered lines when larger text can't fit it on one)
+        <SupporterLabel className="py-1 text-center leading-tight" />
       ) : has ? (
         <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">Owned</span>
       ) : (
@@ -94,7 +95,7 @@ export function lockedThing(item: CatalogItem): LockedThing {
   return {
     name: item.name,
     description: item.description,
-    art: <ItemArt item={item} size={96} />,
+    art: <ItemArt item={item} size={84} />,
     note: item.kind === 'environment' && item.minStage ? `${stageDef(item.minStage).name}’s own world.` : undefined,
   };
 }

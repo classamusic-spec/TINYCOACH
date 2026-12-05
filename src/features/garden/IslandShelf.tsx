@@ -62,7 +62,7 @@ function DecorCard({ item, state, onPress }: { item: DecorItem; state: CardState
           <Check size={14} aria-hidden /> Placed
         </span>
       ) : state.kind === 'locked' ? (
-        <SupporterLabel />
+        <SupporterLabel className="py-1 text-center leading-tight" />
       ) : state.kind === 'owned' ? (
         <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-extrabold text-ink-soft">Owned</span>
       ) : state.kind === 'free' ? (
@@ -259,7 +259,7 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
         )}
       </Dialog>
       <LockedCard
-        thing={locked && { name: locked.name, description: locked.description, art: <DecorArt item={locked} size={96} />, note: `${locked.where} · ${showsLabel(locked)}` }}
+        thing={locked && { name: locked.name, description: locked.description, art: <DecorArt item={locked} size={84} />, note: `${locked.where} · ${showsLabel(locked)}` }}
         onClose={() => setLocked(null)}
       />
     </section>

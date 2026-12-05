@@ -141,9 +141,9 @@ export default function SupporterScreen() {
     <main className="relative z-10 min-h-dvh bg-bg safe-px pt-[calc(var(--safe-top)+10px)] pb-[calc(var(--nav-h)+var(--safe-bottom)+28px)]">
       <div className="mx-auto w-full max-w-2xl">
         <TopBar onBack={goBack} />
-        <header className="mt-1 mb-5 flex items-start gap-3.5">
-          <span className="grid size-16 shrink-0 place-items-center rounded-[1.4rem] bg-[#fbefd9] ring-1 ring-[#e9cf9f] dark:bg-[#3a2f1d] dark:ring-[#6b5530] hc:bg-surface hc:ring-ink">
-            <SupporterMark size={40} />
+        <header className="mt-1 mb-5 flex items-start gap-3">
+          <span className="grid size-14 shrink-0 place-items-center rounded-[1.3rem] bg-[#fbefd9] ring-1 ring-[#e9cf9f] dark:bg-[#3a2f1d] dark:ring-[#6b5530] hc:bg-surface hc:ring-ink">
+            <SupporterMark size={34} />
           </span>
           <div className="min-w-0">
             <h1 className="text-[1.9rem] leading-tight font-semibold text-ink">{PACK_TITLE}</h1>

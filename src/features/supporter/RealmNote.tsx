@@ -52,8 +52,8 @@ export default function RealmNote({ stage, onClose }: { stage: number | null; on
     >
       {copy && world && (
         <>
-          <div className="mx-auto mb-3 grid size-32 place-items-center rounded-[1.6rem] bg-surface-2 ring-1 ring-line">
-            <StoryArt sticker={world.sticker} size={96} />
+          <div className="mx-auto mb-3 grid size-28 place-items-center rounded-[1.5rem] bg-surface-2 ring-1 ring-line">
+            <StoryArt sticker={world.sticker} size={84} />
           </div>
           <p className="mb-2 flex justify-center">
             <SupporterLabel />
