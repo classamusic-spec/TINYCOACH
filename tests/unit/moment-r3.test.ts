@@ -32,7 +32,7 @@ import type { WorldDirector } from '@/game/scene/WorldDirector';
 
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
-const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
+const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'] as const;
 
 describe('"Show me where" always shows the find (focusCamera.ts, world/sightBounds.ts)', () => {
   const PHONE: FocusBand = { top: 0.197, bottom: 0.778, left: 0, right: 1 };

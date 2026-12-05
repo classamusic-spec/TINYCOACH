@@ -6,6 +6,10 @@
  * - Mallow's body ink is drawn from the lighter hull; the winter snow caps cast no shadow (renderer counts only).
  * - "Show me where" at the pond draws the rim stones' finer detail; from Home they keep the light one.
  * - Prism isle and Starlight grove draw their crystals with no errors, within the draw budget.
+ * - (b11) The Supporter pack's island themes, Cherry hillside and Lantern cove, a year in (as above) with a whole decor
+ *   set placed, in winter and in spring (the heaviest seasons), stay within the same 280k triangles and 150 draws on a
+ *   phone. (With every older extra placed as well — birdbath, blanket, chime, bunting — even the woodland passes 280k in
+ *   spring; that is the batch's to settle, noted for the lead.)
  * Seeded saves, pinned clock (UTC), the real 3D world (QA hooks only to pick a place, a season and what shows).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -41,11 +45,11 @@ const HABITS = [
 const ISLETS = ['lantern-rock', 'tea-islet', 'chime-arch', 'cloud-orchard', 'bell-meadow', 'star-well'];
 
 /** A year in: every habit took root long ago (its card was seen then), six islets found. */
-function yearIn(stage: number) {
+function yearIn(stage: number, env = 'env-woodland') {
   return seedEntries({
     days: 290,
     stage,
-    env: 'env-woodland',
+    env,
     habits: HABITS,
     islands: {
       islets: ISLETS.map((id, i) => ({ id, day: addDays(TODAY, -250 + i * 30) })),
@@ -126,3 +130,38 @@ test('Prism isle and Starlight grove draw their crystals cleanly, within the dra
   }
   expect(errors).toEqual([]);
 });
+
+// (b11) the Supporter pack's island themes, fully dressed: a year in and a whole decor set on the island
+for (const [env, set] of [
+  ['env-cherry', ['bench-toadstool', 'lantern-glowcap', 'bed-moss', 'paint-toadstool']],
+  ['env-cove', ['bench-driftwood', 'lantern-buoy', 'bed-shell', 'paint-seaside']],
+] as const) {
+  test(`a year in on ${env} with a whole decor set stays within 280k triangles and 150 draws on a phone, in winter and spring`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error' && /shader|program|webgl/i.test(m.text())) errors.push(m.text());
+    });
+    const save = yearIn(4, env);
+    const pet = JSON.parse(save['tc.pet.v1']!) as { state: { decor: string[] } };
+    pet.state.decor = [...set];
+    save['tc.pet.v1'] = JSON.stringify(pet);
+    await openSeeded(page, save);
+    await ready(page);
+    await page.waitForTimeout(2500);
+    const phone = (page.viewportSize()?.width ?? 0) < 700;
+    for (const season of ['winter', 'spring'] as const) {
+      await qa(page, `stage=4;env=${env};season=${season};islets=6;finds=48;visitors=frog+owl+bunny;bed=1111111;plants=10:bloom;wander=off`);
+      await page.waitForTimeout(4000);
+      const r = await peak(page);
+      expect(r.triangles, `${env} ${season}`).toBeGreaterThan(50_000);
+      if (phone) {
+        expect(r.triangles, `${env} ${season}`).toBeLessThanOrEqual(280_000);
+        expect(r.calls, `${env} ${season}`).toBeLessThanOrEqual(150);
+      } else {
+        expect(r.triangles, `${env} ${season}`).toBeLessThanOrEqual(310_000);
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+}

@@ -43,7 +43,7 @@ export const MARK_REACH = 0.095;
 /** Where the companion stands at home (its widest form's body, with room to turn): no mark under its feet. */
 const HOME_CLEAR = 0.62;
 /** The places a table is laid for (any other place uses the meadow's). */
-export const MARK_PLACES = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
+export const MARK_PLACES = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'] as const;
 const placeOf = (env: string): string => ((MARK_PLACES as readonly string[]).includes(env) ? env : 'env-meadow');
 /** The scatter's seed (changing it moves every mark on every island: never change it). */
 const SEED = 0x7c3a91;
@@ -64,6 +64,10 @@ const PLACE_PIECES: Readonly<Record<string, readonly Circle[]>> = {
   'env-blossom': [[-2.4, -1.45, 0.66], [-2.25, -2.2, 0.52], [-2.75, -0.4, 0.42], [-2.8, 0.25, 0.38], [2.85, 0.95, 0.37], [-1.75, -1.55, 0.51], [-1.35, -2.6, 0.4], [0.95, -2.95, 0.37], [-0.012, -2.215, 0.11], [0.86, 1.062, 0.16], [1.174, -2.895, 0.14], [1.46, 2.032, 0.15], [0.135, -2.567, 0.13], [-0.783, 1.407, 0.11], [0.325, 3.157, 0.17], [-2.499, -1.076, 0.12], [-1.111, 1.896, 0.15], [2.793, 0.907, 0.13], [-2.378, -0.66, 0.13], [0.18, -1.554, 0.14], [0.459, 1.993, 0.12], [0.136, -1.576, 0.14], [-0.974, -2.181, 0.13], [3.047, -0.074, 0.16], [-2.363, -0.723, 0.17]],
   'env-starbloom': [[-1.75, -1.55, 0.65], [1.75, -2.62, 0.49], [1.85, -1.2, 1], [-0.649, -2.057, 0.25], [-1.161, -2.066, 0.22], [1.92, 1.44, 0.23], [-2.855, -0.886, 0.21], [2.957, 0.944, 0.19], [0.314, -1.658, 0.34], [-2.051, 2.097, 0.27], [-0.898, -1.624, 0.28]],
   'env-prism': [[-1.75, -1.55, 0.15], [0.56, -2.7, 0.13], [1.85, -1.2, 1.01], [-2.75, 0.3, 0.34], [2.9, 0.7, 0.31], [-2.383, -0.081, 0.18], [-0.145, -1.409, 0.21], [-2.489, 1.719, 0.16], [-1.129, -1.431, 0.17], [-1.877, 2.107, 0.18]],
+  // (b11) the Supporter pack's island themes: Cherry hillside's three cherry trunks and its azalea; Lantern cove's string
+  // of lanterns, its lantern post, its rowboat and its beach rocks (their sand and fallen petals lie flat: marks may lie on them)
+  'env-cherry': [[-2.6, -0.55, 0.09], [-0.7, -2.95, 0.1], [-2.9, 1.5, 0.08], [-0.9, 2.2, 0.23]],
+  'env-cove': [[-2.65, -0.45, 0.45], [2.75, 0.15, 0.19], [-2.85, 1.55, 0.31], [-0.9, 2.2, 0.24]],
 };
 
 /**
@@ -78,6 +82,8 @@ const PLANT_AT: Readonly<Record<string, readonly (readonly [number, number])[]>>
   'env-blossom': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-1.735, 1.882], [0.677, 2.94], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [-0.436, -2.259], [-0.745, -2.923]],
   'env-starbloom': [[2.04, 2.005], [-0.824, 2.337], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.541, 1.776], [2.119, 0.989], [0.05, -2.6], [-2.674, -1.396]],
   'env-prism': [[2.04, 2.005], [-0.824, 2.337], [2.18, 0.55], [-2.826, -0.439], [0.47, 2.98], [-0.86, 2.9], [-2.942, -0.689], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
+  'env-cherry': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-2.85, -0.24], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
+  'env-cove': [[2.04, 2.005], [-1.809, 1.907], [2.18, 0.55], [-2.975, 0.167], [0.47, 2.98], [-0.86, 2.9], [-2.35, 1.9], [1.86, 1.21], [0.05, -2.6], [-2.57, -1.58]],
 };
 /** A plant's plot (0.21) and its tag beside it (in front and to the right), with a little air. */
 const PLANT_CLEAR = 0.34;
@@ -98,6 +104,8 @@ const BRIDGE_ENDS: Readonly<Record<string, readonly (readonly [number, number])[
   'env-blossom': [[-0.456, -3.248], [-3.153, -0.904], [0.286, -3.268], [-3.153, -0.904], [-0.513, -3.24], [-2.922, 1.489]],
   'env-starbloom': [[-0.456, -3.248], [-2.719, -1.834], [0.793, -3.183], [-3.23, -0.57], [-1.928, -2.654], [-2.922, 1.489]],
   'env-prism': [[-0.456, -3.248], [-2.719, -1.834], [0.793, -3.183], [-3.23, -0.57], [-1.928, -2.654], [-2.922, 1.489]],
+  'env-cherry': [[-0.456, -3.248], [-2.719, -1.834], [0.793, -3.183], [-3.23, -0.57], [-1.928, -2.654], [-2.751, 1.786]],
+  'env-cove': [[-0.456, -3.248], [-2.719, -1.834], [0.793, -3.183], [-3.153, -0.904], [-1.928, -2.654], [-2.549, 2.064]],
 };
 const BRIDGE_CLEAR = 0.4;
 

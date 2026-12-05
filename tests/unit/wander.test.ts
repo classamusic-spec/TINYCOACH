@@ -21,7 +21,7 @@ for (const r of buildRealms()) PIECES[r.id] = measurePieces(r.group, r.id);
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
 
-const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
+const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'] as const;
 const VISITOR_SETS: VisitorId[][] = [[], ['frog', 'owl', 'bunny'], ['hedgehog', 'songbird', 'ladybug'], ['snail'], ['bunny', 'hedgehog', 'snail']];
 
 function mapFor(env: string, stage: number, visitors: readonly VisitorId[] = [], winter = false, bedBlooms = 3): WalkMap {
@@ -164,7 +164,7 @@ describe('wander brain', () => {
         expect(strolls, env).toBeGreaterThan(5);
       }
     }
-  }, 60_000); // A heavy simulation (~3.6 s on a quiet machine, 37 s in a busy full run): its own limit, so a busy machine doesn't fail it.
+  }, 60_000); // A heavy simulation (~3.6 s on a quiet machine, ~5 s with b11's two island themes, 37 s in a busy full run): its own limit, so a busy machine doesn't fail it.
 
   it('is mostly home, strolls at a calm 0.3–0.6 units a second, rests 10–28 s and stays 4–9 s', () => {
     for (let stage = 1; stage <= 5; stage += 1) {

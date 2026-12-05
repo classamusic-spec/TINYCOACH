@@ -299,6 +299,170 @@ export function TulipBedSticker(p: StickerProps) {
   );
 }
 
+/* ---------------------------------------------------------------- (b11) the decor sets' pieces */
+
+export function DriftwoodBenchSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      {/* uprights and the two branches of the back */}
+      <Tube d="M14.5 50 L15 18" w={5} fill="#c9bda6" />
+      <Tube d="M49.5 50 L49 18" w={5} fill="#c9bda6" />
+      <Tube d="M8 20.5 C20 18.5 40 22 56 19.5" w={6.4} fill="#d8cdb8" />
+      <Tube d="M9 29.5 C22 28 42 31 55 28.5" w={4.6} fill="#cfc4ae" />
+      {/* crossed legs at each end, lashed with rope */}
+      <Tube d="M10 55 L22 41" w={4.4} fill="#c9bda6" />
+      <Tube d="M22 55 L10 41" w={4.4} fill="#c9bda6" />
+      <Tube d="M42 55 L54 41" w={4.4} fill="#c9bda6" />
+      <Tube d="M54 55 L42 41" w={4.4} fill="#c9bda6" />
+      <Blob d={rrect(5.5, 36, 53, 7.6, 3.6)} fill="#ddd3c0" shade="#bfb29a" off={[-1.2, -1.6]}>
+        <path d="M11 39.5 H24 M30 40.5 H44 M48 39 H54" stroke="#b9ab92" strokeWidth={1.2} strokeLinecap="round" />
+      </Blob>
+      <Blob d={rrect(14, 45, 3.6, 4, 1.4)} fill="#e2cfa6" sw={1.6} />
+      <Blob d={rrect(46.4, 45, 3.6, 4, 1.4)} fill="#e2cfa6" sw={1.6} />
+      <Blob d={star(45, 34, 5.4, 2.4)} fill="#ff9a7a" shade="#ec7a5a" off={[-0.6, -0.6]} sw={1.9} />
+      <Gloss x={16} y={19} rx={4} ry={1} rot={-4} o={0.7} />
+      <Gloss x={13} y={38.2} rx={3.6} ry={1} rot={0} o={0.7} />
+    </Sticker>
+  );
+}
+
+export function ToadstoolBenchSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      {/* the spotted red cap behind, on two cream stems */}
+      <Blob d={rrect(19, 24, 5, 14, 2.4)} fill="#fff3df" sw={2.1} />
+      <Blob d={rrect(40, 24, 5, 14, 2.4)} fill="#fff3df" sw={2.1} />
+      <Blob d="M6 30 C6 17 18 10 32 10 C46 10 58 17 58 30 Q32 34 6 30 Z" fill="#e6534a" shade="#c63c3c" off={[-1.8, -1.8]}>
+        <ellipse cx={18} cy={21} rx={3.4} ry={2.6} fill="#fff8ec" />
+        <ellipse cx={30} cy={16} rx={3} ry={2.3} fill="#fff8ec" />
+        <ellipse cx={43} cy={18.5} rx={3.4} ry={2.6} fill="#fff8ec" />
+        <ellipse cx={51} cy={26} rx={2.4} ry={1.8} fill="#fff8ec" />
+        <ellipse cx={36} cy={26} rx={2.2} ry={1.7} fill="#fff8ec" />
+        <ellipse cx={11} cy={27} rx={2} ry={1.5} fill="#fff8ec" />
+      </Blob>
+      {/* the stems under the seat */}
+      <Blob d="M13 56 Q12 50 15.5 47 V41 H23.5 V47 Q27 50 26 56 Z" fill="#fff3df" shade="#ecdcc0" off={[-1, -1]} sw={2.2} />
+      <Blob d="M38 56 Q37 50 40.5 47 V41 H48.5 V47 Q52 50 51 56 Z" fill="#fff3df" shade="#ecdcc0" off={[-1, -1]} sw={2.2} />
+      <Blob d={rrect(7, 35, 50, 7.6, 3.6)} fill="#ecd2a8" shade="#cfae7e" off={[-1.2, -1.6]} />
+      <Blob d="M54 57 Q54 53 55.5 52 H57.5 Q59 53 58.6 57 Z" fill="#fff3df" sw={1.8} />
+      <Blob d="M52.2 52.6 Q56.5 47.5 60.8 52.6 Z" fill="#ef5f57" sw={1.8} />
+      <Gloss x={17} y={15} rx={4} ry={2} rot={-25} />
+      <Gloss x={13} y={37.4} rx={3.6} ry={1} rot={0} o={0.7} />
+    </Sticker>
+  );
+}
+
+export function BuoyLanternSticker(p: StickerProps) {
+  return (
+    <Sticker {...p}>
+      <Glow x={43.5} y={31} r={14} color="#ffd08a" />
+      <Post color="#a89a84" shade="#8c7e68" hook="#a89a84" />
+      <Detail>
+        <path d="M18.5 22 H25.5 M18.5 25 H25.5 M18.5 40 H25.5" stroke="#e2cfa6" strokeWidth={1.8} />
+      </Detail>
+      <Line d="M43.5 12 V19.5" w={1.6} color="#4a4a52" />
+      <Blob d={circle(43.5, 19.5, 2.2)} fill="none" sw={1.6} />
+      <Blob d="M35 26 Q35 21.5 43.5 21.5 Q52 21.5 52 26 Z" fill="#e8524a" shade="#c8403a" sw={2.2} />
+      <Blob d={rrect(35, 25.5, 17, 10, 2)} fill="#fff3dc" shade="#ffd68c" off={[-1, -1]} />
+      <Blob d="M35 35 H52 Q51 42 43.5 44 Q36 42 35 35 Z" fill="#e8524a" shade="#c8403a" sw={2.2} />
+      <Gloss x={38.6} y={29.5} rx={1.2} ry={2.4} rot={10} />
+    </Sticker>
+  );
+}
+
+export function GlowcapLanternSticker(p: StickerProps) {
+  const cap = (x: number, y: number, s: number) => `M${x - 7 * s} ${y + 4 * s}C${x - 7 * s} ${y - 3 * s} ${x - 3.5 * s} ${y - 6 * s} ${x} ${y - 6 * s}C${x + 3.5 * s} ${y - 6 * s} ${x + 7 * s} ${y - 3 * s} ${x + 7 * s} ${y + 4 * s}Q${x} ${y + 2 * s} ${x - 7 * s} ${y + 4 * s}Z`;
+  return (
+    <Sticker {...p}>
+      <Glow x={36} y={14} r={11} color="#9ff0e6" />
+      <Glow x={18} y={27} r={9} color="#9ff0e6" />
+      <Glow x={48} y={34} r={8} color="#9ff0e6" />
+      <Tube d="M31 46 C31 34 33 22 36 15" w={3.8} fill="#f4ead6" />
+      <Tube d="M28 46 C26 38 22 32 18.5 28" w={3.4} fill="#f4ead6" />
+      <Tube d="M34 46 C38 42 44 38 47.5 35" w={3.2} fill="#f4ead6" />
+      <Blob d={cap(36, 14, 1.15)} fill="#c4f6ef" shade="#7fe0d4" off={[-1, -1]} />
+      <Blob d={cap(18.5, 27.5, 0.95)} fill="#c4f6ef" shade="#7fe0d4" off={[-1, -1]} />
+      <Blob d={cap(47.5, 34.5, 0.82)} fill="#c4f6ef" shade="#7fe0d4" off={[-1, -1]} />
+      <Blob d="M18 57 V49 Q18 44.5 32 44.5 Q46 44.5 46 49 V57 Q32 59.5 18 57 Z" fill="#8c5b34" shade="#6f4426" off={[-1.2, -1.2]}>
+        <ellipse cx={32} cy={47} rx={12} ry={2.4} fill="#ecca94" />
+      </Blob>
+      <Blob d={ellipse(21, 46.5, 4.6, 2.2)} fill="#79b85a" shade="#5f9e44" off={[-0.6, -0.6]} sw={1.9} />
+      <Blob d={ellipse(42, 47, 3.8, 1.9)} fill="#79b85a" shade="#5f9e44" off={[-0.6, -0.6]} sw={1.9} />
+      <Gloss x={32.4} y={10.6} rx={1.8} ry={1} rot={-30} />
+    </Sticker>
+  );
+}
+
+export function ShellBedSticker(p: StickerProps) {
+  const shell = (x: number, y: number, c: string, sh: string) => (
+    <Blob key={`${x}-${y}`} d={`M${x - 4} ${y + 1.6}Q${x - 4.4} ${y - 3.6} ${x} ${y - 3.8}Q${x + 4.4} ${y - 3.6} ${x + 4} ${y + 1.6}L${x + 1.2} ${y + 1.6}L${x} ${y + 3}L${x - 1.2} ${y + 1.6}Z`} fill={c} shade={sh} off={[-0.6, -0.6]} sw={1.7}>
+      <path d={`M${x} ${y + 1.5} V${y - 3} M${x - 2.2} ${y + 1.2} L${x - 2.8} ${y - 2.4} M${x + 2.2} ${y + 1.2} L${x + 2.8} ${y - 2.4}`} stroke={sh} strokeWidth={0.8} />
+    </Blob>
+  );
+  return (
+    <Sticker {...p}>
+      <Blob d={ellipse(32, 46, 26, 10)} fill="#f2dcae" shade="#e2c48e" off={[-1, -1.4]}>
+        <circle cx={22} cy={45} r={0.7} fill="#d8b878" />
+        <circle cx={38} cy={48} r={0.7} fill="#d8b878" />
+        <circle cx={30} cy={51} r={0.6} fill="#d8b878" />
+      </Blob>
+      <Blob d={leaf(16, 44, -115, 13, 1.8)} fill="#b6c27a" shade="#9fb26a" off={[-0.5, -0.5]} sw={1.7} />
+      <Blob d={leaf(48, 44, -65, 13, 1.8)} fill="#b6c27a" shade="#9fb26a" off={[-0.5, -0.5]} sw={1.7} />
+      {[
+        [22, 30, '#ff9fc2'],
+        [32, 25, '#ffc1d8'],
+        [42, 30, '#ff9fc2'],
+        [27, 36, '#ffc1d8'],
+        [38, 36.5, '#ff9fc2'],
+      ].map(([x, y, c]) => (
+        <g key={`${x}-${y}`}>
+          <Line d={`M${x} ${Number(y) + 3} V${Number(y) + 12}`} w={1.6} color="#6f9a5a" />
+          <Blob d={circle(Number(x), Number(y), 4)} fill={String(c)} shade="#ec7ba2" off={[-0.6, -0.6]} sw={1.9} />
+        </g>
+      ))}
+      {shell(10, 47, '#fff3e4', '#e8d4bc')}
+      {shell(19, 54, '#ffc9c2', '#eea69e')}
+      {shell(32, 56.5, '#ffd9b0', '#ecb884')}
+      {shell(45, 54, '#fff3e4', '#e8d4bc')}
+      {shell(54, 47, '#ffc9c2', '#eea69e')}
+      <Blob d={star(33, 46.5, 4.2, 1.8)} fill="#ffb08a" sw={1.7} />
+    </Sticker>
+  );
+}
+
+export function MossBedSticker(p: StickerProps) {
+  const shroom = (x: number, y: number, s: number, c: string) => (
+    <g key={`${x}-${y}`}>
+      <Blob d={rrect(x - 1.4 * s, y - 1, 2.8 * s, 6 * s, 1.2 * s)} fill="#fff3df" sw={1.7} />
+      <Blob d={`M${x - 4.6 * s} ${y + 0.6}Q${x} ${y - 6 * s} ${x + 4.6 * s} ${y + 0.6}Z`} fill={c} sw={1.8} />
+    </g>
+  );
+  return (
+    <Sticker {...p}>
+      {/* two ferns behind */}
+      {[-150, -120, -95, -70, -40].map((a) => (
+        <Blob key={a} d={leaf(23, 42, a, 14, 2.4)} fill="#5fae4e" shade="#4f9a45" off={[-0.5, -0.5]} sw={1.8} />
+      ))}
+      {[-130, -100, -75, -50].map((a) => (
+        <Blob key={a} d={leaf(44, 43, a, 11, 2.2)} fill="#5fae4e" shade="#4f9a45" off={[-0.5, -0.5]} sw={1.8} />
+      ))}
+      <Blob d="M5 50 C5 41 18 37 32 37 C46 37 59 41 59 50 C59 55.5 47 57.5 32 57.5 C17 57.5 5 55.5 5 50 Z" fill="#6fae4a" shade="#5a9a3c" off={[-1.2, -1.6]}>
+        <circle cx={16} cy={45} r={2.4} fill="#93cc62" />
+        <circle cx={40} cy={42} r={2} fill="#93cc62" />
+        <circle cx={48} cy={50} r={2.4} fill="#93cc62" />
+        <circle cx={26} cy={52} r={2} fill="#93cc62" />
+      </Blob>
+      <Blob d={ellipse(13, 49, 4.4, 3)} fill="#b5b1a8" shade="#9a968e" off={[-0.6, -0.6]} sw={1.8} />
+      <Blob d={ellipse(50, 45.5, 3.6, 2.6)} fill="#a6a29a" shade="#8e8a82" off={[-0.6, -0.6]} sw={1.8} />
+      {shroom(25, 43, 1.1, '#ef5f57')}
+      {shroom(34, 47, 0.9, '#ef5f57')}
+      {shroom(42, 50.5, 0.85, '#d9a36a')}
+      {shroom(19, 50.5, 0.8, '#d9a36a')}
+      <Gloss x={14} y={41.5} rx={3.4} ry={1} rot={-8} o={0.6} />
+    </Sticker>
+  );
+}
+
 /* ---------------------------------------------------------------- cottage paints */
 
 interface Look {
@@ -308,6 +472,11 @@ interface Look {
   roofShade: string;
   door: string;
   doorShade: string;
+  /** (b11) The seaside paint: a band of waves round the wall's foot, and a pale middle row on the roof. */
+  band?: string;
+  roofStripe?: string;
+  /** (b11) The toadstool paint: spots on the roof. */
+  roofSpots?: string;
 }
 
 function Cottage({ look }: { look: Look }) {
@@ -321,6 +490,7 @@ function Cottage({ look }: { look: Look }) {
     <>
       <Blob d={rrect(39, 9, 6.5, 14, 1.6)} fill="#cf8061" shade="#b56a4f" off={[-0.8, -0.8]} sw={2.2} />
       <Blob d="M14.5 33 H49.5 L48.5 53 Q32 57.5 15.5 53 Z" fill={look.wall} shade={look.wallShade} off={[-1.6, -1.2]}>
+        {look.band && <path d="M12 52 V46.5 Q15 44 18 46.5 Q21 49 24 46.5 Q27 44 30 46.5 Q33 49 36 46.5 Q39 44 42 46.5 Q45 49 48 46.5 Q51 44 54 46.5 V52 Z" fill={look.band} />}
         <path d="M12 51 Q32 56 52 51 V60 H12 Z" fill="#cfc5b3" />
         <path d="M15 51.2 Q32 55.8 49 51.2" fill="none" stroke="#a99c86" strokeWidth={1.2} />
       </Blob>
@@ -332,7 +502,18 @@ function Cottage({ look }: { look: Look }) {
         <path d="M40 38 V47 M35.5 42.5 H44.5" stroke="#8a5a36" strokeWidth={1.2} />
       </Blob>
       <Blob d={`M32 8 L54 33 ${scallops(33, 10, 54, 5)} Z`} fill={look.roof} shade={look.roofShade} off={[-2, -1.6]}>
+        {look.roofStripe && <path d="M10 17 H54 V25.5 Q51 28.5 48 25.5 Q45 22.5 42 25.5 Q39 28.5 36 25.5 Q33 22.5 30 25.5 Q27 28.5 24 25.5 Q21 22.5 18 25.5 Q15 28.5 10 25.5 Z" fill={look.roofStripe} />}
         <path d={`M21.5 22.5 ${'Q24.5 26 27.5 22.5 Q30.5 26 33.5 22.5 Q36.5 26 39.5 22.5 Q42.5 26 45 22.5'}`} fill="none" stroke={look.roofShade} strokeWidth={1.4} />
+        {look.roofSpots && (
+          <g fill={look.roofSpots}>
+            <ellipse cx={26} cy={20} rx={2.4} ry={1.8} />
+            <ellipse cx={38} cy={21} rx={2.2} ry={1.7} />
+            <ellipse cx={19} cy={28.5} rx={2.8} ry={2} />
+            <ellipse cx={31.5} cy={28} rx={2.6} ry={1.9} />
+            <ellipse cx={44.5} cy={29} rx={2.8} ry={2} />
+            <ellipse cx={32} cy={14.5} rx={1.6} ry={1.2} />
+          </g>
+        )}
       </Blob>
       <Blob d={circle(32, 8.2, 1.9)} fill="#ffd23f" sw={1.8} />
       <Gloss x={24} y={20} rx={1.4} ry={4.2} rot={40} o={0.7} />
@@ -346,6 +527,9 @@ const LOOKS: Record<string, Look> = {
   butter: { wall: '#ffe9a6', wallShade: '#f1cf78', roof: '#ec8e6a', roofShade: '#d06f4e', door: '#7eaedb', doorShade: '#5d8fc2' },
   rose: { wall: '#ffdade', wallShade: '#f2bcc4', roof: '#dc7492', roofShade: '#bd5676', door: '#a6dcc4', doorShade: '#80c2a6' },
   sky: { wall: '#d9ecfb', wallShade: '#b8d4ec', roof: '#5070bd', roofShade: '#3a579e', door: '#f6c95c', doorShade: '#dcaa3c' },
+  // (b11) the decor sets' paints
+  seaside: { wall: '#f8fbff', wallShade: '#dce8f2', roof: '#3d78c2', roofShade: '#2c5fa4', door: '#7fcfc4', doorShade: '#5fb3a6', band: '#5b9be0', roofStripe: '#f2f6fb' },
+  toadstool: { wall: '#fff4e2', wallShade: '#efdcbe', roof: '#e6534a', roofShade: '#c63c3c', door: '#a5704a', doorShade: '#87562f', roofSpots: '#fff6e8' },
 };
 
 const paintSticker = (look: Look) =>
@@ -569,6 +753,15 @@ export const DECOR_STICKERS = {
   'paint-butter': paintSticker(LOOKS.butter!),
   'paint-rose': paintSticker(LOOKS.rose!),
   'paint-sky': paintSticker(LOOKS.sky!),
+  // (b11) the decor sets
+  'driftwood-bench': DriftwoodBenchSticker,
+  'toadstool-bench': ToadstoolBenchSticker,
+  'buoy-lantern': BuoyLanternSticker,
+  'glowcap-lantern': GlowcapLanternSticker,
+  'shell-bed': ShellBedSticker,
+  'moss-bed': MossBedSticker,
+  'paint-seaside': paintSticker(LOOKS.seaside!),
+  'paint-toadstool': paintSticker(LOOKS.toadstool!),
   'wind-chime': WindChimeSticker,
   bunting: BuntingSticker,
   birdbath: BirdbathSticker,

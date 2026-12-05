@@ -13,6 +13,8 @@ import type { DayPart } from '@/utils/time';
 import type { HabitCategory } from '@/stores/habitStore';
 import type { CareAction } from '@/game/rules/care';
 import { stageDef, type StageId } from '@/game/rules/evolution';
+// (b11) the Supporter pack's island themes
+import { THEME_WORLD_LINES } from './lines/themes';
 
 // ------------------------------------------------------------------ lines
 
@@ -171,6 +173,7 @@ export const BY_WORLD: Record<string, readonly string[]> = {
     'Rainbow sparkles keep landing on my nose.',
     'The trees here have glitter on them. It stays on.',
   ],
+  ...THEME_WORLD_LINES,
 };
 
 /** Days since hatching (day 1 = hatch day). Never "in a row": this number only ever grows. */
@@ -489,6 +492,8 @@ function partLines(part: DayPart, world: string | undefined): readonly string[] 
   // The moonlight garden is always night; the starlight grove is dusk all day, so sunny lines wait.
   if (world === 'env-moonlight') return BY_PART.night;
   if (world === 'env-starbloom' && part !== 'evening' && part !== 'night') return [];
+  // (b11) Lantern cove is always a warm dusk: its evening lines play all day
+  if (world === 'env-cove') return BY_PART.evening ?? [];
   return BY_PART[part] ?? [];
 }
 

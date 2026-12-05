@@ -218,7 +218,8 @@ describe('world art (2026-11-30)', () => {
   });
 
   it('keeps night dark and coloured in every place and season (no day cream, pastel, rain or snow grey in navy)', () => {
-    for (const env of ['env-meadow', 'env-moonlight', 'env-woodland', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) {
+    // (b11: Cherry hillside's plum night too; Lantern cove is always a warm dusk, never night)
+    for (const env of ['env-meadow', 'env-moonlight', 'env-woodland', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry']) {
       for (const winter of [0, 1]) {
         const p = paletteAt(22.5, env, createPalette(), winter);
         const where = `${env} winter ${winter}`;

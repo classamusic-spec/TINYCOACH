@@ -222,7 +222,7 @@ describe('"Show me where" never blocked by Mallow (focusCamera.ts)', () => {
   const SWEEP_PIECES: Record<string, Piece[]> = {};
   for (const [id, gr] of Object.entries(buildPlaces().groups)) SWEEP_PIECES[id] = measurePieces(gr, id);
   for (const r of buildRealms()) SWEEP_PIECES[r.id] = measurePieces(r.group, r.id);
-  for (const env of ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism']) it(`every find in ${env}: the camera never stands inside a crown or a prop (phones and wide screens)`, () => {
+  for (const env of ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove']) it(`every find in ${env}: the camera never stands inside a crown or a prop (phones and wide screens)`, () => {
     const PIECES = SWEEP_PIECES;
     const views = [
       { name: '390×664', portrait: true, aspect: 390 / 664, band: { top: 0.202, bottom: 0.718, left: 0, right: 1 } },

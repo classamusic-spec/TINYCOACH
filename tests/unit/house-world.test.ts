@@ -56,7 +56,7 @@ const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
 /** The cottage's reach on the ground per direction, measured from its mesh. */
 const FOOT = measureFootprint(buildCottage().group, HOUSE.x, HOUSE.z);
-const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
+const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'] as const;
 const COTTAGE_ENVS = ENVS.filter((e) => cottageShown(e));
 
 /** The cottage's reach toward (x, z) — its sector and both neighbours (a thing straddles a sector's edge). */
