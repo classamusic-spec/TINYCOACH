@@ -50,6 +50,8 @@ import { QuietBoundary } from '@/app/ErrorBoundary';
 import { MOMENTS_HOST } from './momentsHost';
 import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
+// b10 (Mallow's house): the "inside" cue in the HUD, and Mallow's answer to a knock (a few bytes; the rest is lazy)
+import { HouseCueSlot, HouseLines } from '@/features/house/HouseSlot';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { useWatch } from '@/features/watch/watchStore';
 import { useTimelapse } from '@/features/marks/timelapseStore';
@@ -397,6 +399,9 @@ export function HomeScreen() {
         {/* focus batch: a running timer's pill (part of the HUD, so the lane and the band stay below it; it asks
             for the HUD to be measured again as it comes and goes) */}
         <TimerPillSlot />
+        {/* b10 (Mallow's house): while Mallow is inside its cottage, where it is and a Knock button (part of the HUD
+            too, so the band, the lane and the care button stay below it) */}
+        <HouseCueSlot where="home" />
       </motion.div>
 
       {desktop ? (
@@ -516,6 +521,8 @@ export function HomeScreen() {
       <CalmNotesSlot />
       {/* focus batch: Today's helpers (steps, timers, the brain dump) and the quick timer's watcher */}
       <TodayToolsHost where="home" />
+      {/* b10 (Mallow's house): Mallow answers a knock; a visit may bring a quiet line */}
+      <HouseLines />
     </main>
   );
 }

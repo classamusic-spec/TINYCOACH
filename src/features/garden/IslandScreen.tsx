@@ -27,6 +27,8 @@ import { useProfile } from '@/stores/profileStore';
 import { JournalLanding } from './journal/JournalLanding';
 import { gardenRedirect, islandPath, parseIslandPath, type IslandRoute, type IslandTab } from './journal/pages';
 import { IslandScreenContext, type IslandScreenApi } from './screenContext';
+// b10 (Mallow's house): while Mallow is inside its cottage, where it is and a Knock button, under the header
+import { HouseCueSlot } from '@/features/house/HouseSlot';
 
 /** The journal's page bodies, the Wardrobe and Places (one chunk), fetched when needed or once the screen settles. */
 const bodies = lazyModule(() => import('./journal/pageBodies'));
@@ -125,6 +127,10 @@ function IslandScreen({ route, wardrobeOpen }: { route: Exclude<IslandRoute, { r
             <p className="font-display text-[1.3rem] leading-tight font-semibold text-ink">Island</p>
             <p className="text-[0.8rem] font-bold text-ink-soft">{subtitle}</p>
           </div>
+        </div>
+        {/* b10: the "inside" cue (not over a form preview, whose pill takes this place) */}
+        <div className="px-4 lg:pr-[470px]">
+          <HouseCueSlot where="island" hidden={preview !== null} />
         </div>
         {preview !== null && (
           <div className="pointer-events-auto absolute inset-x-0 top-[calc(var(--safe-top)+86px)] flex justify-center lg:right-[470px]">

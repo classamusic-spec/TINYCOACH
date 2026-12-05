@@ -40,6 +40,8 @@ import { useShown } from '@/features/disclosure/unlocks';
 // native (b4): inside the phone app, Reminders are real hellos from the phone (src/native/slots.ts, filled by nativeBoot)
 import { isNativeApp } from '@/native/platform';
 import { useNativeSlots } from '@/native/slots';
+// b10 (Mallow's house): where Mallow sleeps, beside its bedtime and wake-up
+import { SleepPlaceSetting } from '@/features/house/SleepPlaceSetting';
 
 const CATEGORY_LABELS: { id: SoundCategory; label: string; test: Parameters<typeof sound.play>[0] }[] = [
   { id: 'ui', label: 'Taps & buttons', test: 'ui_tap_confirm' },
@@ -319,6 +321,7 @@ export default function SettingsScreen() {
               </SelectField>
             </div>
             <p className="text-sm text-ink-soft">Your companion naps around bedtime and wakes up with you.</p>
+            <SleepPlaceSetting />
           </div>
         </SectionCard>
 

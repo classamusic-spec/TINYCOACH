@@ -474,6 +474,10 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       get focus() {
         return { along: !!lastInput.current?.focusAlong, base: director.pet.getBase() };
       },
+      /** b10 (Mallow's house): whether it sleeps inside this frame (`input.sleepInside`: asleep, and inside was chosen). */
+      get sleepInside() {
+        return !!lastInput.current?.sleepInside;
+      },
       /**
        * b7 together: what the session wants Mallow to mimic (clip, variant, still, amp, pace), the clip playing, how many
        * plays, and the props out now with their triangles and draws (world/mimicProps.ts).
@@ -850,8 +854,9 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
       // (b7 morning) today's island weather
       weather: weather.current,
     };
-    // b10 (Mallow's house): it sleeps inside when the person chose it (the app track reads the choice here)
-    input.sleepInside = testState.sleepInside !== undefined ? input.asleep && testState.sleepInside : sleepsInside(input.asleep, null);
+    // b10 (Mallow's house): it sleeps inside when the person chose it (Settings / the tuck-in's question: settingsStore
+    // `sleepPlace`; outside until chosen), or as QA's `sleepInside=1|0` says
+    input.sleepInside = testState.sleepInside !== undefined ? input.asleep && testState.sleepInside : sleepsInside(input.asleep, settings.sleepPlace);
     // b7 together (after the rest of the input: it reads the view, the stage and whether it sleeps)
     input.together = togetherFor(
       testState.together,

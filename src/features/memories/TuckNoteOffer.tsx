@@ -5,6 +5,8 @@
  * Watch mode hides the interface, so the card steps aside while the island is watched and comes back after (audit
  * 2026-12-02: it stayed on screen over Watch). On the first day it also carries Mallow's plan for tomorrow, if Mallow
  * hasn't said it yet (moments/tomorrow.ts).
+ * b10 (Mallow's house): under "Mallow is snuggled in." a quiet "Sleeping outside · Change" (or "inside") says where it
+ * sleeps; "Change" opens the place card (features/house/SleepingLine.tsx).
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,6 +21,8 @@ import { useMemories } from '@/stores/memoryStore';
 import { useProfile } from '@/stores/profileStore';
 import { useWatch } from '@/features/watch/watchStore';
 import { tomorrowDue, markTomorrowSaid } from '@/features/home/moments/tomorrow';
+// b10 (Mallow's house): where it sleeps, and a way to change it
+import { SleepingLine } from '@/features/house/SleepingLine';
 import { NoteComposer } from './NoteComposer';
 
 export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -82,6 +86,7 @@ export function TuckNoteOffer({ open, onClose }: { open: boolean; onClose: () =>
               </span>
               <p className="text-sm font-bold text-ink-soft">{petName} is snuggled in.</p>
             </div>
+            <SleepingLine />
             {tomorrow && <p className="mb-2 text-sm text-ink-soft">Tomorrow, {petName} might pack its bag and explore.</p>}
             <NoteComposer label="One tiny line about today?" hint="Only if you like. It stays on this device, in your Memory Jar." onSave={keep} onSkip={onClose} />
           </div>
