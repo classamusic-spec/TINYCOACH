@@ -1,7 +1,8 @@
 /**
  * b9 routine, "One at a time": which routine's run is open (in memory only: closing keeps every check, and a run never
- * reopens by itself) and the lazy chunk that draws it (RoutineSheet.tsx, fetched on first use). Loads with Today, so it
- * stays tiny; the rules are rules.ts and wait in the sheet's chunk.
+ * reopens by itself) and the lazy chunk that draws it (RoutineRunSheet.tsx, fetched on first use). It rides in Today's
+ * small extras chunk (features/focus/TodayExtras.tsx, fetched with Home), with the way in and the host; the rules are
+ * rules.ts and wait in the sheet's chunk.
  */
 import { create } from 'zustand';
 import { lazyModule } from '@/design-system/stickers/lazyModule';
@@ -23,7 +24,7 @@ export const OFFER_FROM = 2;
 export const canOffer = (notDone: number) => notDone >= OFFER_FROM;
 
 /** The run's sheet (its own chunk, fetched when a run opens). */
-export const routineSheet = lazyModule(() => import('./RoutineSheet'));
+export const routineSheet = lazyModule(() => import('./RoutineRunSheet'));
 
 /** What had focus when the run opened (the routine's "One at a time"): focus goes back there when it closes. */
 let opener: HTMLElement | null = null;

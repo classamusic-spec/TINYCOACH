@@ -1,7 +1,8 @@
 /**
- * b9 routine, "One at a time": the two pieces that load with Today. The way in, a small button on a routine's header
- * (Today's TodayPanel.tsx), and the host that draws the run's sheet on Home (mounted beside Today's helpers in
- * features/focus/TodaySlots.tsx), fetching its chunk only once a run opens.
+ * b9 routine, "One at a time": the two pieces Today shows. The way in, a small button on a routine's header (Today's
+ * TodayPanel.tsx), and the host that draws the run's sheet on Home (beside Today's helpers in features/focus/
+ * TodaySlots.tsx), fetching its chunk only once a run opens. Both ride in Today's small extras chunk (TodayExtras.tsx,
+ * fetched with Home, `Extra` slots), so nothing of this feature is in the app's first load.
  */
 import { useEffect, useState } from 'react';
 import { sound } from '@/sound/soundEngine';
@@ -50,11 +51,11 @@ export function RoutineButton({ part, notDone }: { part: TimeOfDay; notDone: num
 
 function Loaded() {
   const m = routineSheet.use();
-  return m ? <m.RoutineSheet /> : null;
+  return m ? <m.RoutineRunSheet /> : null;
 }
 
 /** On Home: the run's sheet while a run is open (kept for its slide away). Leaving Home closes the run. */
-export function RoutineHost() {
+export function RoutineHost(_props: object) {
   const open = useRoutineRun((s) => s.run !== null);
   const [keep, setKeep] = useState(false);
   useEffect(() => {

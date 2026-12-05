@@ -1,6 +1,6 @@
 /**
  * b9 routine, "One at a time": the pure rules of a run through one of Today's routines (no stores, no React; types
- * only at run time). The sheet (RoutineSheet.tsx) reads live habits and checks through these; the unit tests pin them
+ * only at run time). The sheet (RoutineRunSheet.tsx) reads live habits and checks through these; the unit tests pin them
  * (tests/unit/routine-rules.test.ts).
  *
  * - **The order.** The strip is the routine's own order, the order Today lists it before done tasks sink, with the

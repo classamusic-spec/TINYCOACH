@@ -151,7 +151,7 @@ const secondary = 'min-w-0 whitespace-nowrap px-3';
 const wide = 'flex-[1.4_1_8.25rem]';
 const narrow = 'flex-[1_1_5.5rem]';
 
-export function RoutineSheet() {
+export function RoutineRunSheet() {
   const run = useRoutineRun((s) => s.run);
   // (the quick timer's or Do it together's sheet is open: this one steps aside until it closes)
   const aside = useTodayTools((s) => s.open !== null);
