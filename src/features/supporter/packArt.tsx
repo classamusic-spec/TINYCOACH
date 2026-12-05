@@ -56,48 +56,6 @@ export function LookSwatch({ look, size = 56 }: { look: FormLook; size?: number 
   );
 }
 
-interface RoomColors {
-  wall: string;
-  floor: string;
-  quilt: string;
-  rug: string;
-  lamp: string;
-}
-
-/** Three room styles, unnamed (their names and art come with features/house/rooms.ts). */
-const ROOMS: readonly RoomColors[] = [
-  { wall: '#33457a', floor: '#6b5a8e', quilt: '#f2d675', rug: '#4b5d94', lamp: '#ffe8a3' },
-  { wall: '#d3e6c4', floor: '#a7c48d', quilt: '#6fa85a', rug: '#9ccf7f', lamp: '#e86f6f' },
-  { wall: '#fbe7b0', floor: '#e2b877', quilt: '#f4b942', rug: '#f6d6a8', lamp: '#ffcf3a' },
-];
-
-export const ROOM_SKETCHES = ROOMS.length;
-
-export function RoomSketch({ variant, size = 56 }: { variant: number; size?: number }) {
-  const c = ROOMS[variant % ROOMS.length]!;
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <defs>
-        <clipPath id={`room-clip-${variant}`}>
-          <circle cx="32" cy="32" r="27" />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#room-clip-${variant})`}>
-        <rect x="0" y="0" width="64" height="64" fill={c.wall} />
-        <rect x="0" y="42" width="64" height="22" fill={c.floor} />
-        <circle cx="44" cy="22" r="6" fill="#cfe9f7" stroke={INK} strokeWidth="1.6" />
-        <ellipse cx="30" cy="51" rx="15" ry="4.5" fill={c.rug} stroke={INK} strokeWidth="1.4" />
-        <rect x="12" y="35" width="24" height="10" rx="3" fill={c.quilt} stroke={INK} strokeWidth="1.6" />
-        <rect x="13" y="31" width="9" height="6" rx="2.5" fill="#fffaf0" stroke={INK} strokeWidth="1.4" />
-        <path d="M50 46V34" stroke={INK} strokeWidth="1.6" />
-        <path d="M45 34h10l-2.5-6h-5Z" fill={c.lamp} stroke={INK} strokeWidth="1.5" strokeLinejoin="round" />
-        {variant % ROOMS.length === 0 && <path d="M22 40l1 2h2l-1.6 1.2.6 2-2-1.2-2 1.2.6-2L19 42h2Z" fill="#fff6c9" />}
-      </g>
-      <circle cx="32" cy="32" r="27" fill="none" stroke={INK} strokeWidth="2" />
-    </svg>
-  );
-}
-
 /** Stand-ins for a part whose catalog holds no pack items yet. */
 export function PartSketch({ part, variant, size = 56 }: { part: 'hats' | 'decor' | 'themes'; variant: number; size?: number }) {
   const tint = ['#f4a6a6', '#9fd8f5', '#f6d6a8'][variant % 3]!;

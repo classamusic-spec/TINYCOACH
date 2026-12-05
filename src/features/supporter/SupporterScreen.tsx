@@ -16,7 +16,9 @@ import { TopBar, useGoBack } from '@/features/settings/chrome';
 import { SUPPORTER_PARTS, type SupporterPart } from '@/game/rules/supporter';
 import { useProfile } from '@/stores/profileStore';
 import { gateOn, useSupporter } from '@/stores/supporterStore';
-import { LookSwatch, PartSketch, ROOM_SKETCHES, RoomSketch } from './packArt';
+import { LookSwatch, PartSketch } from './packArt';
+import { ROOM_STYLES } from '@/features/house/rooms';
+import { RoomArt } from '@/features/house/RoomArt';
 import {
   COMING_BUTTON,
   freeForever,
@@ -79,14 +81,13 @@ function PartPictures({ part }: { part: SupporterPart }) {
     );
   }
   if (part === 'room') {
+    // (b11 merge: the house track's own room styles and pictures, the pack's three)
     return (
-      <Sketches>
-        {Array.from({ length: ROOM_SKETCHES }, (_, i) => (
-          <SketchTile key={i}>
-            <RoomSketch variant={i} size={TILE_ART} />
-          </SketchTile>
+      <Tiles>
+        {ROOM_STYLES.filter((r) => r.supporter).map((r) => (
+          <Tile key={r.id} art={<RoomArt room={r.id} size={TILE_ART} />} name={r.name} />
         ))}
-      </Sketches>
+      </Tiles>
     );
   }
   if (part === 'decor') {
