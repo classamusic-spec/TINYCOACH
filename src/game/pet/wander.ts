@@ -26,8 +26,10 @@ import type { VisitorId } from '@/game/rules/visitors';
 import { HOME, planPath, walkable, type Activity, type Spot, type WalkMap } from '@/game/world/walkMap';
 import { advance, gaitFor, isStepping, lifted, stepProgress, stepsFor, type Gait } from './gait';
 
-export type WanderWant = 'roam' | 'home' | 'glide' | 'snap';
-export type WanderState = 'rest' | 'turn' | 'walk' | 'arrive' | 'activity' | 'linger' | 'glide';
+// (b10, Mallow's house: `door` — walk to the cottage door and hold there, facing it, while it goes in, stays in and
+// comes out: pet/houseVisit.ts; the `door` state is that hold)
+export type WanderWant = 'roam' | 'home' | 'glide' | 'snap' | 'door';
+export type WanderState = 'rest' | 'turn' | 'walk' | 'arrive' | 'activity' | 'linger' | 'glide' | 'door';
 
 export interface WanderInput {
   want: WanderWant;
@@ -81,6 +83,8 @@ export interface WanderFrame {
   /** The rig may play its own idle bits (a look around, a hop) only while resting at home. */
   chatter: boolean;
   atHome: boolean;
+  /** b10: it stands at the cottage door, facing it, holding there (the `door` want). */
+  atDoor: boolean;
   state: WanderState;
   /** The spot it is heading for or at (null: home). */
   spot: string | null;
@@ -191,7 +195,7 @@ export const WELCOME_REST = [60, 80] as const;
 export const FACE_FIRST = 1.75;
 export const FACE_FIRST_WAY = 2.0;
 
-type Then = 'walk' | 'arrive' | 'activity' | 'rest' | 'linger';
+type Then = 'walk' | 'arrive' | 'activity' | 'rest' | 'linger' | 'door';
 
 interface Turn {
   from: number;
@@ -250,6 +254,8 @@ export class WanderBrain {
   private faceHeading = 0;
   /** moment (b4 r2): strolls only where it still faces you (day one, after the tour: `welcome`). */
   private faceFirst = false;
+  /** b10: the `door` want is in force this frame (arriving at the door spot holds there rather than starting its knock). */
+  private wantDoor = false;
   /** flavor pass (watch): the tempo in use (WANDER, or Watch mode's) and the night it was last told. */
   private tempo: WanderTempo = WANDER;
   private night = 0;
@@ -268,6 +274,7 @@ export class WanderBrain {
     lookWeight: 1,
     chatter: true,
     atHome: true,
+    atDoor: false,
     state: 'rest',
     spot: null,
     glide: -1,
@@ -406,6 +413,31 @@ export class WanderBrain {
     return this.visit({ id: 'aside', x, z, face, activity: 'look', weight: 0 });
   }
 
+  /**
+   * b10 (Mallow's house): be at the cottage door now, facing it, holding there (the app opened with Mallow asleep
+   * inside: no walk). False when this place has no door spot.
+   */
+  placeAtDoor(): boolean {
+    const spot = this.map.spots.find((s) => s.id === 'door');
+    if (!spot) return false;
+    this.x = spot.x;
+    this.z = spot.z;
+    this.heading = spot.face;
+    this.path = [];
+    this.pace = 0;
+    this.phi = Math.ceil(this.phi - 1e-6);
+    this.dest = spot;
+    this.resume = null;
+    this.state = 'door';
+    this.writeFrame();
+    return true;
+  }
+
+  /** b10: the cottage door's spot on this walk map (null where the cottage doesn't stand). */
+  get doorSpot(): Spot | null {
+    return this.map.spots.find((s) => s.id === 'door') ?? null;
+  }
+
   // ------------------------------------------------------------------ update
 
   update(dt: number, input: WanderInput): WanderFrame {
@@ -429,6 +461,9 @@ export class WanderBrain {
       else this.heading = input.faceHeading;
     } else if (want === 'glide' || this.state === 'glide') {
       this.updateGlide(step, want);
+    } else if (want === 'door') {
+      this.homeAsap = false;
+      this.updateDoor(step, input);
     } else {
       if (this.lastWant === 'snap' || this.lastWant === 'glide') {
         // back from a snap or a cinematic: a fresh moment at home before any stroll
@@ -440,6 +475,38 @@ export class WanderBrain {
     this.lastWant = want;
     this.writeFrame();
     return f;
+  }
+
+  /**
+   * b10: the `door` want — walk to the door spot (unless a one-shot clip is playing), face the doorway, then hold there
+   * (`door` state) until the want ends. With no door spot (no cottage here) it simply stays where it is.
+   */
+  private updateDoor(dt: number, input: WanderInput) {
+    this.wantDoor = true;
+    const spot = this.doorSpot;
+    if (this.state === 'door') return;
+    if (this.state === 'walk') {
+      if (this.dest?.id !== 'door' && spot) {
+        // (on the way somewhere else: head for the door instead, at the next planted foot)
+        if (!isStepping(this.gait.kind) || this.phi - Math.floor(this.phi + 1e-6) < 1e-3) this.planTo(spot);
+      }
+      this.updateWalk(dt);
+      return;
+    }
+    if (this.state === 'turn') {
+      this.updateTurn(dt);
+      return;
+    }
+    if (!spot || input.busy) return;
+    if (Math.hypot(this.x - spot.x, this.z - spot.z) < WANDER.homeEps) {
+      this.dest = spot;
+      this.turnTo(spot.face, 'door', false);
+      return;
+    }
+    if (!this.planTo(spot)) {
+      // (no way there from here: the map changed under it) — be there, as if it had walked
+      this.placeAtDoor();
+    }
   }
 
   private updateState(dt: number, want: WanderWant, input: WanderInput) {
@@ -490,6 +557,10 @@ export class WanderBrain {
         if (input.busy) break;
         if (want !== 'roam') this.goHome();
         else if (this.activityLeft <= 0) this.next();
+        break;
+      case 'door':
+        // (b10: done at the door — back out of the cottage, or a visit called off: home)
+        this.goHome();
         break;
       case 'linger':
         if (input.busy) break;
@@ -715,6 +786,11 @@ export class WanderBrain {
   }
 
   private arrive() {
+    // (b10: at the cottage door for the house: face the doorway and hold)
+    if (this.wantDoor && this.dest?.id === 'door') {
+      this.turnTo(this.dest.face, 'door', false);
+      return;
+    }
     if (!this.dest) {
       // home again: turn to face you, then rest
       this.x = HOME.x;
@@ -832,6 +908,9 @@ export class WanderBrain {
       case 'linger':
         this.state = 'linger';
         break;
+      case 'door':
+        this.state = 'door';
+        break;
       default:
         this.state = 'rest';
     }
@@ -892,11 +971,13 @@ export class WanderBrain {
     f.stepping = (s === 'walk' || s === 'turn') && !fastTurn && this.gait.kind !== 'still';
     f.turnRate = (s === 'walk' || s === 'turn') && !fastTurn ? this.lastTurnRate : 0;
     f.pace = s === 'walk' ? this.pace : 0;
-    f.atHome = this.atHome() && s !== 'glide';
+    f.atHome = this.atHome() && s !== 'glide' && s !== 'door';
+    f.atDoor = s === 'door';
     f.state = s;
     f.spot = this.dest ? this.dest.id : null;
     f.glide = s === 'glide' ? Math.min(1, this.glideT / this.glideDur) : -1;
     f.chatter = s === 'rest' && this.homeActLeft <= 0;
     f.lookWeight = s === 'rest' ? (this.homeActLeft > 0 ? 0 : 1) : s === 'linger' ? 1 : s === 'arrive' ? 0.5 : 0;
+    this.wantDoor = false;
   }
 }

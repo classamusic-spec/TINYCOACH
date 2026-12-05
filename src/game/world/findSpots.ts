@@ -71,10 +71,10 @@ export const FIND_SPOTS: Readonly<Record<FindId, FindSpot>> = {
   'acorn-cap': { x: -2.048, z: -1.581, yaw: 0.2, r: 0.05 },
   pinecone: { x: -1.958, z: -1.766, yaw: 1.0, r: 0.06 },
   conker: { x: -1.817, z: -1.863, yaw: -0.5, r: 0.04 },
-  // round the blossom tree's foot (beyond the stroll reach). b10: the tree moved in to (0.6, −2.65), clear of the
+  // round the blossom tree's foot (beyond the stroll reach). b10: the tree moved in to (0.56, −2.7), clear of the
   // bigger cottage's roof, and these two with it, in front of its trunk
-  eggshell: { x: 0.62, z: -2.27, yaw: 0.6, r: 0.04 },
-  'lace-leaf': { x: 0.33, z: -2.36, yaw: -0.9, r: 0.07, look: { turn: -Math.PI / 2 } },
+  eggshell: { x: 0.6, z: -2.31, yaw: 0.6, r: 0.04 },
+  'lace-leaf': { x: 0.34, z: -2.38, yaw: -0.9, r: 0.07, look: { turn: -Math.PI / 2 } },
   // beside the stepping stones, on the front lawn past the front cap
   'poppy-pod': { x: 0.293, z: 2.620, yaw: 0.2, r: 0.13 },
   'heart-pebble': { x: 0.260, z: 2.420, yaw: 0.3, r: 0.05 },

@@ -530,15 +530,19 @@ export interface Cottage {
    * b10 (Mallow's house): the door's hinge (`COTTAGE_DOOR_HINGE`, a child of `group`, kept out of static batching):
    * turn it about y to open the door (0 shut, −COTTAGE_DOOR.open wide open, outward). It holds the leaf
    * (`cottage-door-leaf`: one kit draw, its ink in the same draw). Beside it in `group`, the doorway's warm glow
-   * (`cottage-door-glow`, a sprite drawn only while the door is open and the house is lit).
+   * (`cottage-door-glow`, a sprite drawn only while the door is open and the house is lit), and the window's halo
+   * (`cottage-window-glow`, drawn only while Mallow is inside).
    */
   door: THREE.Group;
+  /** b10: just outside the round window's middle (world): a sleeping Mallow's "z"s rise from here (scene/houseWorld.ts). */
+  windowAt: THREE.Vector3;
 }
 
 /** b10: the names the director finds the door's parts by (decor repaints rebuild the cottage, door and all). */
 export const COTTAGE_DOOR_HINGE = 'cottage-door-hinge';
 export const COTTAGE_DOOR_LEAF = 'cottage-door-leaf';
 export const COTTAGE_DOOR_GLOW = 'cottage-door-glow';
+export const COTTAGE_WINDOW_GLOW = 'cottage-window-glow';
 
 // ------------------------------------------------------------------ vertex-coloured kit pieces
 
@@ -972,12 +976,22 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   // (the glow stays put in the doorway while the leaf turns: a sibling of the hinge, positioned in the cottage's frame)
   glow.position.set(0, midY, wallR(midY) + 0.06);
   g.add(glow);
+  // and the round window's warm halo while Mallow is inside (the director sets its opacity; 0: not drawn)
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: doorGlowTexture(), color: '#ffcf86', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  halo.name = COTTAGE_WINDOW_GLOW;
+  halo.visible = false;
+  const hr = wallR(0.52) + 0.05;
+  halo.position.set(Math.sin(COTTAGE_WINDOW_A) * hr, 0.52, Math.cos(COTTAGE_WINDOW_A) * hr);
+  halo.scale.setScalar(0.5);
+  g.add(halo);
   g.position.set(HOUSE.x, groundHeight(HOUSE.x, HOUSE.z), HOUSE.z);
   g.rotation.y = COTTAGE_YAW;
   g.scale.setScalar(COTTAGE_SCALE);
   g.updateMatrixWorld(true);
   const chimneyTop = new THREE.Vector3(-0.28, ROOF_Y + 0.42, -0.05).applyMatrix4(g.matrixWorld);
-  return { group: g, window: windowMat, chimneyTop, door: hinge };
+  const wr = wallR(0.52) + 0.06;
+  const windowAt = new THREE.Vector3(Math.sin(COTTAGE_WINDOW_A) * wr, 0.56, Math.cos(COTTAGE_WINDOW_A) * wr).applyMatrix4(g.matrixWorld);
+  return { group: g, window: windowMat, chimneyTop, door: hinge, windowAt };
 }
 
 /** A soft extrusion: a generous rounded bevel all round, smooth-shaded (ExtrudeGeometry alone shades flat). */

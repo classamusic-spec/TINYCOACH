@@ -19,7 +19,7 @@ import { inBedFootprint } from '@/game/world/weeklyBed';
 import { buildMeadowTrees, buildPlaces } from '@/game/world/places';
 import { buildRealms } from '@/game/world/realms';
 import { buildCottage } from '@/game/world/props';
-import { measurePiece, measurePieces } from '@/game/world/walkMeasure';
+import { measureFootprint, measurePieces } from '@/game/world/walkMeasure';
 import { bridgeEnds, ISLET_SLOTS } from '@/game/world/islets';
 import { VISITOR_ROAM, VISITOR_SPOTS } from '@/game/world/visitors';
 import { FIND_SPOTS, findSpotIn } from '@/game/world/findSpots';
@@ -181,7 +181,13 @@ const treePieces = (() => {
   g.add(...buildMeadowTrees());
   return measurePieces(g, 'tree');
 })();
-const cottagePiece = measurePiece(buildCottage().group, 'cottage')!;
+/** b10: the cottage's reach on the ground toward (x, z): its sector of the measured footprint and both neighbours. */
+const cottageFoot = measureFootprint(buildCottage().group, HOUSE.x, HOUSE.z);
+const cottageReach = (x: number, z: number) => {
+  const n = cottageFoot.length;
+  const k = Math.floor(((Math.atan2(z - HOUSE.z, x - HOUSE.x) + Math.PI) / (Math.PI * 2)) * n) % n;
+  return Math.max(cottageFoot[k]!, cottageFoot[(k + 1) % n]!, cottageFoot[(k + n - 1) % n]!);
+};
 
 describe('marks: where they lie', () => {
   it('never lie on anything that stands on the island, in any place (measured from the built meshes)', () => {
@@ -199,7 +205,9 @@ describe('marks: where they lie', () => {
         clear(env, s.i, 'the companion at home', Math.hypot(s.x - PET_SPOT.x, s.z - PET_SPOT.z), 0.62 + m);
         if (s.z > 0.1) clear(env, s.i, 'the path', pathDistance(s.x, s.z), 0.3 + h);
         clear(env, s.i, 'the pond and its stones', pondGap(s.x, s.z), 0.1);
-        clear(env, s.i, 'the cottage pad', Math.hypot(s.x - HOUSE.x, s.z - HOUSE.z), (cottageShown(env) ? cottagePiece.r : 0.95) + h);
+        // (b10, Mallow's house: the bigger cottage's reach toward the mark, measured per direction — its doorstep
+        // reaches 1.27 in front of its door, its wall 0.92 beside it — where one radius, its furthest, held before)
+        clear(env, s.i, 'the cottage pad', Math.hypot(s.x - HOUSE.x, s.z - HOUSE.z), (cottageShown(env) ? cottageReach(s.x, s.z) : 0.95) + h);
         if (!isRealm(env)) for (const t of treePieces) clear(env, s.i, 'a tree', Math.hypot(s.x - t.x, s.z - t.z), t.r + m);
         for (const p of placePieces[env] ?? []) clear(env, s.i, `${p.tag ?? 'a piece'}`, Math.hypot(s.x - p.x, s.z - p.z), p.r + m);
         PLANT_SPOTS.forEach((_, k) => {

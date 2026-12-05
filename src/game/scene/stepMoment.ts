@@ -840,7 +840,8 @@ export class StepMoment {
   beat(d: WorldDirector, o: { reduced: boolean; lowStim: boolean; view: string; watching: boolean; cinematic: boolean }): void {
     // (the screen showing now: a check on another screen, with the world paused, never leaves a beat waiting for Home)
     if (o.view !== 'home' || useStage.getState().view !== 'home' || o.watching || o.cinematic) return;
-    const asleep = d.pet.getBase() === 'sleep';
+    // (b10: inside the cottage — asleep or on a visit — it is out of sight: the plant still grows, quietly)
+    const asleep = d.pet.getBase() === 'sleep' || !!d.house?.busy;
     this.mode = stepMode({ reduced: o.reduced, lowStim: o.lowStim, asleep });
     // (an earlier check's plant still pops when it was due: its time moves with the new beat's clock)
     if (this.t > 0) for (const p of this.pops) p.at = Math.max(0, p.at - this.t);
@@ -893,7 +894,7 @@ export class StepMoment {
     this.lastCheck = now;
     if (this.t < 0) {
       // no beat (asleep before it began, QA): the plant still grows, quietly, a beat from now
-      this.mode = stepMode({ reduced: o.reduced, lowStim: o.lowStim, asleep: d.pet.getBase() === 'sleep' });
+      this.mode = stepMode({ reduced: o.reduced, lowStim: o.lowStim, asleep: d.pet.getBase() === 'sleep' || !!d.house?.busy });
       this.t = 0;
       this.sent = true;
       this.back = true;

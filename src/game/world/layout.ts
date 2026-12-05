@@ -13,7 +13,7 @@ export const POND = { x: -1.85, z: 0.95, rx: 0.86, rz: 0.62 };
 export const HOUSE = { x: 1.85, z: -1.2, r: 1.4 };
 export const TREE_A = { x: -1.75, z: -1.55 };
 /** The blossom tree (b10: from (1.05, −2.45), back and left, so its crown clears the bigger cottage's roof). */
-export const TREE_B = { x: 0.6, z: -2.65 };
+export const TREE_B = { x: 0.56, z: -2.7 };
 /**
  * The cottage turns this far about y (props.ts buildCottage): its door faces (sin, cos) of it, toward the clearing.
  * b10 (Mallow's house): −0.75, from −0.55 — the door faces Mallow's home a little more, so its leaf swings open toward
@@ -104,8 +104,8 @@ export const SEASON_NOOK = { x: -1.52, z: -2.12 } as const;
  */
 export const GROVE = [
   { x: 0.45, z: -1.85 },
-  { ...aroundHouse(240, 1.12) },
-  { ...aroundHouse(258, 1.12) },
+  { ...aroundHouse(222, 1.12) },
+  { ...aroundHouse(246, 1.12) },
 ] as const;
 
 /**
