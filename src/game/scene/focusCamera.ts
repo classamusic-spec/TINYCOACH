@@ -121,6 +121,10 @@ export const ASIDE_WAIT = 1.2;
 export const ASIDE_WAIT_MAX = 2;
 /** A view costing this much or more (the companion over a twentieth of the screen, say) asks it to step aside. */
 const ASIDE_COST = 0.3;
+/** Where it may step aside to: these distances from where it stands (world units), sixteen ways round each. */
+const ASIDE_RINGS: readonly number[] = [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.6];
+/** b10: and, when none of those is out of the frame, these, forty-eight ways round (see `takeAside`). */
+const ASIDE_RINGS_FINE: readonly number[] = [0.7, 0.85, 1.0, 1.15, 1.3, 1.45, 1.6, 1.75, 1.9, 2.05, 2.2, 2.4, 2.6];
 const NO_BAND: FocusBand = { top: 0.08, bottom: 0.92, left: 0, right: 1 };
 
 /**
@@ -580,33 +584,37 @@ export class IslandFocusCamera {
     const reach = Math.max(pet.r, pet.crown ?? 0);
     // the best so far: [rank (0 out of the frame and clear of the dock, 1 out of the frame, 2 the least on screen), its
     // measure (distance; dock time then distance; share on screen), x, z]
-    let best: [number, number, number, number] | null = null;
-    for (const d of [0.7, 1.0, 1.3, 1.6, 1.9, 2.2, 2.6]) {
-      for (let k = 0; k < 16; k += 1) {
-        const a = (k / 16) * Math.PI * 2;
-        const x = pet.x + Math.sin(a) * d;
-        const z = pet.z + Math.cos(a) * d;
-        if (!walkable(map, x, z)) continue;
-        // (never under the lens, never by the thing itself)
-        if (Math.hypot(camX - x, camZ - z) < reach + 0.6 || Math.hypot(this.target.x - x, this.target.z - z) < reach + 0.35) continue;
-        at.x = x;
-        at.z = z;
-        at.y = groundHeight(x, z);
-        const b = this.box;
-        const seen = this.proj.petBox(at, b);
-        const share = seen ? Math.max(0, Math.min(b.right, 1) - Math.max(b.left, 0)) * Math.max(0, Math.min(b.bottom, 1) - Math.max(b.top, 0)) : 0;
-        const out = !seen || b.right < -0.03 || b.left > 1.03 || b.bottom < -0.03 || b.top > 1.03;
-        let rank = 2;
-        let measure = share * 10 + d * 0.1;
-        if (out) {
-          // (wide screens: standing there, its face never sweeps under the care dock as the camera glides over)
-          const dock = o.portrait ? 0 : this.underDock(o, at, aspect, pet);
-          rank = dock > 0 ? 1 : 0;
-          measure = dock * 10 + d;
-        }
-        if (!best || rank < best[0] || (rank === best[0] && measure < best[1] - 1e-9)) best = [rank, measure, x, z];
+    // (written by `consider` below: declared wide so the checks after it see what it found)
+    let best = null as [number, number, number, number] | null;
+    const target = this.target;
+    const consider = (d: number, a: number) => {
+      const x = pet.x + Math.sin(a) * d;
+      const z = pet.z + Math.cos(a) * d;
+      if (!walkable(map, x, z)) return;
+      // (never under the lens, never by the thing itself)
+      if (Math.hypot(camX - x, camZ - z) < reach + 0.6 || Math.hypot(target.x - x, target.z - z) < reach + 0.35) return;
+      at.x = x;
+      at.z = z;
+      at.y = groundHeight(x, z);
+      const b = this.box;
+      const seen = this.proj.petBox(at, b);
+      const share = seen ? Math.max(0, Math.min(b.right, 1) - Math.max(b.left, 0)) * Math.max(0, Math.min(b.bottom, 1) - Math.max(b.top, 0)) : 0;
+      const out = !seen || b.right < -0.03 || b.left > 1.03 || b.bottom < -0.03 || b.top > 1.03;
+      let rank = 2;
+      let measure = share * 10 + d * 0.1;
+      if (out) {
+        // (wide screens: standing there, its face never sweeps under the care dock as the camera glides over)
+        const dock = o.portrait ? 0 : this.underDock(o, at, aspect, pet);
+        rank = dock > 0 ? 1 : 0;
+        measure = dock * 10 + d;
       }
-    }
+      if (!best || rank < best[0] || (rank === best[0] && measure < best[1] - 1e-9)) best = [rank, measure, x, z];
+    };
+    for (const d of ASIDE_RINGS) for (let k = 0; k < 16; k += 1) consider(d, (k / 16) * Math.PI * 2);
+    // b10 (Mallow's house): where the lawn beside it is narrow (the bigger cottage and its week bed stand right of
+    // home), sixteen ways round can all miss the strip that is out of the frame: before settling for a spot on screen,
+    // it looks again between them and between the rings (once, and only then)
+    if (!best || best[0] === 2) for (const d of ASIDE_RINGS_FINE) for (let k = 0; k < 48; k += 1) if (k % 3 !== 0 || !ASIDE_RINGS.includes(d)) consider(d, (k / 48) * Math.PI * 2);
     if (!best) return null;
     // the camera waits until it has nearly got there (its little turn, then the walk), never past ASIDE_WAIT_MAX
     const walk = 0.3 + Math.hypot(best[2] - pet.x, best[3] - pet.z) / Math.max(0.1, pet.speed ?? 0.6);
