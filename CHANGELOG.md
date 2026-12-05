@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — Tools for one thing at a time (2026-12-04)
+- **One at a time.** Each routine on Today has a "One at a time" button: a strip of pictures shows what's done, what's
+  now and what's next, one task at a time, with Done, Tiny version, Timer and Later. Each check still grows its plant
+  in view, then the next task is there. Mallow watches from the island.
+- **Time you can see.** Every timer now shows the time as a picture: the sun crossing a little island's sky, with the
+  time left ahead of it, and the sky warming to gold near the end. Choose "Picture and minutes", "Picture only" or
+  "Minutes only", in the timer or in Settings → What helps you.
+
 ## Unreleased — Plants that grow every day, and their stories (2026-12-04)
 - **Your plants grow every day you do the habit.** A seedling gets a little taller or a new leaf, a leafy plant a
   new leaf each day, a bud grows bigger. Once rooted, each kind grows one new thing a day (flower buds, green berries,

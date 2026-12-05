@@ -203,6 +203,35 @@ for ADHD and autistic brains first and for people who love Finch as well: daily 
 - **The morning reveal** mentions a plant only when it reached a new stage overnight; it could show the night's new
   piece.
 
+## Tools for one thing at a time (b9, 4 Dec)
+The owner asked for the ADHD tools next: One at a time, a visual routine strip (D-186), and Time you can see, a timer
+read without numbers (D-187). Built for ADHD and autistic brains first; Mallow takes part for the Finch crowd.
+
+**Open after b9:**
+- **A toast's Undo under the run's sheet:** toasts render inside the app, which goes inert while a modal layer is
+  open, so the check's toast shows an Undo that can't be pressed while "One at a time" is up (the run has its own Undo
+  on its "Done: …" line). Rendering toasts outside the app's root, or hiding a toast's action under a modal, would fix
+  it everywhere.
+- **At 130 % text** the check's toast grows to three lines and reaches into the plant's close-up from the top (Today's
+  own checks too); and the running timer sheet on a 390×844 phone covers 46 px of Mallow (15 before).
+- **A 15-minute quick timer** and **Do it together inside a run** were left out: a fourth timer chip wraps at 320 px,
+  and a together button crowded a 390×664 phone.
+- **`TimerDisc`** is no longer drawn (its wedge still draws the pills' small disc); it can go.
+
+## Next: Mallow's house (b10, queued by the owner on 4 Dec)
+The owner asked whether the house and island are too small for Mallow. Measured: Mallow stands about 1.0–1.5 tall by
+form, the cottage about 1.4 to its roof's tip, its door about 0.46 (less than half of Mallow). Keep Mallow big next to
+the island (the toy-diorama look, readable on a phone), but:
+- **A bigger cottage:** about 1.5–1.7× with a larger round door, and the island re-laid around it (walk map, plant
+  spots, finds, marks, Home's camera framing, the triangle budget).
+- **In and out:** Mallow squishes through the round door to go in and out: at bedtime, when it rains, and now and then
+  on a stroll. Always a lit window and a "Mallow is inside" cue; tap the door to knock and it pops out; never during a
+  check-off moment or care; a fade under reduced motion.
+- **Where Mallow sleeps is the person's choice** (the owner): outside under its quilt (as now) or inside the house.
+  Asked once at a tuck-in with two drawn pictures, remembered, and changeable in Settings and from the tuck-in card.
+- **Later, optional:** a peek inside (the roof lifts off like a toy) with Mallow's bed and a shelf for its finds and
+  keepsakes.
+
 ## Week by week
 | Week | Focus | Notes |
 |---|---|---|
