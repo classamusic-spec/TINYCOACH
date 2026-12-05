@@ -1,13 +1,17 @@
 /**
  * Settings → Calm mode (two switches, each with one literal line) and What helps you (short steps, timers: the
  * onboarding step's preferences that live in `tc.prefs.v1`). While the sensory check-in has dimmed the screen for this
- * session, a note says so, with an Undo.
+ * session, a note says so, with an Undo. (b9 time) Under "Timers help me": "Show time as" (the timers' sun face and
+ * minutes, the face only, or the minutes only; saved with the focus timer, `tc.focus.v1`), the same choice as in the
+ * quick timer's sheet.
  */
+import { useId } from 'react';
 import { Leaf, ListChecks } from 'lucide-react';
 import { Button, Toggle } from '@/design-system';
 import { usePrefs } from '@/stores/prefsStore';
 import { useSettings } from '@/stores/settingsStore';
 import { SectionCard } from '@/features/settings/chrome';
+import { ShowTimeChoice } from '@/features/focus/TimeFace';
 
 export const CALM_SETTINGS_COPY = {
   title: 'Calm mode',
@@ -24,6 +28,8 @@ export const CALM_SETTINGS_COPY = {
   shortStepsBody: '“Pick one for me” starts with small tasks.',
   timers: 'Timers help me',
   timersBody: '“Pick one for me” starts with a timer.',
+  showTime: 'Show time as',
+  showTimeBody: 'How the timers show the time left. Screen readers always say the minutes.',
 } as const;
 
 const C = CALM_SETTINGS_COPY;
@@ -35,6 +41,7 @@ export function CalmSettings() {
   const shortSteps = usePrefs((s) => s.shortSteps);
   const timers = usePrefs((s) => s.timers);
   const setPrefs = usePrefs((s) => s.setPrefs);
+  const showTimeId = useId();
   return (
     <>
       <SectionCard id="calm-mode" title={C.title} icon={<Leaf size={18} />} description={C.description}>
@@ -52,6 +59,13 @@ export function CalmSettings() {
       <SectionCard title={C.helpsTitle} icon={<ListChecks size={18} />} description={C.helpsDescription}>
         <Toggle checked={shortSteps} onChange={(v) => setPrefs({ shortSteps: v })} label={C.shortSteps} description={C.shortStepsBody} />
         <Toggle checked={timers} onChange={(v) => setPrefs({ timers: v })} label={C.timers} description={C.timersBody} />
+        <div className="py-2" id="show-time">
+          <p id={showTimeId} className="font-semibold text-ink">
+            {C.showTime}
+          </p>
+          <p className="mt-0.5 text-sm text-ink-soft">{C.showTimeBody}</p>
+          <ShowTimeChoice variant="list" labelledBy={showTimeId} className="mt-2.5" />
+        </div>
       </SectionCard>
     </>
   );

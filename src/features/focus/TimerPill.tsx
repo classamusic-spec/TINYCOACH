@@ -3,7 +3,9 @@
  * end on Home.
  *
  * - The pill shows the minutes left and the task (or "Timer done"); a tap opens the timer sheet. A Focus-screen
- *   session or a break shows too, and a tap opens Focus.
+ *   session or a break shows too, and a tap opens Focus. (b9 time) It follows "Show time as": the small disc and the
+ *   minutes, the disc only ("Timer"), or the minutes only (a plain timer sign, no disc); its name always says the
+ *   minutes.
  * - The watcher records a quick timer the moment it runs out (dated then; focus rules unchanged), plays a soft
  *   chime (softer and shorter in Calm mode's low stimulation) and opens the sheet's end choices on Home, unless
  *   another card is open or Calm mode's "fewer surprises" is on (then the pill says it's done and waits).
@@ -11,15 +13,16 @@
  */
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { Hourglass } from 'lucide-react';
+import { Hourglass, Timer } from 'lucide-react';
 import { haptic, modalLayerOpen } from '@/design-system';
 import { CATEGORY_META } from '@/features/habits/catalog';
 import { useStage } from '@/game/scene/stageStore';
-import { useFocus } from '@/stores/focusStore';
+import { showTimeAsOf, useFocus } from '@/stores/focusStore';
 import { minutesLeft, quickPhase, settleQuick, tidyQuick, fractionLeft } from './quickTimer';
 import { remainingMs } from '@/game/services/focusService';
 import { useQuickTimer } from './TimerSheet';
 import { wedgePath, shade } from './TimerDisc';
+import { showsMinutes, showsPicture } from './faceRules';
 import { openTool, useTodayTools } from './todayTools';
 import { fewerSurprisesNow } from './toolActions';
 import { sayFocusLine, toolSound, whileTimer } from './toolsShared';
@@ -37,6 +40,7 @@ export const HUD_PILL_TASK = 'max-w-full min-w-0 truncate text-[0.82rem] font-bo
 export function TimerPill() {
   const navigate = useNavigate();
   const { now, phase, habit } = useQuickTimer(1000);
+  const as = useFocus(showTimeAsOf);
   if (phase.kind === 'none') return null;
   const color = habit ? CATEGORY_META[habit.category].color : '#BFE3A1';
   let label: string;
@@ -44,7 +48,7 @@ export function TimerPill() {
   let fraction = 0;
   if (phase.kind === 'running') {
     const m = minutesLeft(phase.remaining);
-    label = `${m} min left`;
+    label = showsMinutes(as) ? `${m} min left` : 'Timer';
     name = `Timer: ${m} minute${m === 1 ? '' : 's'} left for ${habit?.title ?? 'your task'}. Open the timer`;
     fraction = fractionLeft(phase.active, now);
   } else if (phase.kind === 'ended') {
@@ -53,7 +57,7 @@ export function TimerPill() {
   } else {
     const m = minutesLeft(remainingMs(phase.active, now));
     const brk = phase.active.kind === 'break';
-    label = `${brk ? 'Break' : 'Focus'} · ${m} min`;
+    label = showsMinutes(as) ? `${brk ? 'Break' : 'Focus'} · ${m} min` : brk ? 'Break' : 'Focus';
     name = `${brk ? 'Break' : 'Focus timer'}: ${m} minute${m === 1 ? '' : 's'} left. Open Focus`;
     fraction = phase.active.plannedMs ? remainingMs(phase.active, now) / phase.active.plannedMs : 0;
   }
@@ -67,8 +71,10 @@ export function TimerPill() {
     >
       {phase.kind === 'ended' ? (
         <Hourglass size={20} className="ml-1 shrink-0" aria-hidden />
+      ) : !showsPicture(as) ? (
+        <Timer size={20} className="ml-1 shrink-0" aria-hidden />
       ) : (
-        <svg width={2 * r + 4} height={2 * r + 4} viewBox={`-2 -2 ${2 * r + 4} ${2 * r + 4}`} aria-hidden className="shrink-0">
+        <svg width={2 * r + 4} height={2 * r + 4} viewBox={`-2 -2 ${2 * r + 4} ${2 * r + 4}`} aria-hidden className="shrink-0" data-time-disc="">
           <circle cx={r} cy={r} r={r} className="fill-surface-2" stroke={shade(color)} strokeWidth={1.5} />
           <path d={wedgePath(fraction, r - 1.5, r, r)} fill={color} />
         </svg>
