@@ -14,6 +14,10 @@
  * the room), the glowing bits (the lamp, the stove's fire, a firefly jar: unlit vertex colour, a little over-bright at
  * night so the bloom catches them) and the lamp's soft halo at dusk. It casts no shadow (phones count every shadow
  * triangle); it takes the walls' shade. No allocation per frame.
+ *
+ * The kept things' looks (a keepsake's drawing key, a postcard's tint) come in with the state (`InteriorLookup`, from
+ * scene/peekBridge.ts): this chunk imports none of the app's first-load stores or rules, which would regroup the first
+ * load's shared chunks (measured: +1.8 KB).
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -25,6 +29,7 @@ import { WALL_H, wallR } from './props';
 import {
   BED,
   BED_MID,
+  BRACKETS,
   CARD,
   DOOR_IN,
   FLOOR_Y,
@@ -33,9 +38,9 @@ import {
   LAMP_TOP,
   PIPE_TOP,
   polar,
-  ROOM_CLEAR,
   RUG,
   SHELF,
+  SHELF_OUTER,
   STOVE,
   TABLE,
   tokenPlace,
@@ -46,8 +51,6 @@ import {
   type MallowPlace,
 } from './houseRoom';
 import { puffyFlowerGeometry } from '@/game/pet/geometry';
-import { keepsakeById } from '@/game/rules/expeditionStories';
-import { postcardById } from '@/game/rules/postcards';
 import { shelfKey, type ShelfToken } from '@/game/rules/houseShelf';
 import { PRESSED_FLOWER_SPECS } from '@/design-system/stickers/pressedFlowers';
 import type { RoomLook, RoomStyle } from '@/features/house/rooms';
@@ -428,7 +431,7 @@ function bed(parts: Parts, look: RoomLook, mallow: MallowPlace): void {
 /* ------------------------------------------------------------------ the shelf, the table and lamp, the stove */
 
 function shelf(parts: Parts): void {
-  const outer = innerR(SHELF.y) - ROOM_CLEAR;
+  const outer = SHELF_OUTER;
   const innerEdge = outer - SHELF.depth;
   const n = 14;
   const s = new THREE.Shape();
@@ -448,7 +451,7 @@ function shelf(parts: Parts): void {
   g.rotateX(Math.PI / 2).translate(0, SHELF.y + SHELF.board / 2, 0);
   add(parts, g, (p) => C.set('#c9965e').multiplyScalar(0.94 + 0.06 * THREE.MathUtils.smoothstep(p.y, SHELF.y - 0.01, SHELF.y + 0.012)), inkOf('#8a5a36'), INK.small);
   // three brackets under it
-  for (const a of [SHELF.a0 + 0.09, (SHELF.a0 + SHELF.a1) / 2, SHELF.a1 - 0.09]) {
+  for (const a of BRACKETS) {
     const b = new THREE.Shape();
     b.moveTo(0, 0);
     b.lineTo(0.05, 0);
@@ -829,21 +832,19 @@ function frameArt(local: Parts, flowerId: string): void {
 }
 
 /** A postcard, pinned (centred, facing +z): its own tint, a little stamp, a red pin. */
-function cardArt(local: Parts, cardId: string): void {
-  const card = postcardById(cardId);
-  const tint = card?.tint ?? '#f3e9d6';
+function cardArt(local: Parts, tint: string): void {
   add(local, rbox(CARD.w, CARD.h, 0.004, 0.002), tint, inkOf(tint, 0.8));
   add(local, rbox(0.024, 0.028, 0.002, 0.001).translate(CARD.w / 2 - 0.02, CARD.h / 2 - 0.022, 0.003), '#e86f6f', null);
   for (let i = 0; i < 3; i += 1) add(local, rbox(0.05, 0.004, 0.001, 0.0005).translate(-0.016, 0.006 - i * 0.012, 0.003), '#9a8a6a', null);
   add(local, new THREE.SphereGeometry(0.008, 8, 6).translate(0, CARD.h / 2 - 0.008, 0.008), '#e85a5a', null);
 }
 
-function kept(parts: Parts, tokens: readonly ShelfToken[]): void {
+function kept(parts: Parts, tokens: readonly ShelfToken[], lookup: InteriorLookup): void {
   for (const t of tokens) {
     const local = newParts();
     const p = tokenPlace(t.kind, t.slot);
     if (t.kind === 'keepsake') {
-      keepsakeArt(local, keepsakeById(t.id)?.sticker ?? '');
+      keepsakeArt(local, lookup.keepsakeSticker(t.id));
       // (standing on the board, facing into the room)
       place(local, at(p.x, SHELF.y + SHELF.board / 2, p.z, p.a + Math.PI), parts);
     } else if (t.kind === 'flower') {
@@ -851,7 +852,7 @@ function kept(parts: Parts, tokens: readonly ShelfToken[]): void {
       place(local, inner(p.a, p.y, 0.012), parts);
     } else {
       // (pinned on the door's planks, which stand 0.034 in from the wall)
-      cardArt(local, t.id);
+      cardArt(local, lookup.postcardTint(t.id) ?? '#f3e9d6');
       place(local, inner(p.a, p.y, 0.036), parts);
     }
   }
@@ -878,11 +879,21 @@ function haloTexture(): THREE.DataTexture {
   return haloTex;
 }
 
+/** How the kept things look: a keepsake's drawing key (rules/expeditionStories.ts), a postcard's tint (rules/postcards.ts). */
+export interface InteriorLookup {
+  keepsakeSticker: (id: string) => string;
+  postcardTint: (id: string) => string | null;
+}
+
+/** Without a lookup: a little wrapped box for every keepsake, plain cream cards. */
+const PLAIN: InteriorLookup = { keepsakeSticker: () => '', postcardTint: () => null };
+
 export interface InteriorState {
   room: RoomStyle;
   tokens: readonly ShelfToken[];
   /** Where Mallow is (in bed: the quilt is pulled up over it). */
   mallow: MallowPlace;
+  lookup?: InteriorLookup;
 }
 
 /** Build every part of the room for a state (tests read the lists directly). */
@@ -898,7 +909,7 @@ export function roomParts(s: InteriorState): Parts {
   stove(parts);
   rug(parts, look);
   touch(parts, look);
-  kept(parts, s.tokens);
+  kept(parts, s.tokens, s.lookup ?? PLAIN);
   return parts;
 }
 

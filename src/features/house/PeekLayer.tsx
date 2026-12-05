@@ -36,9 +36,6 @@ import { PressedFlowerArt, pressedFlowerName, pressedFlowerNote } from '@/design
 import { SupporterLabel, SupporterMark } from '@/features/supporter/SupporterLabel';
 import { dayLabel } from '@/features/garden/journal/kit';
 import { houseInsideKind, houseInsideLine } from '@/features/home/lines/houseInside';
-import { keepsakeById } from '@/game/rules/expeditionStories';
-import { postcardById } from '@/game/rules/postcards';
-import { useSeasonalPostcards } from '@/game/services/seasonalPostcards';
 import { useStage } from '@/game/scene/stageStore';
 import { sound } from '@/sound/soundEngine';
 import { usePet } from '@/stores/petStore';
@@ -46,10 +43,11 @@ import { useProfile } from '@/stores/profileStore';
 import { selectHasSupporter, useSupporter } from '@/stores/supporterStore';
 import type { HouseHost } from './houseLines';
 import { HOUSE_LINE_MS } from './houseLines';
+import type { PeekInfo } from './PeekHost';
 import { closePeek, usePeek, type PeekTokenSpot } from './peekStore';
 import { usePeekOffered } from './peekOffered';
 import RoomArt from './RoomArt';
-import { ROOM_STYLES, roomOwned, type RoomStyle } from './rooms';
+import { ROOM_STYLES, roomOwned, roomShown, type RoomStyle } from './rooms';
 import { houseTitle, peekWhere, ROOM_ROW_LABEL, roomLockedLabel, roomLockedNote, tokenLabel, tokenMeta } from './words';
 
 /** Router state on the history entry the peek adds (this page load's own token, as Watch mode's). */
@@ -107,21 +105,17 @@ function usePeekHistory(onBack: () => void): { pop: () => void } {
 }
 
 /** The kept thing's words and drawing for its card (and its button's name). */
-function useTokenInfo(t: Pick<PeekTokenSpot, 'kind' | 'id' | 'day'> | null) {
-  useSeasonalPostcards();
+function useTokenInfo(lookup: PeekInfo, t: Pick<PeekTokenSpot, 'kind' | 'id' | 'day'> | null) {
+  lookup.useCardWords();
   if (!t) return null;
   const day = t.day ? dayLabel(t.day) : '';
-  if (t.kind === 'keepsake') {
-    const k = keepsakeById(t.id);
-    return { name: k?.name ?? 'Keepsake', note: k?.note ?? '', meta: tokenMeta('keepsake', day), art: (s: number) => (k ? <StampArt stamp={k.sticker} size={s} /> : null) };
-  }
   if (t.kind === 'flower') return { name: pressedFlowerName(t.id), note: pressedFlowerNote(t.id), meta: tokenMeta('flower', day), art: (s: number) => <PressedFlowerArt id={t.id} size={s} /> };
-  const p = postcardById(t.id);
-  return { name: p?.title ?? 'Postcard', note: p?.text ?? '', meta: tokenMeta('postcard', day), art: (s: number) => (p ? <StampArt stamp={p.stamp} size={s} /> : null) };
+  const k = t.kind === 'keepsake' ? lookup.keepsake(t.id) : lookup.postcard(t.id);
+  return { name: k?.name ?? (t.kind === 'keepsake' ? 'Keepsake' : 'Postcard'), note: k?.note ?? '', meta: tokenMeta(t.kind, day), art: (s: number) => (k ? <StampArt stamp={k.stamp} size={s} /> : null) };
 }
 
-function TokenButton({ t, size, onOpen, pressed }: { t: PeekTokenSpot; size: number; onOpen: (key: string, el: HTMLButtonElement) => void; pressed: boolean }) {
-  const info = useTokenInfo(t);
+function TokenButton({ lookup, t, size, onOpen, pressed }: { lookup: PeekInfo; t: PeekTokenSpot; size: number; onOpen: (key: string, el: HTMLButtonElement) => void; pressed: boolean }) {
+  const info = useTokenInfo(lookup, t);
   const style: CSSProperties = { left: `${t.x * 100}%`, top: `${t.y * 100}%`, width: size, height: size };
   return (
     <button
@@ -140,8 +134,8 @@ function TokenButton({ t, size, onOpen, pressed }: { t: PeekTokenSpot; size: num
   );
 }
 
-function TokenCard({ t, onClose }: { t: PeekTokenSpot; onClose: () => void }) {
-  const info = useTokenInfo(t);
+function TokenCard({ lookup, t, onClose }: { lookup: PeekInfo; t: PeekTokenSpot; onClose: () => void }) {
+  const info = useTokenInfo(lookup, t);
   const back = useRef<HTMLButtonElement>(null);
   const nameId = useId();
   useEffect(() => {
@@ -179,9 +173,12 @@ const CHIP =
 const CHIP_ON = 'bg-[#e9f6da] ring-2 ring-[#5f9e3e] dark:bg-[#22392a] dark:ring-lime hc:bg-surface hc:ring-3 hc:ring-ink';
 const CHIP_OFF = 'bg-surface-2 ring-1 ring-line hover:bg-surface-3 dark:bg-surface-3 hc:ring-2 hc:ring-ink';
 
-function RoomRow({ shown }: { shown: string }) {
+function RoomRow() {
+  const saved = usePet((s) => s.room);
   const owned = usePet((s) => s.owned);
   const has = useSupporter(selectHasSupporter);
+  // (the style that shows: the saved one while the person has it, as the world builds it: rooms.ts roomShown)
+  const shown = roomShown(saved, owned, has).id;
   const [locked, setLocked] = useState<RoomStyle | null>(null);
   const labelId = useId();
   const choose = (r: RoomStyle) => {
@@ -241,7 +238,7 @@ function RoomRow({ shown }: { shown: string }) {
   );
 }
 
-export function PeekLayer({ host }: { host: HouseHost }) {
+export function PeekLayer({ host, info }: { host: HouseHost; info: PeekInfo }) {
   const name = useProfile((s) => s.petName).trim() || 'Mallow';
   const world = usePeek((s) => s.world);
   const token = usePeek((s) => s.token);
@@ -356,7 +353,7 @@ export function PeekLayer({ host }: { host: HouseHost }) {
       </div>
 
       {spots.map((t) => (
-        <TokenButton key={t.key} t={t} size={sizeOf(t)} onOpen={open} pressed={token === t.key} />
+        <TokenButton key={t.key} lookup={info} t={t} size={sizeOf(t)} onOpen={open} pressed={token === t.key} />
       ))}
 
       <div ref={panelRef} className="absolute inset-x-0 bottom-0 px-3 pb-[calc(var(--safe-bottom)+12px)]">
@@ -369,7 +366,7 @@ export function PeekLayer({ host }: { host: HouseHost }) {
               {peekWhere(world.mallow, name, asleepOutside)}
             </p>
           </div>
-          {selected ? <TokenCard t={selected} onClose={closeCard} /> : <RoomRow shown={world.room} />}
+          {selected ? <TokenCard lookup={info} t={selected} onClose={closeCard} /> : <RoomRow />}
         </div>
       </div>
     </div>,

@@ -31,7 +31,7 @@ export interface PeekWorld {
   ready: boolean;
   /** The lid's lift, 0 on … 1 off (rounded). */
   lift: number;
-  /** Where Mallow is drawn: in bed, by the shelf, or not in the house. */
+  /** Where Mallow is: in its bed, by the shelf, or not in the house (drawn there once the lid is up). */
   mallow: MallowPlace;
   /** The room style showing (its id). */
   room: string;

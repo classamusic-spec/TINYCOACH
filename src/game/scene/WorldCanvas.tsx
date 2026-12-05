@@ -537,7 +537,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
        * things on the shelf, Mallow drawn and where (bed / shelf / none), the camera, and the room's cost.
        */
       get peek() {
-        return peekDiagnostics(director, camera);
+        return peekDiagnostics(director);
       },
       /**
        * b4 light: the grade this frame — the first morning (1 on onboarding, easing to 0 on day one's first Home), the

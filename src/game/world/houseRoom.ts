@@ -49,10 +49,12 @@ export const BED_MID = polar(BED.a, BED.head - BED.length / 2);
 
 /** The keepsake shelf: a curved board along the wall over the bed and the lamp (angles, height, depth). */
 export const SHELF = { a0: -1.6, a1: -0.42, y: 0.47, depth: 0.075, board: 0.022 } as const;
+/** The shelf board's outer edge (its 0.004 bevel included, clear of the wall at the board's top, where the wall leans in). */
+export const SHELF_OUTER = innerR(SHELF.y + SHELF.board / 2 + 0.004) - ROOM_CLEAR - 0.004;
 /** The keepsakes' places on the shelf (angles, left to right as the peek sees them: from the door's side). */
 export const SHELF_SLOTS: readonly number[] = [-0.56, -0.85, -1.14, -1.43];
 /** How far out a keepsake stands on the shelf, and how tall it may be. */
-export const SHELF_TOKEN = { r: 0.528, h: 0.1 } as const;
+export const SHELF_TOKEN = { r: 0.515, h: 0.1, half: 0.032 } as const;
 /** Pressed flowers' little frames, on the wall above the shelf (angle, middle height; size). */
 export const FRAME_SLOTS: readonly { a: number; y: number }[] = [
   { a: -0.7, y: 0.655 },
@@ -154,20 +156,28 @@ export function bedCorners(): { x: number; z: number }[] {
   return out;
 }
 
-/** The shelf's outline on the floor plan (its outer and inner edges, sampled along its arc). */
+/** The shelf board's outline on the floor plan (its outer and inner edges, sampled along its arc; bevel included). */
 function shelfOutline(): { x: number; z: number }[] {
   const out: { x: number; z: number }[] = [];
-  const outer = innerR(SHELF.y) - ROOM_CLEAR;
+  const outer = SHELF_OUTER + 0.004;
   for (let i = 0; i <= 8; i += 1) out.push(polar(SHELF.a0 + ((SHELF.a1 - SHELF.a0) * i) / 8, outer));
-  for (let i = 8; i >= 0; i -= 1) out.push(polar(SHELF.a0 + ((SHELF.a1 - SHELF.a0) * i) / 8, outer - SHELF.depth));
+  for (let i = 8; i >= 0; i -= 1) out.push(polar(SHELF.a0 + ((SHELF.a1 - SHELF.a0) * i) / 8, outer - SHELF.depth - 0.008));
   return out;
 }
+
+/** Where the shelf's three brackets stand (angles). */
+export const BRACKETS: readonly number[] = [SHELF.a0 + 0.09, (SHELF.a0 + SHELF.a1) / 2, SHELF.a1 - 0.09];
 
 /** The pieces the fit checks test (tests/unit/house-interior.test.ts): each must stand inside the wall, under the roof. */
 export function roomPieces(): RoomPiece[] {
   return [
     { name: 'bed', outline: bedCorners(), y0: FLOOR_Y, y1: BED.headboard },
-    { name: 'shelf', outline: shelfOutline(), y0: SHELF.y - 0.06, y1: SHELF.y + SHELF.board / 2 + SHELF_TOKEN.h },
+    { name: 'shelf', outline: shelfOutline(), y0: SHELF.y - SHELF.board / 2 - 0.004, y1: SHELF.y + SHELF.board / 2 + 0.004 },
+    ...BRACKETS.map((a, i) => ({ name: `bracket-${i}`, outline: [polar(a, innerR(SHELF.y) - 0.004), polar(a, innerR(SHELF.y) - 0.054)], y0: SHELF.y - SHELF.board / 2 - 0.06, y1: SHELF.y - SHELF.board / 2 })),
+    ...SHELF_SLOTS.map((a, i) => {
+      const p = polar(a, SHELF_TOKEN.r);
+      return { name: `keepsake-${i}`, outline: circlePts(p.x, p.z, SHELF_TOKEN.half, 8), y0: SHELF.y + SHELF.board / 2, y1: SHELF.y + SHELF.board / 2 + SHELF_TOKEN.h };
+    }),
     { name: 'table', outline: circlePts(TABLE.x, TABLE.z, TABLE.r), y0: FLOOR_Y, y1: LAMP_TOP },
     { name: 'stove', outline: circlePts(STOVE.x, STOVE.z, STOVE.r), y0: FLOOR_Y, y1: STOVE.h },
     { name: 'pipe', outline: circlePts(STOVE.x, STOVE.z, STOVE.pipe), y0: STOVE.h, y1: PIPE_TOP },

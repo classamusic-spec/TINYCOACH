@@ -1047,7 +1047,11 @@ export class WorldDirector {
   }
 
   private applyLid(): void {
-    if (!this.lid || this.lid.parent !== this.cottage) this.lid = this.cottage.getObjectByName(COTTAGE_LID) ?? null;
+    let fresh = false;
+    if (!this.lid || this.lid.parent !== this.cottage) {
+      this.lid = this.cottage.getObjectByName(COTTAGE_LID) ?? null;
+      fresh = true;
+    }
     const lid = this.lid;
     const p = this.peek.lid;
     const up = this.peek.lift > 0.004;
@@ -1056,7 +1060,7 @@ export class WorldDirector {
       if (p.tilt > 0) lid.quaternion.setFromAxisAngle(this.tmp3.set(Math.cos(p.dir), 0, -Math.sin(p.dir)), p.tilt);
       else lid.quaternion.identity();
     }
-    if (up === this.lidUp) return;
+    if (up === this.lidUp && !(fresh && up)) return;
     this.lidUp = up;
     lid?.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.castShadow = !up;
