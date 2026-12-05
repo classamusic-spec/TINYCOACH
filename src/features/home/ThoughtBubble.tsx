@@ -110,14 +110,16 @@ export function ThoughtBubble({ hour, asleep, hidden }: { hour: number; asleep: 
 
   // Occasional ambient thoughts (never more than one every ~30s), never one of the last 20 said. (b7: none while you
   // do something together: Mallow's own rare lines take their place, features/together/actions.ts; and none while the
-  // monthly time-lapse plays, below)
+  // monthly time-lapse plays, below; b10: none while Mallow is inside its cottage — its thoughts would float over an
+  // empty lawn; a knock still gets its answer)
   useEffect(() => {
+    const quiet = () => asleep || togetherLive() || timelapseOpen() || useStage.getState().inside;
     const first = window.setTimeout(() => {
-      if (!asleep && !togetherLive() && !timelapseOpen()) say(idleLine(lineContext(hour, true)), undefined, true);
+      if (!quiet()) say(idleLine(lineContext(hour, true)), undefined, true);
     }, 2500);
     const t = window.setInterval(() => {
       // (now and then an in-season thought: features/home/lines/seasons.ts)
-      if (!asleep && !togetherLive() && !timelapseOpen() && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
+      if (!quiet() && document.visibilityState === 'visible') say(seasonIdleLine() ?? idleLine(lineContext(hour)), undefined, true);
     }, 32_000);
     return () => {
       window.clearTimeout(first);

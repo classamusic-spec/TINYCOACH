@@ -79,6 +79,12 @@ export interface StageState {
    */
   inside: boolean;
   /**
+   * b10 (lead, at the merge): why Mallow is inside, while it is (null outside): asleep inside (`sleep`), or a visit —
+   * in the rain or snow (`rain`, `snow`, the island's weather as it went in) or any other (`visit`). The app's lines
+   * read it (a rainy visit's quiet line).
+   */
+  insideFor: 'sleep' | 'visit' | 'rain' | 'snow' | null;
+  /**
    * home (b4 r4): when the open Today sheet began making way for the tiny step's moment (Date.now(); 0: no hold). The
    * moment waits for it (scene/stepMoment.ts) and so do celebrations (moments/sequence.ts), STEP_HOLD_MS at most; Home
    * clears it once the sheet has rested (features/home/sheetRest.ts). Read it through `stepHeld()`.
@@ -125,6 +131,7 @@ export const useStage = create<StageState>((set, get) => ({
   },
   stepping: false, // (home, b4 r3)
   inside: false, // (b10, Mallow's house)
+  insideFor: null,
   stepHold: 0, // (b4 r4, home)
   opening: null,
   hatchBreath: 0,

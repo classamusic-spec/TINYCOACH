@@ -109,10 +109,22 @@ export function bindHouse(director: WorldDirector): () => void {
   });
 }
 
-/** Per frame (after the director's update): publish `useStage.inside` when it changes. */
+/**
+ * Per frame (after the director's update): publish `useStage.inside` when it changes, and (lead, at the merge) why:
+ * `insideFor` — asleep inside, or a visit in the rain or snow (the island's weather as it went in) or any other. The
+ * weather is read only when Mallow has just gone in or its reason changed, so an ordinary frame allocates nothing.
+ */
 export function houseFrame(director: WorldDirector): void {
-  const inside = director.house.frame.inside;
-  if (useStage.getState().inside !== inside) useStage.setState({ inside });
+  const f = director.house.frame;
+  const st = useStage.getState();
+  if (!f.inside) {
+    if (st.inside || st.insideFor !== null) useStage.setState({ inside: false, insideFor: null });
+    return;
+  }
+  const sleeping = f.reason === 'sleep';
+  if (st.inside && (sleeping ? st.insideFor === 'sleep' : st.insideFor !== null && st.insideFor !== 'sleep')) return;
+  const kind = sleeping ? null : director.weatherInfo().kind;
+  useStage.setState({ inside: true, insideFor: sleeping ? 'sleep' : kind === 'rain' ? 'rain' : kind === 'snow' ? 'snow' : 'visit' });
 }
 
 /** QA keys: "house=in|out", "knock". True when the key was the house's. */

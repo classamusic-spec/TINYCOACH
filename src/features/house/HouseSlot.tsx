@@ -88,8 +88,11 @@ export const houseHost: HouseHost = {
     return celebrationQuiet();
   },
   fewerSurprises: () => !!useSettings.getState().calm?.fewerSurprises,
-  // (the island's weather isn't known to the first load; the world could publish why Mallow went in: notes for the lead)
-  visitWeather: () => null,
+  // (lead, at the merge: the world publishes why Mallow went in, `useStage.insideFor`, with the island's weather then)
+  visitWeather: () => {
+    const why = useStage.getState().insideFor;
+    return why === 'rain' || why === 'snow' ? why : null;
+  },
 };
 
 export function HouseLines() {
