@@ -29,7 +29,14 @@ export function TodayToolsHost({ where }: { where: 'home' | 'focus' }) {
     if (need) setKeep(true);
   }, [need]);
   useEffect(() => () => useTodayTools.setState({ open: null, pick: null, picked: null, editing: null }), []);
-  return need || keep ? <Loaded where={where} /> : null;
+  return (
+    <>
+      {need || keep ? <Loaded where={where} /> : null}
+      {/* b9 routine: a routine's "One at a time" run, on Home (features/routine, from the extras chunk; its sheet is its
+          own lazy chunk) */}
+      {where === 'home' && <Extra name="RoutineHost" props={{}} h={0} />}
+    </>
+  );
 }
 
 function PillLoaded({ which = 'TimerPill' }: { which?: 'TimerPill' | 'TogetherPill' }) {
@@ -67,10 +74,10 @@ type Extras = typeof import('./TodayExtras');
 
 /**
  * A piece of Today from the small chunk that comes with Home: over the routines ("Pick one for me", Now / Next /
- * Later), in an open row (its steps, a timer), under Simplified mode's card, or a pick in its place. `h` holds its
- * place meanwhile (px).
+ * Later), in an open row (its steps, a timer), under Simplified mode's card, or a pick in its place; (b9 routine) a
+ * routine header's "One at a time" and the run's host. `h` holds its place meanwhile (px).
  */
-export function Extra<K extends 'ListHeader' | 'RowTools' | 'SimplifiedExtras' | 'SimplifiedPick'>({ name, props, h }: { name: K; props: Parameters<Extras[K]>[0]; h: number }) {
+export function Extra<K extends 'ListHeader' | 'RowTools' | 'SimplifiedExtras' | 'SimplifiedPick' | 'RoutineButton' | 'RoutineHost'>({ name, props, h }: { name: K; props: Parameters<Extras[K]>[0]; h: number }) {
   const m = todayExtras.use();
   const C = m?.[name] as ((p: typeof props) => React.ReactNode) | undefined;
   return C ? <C {...props} /> : h > 0 ? <div style={{ height: h }} aria-hidden /> : null;

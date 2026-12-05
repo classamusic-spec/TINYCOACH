@@ -15,6 +15,8 @@ import { NowNextBar } from './NowNextBar';
 import { bucketOf, type DayBucket, type DayFilter, type DayPart } from './nowNext';
 
 export { inFilter } from './nowNext';
+// b9 routine: "One at a time" (features/routine), a routine header's way in and the run's host, ride in this chunk
+export { RoutineButton, RoutineHost } from '@/features/routine/RoutineSlots';
 import { openTool, todayTools, useTodayTools } from './todayTools';
 import { editSteps, startPick, startTimerFor, startTogether } from './toolActions';
 import { StepsEditor } from './StepsEditor';
