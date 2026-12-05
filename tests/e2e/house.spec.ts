@@ -77,6 +77,17 @@ test('asleep inside: Mallow goes in through the door, `inside` is published and 
   const errors = watchErrors(page);
   await open(page);
   expect(await house(page)).toMatchObject({ phase: 'out', inside: false, published: false });
+  // (watched every frame from here until it is inside: never a quilt — not at home first, not on the way in)
+  await page.evaluate(() => {
+    const w = window as unknown as { __quiltSeen: boolean; __THREE_GAME_DIAGNOSTICS__: { quilt: { visible: boolean }; house: { phase: string } } };
+    w.__quiltSeen = false;
+    const tick = () => {
+      const d = w.__THREE_GAME_DIAGNOSTICS__;
+      if (d.quilt.visible) w.__quiltSeen = true;
+      if (d.house.phase !== 'inside') requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await qa(page, 'asleep=1;sleepInside=1');
   // the door swings open and Mallow squishes through it
   const opening = await until(page, (h) => h.phase === 'going-in' && h.doorAngle > 0.5);
@@ -86,6 +97,9 @@ test('asleep inside: Mallow goes in through the door, `inside` is published and 
   const inside = await until(page, (h) => h.phase === 'inside' && h.windowGlow > 0.95);
   expect(inside).toMatchObject({ inside: true, published: true, rigHidden: true, reason: 'sleep' });
   expect(inside.doorAngle).toBeCloseTo(0, 3);
+  // it walked to its door and went in awake, and sleeps inside with no quilt
+  expect(await page.evaluate(() => (window as unknown as { __quiltSeen: boolean }).__quiltSeen)).toBe(false);
+  expect(await page.evaluate(() => (window as unknown as { __THREE_GAME_DIAGNOSTICS__: { quilt: { visible: boolean } } }).__THREE_GAME_DIAGNOSTICS__.quilt.visible)).toBe(false);
   // awake: the door opens, out it comes, its own shape, and the windows go dark
   await qa(page, 'asleep=0;sleepInside=0');
   await until(page, (h) => h.phase === 'coming-out' && h.doorAngle > 0.5);

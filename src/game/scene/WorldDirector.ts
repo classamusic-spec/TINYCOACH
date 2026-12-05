@@ -911,6 +911,11 @@ export class WorldDirector {
     if (input.view === 'focus' || (alongHome(input) && !togetherHome(input) && !this.cine.active)) {
       if (atHome && base !== 'focus') this.pet.setBase('focus');
       else if (!atHome && base !== 'idle') this.pet.setBase('idle');
+    } else if (shouldSleep && this.house.frame.wantDoor && this.house.frame.phase !== 'inside') {
+      // (b10: off to sleep inside the cottage, it walks to its door and squishes in awake, and settles once inside: no
+      // quilt at home first, no sleepwalking; asleep outside when the choice turns to inside, it gets up and goes)
+      if (base === 'sleep') this.pet.play('wake');
+      if (base !== 'idle') this.pet.setBase('idle');
     } else if (shouldSleep && base !== 'sleep') {
       // (b10: asleep inside the cottage, it settles there, out of sight)
       if (!this.pet.busy && (atHome || this.house.frame.phase === 'inside')) this.pet.setBase('sleep');
