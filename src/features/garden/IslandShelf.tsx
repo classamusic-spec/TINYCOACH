@@ -262,7 +262,8 @@ export function IslandShelf({ budget: budgetProp, className }: { budget?: number
               </h3>
               <p className="text-xs font-semibold text-ink-soft">Four matching pieces. Place them all at once, or one at a time below.</p>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {/* (one card a row: on a wide screen the shelf is a narrow side panel, where two cards squeezed the button) */}
+            <div className="flex flex-col gap-2.5">
               {sets.map((set) => (
                 <SetCard key={set.id} set={set} placed={setPlaced(placedIds, set)} owned={set.pieces.every(isOwned)} onPress={() => pressSet(set)} />
               ))}
