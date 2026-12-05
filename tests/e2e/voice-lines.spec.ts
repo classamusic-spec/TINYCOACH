@@ -4,13 +4,10 @@
  *   (a short phone, 390×664, at 100 % and 130 % text: two lines, never cut with "…") and the thought bubble (390×844
  *   and desktop: three lines at most, inside the screen);
  * - Calm mode's low stimulation says lines plainer ("!" → ".");
- * - Talk it through (the demo coach) answers as Mallow: every reply passes the voice lint, the safety text is exact.
  * Seeds unlock everything with no introductions (`tc.disclosure.v1`, flavor-pass contract 1).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { voicePools } from '../unit/voice/pools';
-import { lintLine } from '../unit/voice/rules';
-import { CRISIS_TEXT } from '../../src/game/services/coachService';
 import { buildSave, nyAt, openSeeded, TZ } from './momentsSeed';
 import { calmSave, NOW } from './calmSeed';
 
@@ -133,35 +130,4 @@ test('Calm mode’s low stimulation: Mallow’s lines are plainer, with no excla
   await expect(page.locator('p[aria-live="polite"]')).toHaveText('Cold. Good cold.');
   await expect(page.getByText('Cold. Good cold.', { exact: true }).last()).toBeVisible();
   await expect(page.getByText('Cold! Good cold.')).toHaveCount(0);
-});
-
-test('Talk it through answers as Mallow: every reply reads in its voice, and the safety text is exact', async ({ page }, info) => {
-  const today = '2026-12-09';
-  const now = nyAt(today, 10, 0);
-  await openSeeded(page, now, { ...buildSave({ today, now }), ...QUIET }, '/coach');
-  await expect(page.getByText('Demo coach · offline, no AI')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText(/it’s me, from the island/)).toBeVisible();
-  await expect(page.getByText(/I’m not a therapist, doctor, or emergency service/).first()).toBeVisible();
-  const coachTexts = () =>
-    page.evaluate(() => {
-      const raw = JSON.parse(localStorage.getItem('tc.coach.v1') ?? 'null') as { state?: { messages?: { role: string; text: string }[] } } | null;
-      return (raw?.state?.messages ?? []).filter((m) => m.role === 'coach').map((m) => m.text);
-    });
-  const input = page.getByRole('textbox').first();
-  const ask = async (message: string) => {
-    const before = (await coachTexts()).length;
-    await input.fill(message);
-    await input.press('Enter');
-    await expect.poll(async () => (await coachTexts()).length, { timeout: 10_000 }).toBe(before + 1);
-    const reply = (await coachTexts()).at(-1)!;
-    await expect(page.getByText(reply, { exact: true }).first()).toBeVisible();
-    return reply;
-  };
-  for (const message of ['hello', 'Help me clean my room', 'Suggest a tiny habit for sleep', 'How am I doing today?', 'I’m tired and need a break', 'thanks']) {
-    const reply = await ask(message);
-    expect(lintLine(reply, 'coach'), `${message} → ${reply}`).toEqual([]);
-    expect(reply, reply).not.toMatch(/\bcoach\b/i);
-  }
-  await page.screenshot({ path: `artifacts/e2e/${info.project.name}-voice-coach.png` });
-  expect(await ask('I want to end my life')).toBe(CRISIS_TEXT);
 });

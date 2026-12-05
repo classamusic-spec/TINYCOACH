@@ -9,12 +9,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FILES, otherScopePools, voicePools, type VoicePool } from './voice/pools';
-import { BANNED, CAPS, lintLine, readsPlain, SAFETY_SENTENCE, SHORT_LINE, SHORT_SHARE } from './voice/rules';
+import { BANNED, CAPS, lintLine, readsPlain, SHORT_LINE, SHORT_SHARE } from './voice/rules';
 import { plainLine, resetIdleTurns, skipIdleTurn } from '@/features/home/petLines';
 import { usePetLineStore } from '@/features/home/ThoughtBubble';
 import { WEEK_LINES } from '@/features/home/lines/week';
 import { WEEK_THEMES } from '@/features/memories/recap';
-import { COACH_INTRO, CRISIS_TEXT, DemoCoachProvider } from '@/game/services/coachService';
 import { POSTCARDS } from '@/game/rules/postcards';
 import { SEASONAL_POSTCARDS } from '@/game/rules/postcardsSeasonal';
 import { PRESSED_FLOWERS } from '@/game/rules/pressedFlowers';
@@ -83,15 +82,6 @@ describe('Mallow’s voice: every pool the voice track owns', () => {
       }
     }
   });
-
-  it('never changes the safety text: CRISIS_TEXT, the demo label, and the intro’s safety sentence', () => {
-    expect(CRISIS_TEXT).toBe(
-      'I’m really glad you told me. You deserve support from a real person right now. If you might act on these thoughts or are in danger, please call your local emergency number. In the US you can call or text 988 (Suicide & Crisis Lifeline) any time, and findahelpline.com lists free helplines in other countries. I’m a small app coach — I can’t monitor emergencies or contact anyone for you — but you don’t have to go through this alone.',
-    );
-    expect(new DemoCoachProvider().label).toBe('Demo coach · offline, no AI');
-    expect(COACH_INTRO).toContain(SAFETY_SENTENCE);
-    expect(COACH_INTRO).not.toMatch(/\bcoach\b/i); // Mallow is the speaker, not a coach
-  });
 });
 
 describe('Mallow’s words on cards: postcards and pressed flowers', () => {
@@ -112,7 +102,7 @@ describe('Mallow’s words on cards: postcards and pressed flowers', () => {
 });
 
 describe('the lint itself', () => {
-  const rules = (line: string, kind: 'spoken' | 'calendar' | 'coach' = 'spoken') => lintLine(line, kind).map((p) => p.rule);
+  const rules = (line: string, kind: 'spoken' | 'calendar' = 'spoken') => lintLine(line, kind).map((p) => p.rule);
 
   it('passes the guide’s own examples', () => {
     for (const l of [
@@ -147,9 +137,7 @@ describe('the lint itself', () => {
     expect(rules('Snack o’clock.')).toContain('idiom');
     expect(rules('A line that is far too long to fit into two lines of the speech chip.')).toContain('length');
     expect(rules('No full stop')).toContain('ending');
-    // the safety sentence is the one place "therapist" is allowed
-    expect(rules(`Hello. ${SAFETY_SENTENCE}.`, 'coach')).toEqual([]);
-    expect(rules('I am your therapist.', 'coach')).toContain('diagnosis');
+    expect(rules('I am your therapist.')).toContain('diagnosis');
   });
 
   it('catches a line that judges how much is enough (b7 audit), not a quantity in a story', () => {

@@ -40,7 +40,6 @@ import { WEEK_LINES } from '@/features/home/lines/week';
 import { BOND_MILESTONES, FAVORITE_LINES, HAPPY_MEMORY_LINE, TRICKS } from '@/game/rules/bond';
 import { POSTCARD_SETS } from '@/game/rules/postcards';
 import { REMINDER_BODY, REMINDER_LINES } from '@/features/settings/reminderIcs';
-import { COACH_INTRO, NO_NEW_HABIT_REPLY, respondDeterministic, type CoachContext } from '@/game/services/coachService';
 // flavor pass, other scopes (lead, at merge): explore's trip and finds lines
 import { TRIP_COPY } from '@/features/home/lines/trips';
 import { FIND_COPY, FINDS, SEED_GROWN } from '@/game/rules/finds';
@@ -63,7 +62,7 @@ import { FIND_AREAS } from '@/game/rules/finds';
 import { storyLine } from '@/features/home/lines/plantStory';
 import { GROWN_DAYS, growthOn, plantHas } from '@/game/rules/growth';
 import { plantStage } from '@/game/rules/rooted';
-import { CAPS, COACH_INTRO_CAP, type VoiceKind } from './rules';
+import { CAPS, type VoiceKind } from './rules';
 
 export interface VoicePool {
   /** "petLines.BY_PART.dawn" */
@@ -90,34 +89,6 @@ const PET = 'features/home/petLines.ts';
 const LINES = 'features/home/lines/';
 /** The longest theme label (the unit lint also fills in every real one from WEEK_THEMES). */
 export const LONG_THEME_LABEL = 'Slow & steady';
-
-/** The coach's replies to a spread of messages (every intent but the crisis, which is `CRISIS_TEXT`, never linted). */
-export function coachReplies(): string[] {
-  const ctx = (completedToday: number, habitsToday: number, hour: number): CoachContext => ({ habitsToday, completedToday, stageName: 'Sprout', petName: 'Mallow', hour });
-  const messages = [
-    'help me clean my room',
-    'break down my essay',
-    'laundry',
-    'I keep putting off my taxes',
-    'help me with the dishes',
-    'my presentation',
-    'suggest a habit for sleep',
-    'I’m tired and need a break',
-    'I am so tired',
-    'thanks',
-    'thank you so much',
-    'ty',
-    'hello',
-    'what is this',
-    'blue',
-    'hmm ok',
-    'tell me something',
-  ];
-  const out = new Set<string>();
-  for (const m of messages) for (const c of [ctx(0, 3, 8), ctx(1, 3, 14), ctx(3, 3, 20)]) out.add(respondDeterministic(m, c).text);
-  for (const c of [ctx(0, 3, 8), ctx(1, 3, 14), ctx(2, 4, 10), ctx(3, 3, 20)]) out.add(respondDeterministic('how am I doing?', c).text);
-  return [...out];
-}
 
 /** Every pool the voice track owns. */
 export function voicePools(): VoicePool[] {
@@ -178,8 +149,6 @@ export function voicePools(): VoicePool[] {
     pool('bond.HAPPY_MEMORY_LINE', 'game/rules/bond.ts', 'spoken', [HAPPY_MEMORY_LINE]),
     pool('reminderIcs.REMINDER_LINES', 'features/settings/reminderIcs.ts', 'calendar', REMINDER_LINES),
     pool('reminderIcs.REMINDER_BODY', 'features/settings/reminderIcs.ts', 'calendar', [REMINDER_BODY]),
-    pool('coach.COACH_INTRO', 'game/services/coachService.ts', 'coach', [COACH_INTRO], COACH_INTRO_CAP),
-    pool('coach.replies', 'game/services/coachService.ts', 'coach', [...coachReplies(), NO_NEW_HABIT_REPLY]),
     // arc batch: the monthly recap card's line ({month} filled with the longest month name)
     pool('recap.RECAP_LINES', `${LINES}recap.ts`, 'spoken', RECAP_LINES.map((l) => l.replace('{month}', 'September'))),
     // b7 energy: Mallow's line for each answer, and its slow-day thoughts

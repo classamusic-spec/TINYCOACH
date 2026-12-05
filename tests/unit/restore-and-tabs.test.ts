@@ -174,11 +174,11 @@ describe('only a real erase reloads other tabs (bug 9)', () => {
   it('a restore that doesn’t fit puts everything back, and other tabs never reload', () => {
     const before = Object.fromEntries(listAppKeys().map((k) => [k, localStorage.getItem(k)]));
     const backup = validateBackupPayload(
-      fullGarden({ 'tc.habits.v1': { state: { ...envelope('tc.habits.v1').state, habits: [] }, version: 1 }, 'tc.coach.v1': { state: { messages: [], sentAt: [] }, version: 1 } }),
+      fullGarden({ 'tc.habits.v1': { state: { ...envelope('tc.habits.v1').state, habits: [] }, version: 1 }, 'tc.mood.v1': { state: { entries: [] }, version: 1 } }),
     );
     const realSet = Storage.prototype.setItem;
     Storage.prototype.setItem = function setItem(this: Storage, key: string, value: string) {
-      if (key === 'tc.coach.v1') throw new DOMException('full', 'QuotaExceededError');
+      if (key === 'tc.mood.v1') throw new DOMException('full', 'QuotaExceededError');
       return realSet.call(this, key, value);
     };
     try {

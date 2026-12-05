@@ -1,7 +1,7 @@
 # Mallow's voice
 
 The guide for every line Mallow says: speech bubbles, the speech chip, Mallow's own words on a card, the calendar
-notes and the replies on Talk it through (the demo coach). Interface copy (buttons, labels, settings, toasts, help)
+notes. (The replies on Talk it through, the demo coach, went with it in D-192.) Interface copy (buttons, labels, settings, toasts, help)
 is not in Mallow's voice: it stays plain, literal and in the third person ("Mallow pressed a flower for you").
 
 Owner: the voice track (flavor pass, 2026-12). The rules below are checked by `tests/unit/voice-lint.test.ts`.
@@ -67,7 +67,6 @@ Keep these facts the same in every line, so Mallow feels like one creature. Add 
 | Spoken lines, aim | | 45 characters fit the chip in 2 lines even at 130 % text | **at least 3 lines in 4 at 45 characters or fewer** |
 | Mallow's words on a card (a postcard, a pressed flower's note) | the card, several lines | | **80 characters** |
 | Calendar notes (.ics description) | the calendar's own view | | **64 characters** |
-| Talk it through (chat bubble, scrolls) | | | **170 characters** a reply, 300 for the intro; `CRISIS_TEXT` is exempt and never changes |
 
 "Fits" is the longest length at which every word-boundary cut of the line pools wrapped within the lines shown (a
 measuring twin of the chip's own element, `rm-f-voice/measure-chip.mjs` in the flavor-pass scratch). The chip's
@@ -116,7 +115,6 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Watch mode (watch) | `lines/watch.ts` | Rarely; Mallow talks to itself about what it sees. No "you", no questions. | "That cloud is a spoon." · "Seven bees. No, eight." | "Hey, are you still there?" |
 | Calm mode | every pool | Plainer, automatically: with low stimulation every "!" becomes "." and half of the idle thoughts are skipped (replies to what you did are never skipped). So every line must read well with a full stop. | "Cold. Good cold." | |
 | Calendar notes | `REMINDER_LINES`, `REMINDER_BODY` (reminderIcs.ts) | Mallow's hello from your calendar: one small fact, then the step as an offer. The file is the same for everyone, so no name. | "Thursday. I counted the bees: four. A tiny step, if you like." | "Your companion is waiting in the garden!" |
-| Talk it through (demo coach) | `coachService.ts` replies, `COACH_INTRO` | Mallow as the speaker: literal and helpful; it makes a task smaller, finds a tiny habit, looks at today. It says it is a small plant, not a coach, and keeps the safety sentence. `CRISIS_TEXT` and the "Demo coach · offline, no AI" label never change. | "Here is “Laundry” in small pieces. Only the first one matters now:" | "Big things get easier in small bites!" |
 
 ## Banned words and phrases
 `tests/unit/voice/rules.ts` holds the exact patterns; keep the two in step.
@@ -181,7 +179,6 @@ Where a pool is listed, its lines live in that file (see "Where the lines live")
 | Calendar notes | `src/features/settings/reminderIcs.ts` | voice | build time + Settings |
 | Postcards (54, written on trips) | `src/game/rules/postcards.ts` (`title`, `text`) | lead (checked by the voice lint) | with the postcard card |
 | Pressed flowers' notes | `src/design-system/stickers/pressedFlowers.tsx` (`note`) | lead (checked by the voice lint) | with the flower art |
-| Talk it through | `src/game/services/coachService.ts` | voice (replies) | with the coach screen |
 | Islets, rooted and tended plants; what a plant grew today (b8) | `src/features/home/lines/islands.ts` | plants | |
 | A plant's story (b8) | `src/features/home/lines/plantStory.ts` | stories | with the story sheet |
 | A routine, one at a time (b9) | `src/features/home/lines/routine.ts` | routine | with the run's sheet |

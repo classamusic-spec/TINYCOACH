@@ -2,11 +2,10 @@
  * Every saved store's description (key, version, migration, shape check), for code that handles saved data without
  * going through the live stores: a backup is trial-loaded key by key before anything on the device is replaced
  * (features/safety/backup.ts `trialLoadBackup`), exactly the way each store would load it. Loaded on demand: it
- * imports stores that lazy screens own (coach, support).
+ * imports stores that lazy screens own (support).
  */
 import { BOND_PERSIST } from './bondStore';
 import { BRAINDUMP_PERSIST } from './brainDumpStore';
-import { COACH_PERSIST } from './coachStore';
 import { EXPEDITIONS_PERSIST } from './expeditionStore';
 import { FINDS_PERSIST } from './findsStore';
 import { FOCUS_PERSIST } from './focusStore';
@@ -49,7 +48,6 @@ const SPECS: ReadonlyMap<string, PersistSpec<unknown>> = new Map(
       PET_PERSIST,
       FOCUS_PERSIST,
       MOOD_PERSIST,
-      COACH_PERSIST,
       MEMORIES_PERSIST,
       VISITORS_PERSIST,
       SUPPORT_PERSIST,

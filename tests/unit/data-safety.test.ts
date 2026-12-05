@@ -66,7 +66,6 @@ describe('blocked site storage (bug 1)', () => {
       await import('@/stores/petStore');
       await import('@/stores/focusStore');
       await import('@/stores/moodStore');
-      await import('@/stores/coachStore');
       await import('@/stores/memoryStore');
       await import('@/stores/visitorStore');
       await import('@/stores/supportStore');

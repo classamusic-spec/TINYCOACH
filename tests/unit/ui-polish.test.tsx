@@ -1,6 +1,6 @@
 /**
  * UI polish + bug audit (2026-11-30, D-067): the Today sheet, toasts that keep out of the way, quiet focus for cards
- * that open by themselves, one name for the tiny version, the coach's ideas, keyboard radio groups.
+ * that open by themselves, one name for the tiny version, keyboard radio groups.
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -10,15 +10,10 @@ import { completionKey, useHabits } from '@/stores/habitStore';
 import { useProgress } from '@/stores/progressStore';
 import { useProfile } from '@/stores/profileStore';
 import { useSettings } from '@/stores/settingsStore';
-import { useCoach } from '@/stores/coachStore';
-import { useFocus } from '@/stores/focusStore';
 import { gameEvents } from '@/game/core/events';
 import { todayKey } from '@/game/services/progression';
-import { COACH_SUGGESTIONS } from '@/game/services/coachService';
 import { weekdayOfKey } from '@/utils/time';
 import { Dialog, Segmented, ToastViewport, focusQuietly, toast, useToastSlot, useToasts } from '@/design-system';
-import { addSuggestedHabit, existingHabit, freshSuggestion } from '@/features/coach/coachActions';
-import CoachScreen from '@/features/coach/CoachScreen';
 
 beforeAll(() => {
   (Element.prototype as unknown as { scrollTo: () => void }).scrollTo = () => {};
@@ -186,37 +181,5 @@ describe('Segmented', () => {
     expect(onChange).toHaveBeenLastCalledWith('keepsakes');
     fireEvent.keyDown(screen.getAllByRole('radio')[0]!, { key: 'ArrowLeft' });
     expect(onChange).toHaveBeenLastCalledWith('keepsakes'); // wraps from the first to the last
-  });
-});
-
-describe('coach ideas', () => {
-  it('never offers a habit you already have, and asking again brings a different idea', () => {
-    const first = COACH_SUGGESTIONS[0]!;
-    expect(freshSuggestion(first, [])).toBe(first);
-    const again = freshSuggestion(first, [first.title]);
-    expect(again?.title).not.toBe(first.title);
-    addSuggestedHabit(first);
-    expect(freshSuggestion(first, [])?.title).not.toBe(first.title);
-  });
-
-  it('adding the same idea twice keeps one habit', () => {
-    const idea = COACH_SUGGESTIONS[1]!;
-    addSuggestedHabit(idea);
-    addSuggestedHabit(idea);
-    expect(useHabits.getState().habits.filter((h) => h.title === idea.title)).toHaveLength(1);
-    expect(existingHabit(idea.title.toUpperCase())).toBeTruthy();
-  });
-
-  it('"Start a break" asks before it would replace a running focus session', () => {
-    useFocus.getState().setActive({ id: 'f1', kind: 'focus', task: 'Essay', plannedMs: 600_000, startedAt: Date.now() - 60_000, pausedAt: null, pausedTotalMs: 0 });
-    useCoach.setState({ messages: [{ id: 'm1', role: 'coach', text: 'Rest counts too.', at: new Date().toISOString(), card: { type: 'break', minutes: 5 } }] });
-    render(
-      <MemoryRouter>
-        <CoachScreen />
-      </MemoryRouter>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Start a 5-minute break' }));
-    expect(screen.getByRole('alertdialog', { name: 'Finish your focus session first?' })).toBeInTheDocument();
-    expect(useFocus.getState().active?.kind).toBe('focus'); // nothing replaced yet
   });
 });

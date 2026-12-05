@@ -6,9 +6,9 @@
 Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“we”). Privacy questions: [PRIVACY CONTACT EMAIL].
 
 ## The short version
-- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, Memory Jar notes, coach chats, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**. Calendar reminders are files you add to your own calendar; they hold no personal details, and your calendar keeps them.
+- This preview build of Tiny Coach is **local-first**: your habits, progress, companion, mood check-ins, focus sessions, Memory Jar notes, support requests, and Little Sprouts progress are stored **only in your browser’s local storage on this device**. Calendar reminders are files you add to your own calendar; they hold no personal details, and your calendar keeps them.
 - There are **no accounts, no analytics, no advertising, and no third-party tracking** in this build.
-- We do **not** send your data to AI providers. The coach in this build is an offline, rule-based helper.
+- We do **not** send your data to AI providers. This build has no AI and no chat.
 - You can **export** or **delete** everything at any time in Settings → Your data.
 
 ## What the app stores on your device
@@ -16,7 +16,7 @@ Tiny Coach is offered by [LEGAL ENTITY NAME], [REGISTERED BUSINESS ADDRESS] (“
 - Profile: your companion’s name, optional display name, chosen goals, consent choices.
 - Habits & progress: habits, completions, XP, Dewdrops, companion stage, postcards.
 - Mood check-ins: mood, optional intensity, and optional private notes.
-- Focus sessions, coach conversation, and locally saved support requests.
+- Focus sessions and locally saved support requests (and, from an earlier preview, an offline demo chat’s history if you used it; removed on 5 December 2026, erased by Delete all data).
 - Little Sprouts (retired 1 December 2026): anonymous game progress (stars, stickers) and parent settings saved before then, if any. Nothing is added to it any more.
 
 See the [Data inventory](/legal/data-retention) for purposes and deletion.

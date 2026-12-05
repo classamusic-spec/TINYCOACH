@@ -30,13 +30,15 @@ export const GARDEN_KEYS: readonly string[] = ['tc.profile.v1', 'tc.progress.v1'
 
 /** What Little Sprouts saved: anonymous play progress and its parent settings (retired, D-098). */
 export const LITTLE_SPROUTS_LEGACY_KEY = 'tc.littleSprouts.v1';
+/** What the demo coach saved: its offline chat (retired, D-192). */
+export const COACH_LEGACY_KEY = 'tc.coach.v1';
 
 /**
  * Saved data of retired features. Nothing reads or writes it any more, and nothing deletes it by itself: it stays on
  * the device until the person removes it (Settings → Your data) or erases everything, which removes these keys by
  * name. A restore leaves this device's copy as it is and ignores a backup's copy (features/safety/backup.ts).
  */
-export const LEGACY_KEYS: readonly string[] = [LITTLE_SPROUTS_LEGACY_KEY];
+export const LEGACY_KEYS: readonly string[] = [LITTLE_SPROUTS_LEGACY_KEY, COACH_LEGACY_KEY];
 
 /**
  * Written and removed at once by Delete all data and by a restore that landed: other tabs reload when they see

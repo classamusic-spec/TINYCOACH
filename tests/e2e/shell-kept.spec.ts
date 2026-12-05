@@ -17,7 +17,9 @@ test('a 6699d8a garden: everything still shown, and the "what moved" note once',
   await expect.poll(() => tabs(page)).toEqual(['Home', 'Habits', 'Island', 'Settings']);
   await expect(page.getByTestId('week-strip')).toBeVisible();
   const moved = page.getByTestId('moved-note');
-  await expect(moved).toHaveText(/The Garden is now the Island\. The demo coach is in Settings → Help\./, { timeout: 30_000 });
+  await expect(moved).toHaveText(/^The Garden is now the Island\./, { timeout: 30_000 });
+  // (D-192: the demo coach is gone, so the note no longer points to it)
+  await expect(moved).not.toContainText('coach');
   // no introduction for anything it already had
   await expect(page.getByTestId('intro-note')).toHaveCount(0);
   expect(await disclosure(page)).toMatchObject({ origin: 'kept', moved: 'due' });
@@ -29,9 +31,6 @@ test('a 6699d8a garden: everything still shown, and the "what moved" note once',
   await expect(page.getByTestId('moved-note')).toHaveCount(0);
   await expect(page.getByTestId('intro-note')).toHaveCount(0);
   expect((await disclosure(page)).moved).toBe('seen');
-  // what the note says is true: Settings → Help has the demo coach
-  await page.getByRole('link', { name: 'Settings' }).click();
-  const help = page.getByRole('region', { name: 'Help', exact: true });
-  await help.scrollIntoViewIfNeeded();
-  await expect(help.getByRole('link', { name: /Talk it through \(demo, offline\)/ })).toBeVisible();
+  // the island the note names is there
+  await expect(page.getByRole('link', { name: 'Island' })).toBeVisible();
 });

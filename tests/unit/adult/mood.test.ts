@@ -52,3 +52,12 @@ describe('mood check-ins', () => {
     expect(useMood.getState().entries).toHaveLength(0);
   });
 });
+
+describe('suggestions after a check-in', () => {
+  // D-192: the demo coach is gone; feeling overwhelmed leads to the brain dump (write it all down, then pick one)
+  it('never points to a chat: overwhelmed opens the brain dump', async () => {
+    const { MOODS } = await import('@/features/mood/moods');
+    expect(MOODS.overwhelmed.suggestion.action).toBe('dump');
+    for (const m of Object.values(MOODS)) expect(m.suggestion.body).not.toMatch(/coach/i);
+  });
+});

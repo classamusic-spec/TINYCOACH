@@ -6,7 +6,7 @@
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ListPlus, MessageCircleHeart, Undo2 } from 'lucide-react';
+import { ListPlus, Undo2 } from 'lucide-react';
 import clsx from 'clsx';
 import { Button, Sheet } from '@/design-system';
 import { useBrainDump, DUMP_MAX_LEN, type DumpItem } from '@/stores/brainDumpStore';
@@ -130,17 +130,6 @@ export function BrainDumpSheet({ open }: { open: boolean }) {
         </section>
       )}
       {items.length === 0 && <p className="mt-4 rounded-2xl bg-surface-2 p-4 text-center text-sm font-semibold text-ink-soft dark:bg-surface-3">The pad is empty.</p>}
-      {/* flavor pass (shell): the demo coach left the tab bar; Today's helpers lead to it (Settings → Help too) */}
-      <button
-        type="button"
-        onClick={() => {
-          closeTool();
-          navigate('/coach');
-        }}
-        className="mt-4 flex min-h-11 items-center gap-2 rounded-full px-1 font-bold text-primary-strong hover:underline"
-      >
-        <MessageCircleHeart size={18} aria-hidden /> Talk it through (demo, offline)
-      </button>
     </Sheet>
   );
 }

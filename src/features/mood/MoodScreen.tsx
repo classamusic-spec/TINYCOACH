@@ -15,6 +15,7 @@ import { sound } from '@/sound/soundEngine';
 import { addDays, weekdayOfKey } from '@/utils/time';
 import { MoodFace } from './MoodFace';
 import { INTENSITY_LABELS, MOODS } from './moods';
+import { openTool } from '@/features/focus/todayTools';
 // calm: the optional sensory check-in after a mood check-in (features/calm)
 import { SenseCheck } from '@/features/calm/SenseCheck';
 // b7 energy: the day's energy, as a plain fact beside the day's check-ins
@@ -27,7 +28,7 @@ type Tab = 'checkin' | 'history';
 const ACTION_LABEL: Record<string, string> = {
   'focus-breathe': 'Breathe for 2 minutes',
   'focus-2': 'Start a 2-minute timer',
-  coach: 'Open Coach',
+  dump: 'Open the brain dump',
   water: 'Open Habits',
   habits: 'Open Habits',
 };
@@ -206,8 +207,10 @@ function Response({
       case 'focus-2':
         navigate(`/focus?minutes=2&task=${encodeURIComponent('A tiny kind thing for me')}`);
         break;
-      case 'coach':
-        navigate('/coach');
+      case 'dump':
+        // (D-192: the demo coach is gone; the brain dump is drawn over Today, so it opens there)
+        openTool({ kind: 'dump' });
+        navigate('/');
         break;
       case 'water':
       case 'habits':

@@ -54,5 +54,5 @@ export const INTRO_COPY = {
   showMe: 'Show me',
   ok: 'OK',
   /** A garden from before this version, once. */
-  moved: 'The Garden is now the Island. The demo coach is in Settings → Help.',
+  moved: 'The Garden is now the Island.',
 } as const;

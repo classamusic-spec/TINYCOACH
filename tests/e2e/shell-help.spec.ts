@@ -1,6 +1,6 @@
 /**
- * Flavor pass, shell — the demo coach left the tab bar but stays reachable (Settings → Help, and Today's brain dump),
- * as "Talk it through" with Mallow speaking: still a labelled demo, the crisis numbers unchanged. The HUD's details
+ * Flavor pass, shell — (D-192) the demo coach is gone: no way in from Today's brain dump or Settings → Help, an old
+ * /coach link lands on Help & support, and Help & support opens with one-tap crisis links. The HUD's details
  * sheet says the numbers the HUD no longer shows. On the short phone, a toast and Mallow's line take turns.
  */
 import { expect, test } from '@playwright/test';
@@ -28,29 +28,26 @@ test('the HUD details sheet: days showed up, the next form, the level', async ({
   await expect(sheet).toHaveCount(0);
 });
 
-test('Talk it through: from Today’s brain dump and from Settings → Help; the demo label and crisis numbers', async ({ page }) => {
+test('no demo coach (D-192): not in the brain dump or Settings → Help, /coach lands on Help & support, its crisis links one tap away', async ({ page }) => {
   await openSeeded(page, garden(), ny(3, 10));
   await page.getByRole('button', { name: /^Brain dump/ }).click();
   const dump = page.getByRole('dialog', { name: 'Brain dump' });
-  await dump.getByRole('button', { name: 'Talk it through (demo, offline)' }).click();
-  await expect(page).toHaveURL(/\/coach$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Talk it through' })).toBeVisible();
-  await expect(page.getByText('Demo coach · offline, no AI', { exact: true })).toBeVisible();
-  // no tab is lit here (the coach isn't a tab); Back returns
-  await expect(page.getByRole('navigation', { name: 'Main' }).locator('[aria-current="page"]')).toHaveCount(0);
-  await page.getByLabel('Message Mallow').fill('I have an emergency');
-  await page.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByRole('link', { name: /Call or text 988/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page).toHaveURL(/\/$/);
-  // Settings → Help
+  await expect(dump).toBeVisible();
+  await expect(dump.getByRole('button', { name: /Talk it through/ })).toHaveCount(0);
+  await dump.getByRole('button', { name: 'Close' }).click();
+  // Settings → Help: Help & support first, no chat
   await page.getByRole('link', { name: 'Settings' }).click();
   const help = page.getByRole('region', { name: 'Help', exact: true });
-  await help.getByRole('link', { name: /Talk it through \(demo, offline\)/ }).click();
-  await expect(page).toHaveURL(/\/coach$/);
-  // Support's crisis numbers stay where they were
-  await page.goto('/support');
-  await expect(page.getByText(/988/).first()).toBeVisible();
+  await help.scrollIntoViewIfNeeded();
+  await expect(help.getByRole('link', { name: /Talk it through/ })).toHaveCount(0);
+  await expect(help.getByRole('link').first()).toHaveAttribute('href', '/support');
+  // an old link to the chat lands on Help & support, where the crisis links are
+  await page.goto('/coach');
+  await expect(page).toHaveURL(/\/support$/);
+  const crisis = page.getByRole('region', { name: 'Reach a real person now' });
+  await expect(crisis.getByRole('link', { name: /Call or text 988/ })).toHaveAttribute('href', 'tel:988');
+  await expect(crisis.getByRole('link', { name: /Find a free helpline in your country/ })).toHaveAttribute('href', 'https://findahelpline.com');
+  await page.screenshot({ path: `artifacts/e2e/${test.info().project.name}-support-crisis.png` });
 });
 
 test('the short phone’s lane: a step’s toast first, then Mallow’s line, never both over the face', async ({ page }) => {

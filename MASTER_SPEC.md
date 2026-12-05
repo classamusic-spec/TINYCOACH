@@ -98,7 +98,7 @@ Full numbers: `docs/game-design/ECONOMY.md`. Design brief and pacing: `docs/game
 
 ## 6. Modes
 
-- **Standard** — Home with world + Today (routines, recommended step, Sunbeam), Habits, Coach, Garden, Settings.
+- **Standard** — Home with world + Today (routines, recommended step, Sunbeam), Habits, Garden, Settings. (Coach removed, D-192.)
 - **Simplified (ADHD-friendly)** — one task at a time, big "Done", "Smaller version", "Not now" (no penalty), one-tap
   5-minute focus. An interface preference, not diagnosis or treatment.
 - **Little Sprouts (2–5, parent-supervised)** — separate local-first game world, 5 islands, 12 mini-games, stickers;
@@ -111,7 +111,7 @@ Full numbers: `docs/game-design/ECONOMY.md`. Design brief and pacing: `docs/game
 ## 7. Screens
 
 Onboarding (8 steps ending in an interactive hatch) · Home (3D world + Today) · Habits (today/all/archived, editor,
-details heat map) · Focus (wall-clock ring over the 3D companion) · Mood check-in · Coach (offline demo adapter) ·
+details heat map) · Focus (wall-clock ring over the 3D companion) · Mood check-in ·
 Garden (wardrobe, places, forms gallery with 3D preview, keepsakes, achievements) · Settings · Support · Legal (14 drafts)
 · Parent area · Little Sprouts · Studio (`/studio` design review: every stage, animation, accessory, place, hour).
 
@@ -143,7 +143,7 @@ purchases, no paywalled safety. Prices are not set in code.
 | 3D companion + world + cinematics | ✅ procedural | owner art review; optional Tripo hero pass |
 | Little Sprouts + parent area | ✅ | COPPA/Families review |
 | Audio | ✅ procedural fallback + generative ambient | ElevenLabs approved pack |
-| AI coach & support | MOCK (offline, labeled) | server adapter + budgets |
+| AI coach | REMOVED (D-192); a later opt-in "Ask Mallow" needs the owner's approval | server adapter + budgets |
 | Commercial (billing, email, admin) | ❌ not started | per V6 §23–27 |
 | PWA / store packaging | partial (see BUILD_STATUS) | Capacitor builds |
 

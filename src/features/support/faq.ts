@@ -1,7 +1,7 @@
 /**
  * Approved support knowledge base. Every answer must match the behavior of
- * THIS build (local-first, no accounts, no subscriptions active, offline
- * demo coach). Exported as provider-independent JSON for future agents.
+ * THIS build (local-first, no accounts, no subscriptions active, no chat and
+ * no AI). Exported as provider-independent JSON for future agents.
  */
 
 export interface FaqItem {
@@ -171,15 +171,15 @@ export const FAQ: FaqItem[] = [
     id: 'privacy-mood',
     category: 'Privacy & data',
     q: 'Who can see my mood notes?',
-    a: 'Only you, on this device. Mood notes are never included in logs, analytics, notifications, or coach conversations.',
+    a: 'Only you, on this device. Mood notes are never included in logs, analytics, or notifications.',
     tags: ['mood', 'notes', 'journal', 'private'],
   },
   {
-    id: 'coach-ai',
+    id: 'no-ai',
     category: 'Privacy & data',
-    q: 'Is the coach an AI?',
-    a: 'Not in this preview. The coach is a simple offline helper that follows fixed rules — nothing you type leaves your device. It isn’t a therapist, doctor, or emergency service.',
-    tags: ['ai', 'coach', 'chat', 'gpt', 'claude'],
+    q: 'Does the app use AI or a chatbot?',
+    a: 'No. There is no chat and no AI. Mallow’s lines are written by people, and everything you add stays on your device. The app isn’t a therapist, doctor, or emergency service.',
+    tags: ['ai', 'coach', 'chat', 'chatbot', 'gpt', 'claude'],
   },
   // Billing
   {

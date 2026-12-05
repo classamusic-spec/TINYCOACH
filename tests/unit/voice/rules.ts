@@ -5,25 +5,21 @@
 
 /**
  * Where a line is read: the speech chip / thought bubble, Mallow's words on a card (a postcard, a pressed flower's
- * note), a calendar event, or Talk it through (the demo coach).
+ * note), or a calendar event. (D-192: the demo coach's chat replies are gone, and their kind with them.)
  */
-export type VoiceKind = 'spoken' | 'card' | 'calendar' | 'coach';
+export type VoiceKind = 'spoken' | 'card' | 'calendar';
 
 /**
  * Length caps in characters, placeholders filled long. Spoken: the speech chip shows 2 lines (measured at 390×664:
  * 62 characters fit; 59 at 375 wide; 53 at 360 wide or 115 % text), so 56. Card: a postcard's or a pressed flower's
- * few words, 80. Calendar: the .ics description, 64. Coach: a chat reply, 170 (the intro 300).
+ * few words, 80. Calendar: the .ics description, 64.
  */
-export const CAPS: Readonly<Record<VoiceKind, number>> = { spoken: 56, card: 80, calendar: 64, coach: 170 };
-export const COACH_INTRO_CAP = 300;
+export const CAPS: Readonly<Record<VoiceKind, number>> = { spoken: 56, card: 80, calendar: 64 };
 
 /** A short spoken line: fits the chip's 2 lines even at 130 % text (measured: 45). */
 export const SHORT_LINE = 45;
 /** At least this share of spoken lines is short. */
 export const SHORT_SHARE = 0.75;
-
-/** The coach's literal safety sentence: the one place a clinical word is allowed (it must stay word for word). */
-export const SAFETY_SENTENCE = 'I’m not a therapist, doctor, or emergency service';
 
 /** Every banned word or phrase, by kind of problem. Matched case-insensitively. */
 export const BANNED: Readonly<Record<string, readonly RegExp[]>> = {
@@ -226,11 +222,10 @@ export function lintLine(line: string, kind: VoiceKind, cap: number = CAPS[kind]
   if (line !== line.trim() || /\s{2,}/.test(line)) add('spacing', 'extra spaces');
   if (!/[.!?…”:]$/.test(line)) add('ending', 'no closing punctuation');
   if (/\bMallow\b/.test(line)) add('name', 'says the companion’s name (people rename it)');
-  if (kind !== 'coach' && ASKS_YOU.test(line)) add('asks you', 'a question that asks the person to do something');
-  const text = line.replaceAll(SAFETY_SENTENCE, '');
+  if (ASKS_YOU.test(line)) add('asks you', 'a question that asks the person to do something');
   for (const [rule, patterns] of Object.entries(BANNED)) {
     for (const re of patterns) {
-      const m = re.exec(text);
+      const m = re.exec(line);
       if (m) add(rule, `“${m[0]}”`);
     }
   }

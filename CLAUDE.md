@@ -37,7 +37,7 @@ Read `MASTER_SPEC.md` (product), `BUILD_STATUS.md` (what is real vs mock), and `
 
 ## Security & privacy
 - Never put secrets in client code; server-only env vars never get a `VITE_` prefix.
-- Mood notes and coach chats never go to logs, analytics, or AI providers by default.
+- Mood notes never go to logs, analytics, or AI providers by default. (There is no chat: the demo coach was removed, D-192.)
 - Mock/demo integrations must be labeled as such in the UI and in BUILD_STATUS.md.
 
 ## Asset naming
@@ -51,8 +51,8 @@ Never mark TESTED without running the test. Update `BUILD_STATUS.md` (lead merge
 ## Parallel work ownership (current build)
 - **Lead**: `src/game/{pet,world,scene,vfx}`, `src/features/{home,onboarding,garden,studio}`, `src/app`, `src/design-system`,
   `src/stores/{settings,profile,progress,habit,pet}Store.ts`, `src/game/{rules,services,core}`, `src/sound`, root docs.
-- **Adult features agent**: `src/features/{habits,focus,mood,coach,settings,support,legal}/**` (habits `catalog.ts` additive only),
-  `src/stores/{mood,focus,coach,support}Store.ts`, `src/game/services/{focus,mood,coach}Service.ts`, `tests/unit/adult/**`,
+- **Adult features agent**: `src/features/{habits,focus,mood,settings,support,legal}/**` (habits `catalog.ts` additive only),
+  `src/stores/{mood,focus,support}Store.ts`, `src/game/services/{focus,mood}Service.ts`, `tests/unit/adult/**`,
   `docs/status/adult-features.md`, `docs/legal/**`.
 - Do not edit files you don't own; ask the lead. Do not run `npm install` (report needed deps instead).
 - Dev server ports: lead 5173, adult features 5175.

@@ -20,7 +20,6 @@ const WorldCanvas = lazy(() => import('@/game/scene/WorldCanvas'));
 const OnboardingFlow = lazy(() => import('@/features/onboarding/OnboardingFlow'));
 const HabitsScreen = lazy(() => import('@/features/habits/HabitsScreen'));
 const HabitEditorScreen = lazy(() => import('@/features/habits/HabitEditorScreen'));
-const CoachScreen = lazy(() => import('@/features/coach/CoachScreen'));
 const IslandScreen = lazy(() => import('@/features/garden/IslandScreen'));
 const SettingsScreen = lazy(() => import('@/features/settings/SettingsScreen'));
 const FocusScreen = lazy(() => import('@/features/focus/FocusScreen'));
@@ -139,7 +138,8 @@ function Screens() {
               <Route path="habits" element={<HabitsScreen />} />
               <Route path="habits/new" element={<HabitEditorScreen />} />
               <Route path="habits/:id" element={<HabitEditorScreen />} />
-              <Route path="coach" element={<CoachScreen />} />
+              {/* D-192: the demo coach is gone; an old link to it lands on Help & support (its crisis links live there now) */}
+              <Route path="coach" element={<Navigate to="/support" replace />} />
               {/* flavor pass (journal): the Garden is the Island screen; it sends old /garden addresses to the right place */}
               <Route path="garden/*" element={<IslandScreen />} />
               <Route path="island/*" element={<IslandScreen />} />

@@ -39,7 +39,6 @@ async function loadStores() {
     settings: (await import('@/stores/settingsStore')).useSettings.getState(),
     memories: (await import('@/stores/memoryStore')).useMemories.getState(),
     focus: (await import('@/stores/focusStore')).useFocus.getState(),
-    coach: (await import('@/stores/coachStore')).useCoach.getState(),
     mood: (await import('@/stores/moodStore')).useMood.getState(),
     visitors: (await import('@/stores/visitorStore')).useVisitors.getState(),
     bond: (await import('@/stores/bondStore')).useBond.getState(),
@@ -73,7 +72,6 @@ function expectWellFormed(s: Stores) {
   expect(Array.isArray(s.memories.notes)).toBe(true);
   expect(Array.isArray(s.memories.themes)).toBe(true);
   expect(Array.isArray(s.focus.sessions)).toBe(true);
-  expect(Array.isArray(s.coach.messages)).toBe(true);
   expect(Array.isArray(s.mood.entries)).toBe(true);
   expect(typeof s.visitors.firstVisits).toBe('object');
   expect(s.visitors.firstVisits).not.toBeNull();
@@ -107,7 +105,6 @@ const VARIANTS: Record<string, [string, (s: Record<string, unknown>, e: Envelope
   'bond-garbage': ['tc.bond.v1', (s) => Object.assign(s, { points: 'many', counts: null, milestones: 'x', tricks: 5 })],
   'visitors-null': ['tc.visitors.v1', (s) => (s.firstVisits = null)],
   'mood-entries-null': ['tc.mood.v1', (s) => (s.entries = null)],
-  'coach-messages-null': ['tc.coach.v1', (s) => ((s.messages = null), (s.sentAt = null))],
   'safety-null': ['tc.safety.v1', (_s, e) => (e.state = null)],
 };
 
@@ -162,12 +159,13 @@ describe('real saves from before this change still load, unchanged (build 400cd9
     // the placed list; everything else, `owned` included, loads as saved
     expect({ ...s.pet }).toMatchObject({ ...saved('tc.pet.v1'), decor: [] });
     expect(s.mood.entries).toEqual(saved('tc.mood.v1').entries);
-    expect(s.coach.messages).toEqual(saved('tc.coach.v1').messages);
     expect(s.memories.notes).toEqual(saved('tc.memories.v1').notes);
     expect(s.focus.sessions).toEqual(saved('tc.focus.v1').sessions);
     expect(s.visitors.firstVisits).toEqual(saved('tc.visitors.v1').firstVisits);
     // Little Sprouts was retired (D-098): its save stays on the device exactly as it was (never deleted by itself).
     expect(localStorage.getItem('tc.littleSprouts.v1')).toBe((demo as Save)['tc.littleSprouts.v1']);
+    // so was the demo coach (D-192): its old chat stays as it was until the person erases their data
+    expect(localStorage.getItem('tc.coach.v1')).toBe((demo as Save)['tc.coach.v1']);
     expect(s.bond.points).toBe(saved('tc.bond.v1').points);
     expect({ ...s.safety }).toMatchObject(saved('tc.safety.v1'));
     expect(s.settings.theme).toBe('dark');
@@ -203,9 +201,10 @@ describe('real saves from before this change still load, unchanged (build 400cd9
       }
     }
     expect(knownStoreKeys()).toEqual(
-      expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.coach.v1', 'tc.support.v1']),
+      expect.arrayContaining(['tc.profile.v1', 'tc.progress.v1', 'tc.habits.v1', 'tc.settings.v1', 'tc.support.v1']),
     );
     expect(knownStoreKeys()).not.toContain('tc.littleSprouts.v1'); // retired (D-098): a legacy key, not a store
+    expect(knownStoreKeys()).not.toContain('tc.coach.v1'); // retired (D-192), the same
   });
 });
 

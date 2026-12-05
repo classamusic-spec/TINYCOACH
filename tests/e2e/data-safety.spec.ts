@@ -78,6 +78,7 @@ async function seedGarden(page: Page, damage: 'none' | 'shapes' = 'none') {
       put('tc.settings.v1', { theme: 'light', sound: null, notifications: null }, 2);
       put('tc.littleSprouts.v1', { parent: null, progress: null, session: null });
       put('tc.memories.v1', { notes: 'oops', themes: null });
+      // (the demo coach's old chat, retired in D-192: a damaged copy left on the device harms nothing)
       put('tc.coach.v1', { messages: null, sentAt: null });
       put('tc.focus.v1', { active: {}, sessions: null });
     }
@@ -192,7 +193,7 @@ test('full storage: a calm note on Home, and "Try again" saves once there is roo
 test('damaged saves never show the error card or a blank page', async ({ page }) => {
   const errors = errorsOf(page);
   await seedGarden(page, 'shapes');
-  for (const path of ['/', '/habits', '/memories', '/coach', '/focus', '/settings']) {
+  for (const path of ['/', '/habits', '/memories', '/support', '/focus', '/settings']) {
     await page.goto(path);
     await expect(page.locator('#root')).not.toBeEmpty({ timeout: 20_000 });
     await expect(page.getByText(/Something got tangled|Let’s start again/)).toHaveCount(0);

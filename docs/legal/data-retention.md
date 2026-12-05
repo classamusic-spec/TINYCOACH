@@ -14,7 +14,7 @@ All data is stored in **your browser’s local storage on this device**. Nothing
 | Companion & garden | tc.pet.v1 | Care, cosmetics, environment | No one | You delete it | Delete all data |
 | Mood check-ins | tc.mood.v1 | Personal reflection (sensitive) | No one | You delete it | Delete entries in Mood, or delete all data |
 | Focus sessions | tc.focus.v1 | Focus history | No one | You delete it | Delete all data |
-| Coach chat | tc.coach.v1 | Conversation history | No one | You delete it | Coach → Delete conversation |
+| Old demo chat (removed 5 Dec 2026) | tc.coach.v1 | Conversation history from the earlier preview, if any | No one | You delete it | Settings → Your data → Delete all data |
 | Support requests | tc.support.v1 | Saved help requests | No one (inbox not connected) | You delete it | Delete all data |
 | Little Sprouts (retired 2026-12-01) | tc.littleSprouts.v1 | Anonymous game progress and parent settings saved before the retirement; no longer read, written or restored from backups | No one | You delete it | Settings → Your data → Little Sprouts saved data → Remove from this device, or delete all data |
 | Loop health ledger | tc.metrics.v1 | Whether the daily loop works: counts and yes/no per day, no content | No one | Day records 120 days; the rest until you delete it | Design studio → Loop health → Reset ledger, or delete all data |

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import clsx from 'clsx';
-import { ChevronDown, HeartHandshake, Inbox, MessageSquarePlus, Search, ShieldAlert, TriangleAlert } from 'lucide-react';
+import { ChevronDown, HeartHandshake, Inbox, MessageSquarePlus, Search, TriangleAlert } from 'lucide-react';
 import { Page } from '@/app/AppShell';
 import { Button, Sheet, TextField, toast } from '@/design-system';
 import { UiArt } from '@/design-system/stickers/ui';
 import { TICKET_CATEGORIES, useSupport, type SupportTicket, type TicketCategory } from '@/stores/supportStore';
 import { sound } from '@/sound/soundEngine';
 import { Badge, SectionCard, Portal } from '@/features/settings/chrome';
+import { CrisisLinks } from './CrisisLinks';
 import { FAQ, searchFaq, type FaqItem } from './faq';
 
 export default function SupportScreen() {
@@ -31,17 +32,7 @@ export default function SupportScreen() {
   return (
     <Page title="Help & support" subtitle="Friendly answers, fast.">
       <div className="space-y-5">
-        <div className="flex items-start gap-3 rounded-[1.5rem] bg-[#eeeafc] p-4 text-[#3f347d] dark:bg-[#2a2742] dark:text-lavender">
-          <ShieldAlert size={20} className="mt-0.5 shrink-0" />
-          <p className="text-[0.95rem]">
-            Support isn’t a crisis service. If you’re in danger, call your local emergency number. In the US, call or text 988.
-            Elsewhere, see{' '}
-            <a href="https://findahelpline.com" target="_blank" rel="noopener noreferrer" className="font-bold underline">
-              findahelpline.com
-            </a>
-            .
-          </p>
-        </div>
+        <CrisisLinks />
 
         <label className="glass flex min-h-14 items-center gap-3 rounded-full px-5 transition focus-within:ring-2 focus-within:ring-primary">
           <Search size={20} className="text-ink-soft" />

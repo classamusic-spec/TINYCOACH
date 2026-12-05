@@ -12,8 +12,6 @@ import { HABIT_TEMPLATES, ROUTINES } from '@/features/habits/library';
 import { QUESTS } from '@/game/rules/questPool';
 import { EmojiPicker } from '@/features/habits/EmojiPicker';
 import { PART_EMOJI } from '@/features/habits/habitInsights';
-import { BREAKDOWN_EMOJI } from '@/features/coach/coachActions';
-import { COACH_SUGGESTIONS } from '@/game/services/coachService';
 
 afterEach(cleanup);
 
@@ -28,17 +26,14 @@ describe('habit icon coverage', () => {
     expect(PICKER.filter((e) => !habitSticker(e))).toEqual([]);
   });
 
-  it('draws every template, category, coach suggestion and the breakdown ladder', () => {
+  it('draws every template, routine, quest and category', () => {
     const used = [
       ...HABIT_TEMPLATES.map((t) => t.emoji),
       // tasks batch: the routines and the bonus quests draw from the same set
       ...ROUTINES.map((r) => r.emoji),
       ...QUESTS.map((q) => q.emoji),
       ...Object.values(CATEGORY_META).map((c) => c.emoji),
-      ...COACH_SUGGESTIONS.map((s) => s.emoji),
-      BREAKDOWN_EMOJI,
     ];
-    expect(COACH_SUGGESTIONS.length).toBeGreaterThan(0);
     expect(used.filter((e) => !habitSticker(e))).toEqual([]);
   });
 

@@ -53,7 +53,7 @@ Owner request after the competitive scan (2026-12-01): own one metaphor and diff
 | Feature | Status | What it does |
 |---|---|---|
 | Calm by design (D-107) | Ready to ship | Day one is Mallow, care and Today; the rest appears by days showed up, one quiet note each |
-| The app's frame (D-108) | Ready to ship | Home · Habits · Island · Settings; Talk it through in Help; a HUD without numbers |
+| The app's frame (D-108) | Ready to ship | Home · Habits · Island · Settings; a HUD without numbers (Talk it through removed, D-192) |
 | Habit plants (D-109) | Ready to ship | A plant per habit from day one; Mallow tends it; Show me on the island |
 | Trips explore the island (D-110) | Ready to ship | 13 named places; 36 finds stand on the island; seeds sprout |
 | The Island and its journal (D-111) | Ready to ship | One journal, pages appear as they fill; hidden until earned |
@@ -250,9 +250,8 @@ sleeps be the person's choice: a house Mallow fits, going in and out, a knock (D
 | 25 – 31 Jan | Review and plan | Read the numbers, plan spring (1 Mar) and the next quarter |
 
 ## Decisions the owner needs to make
-1. **Remove the scripted "Talk it through" chat** (recommended): it isn't AI, App Review 2.2 dislikes demo features,
-   and it blurs what the app is. Keep the crisis resources (988, findahelpline.com, the local emergency number) on a
-   plain Help page.
+1. ~~**Remove the scripted "Talk it through" chat**~~: done (owner, 2026-12-05; D-192). The crisis resources (988,
+   findahelpline.com, the local emergency number) are one-tap links at the top of Help & support.
 2. **Measuring retention across people:** today it's on-device only. Recommended for the store launch: App Store
    Connect's own analytics (no SDK, keeps "Data Not Collected"); otherwise opt-in, privacy-preserving aggregate counts.
 3. **The phone apps:** an Apple Developer account, signing, App Store Connect and TestFlight; a Mac with Java and Android

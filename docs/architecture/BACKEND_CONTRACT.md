@@ -13,7 +13,7 @@ already enforced client-side, becoming the authority.
 | `tc.pet.v1` | `pet_state`, `user_inventory` |
 | `tc.mood.v1` (adult agent) | `mood_entries` (notes encrypted at rest, never in logs) |
 | `tc.focus.v1` | `focus_sessions` |
-| `tc.coach.v1`, `tc.support.v1` | `coach_conversations` (opt-in), `support_tickets`, `support_messages` |
+| `tc.support.v1` | `support_tickets`, `support_messages` (`tc.coach.v1`, the removed demo chat, has no server side: D-192) |
 | `tc.littleSprouts.v1` | **none** — child progress stays on device (V6 §13) |
 
 ## Rules the server must enforce

@@ -8,7 +8,7 @@ export interface MoodMeta {
   bottom: string;
   outline: string;
   response: string;
-  suggestion: { title: string; body: string; action: 'focus-breathe' | 'focus-2' | 'habits' | 'coach' | 'water' | 'none' };
+  suggestion: { title: string; body: string; action: 'focus-breathe' | 'focus-2' | 'habits' | 'dump' | 'water' | 'none' };
 }
 
 export const MOODS: Record<MoodId, MoodMeta> = {
@@ -64,7 +64,7 @@ export const MOODS: Record<MoodId, MoodMeta> = {
     bottom: '#efa48c',
     outline: '#a6503a',
     response: 'That sounds like a lot. You don’t have to carry it all at once.',
-    suggestion: { title: 'Shrink it to one tiny step', body: 'Your coach can help break it down.', action: 'coach' },
+    suggestion: { title: 'Shrink it to one tiny step', body: 'Write it all on the brain dump pad, then pick one small thing.', action: 'dump' },
   },
   sad: {
     id: 'sad',

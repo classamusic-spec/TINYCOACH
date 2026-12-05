@@ -2,7 +2,7 @@
  * Flavor pass, shell — calm by design on screen: the tab bar (Home · Habits · Island · Settings, the Island tab from the
  * second day, no Coach tab), the quiet introductions (one note, Show me / OK, the "what moved" note), the tour (day one
  * is two tips; "Show me" walks the new parts), the short-phone lane (one thing at a time), the HUD's details, the gates
- * on Today, Settings → Help and the "Talk it through" screen.
+ * on Today, Settings → Help and Help & support's crisis links (D-192: the demo coach is gone).
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -27,8 +27,7 @@ import { ThoughtBubble, usePetLineStore } from '@/features/home/ThoughtBubble';
 import { TodayPanel } from '@/features/home/TodayPanel';
 import { SunbeamTrail, RewardChips } from '@/features/home/TodayBits';
 import SettingsScreen from '@/features/settings/SettingsScreen';
-import CoachScreen from '@/features/coach/CoachScreen';
-import { CRISIS_TEXT } from '@/game/services/coachService';
+import SupportScreen from '@/features/support/SupportScreen';
 import { useStage } from '@/game/scene/stageStore';
 import { useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
@@ -90,7 +89,7 @@ describe('the tab bar', () => {
     );
   const tabs = () => within(screen.getByRole('navigation', { name: 'Main' })).getAllByRole('link').map((a) => a.textContent);
 
-  it('day one: Home · Habits · Settings; the demo coach is not a tab', () => {
+  it('day one: Home · Habits · Settings; no Coach link anywhere', () => {
     day('day:1');
     shell('/');
     expect(tabs()).toEqual(['Home', 'Habits', 'Settings']);
@@ -152,7 +151,7 @@ describe('quiet introductions', () => {
     day('kept');
     today();
     act(() => vi.advanceTimersByTime(2000));
-    expect(screen.getByTestId('moved-note')).toHaveTextContent('The Garden is now the Island. The demo coach is in Settings → Help.');
+    expect(screen.getByTestId('moved-note')).toHaveTextContent('The Garden is now the Island.');
     fireEvent.click(screen.getByRole('button', { name: 'OK' }));
     expect(useDisclosure.getState().moved).toBe('seen');
     expect(screen.queryByTestId('moved-note')).toBeNull();
@@ -408,13 +407,13 @@ describe('Today on day one', () => {
   });
 });
 
-describe('Settings → Help and "Talk it through"', () => {
-  it('Help has the demo coach first; the Bonus quests switch waits for the quests', () => {
+describe('Settings → Help (D-192: the demo coach is gone; its crisis links live in Help & support)', () => {
+  it('Help has no chat; Help & support comes first; the Bonus quests switch waits for the quests', () => {
     day('day:1');
     render(createElement(MemoryRouter, null, createElement(SettingsScreen)));
     const help = screen.getByRole('region', { name: 'Help' });
-    const coach = within(help).getByRole('link', { name: /Talk it through \(demo, offline\)/ });
-    expect(coach).toHaveAttribute('href', '/coach');
+    expect(within(help).queryByRole('link', { name: /Talk it through/ })).toBeNull();
+    expect(within(help).getAllByRole('link')[0]).toHaveAttribute('href', '/support');
     expect(screen.queryByRole('switch', { name: /Bonus quests/ })).toBeNull();
     cleanup();
     day('day:3');
@@ -422,15 +421,13 @@ describe('Settings → Help and "Talk it through"', () => {
     expect(screen.getByRole('switch', { name: /Bonus quests/ })).toBeInTheDocument();
   });
 
-  it('the screen is "Talk it through", Mallow speaks, the demo label and the crisis words are unchanged', () => {
-    render(createElement(MemoryRouter, null, createElement(CoachScreen)));
-    expect(screen.getByRole('heading', { level: 1, name: 'Talk it through' })).toBeInTheDocument();
-    expect(screen.getByText('Demo coach · offline, no AI')).toBeInTheDocument();
-    expect(screen.getByLabelText('Message Mallow')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeInTheDocument();
-    expect(CRISIS_TEXT).toBe(
-      'I’m really glad you told me. You deserve support from a real person right now. If you might act on these thoughts or are in danger, please call your local emergency number. In the US you can call or text 988 (Suicide & Crisis Lifeline) any time, and findahelpline.com lists free helplines in other countries. I’m a small app coach — I can’t monitor emergencies or contact anyone for you — but you don’t have to go through this alone.',
-    );
+  it('Help & support opens with one-tap crisis links: call or text 988, a helpline finder, and the emergency numbers', () => {
+    render(createElement(MemoryRouter, null, createElement(SupportScreen)));
+    const crisis = screen.getByRole('region', { name: 'Reach a real person now' });
+    expect(within(crisis).getByRole('link', { name: /Call or text 988/ })).toHaveAttribute('href', 'tel:988');
+    expect(within(crisis).getByRole('link', { name: /Find a free helpline in your country/ })).toHaveAttribute('href', 'https://findahelpline.com');
+    expect(within(crisis).getByText(/In immediate danger\? Call your local emergency number \(911 in the US, 112 in the EU, 999 in the UK\)\./)).toBeInTheDocument();
+    expect(within(crisis).getByText(/Support isn’t a crisis service/)).toBeInTheDocument();
   });
 });
 
