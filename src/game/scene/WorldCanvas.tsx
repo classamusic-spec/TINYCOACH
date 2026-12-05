@@ -615,7 +615,7 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
     w.__THREE_GAME_TEST_HOOKS__ = {
       /** Reseed the companion's strolls (deterministic QA). */
       seed: (n: number) => {
-        director.wander.seed(Number(n) || 1);
+        director.seedStrolls(Number(n) || 1);
         return true;
       },
       /** Trips: the same as a tap on the island mailbox (opens a waiting story, or wiggles). */
@@ -690,9 +690,11 @@ function SceneRoot({ quality, onReady }: { quality: Quality; onReady: () => void
           if (k === 'sapling') testState.grove = !v || v === 'auto' ? undefined : { count: testState.grove?.count ?? 1, step: Math.max(1, Math.min(TREE_STEPS, Number(v) || 1)) };
           if (k === 'bed') testState.week = !v || v === 'auto' ? undefined : parseWeek(v);
           if (k === 'wander') testState.wander = v === 'on' || v === 'off' ? v : undefined;
-          if (k === 'wanderSeed') director.wander.seed(Number(v) || 1);
+          // (b10: the house's dice too, so a QA stroll's knock at the door goes the same way every run)
+          if (k === 'wanderSeed') director.seedStrolls(Number(v) || 1);
           if (k === 'decorFocus') testState.decorFocus = !v || v === 'auto' ? undefined : v === 'none' ? null : v;
-          if (k === 'walkTo' && v) director.wander.walkTo(v);
+          // (b10: a scripted walk: its knock at the door never turns into a visit)
+          if (k === 'walkTo' && v) director.walkTo(v);
           // (opening) "intro=replay|hold|0..1|off": the first-run establishing shot, on the onboarding view
           if (k === 'intro') director.intro.qa(v);
           if (k === 'mailbox') testState.mailbox = v === 'up' ? true : v === 'down' ? false : undefined;

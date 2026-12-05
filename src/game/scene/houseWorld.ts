@@ -57,12 +57,15 @@ export class HouseWorld {
   private squeezed = false;
   private fade = 1;
   private hidden = false;
-  /** QA `house=in|out`: a visit asked for (or ended), whatever the dice say. */
-  private forceVisit: boolean | null = null;
+  /** QA `house=in`: one visit asked for, whatever the dice say (it goes in even while something is going on). */
+  private forced = false;
+  private forcedIn = false;
   private zLeft = 2.4;
   private knocks = 0;
   private lastAnswer: KnockAnswer | null = null;
   private cottageNow = true;
+  /** QA: the next knock at the door on a stroll stays a knock (a scripted walk there: WorldDirector.walkTo). */
+  quietDoor = false;
 
   constructor(
     private cottage: THREE.Group,
@@ -107,7 +110,8 @@ export class HouseWorld {
 
   /** QA: "house=in" asks for a visit now, "out" ends one. */
   force(v: 'in' | 'out' | null): void {
-    this.forceVisit = v === 'in' ? true : v === 'out' ? false : null;
+    this.forced = v === 'in';
+    this.forcedIn = false;
     if (v === 'in') this.visit.visit();
     if (v === 'out') this.visit.leave();
   }
@@ -124,6 +128,11 @@ export class HouseWorld {
    * visit (houseVisit.ts `visitChance`: more often in the rain, less in Calm mode). True when it did.
    */
   maybeVisit(ctx: HouseContext): boolean {
+    // (a scripted QA walk's knock stays a knock)
+    if (this.quietDoor) {
+      this.quietDoor = false;
+      return false;
+    }
     if (!this.mayStart(ctx)) return false;
     if (!this.visit.rollVisit(visitChance({ rain: ctx.rain, calm: ctx.lowStim }))) return false;
     this.visit.visit();
@@ -138,13 +147,14 @@ export class HouseWorld {
   update(dt: number, ctx: HouseContext, atDoor: boolean): HouseFrame {
     const available = ctx.cottage && (ctx.view === 'home' || ctx.view === 'garden') && ctx.stage > 0;
     this.cottageNow = ctx.cottage;
-    if (this.forceVisit === true && !this.visit.frame.inside && this.visit.frame.phase === 'out') this.visit.visit();
-    if (this.forceVisit !== null && this.visit.frame.phase === 'out' && !this.visit.frame.wantDoor) this.forceVisit = null;
+    // (a QA visit counts as done once it has been in and come out again)
+    if (this.forced && this.visit.frame.phase !== 'out') this.forcedIn = true;
+    if (this.forced && this.forcedIn && this.visit.frame.phase === 'out') this.forced = false;
     return this.visit.update(dt, {
       available,
       sleepInside: ctx.sleepInside,
       outNow: ctx.cinematic || ctx.view === 'onboarding',
-      endVisit: ctx.busy && this.forceVisit !== true,
+      endVisit: ctx.busy && !this.forced,
       atDoor,
       reduced: ctx.reduced,
       calm: ctx.reduced || ctx.lowStim,

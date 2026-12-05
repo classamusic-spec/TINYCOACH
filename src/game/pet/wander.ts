@@ -313,6 +313,11 @@ export class WanderBrain {
   setMap(map: WalkMap): void {
     this.map = map;
     if (this.atHome() && (this.state === 'rest' || this.state === 'turn')) return;
+    // (b10: held at the cottage door: at the new map's door spot, or home if this place has none)
+    if (this.state === 'door') {
+      if (!this.placeAtDoor()) this.snapHome();
+      return;
+    }
     if (!walkable(map, this.x, this.z, 0.02)) {
       // the ground changed under it (a new place): it is simply home in the new place
       this.snapHome();

@@ -738,6 +738,9 @@ export class WorldDirector {
       this.step.beat(this, { reduced: !!i?.reduced, lowStim: !!i?.lowStim, view: i?.view ?? 'hidden', watching: !!i?.watching, cinematic: !!i?.cinematic || this.cine.active });
       return;
     }
+    // (b10: inside the cottage, out of sight, care and tricks wait — the app's "inside" cue says so; going to sleep
+    // and waking still come through)
+    if (this.house.rigHidden && action !== 'sleep' && action !== 'wake') return;
     // any reaction stops a stroll: it turns to you, acts where it stands, lingers, then carries on
     if (action !== 'sleep' && action !== 'focus') this.wander.interrupt();
     if (this.pet.getBase() === 'sleep' && action !== 'wake' && action !== 'sleep') {
@@ -1020,6 +1023,18 @@ export class WorldDirector {
     const f = this.house.update(dt, c, this.wander.frame.atDoor);
     // (inside already — the app opened with it asleep in there: it is simply at its door, out of sight)
     if (f.phase === 'inside' && !this.wander.frame.atDoor && !input.reduced) this.wander.placeAtDoor();
+  }
+
+  /** QA: reseed the strolls and (b10) the house's dice (a knock at the door becoming a visit), so a run repeats. */
+  seedStrolls(seed: number): void {
+    this.wander.seed(seed);
+    this.house.visit.seed(seed);
+  }
+
+  /** QA: walk to a named spot now (wander.ts walkTo); b10: a scripted walk's knock at the door never becomes a visit. */
+  walkTo(id: string): boolean {
+    this.house.quietDoor = true;
+    return this.wander.walkTo(id);
   }
 
   /**

@@ -151,13 +151,14 @@ async function measure(page: Page) {
     let faceCovered = 0;
     for (let y = Math.max(0, Math.floor(face.y0)); y < Math.min(vh, Math.ceil(face.y1)); y += 2)
       for (let x = Math.max(0, Math.floor(face.x0)); x < Math.min(vw, Math.ceil(face.x1)); x += 2) faceCovered += mask[y * vw + x]!;
-    // the landmark on HOUSE (2.05, -1.95): sample points of its volume
+    // the landmark: sample points of its volume (b10, Mallow's house: round layout.ts LANDMARK, on the bigger cottage's
+    // door side at (1.65, −0.98) — it was the old cottage's middle, (2.05, −1.95) — up to its taller roof)
     let inView = 0;
     let clear = 0;
     let n = 0;
-    for (const dx of [-0.5, 0, 0.5]) for (const y of [0.3, 0.8, 1.3]) {
+    for (const dx of [-0.5, 0, 0.5]) for (const y of [0.3, 0.9, 1.5]) {
       n += 1;
-      const p = D.project(2.05 + dx, y, -1.95);
+      const p = D.project(1.65 + dx, y, -0.98);
       const sx = Math.round(p.x * vw);
       const sy = Math.round(p.y * vh);
       if (p.z < 1 && sx >= 0 && sx < vw && sy >= 0 && sy < vh) {

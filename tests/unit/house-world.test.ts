@@ -418,7 +418,17 @@ describe('the house in the world (houseWorld.ts, houseBridge.ts)', () => {
     }
     expect(visits).toBeGreaterThan(30);
     expect(visits).toBeLessThan(120);
-    void house;
+    // a scripted QA walk to the door (WorldDirector.walkTo) keeps its knock a knock, once
+    house.quietDoor = true;
+    expect(house.maybeVisit(ctx())).toBe(false);
+    expect(house.quietDoor).toBe(false);
+    // and the dice are seeded with the strolls (QA "wanderSeed"): the same seed, the same answers
+    const a = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+    const b = new HouseWorld(new THREE.Group(), new THREE.Vector3(), new THREE.Vector3());
+    a.visit.seed(7);
+    b.visit.seed(7);
+    const rolls = (h: HouseWorld) => Array.from({ length: 12 }, () => h.visit.rollVisit(0.35));
+    expect(rolls(a)).toEqual(rolls(b));
   });
 });
 
