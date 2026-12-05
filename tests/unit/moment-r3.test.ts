@@ -28,7 +28,6 @@ import type { PlantSpecies, PlantStage } from '@/game/rules/rooted';
 import { lawnKeep, setLawnFocus } from '@/game/world/lawnClear';
 import { plantShot, StepMoment, type PlantShot } from '@/game/scene/stepMoment';
 import { useStage } from '@/game/scene/stageStore';
-import { HOUSE } from '@/game/world/layout';
 import type { WorldDirector } from '@/game/scene/WorldDirector';
 
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
@@ -277,9 +276,12 @@ describe('the glance holds the plant ≥ 12 % of the screen for ≥ 1.2 s (stepM
     const plants = PLANT_SPOTS.map((_, k) => ({ ...placeSpot(k, [...TREES, COTTAGE]), r: 0.2, top: 0.3 }));
     const map = buildWalkMap({ env: 'env-meadow', pieces: [...TREES, COTTAGE], body: g.body, crown: g.crown, plants });
     const WIDE = { top: 0.1, bottom: 0.94, left: 0.02, right: 0.633 };
-    // Mallow at the cottage door (the reviewer walked it there), the Morning walk's plant on the front-right lawn
-    const px = HOUSE.x - 0.9;
-    const pz = HOUSE.z + 1.0;
+    // Mallow at the cottage door (the reviewer walked it there), the Morning walk's plant on the front-right lawn.
+    // (b10, Mallow's house: the old cottage's door spot, (1.15, −0.95), kept as the reviewer's case: the glide logic is
+    // the same wherever Mallow stands. The bigger cottage's door spot is nearer home, where the glance to this plant
+    // passes the card about as long as it did from the flowers beside it before: measured in house-world.test.ts.)
+    const px = 1.15;
+    const pz = -0.95;
     const pet = { x: px, y: groundHeight(px, pz), z: pz, h: 1.15, r: g.body };
     const from = { pos: { x: px * 0.6, y: 3.2, z: pz * 0.6 + 9.6 }, aim: { x: px * 0.6, y: 0.55, z: pz * 0.6 }, focus: { x: 0.33, y: 0.57 } };
     const out: PlantShot = { aim: new THREE.Vector3(), offset: new THREE.Vector3(), fx: 0, fy: 0, clear: false, petBehind: false };

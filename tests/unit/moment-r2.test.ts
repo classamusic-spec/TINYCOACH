@@ -285,8 +285,10 @@ describe('Mallow faces you on Home (wander.ts, walkMap.ts)', () => {
     const time = (aside: boolean) => {
       const b = new WanderBrain(map, 2, 3);
       b.update(1 / 30, roam());
-      expect(walkable(map, 0.95, 0.25)).toBe(true);
-      const ok = aside ? b.stepAside(0.95, 0.25, 0) : b.visit({ id: 'there', x: 0.95, z: 0.25, face: 0, activity: 'look', weight: 1 });
+      // (b10, Mallow's house: a lawn spot right of home, a little further forward than (0.95, 0.25), where the bigger
+      // cottage's doorstep reaches now)
+      expect(walkable(map, 0.95, 0.45)).toBe(true);
+      const ok = aside ? b.stepAside(0.95, 0.45, 0) : b.visit({ id: 'there', x: 0.95, z: 0.45, face: 0, activity: 'look', weight: 1 });
       expect(ok).toBe(true);
       let t = 0;
       let fr = b.update(1 / 30, roam());

@@ -243,7 +243,9 @@ describe('marks: where they lie', () => {
     for (const env of MARK_PLACES) {
       const spots = markSpots(env);
       expect(spots.length).toBeLessThanOrEqual(MARKS_MAX);
-      expect(spots.length).toBeGreaterThanOrEqual(50);
+      // (b10, Mallow's house: at least 45, from 50 — the bigger cottage stands on lawn that held patches, about 20 spots
+      // a place; the lawn's patches reach a little further out to make up part of it: markSpots.ts LAWN_R)
+      expect(spots.length).toBeGreaterThanOrEqual(45);
       for (let i = 0; i < spots.length; i += 1) {
         for (let j = i + 1; j < spots.length; j += 1) {
           expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.z - spots[j]!.z), `${env} ${i}/${j}`).toBeGreaterThanOrEqual(SPOT_SPACING - 1e-3);

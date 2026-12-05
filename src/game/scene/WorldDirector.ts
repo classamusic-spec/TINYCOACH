@@ -31,8 +31,8 @@ import { createSky } from '@/game/world/sky';
 import { createPalette, paletteAt, SEASON_UNIFORMS, type Palette } from '@/game/world/palette';
 // (b4 light) the seasonal lighting model: the post grade, the first morning and its ease into the real hour
 import { firstLightHold, firstLightHour, GRADE_POST, mainBand, stepFirstLight } from '@/game/world/grade';
-// (b4/home: HOUSE, where every place's landmark stands, for the phone Home framing)
-import { BUSHES, HOUSE, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
+// (b4/home: where every place's landmark stands, for the phone Home framing — b10: LANDMARK, the cottage's door side)
+import { BUSHES, LANDMARK, MAILBOX, SNOWMAN, TOADSTOOLS } from '@/game/world/layout';
 import { DecorLayer, type DecorInput } from '@/game/world/decor';
 import { LOW_STIM_SHARE, VfxSystem } from '@/game/vfx/VfxSystem';
 import { batchStatic } from '@/game/world/batch';
@@ -181,8 +181,8 @@ export type DirectorEvent =
   | { type: 'woke' };
 
 const STAGE_SCALE = [0.95, 0.92, 0.9, 0.86, 0.84, 0.82];
-/** b4/home: the landmark's middle (on HOUSE, about the cottage's eaves) that the phone Home framing keeps in view. */
-const HOME_LANDMARK = { x: HOUSE.x, y: 0.8, z: HOUSE.z } as const;
+/** b4/home: the landmark's middle that the phone Home framing keeps in view (b10: layout.ts LANDMARK, the door side). */
+const HOME_LANDMARK = LANDMARK;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 const PHONE_DIR = new THREE.Vector3().copy(phoneHomeDir());
 /** The camera never looks down less than this (degrees): the island's underside must not fill the frame. */

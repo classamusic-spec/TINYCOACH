@@ -738,7 +738,9 @@ export const DRIFTS: readonly (readonly [number, number, number])[] = [
   [0.98, 2.06, 0.19],
   [-1.18, 1.86, 0.18],
   [-2.35, -0.6, 0.26],
-  [2.45, 0.6, 0.22],
+  // (b10: from (2.45, 0.6): a plant grows there now, by the week bed in front of the bigger cottage; the drift lies at
+  // the bush's foot)
+  [2.45, 0.95, 0.22],
   [-0.3, -2.3, 0.25],
 ];
 

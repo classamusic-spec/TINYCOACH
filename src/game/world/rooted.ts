@@ -28,7 +28,9 @@ import { type GrowthPiece } from '@/game/rules/growth';
 import { registerFocusResolver, type FocusTarget } from '@/game/scene/islandFocus';
 import { WIND, WORLD_TIME } from './foliage';
 import { groundHeight } from './island';
-import { inPond, ISLAND_R, LANTERN, MAILBOX, pathX } from './layout';
+import { HOUSE, inPond, ISLAND_R, LANTERN, MAILBOX, pathX } from './layout';
+import { FIND_SPOTS, FIND_SPOTS_IN } from './findSpots';
+import type { FindId } from '@/game/rules/finds';
 import { noise3, seededRandom } from './noise';
 import { kitShade, shadowPass } from './kit';
 import { setLawnPlots } from './lawnClear';
@@ -43,13 +45,15 @@ import type { VfxSystem } from '@/game/vfx/VfxSystem';
 export const PLANT_SPOTS: readonly (readonly [number, number])[] = [
   [1.74, 2.27],
   [-1.45, 2.37],
-  [2.3, 0.06],
+  // (b10: from (2.3, 0.06), out of the bigger cottage's reach, onto the lawn in front of the week bed)
+  [2.18, 0.55],
   [-2.85, -0.24],
   [0.47, 2.98],
   [-0.86, 2.9],
   [-2.35, 1.9],
   [1.86, 1.21],
-  [0.3, -2.84],
+  // (b10: from (0.3, −2.84), where the blossom tree stands now, onto the back lawn left of it, where the close-up still sees it)
+  [0.05, -2.6],
   [-2.57, -1.58],
 ];
 
@@ -74,6 +78,18 @@ const FIXED_PROPS: readonly { x: number; z: number; r: number }[] = [
     const a = -0.15 + i * 0.0525;
     return { x: Math.cos(a) * 3.05, z: Math.sin(a) * 3.05, r: 0.04 };
   }),
+];
+
+/**
+ * b10: what always stands on the island that a plant stepping aside keeps off: the cottage's pad with its week bed (the
+ * doorstep and eaves reach 1.27, the bed's soil 1.28 from its middle), which the bigger cottage brought out to the
+ * right lawn's plants, and the finds (findSpots.ts), which a plant stepping further aside now reaches.
+ */
+const STANDING: readonly { x: number; z: number; r: number }[] = [
+  { x: HOUSE.x, z: HOUSE.z, r: 1.3 },
+  // (and the finds lying on the island, whichever place moves a few: a plant never covers one)
+  ...Object.values(FIND_SPOTS).map((f) => ({ x: f.x, z: f.z, r: f.r })),
+  ...Object.values(FIND_SPOTS_IN).flatMap((moved) => Object.entries(moved).map(([id, at]) => ({ x: at![0], z: at![1], r: FIND_SPOTS[id as FindId].r }))),
 ];
 
 /** A plant's reach on the ground (walk map). Its tallest point is measured from its form (`buildPlantParts`' `top`). */
@@ -186,7 +202,9 @@ export function placeSpot(spot: number, pieces: readonly Pick<Piece, 'x' | 'z' |
   // The decor slots are kept clear whether or not a piece stands there, and a plant stepping aside keeps off the
   // other plants' spots.
   const others = PLANT_SPOTS.flatMap(([x, z], k) => (k === spot ? [] : [{ x, z, r: REACH }]));
-  const blockers = [...DECOR_RESERVED, ...FIXED_PROPS, ...others, ...pieces];
+  // (b10: and the cottage with its week bed, which a plant stepping aside used to pass by chance: the bigger cottage
+  // left a place's pieces less room on the right lawn)
+  const blockers = [...DECOR_RESERVED, ...FIXED_PROPS, ...STANDING, ...others, ...pieces];
   /** How much room is left around (x, z): ≥ 0 when clear of every piece (with the plant's own reach and some air). */
   const room = (x: number, z: number) => {
     let m = Infinity;

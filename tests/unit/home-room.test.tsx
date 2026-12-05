@@ -12,7 +12,7 @@ import { FAN, LANE_GAP, PEEK_MAX_SHARE, PEEK_MIN, fanOffsets, laneHeight, peekRe
 import { PHONE_CARD, PHONE_HOME, phoneHomeDir, phoneHomeShot, phoneProject } from '@/game/scene/cameraFit';
 import { CARD_BAND_MIN, CARD_GAP, HOME_CARD, cardBand, homeCardTop, restingTop } from '@/features/home/cardWatch';
 import { Dialog, useDialogPlace } from '@/design-system';
-import { HOUSE } from '@/game/world/layout';
+import { LANDMARK as LAYOUT_LANDMARK } from '@/game/world/layout';
 import { CareFan } from '@/features/home/CareFan';
 import { TodayPanel } from '@/features/home/TodayPanel';
 import { SimplifiedToday } from '@/features/home/SimplifiedToday';
@@ -111,7 +111,8 @@ describe('homeLayout: the phone composition', () => {
 
 describe('phoneHomeShot: the landmark in view with Mallow', () => {
   const fov = 30;
-  const LANDMARK = { x: HOUSE.x, y: 0.8, z: HOUSE.z };
+  // (b10, Mallow's house: the landmark point is on the bigger cottage's door side, at its eaves — layout.ts LANDMARK)
+  const LANDMARK = LAYOUT_LANDMARK;
   const dir = phoneHomeDir();
 
   it('its projection matches the director’s camera (lookAt + the lens shift in the projection matrix)', () => {
@@ -431,7 +432,7 @@ describe('b4 r2: Home cards rest low and the camera frames Mallow above them', (
 
   it('the card shot puts Mallow alone, centred, bigger in the band (no landmark, no turn)', () => {
     const band = { top: 0.2, bottom: 0.5, left: 0, right: 1 };
-    const o = { band, aspect: 390 / 844, fovDeg: 30, petH: 1, aimY: 0.46, dir: phoneHomeDir(), landmark: { x: HOUSE.x, y: 0.8, z: HOUSE.z } };
+    const o = { band, aspect: 390 / 844, fovDeg: 30, petH: 1, aimY: 0.46, dir: phoneHomeDir(), landmark: LAYOUT_LANDMARK };
     const card = phoneHomeShot(o, PHONE_CARD);
     const home = phoneHomeShot(o);
     expect(card.yawDeg).toBe(0);

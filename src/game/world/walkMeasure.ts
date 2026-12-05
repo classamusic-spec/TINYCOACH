@@ -60,7 +60,9 @@ export function measurePiece(object: THREE.Object3D, tag = 'piece'): Piece | nul
   });
   if (!(top > 0.08)) return null; // flat: puddles, decals
   const rTop = Math.max(...crown);
-  return { x: anchor.x, z: anchor.z, r, rTop, top, tag, ...(rTop > 0 ? { crown } : {}) };
+  // (b10: the cottage, round its wall but with a doorstep and a rain barrel reaching further, keeps its reach per direction)
+  const foot = tag === 'cottage' ? measureFootprint(object, anchor.x, anchor.z) : null;
+  return { x: anchor.x, z: anchor.z, r, rTop, top, tag, ...(rTop > 0 ? { crown } : {}), ...(foot ? { foot } : {}) };
 }
 
 /** Each direct child of a group as a piece. */
@@ -72,5 +74,32 @@ export function measurePieces(group: THREE.Object3D, tag = 'piece'): Piece[] {
     const p = measurePiece(child, tag);
     if (p) out.push(p);
   }
+  return out;
+}
+
+/**
+ * b10 (Mallow's house): an object's reach on the ground (up to CROWN_BASE high) in each of `sectors` directions round
+ * (cx, cz) — sector k holds the directions atan2(dz, dx) from −π + k·2π/sectors — measured from its vertices, so a big
+ * round cottage whose doorstep reaches further than its wall is as wide as it really is on each side.
+ */
+export function measureFootprint(object: THREE.Object3D, cx: number, cz: number, sectors = CROWN_SECTORS): number[] {
+  object.updateMatrixWorld(true);
+  const gy = groundHeight(cx, cz);
+  const out = new Array<number>(sectors).fill(0);
+  object.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || !o.visible || (o as THREE.Sprite).isSprite) return;
+    const pos = mesh.geometry.getAttribute('position');
+    if (!pos) return;
+    for (let i = 0; i < pos.count; i += 1) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      if (v.y - gy >= CROWN_BASE) continue;
+      const dx = v.x - cx;
+      const dz = v.z - cz;
+      const k = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * sectors) % sectors;
+      const d = Math.hypot(dx, dz);
+      if (d > out[k]!) out[k] = d;
+    }
+  });
   return out;
 }
