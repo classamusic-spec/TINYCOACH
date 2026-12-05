@@ -44,6 +44,13 @@ export interface QuickTimer {
   minutes: number;
 }
 
+/**
+ * b9 time ("Time you can see"): how every timer shows the time left. `both`: the sun face and the minutes (the
+ * default); `picture`: the sun face only; `minutes`: the minutes only. Screen readers always get the minutes.
+ */
+export type ShowTimeAs = 'both' | 'picture' | 'minutes';
+export const SHOW_TIME_AS: readonly ShowTimeAs[] = ['both', 'picture', 'minutes'];
+
 export interface FocusData {
   active: ActiveFocus | null;
   sessions: FocusSession[];
@@ -57,12 +64,17 @@ export interface FocusData {
   headsUp?: boolean;
   /** The quick timer from Today, while it runs and until its end is answered. Absent = none. */
   quick?: QuickTimer;
+  /**
+   * b9 time: "Show time as" (the quick timer's sheet and Settings). Absent = `both` (the picture and the minutes); like
+   * `headsUp`, only written once chosen, so saves from before b9 load unchanged.
+   */
+  showTimeAs?: ShowTimeAs;
 }
 
 export interface FocusState extends FocusData {
   setActive: (a: ActiveFocus | null) => void;
   addSession: (s: FocusSession) => void;
-  setPrefs: (p: Partial<Pick<FocusState, 'lastMinutes' | 'breakMinutes' | 'offerBreak' | 'headsUp'>>) => void;
+  setPrefs: (p: Partial<Pick<FocusState, 'lastMinutes' | 'breakMinutes' | 'offerBreak' | 'headsUp' | 'showTimeAs'>>) => void;
   setQuick: (q: QuickTimer | null) => void;
   clearHistory: () => void;
 }
@@ -129,8 +141,12 @@ export function normalizeFocus(raw: unknown): FocusData {
   if (typeof s.headsUp === 'boolean') out.headsUp = s.headsUp;
   const quick = toQuick(s.quick);
   if (quick) out.quick = quick;
+  if (SHOW_TIME_AS.includes(s.showTimeAs as ShowTimeAs)) out.showTimeAs = s.showTimeAs as ShowTimeAs;
   return out;
 }
+
+/** How the timers show the time left (b9 time), for any view: `useFocus(showTimeAsOf)`. */
+export const showTimeAsOf = (s: Pick<FocusData, 'showTimeAs'>): ShowTimeAs => s.showTimeAs ?? 'both';
 
 export const FOCUS_PERSIST = simpleSpec('tc.focus.v1', 1, normalizeFocus);
 
@@ -156,7 +172,7 @@ export const useFocus = create<FocusState>()(
       storage: safeJSONStorage(),
       migrate: (persisted, version) => FOCUS_PERSIST.migrate(persisted, version) as FocusState,
       // (the optional fields are cleared first, so another tab's answered timer never comes back from memory)
-      merge: (persisted, current) => ({ ...current, headsUp: undefined, quick: undefined, ...normalizeFocus(persisted) }),
+      merge: (persisted, current) => ({ ...current, headsUp: undefined, quick: undefined, showTimeAs: undefined, ...normalizeFocus(persisted) }),
     },
   ),
 );

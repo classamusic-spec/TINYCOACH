@@ -4,7 +4,8 @@
  *
  * - what Mallow is doing, in plain words ("Mallow is sweeping its doorstep.");
  * - the task's steps, one at a time, if it has any ("Done, next step"; ticking the last one is "We did it");
- * - a gentle timer, if you want one: Just company (the start), 2, 5, 10 or 25 minutes; its end changes nothing;
+ * - a gentle timer, if you want one: Just company (the start), 2, 5, 10 or 25 minutes; its end changes nothing; (b9
+ *   time) it shows as "Show time as" says: the small sun face and the minutes, the face only, or the minutes only;
  * - **We did it** (checks the task off, with the normal tiny-step moment), **Just the tiny version**, and **Not now**.
  *   On a low-energy day the tiny version comes first.
  *
@@ -28,8 +29,9 @@ import { useTogether } from '@/stores/togetherStore';
 import { useEnergy } from '@/stores/energyStore';
 import { todayKey } from '@/game/services/progression';
 import type { MimicVariant } from '@/game/rules/together';
-import { TimerDisc } from '@/features/focus/TimerDisc';
 import { useClock } from '@/features/focus/TimerSheet';
+import { minutesLabel, showsMinutes, showsPicture } from '@/features/focus/faceRules';
+import { MiniSunFace, useShowTimeAs } from '@/features/focus/TimeFace';
 import { currentStep, stepLead, stepsKey, tickCurrentStep, ticked } from '@/features/focus/steps';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { closeTool } from '@/features/focus/toolActions';
@@ -56,8 +58,6 @@ export const MIMIC_DOING: Readonly<Record<MimicVariant, string>> = {
   paint: 'painting with a petal',
   wash: 'washing its leaves with dew',
 };
-
-const minutesWord = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
 
 /** The sheet's frame: inert while it slides away, so a closing sheet never takes taps or counts as open. */
 function Frame({ children }: { children: ReactNode }) {
@@ -86,6 +86,7 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
   const checks = useHabits((s) => (session ? s.stepChecks[stepsKey(session.habitId, day)] : undefined));
   const low = useEnergy((s) => s.days[day] === 'low');
   const petName = useProfile((s) => s.petName) || 'Your companion';
+  const showAs = useShowTimeAs();
   const complete = useCompleteHabit();
   const panel = useFocusFirst(open);
   const view: 'session' | 'none' = session && habit ? 'session' : 'none';
@@ -117,7 +118,6 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
     const checked = ticked(habit, checks);
     const i = currentStep(steps, checked);
     const step = i >= 0 ? steps[i]! : null;
-    const color = CATEGORY_META[habit.category].color;
     const order = finishOrder(low);
     // (the first choice full width; the other beside "Not now": the sheet stays short enough to leave Mallow in view on
     // a 390×664 phone, steps and all)
@@ -196,10 +196,19 @@ export function TogetherSheet({ open, habitId }: { open: boolean; habitId: strin
         <div className="mt-2.5 [@media(max-height:600px)]:mt-2" role="group" aria-label="A gentle timer">
           {phase.kind === 'timing' ? (
             <div className="flex items-center gap-3">
-              <TimerDisc fraction={phase.fraction} color={color} size={52} />
-              <p className="min-w-0 flex-1 text-[0.95rem] font-bold text-ink" role="timer" aria-live="off" aria-label={`${minutesWord(minutesLeft(phase.remaining))} left`}>
-                <span className="tabular">{minutesLeft(phase.remaining)}</span> {minutesLeft(phase.remaining) === 1 ? 'minute left' : 'minutes left'}
-              </p>
+              {/* b9 time: the small sun face and/or the minutes, as chosen; the timer's name always says the minutes */}
+              <div className="flex min-w-0 flex-1 items-center gap-3" role="timer" aria-live="off" aria-label={minutesLabel(phase.remaining)}>
+                {showsPicture(showAs) && <MiniSunFace leftMs={phase.remaining} plannedMs={phase.timer.minutes * 60_000} stepped={reduce} />}
+                <p className="min-w-0 flex-1 text-[0.95rem] font-bold text-ink">
+                  {showsMinutes(showAs) ? (
+                    <>
+                      <span className="tabular">{minutesLeft(phase.remaining)}</span> {minutesLeft(phase.remaining) === 1 ? 'minute left' : 'minutes left'}
+                    </>
+                  ) : (
+                    'The timer is on.'
+                  )}
+                </p>
+              </div>
               <Button size="sm" variant="ghost" onClick={() => chooseTimer(null)}>
                 Stop the timer
               </Button>

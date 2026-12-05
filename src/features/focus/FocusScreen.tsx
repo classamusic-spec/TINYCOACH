@@ -31,6 +31,12 @@ import {
 import { sound } from '@/sound/soundEngine';
 import { openTool } from './todayTools';
 import { NotepadIcon, TodayToolsHost } from './TodaySlots';
+// b9 time: the sun face (time you can see), following "Show time as"
+import { minutesLabel } from './faceRules';
+import { TimeShow, useShowTimeAs, useStepped } from './TimeFace';
+
+/** b9 time: the sun face's width on the Focus screen (smaller on a short phone; in px, as the quick timer's). */
+const FOCUS_FACE = 'w-[264px] max-w-full [@media(max-height:700px)]:w-[216px]';
 
 const PRESET_HINT: Record<number, string> = { 2: 'Tiny start', 5: 'Warm-up', 10: 'Steady', 25: 'Deep' };
 
@@ -370,56 +376,6 @@ function Setup({ initialMinutes, initialTask }: { initialMinutes?: number | unde
   );
 }
 
-function Ring({
-  progress,
-  colors,
-  dim,
-  children,
-}: {
-  progress: number;
-  colors: [string, string];
-  dim?: boolean;
-  children: ReactNode;
-}) {
-  const size = 204;
-  const stroke = 14;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const p = Math.max(0, Math.min(1, progress));
-  const gid = useId().replace(/:/g, '');
-  const angle = p * Math.PI * 2 - Math.PI / 2;
-  const kx = size / 2 + Math.cos(angle) * r;
-  const ky = size / 2 + Math.sin(angle) * r;
-  return (
-    <div className={clsx('relative mx-auto transition-opacity', dim && 'opacity-60')} style={{ width: size, height: size }}>
-      <svg width={size} height={size} aria-hidden>
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={colors[0]} />
-            <stop offset="1" stopColor={colors[1]} />
-          </linearGradient>
-        </defs>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(127,140,130,0.24)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={`url(#${gid})`}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - p)}
-          transform={`rotate(-90 ${size / 2} ${size / 2})`}
-          style={{ transition: 'stroke-dashoffset 260ms linear' }}
-        />
-        {p > 0.005 && <circle cx={kx} cy={ky} r={stroke / 2 + 3} fill="#fff" stroke={colors[1]} strokeWidth={3} />}
-      </svg>
-      <div className="absolute inset-0 grid place-items-center text-center">{children}</div>
-    </div>
-  );
-}
-
 function Running({
   active,
   now,
@@ -432,23 +388,24 @@ function Running({
   onCancel: () => void;
 }) {
   const remaining = remainingMs(active, now);
-  const progress = 1 - remaining / active.plannedMs;
   const paused = active.pausedAt !== null;
+  const as = useShowTimeAs();
+  const stepped = useStepped();
   return (
     <div className="text-center">
-      <Ring progress={progress} colors={['#b8e986', '#4c9a5e']} dim={paused}>
-        <div>
-          <p
-            className="font-display text-[2.8rem] leading-none font-semibold text-ink tabular"
-            role="timer"
-            aria-live="off"
-            aria-label={`${Math.ceil(remaining / 60000)} minutes remaining`}
-          >
-            {formatClock(remaining)}
-          </p>
-          <p className="mt-1 text-sm font-bold text-ink-soft">{paused ? 'Paused' : 'remaining'}</p>
-        </div>
-      </Ring>
+      {/* b9 time: the sun face around the clock (or either alone, as chosen); paused, the sun stays and says so */}
+      <TimeShow
+        as={as}
+        leftMs={remaining}
+        plannedMs={active.plannedMs}
+        paused={paused}
+        stepped={stepped}
+        label={paused ? `${minutesLabel(remaining)}. Paused` : minutesLabel(remaining)}
+        big={formatClock(remaining)}
+        small={paused ? 'Paused' : 'remaining'}
+        faceClassName={FOCUS_FACE}
+        bigClassName="text-[2.8rem]"
+      />
       <p className="mx-auto mt-2 max-w-xs truncate font-display text-lg font-semibold text-ink">
         {active.task || 'Just focusing'}
       </p>
@@ -479,18 +436,22 @@ function Running({
 
 function BreakView({ active, now }: { active: ActiveFocus; now: number }) {
   const remaining = remainingMs(active, now);
-  const progress = 1 - remaining / active.plannedMs;
   const idea = BREAK_IDEAS[Math.floor((active.startedAt / 1000) % BREAK_IDEAS.length)]!;
+  const as = useShowTimeAs();
+  const stepped = useStepped();
   return (
     <div className="text-center">
-      <Ring progress={progress} colors={['#bfe6ff', '#4fb3e8']}>
-        <div>
-          <p className="font-display text-[2.8rem] leading-none font-semibold text-ink tabular" role="timer">
-            {formatClock(remaining)}
-          </p>
-          <p className="mt-1 text-sm font-bold text-ink-soft">break</p>
-        </div>
-      </Ring>
+      <TimeShow
+        as={as}
+        leftMs={remaining}
+        plannedMs={active.plannedMs}
+        stepped={stepped}
+        label={`Break: ${minutesLabel(remaining)}`}
+        big={formatClock(remaining)}
+        small="break"
+        faceClassName={FOCUS_FACE}
+        bigClassName="text-[2.8rem]"
+      />
       <p className="mt-3 font-display text-lg font-semibold text-ink">Rest counts too.</p>
       <p className="text-ink-soft">Idea: {idea.toLowerCase()}.</p>
       <Button variant="secondary" size="lg" block className="mt-4" onClick={() => finishBreak()}>

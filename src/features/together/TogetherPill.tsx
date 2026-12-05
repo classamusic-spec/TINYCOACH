@@ -2,7 +2,8 @@
  * "Do it together" (batch b7): the HUD's pill while a session runs, and the watcher that keeps it going on Home.
  *
  * - The pill shows Mallow's little portrait, "Together" (with the minutes left while the gentle timer runs) and the
- *   task; a tap opens the session's sheet. It stays while the sheet is closed, until the session ends.
+ *   task; a tap opens the session's sheet. It stays while the sheet is closed, until the session ends. (b9 time) With
+ *   "Picture only" the minutes give way to a small disc; its name always says the minutes.
  * - The watcher (actions.ts `tickTogether`, once a second and when the app comes back): the timer's end, Mallow's rare
  *   lines, a stale or finished session let go, and Mallow kept awake through a bedtime nap while you work.
  */
@@ -11,6 +12,10 @@ import { useHabits } from '@/stores/habitStore';
 import { useProfile } from '@/stores/profileStore';
 import { useProgress } from '@/stores/progressStore';
 import { useTogether } from '@/stores/togetherStore';
+import { showTimeAsOf, useFocus } from '@/stores/focusStore';
+import { CATEGORY_META } from '@/features/habits/catalog';
+import { shade, wedgePath } from '@/features/focus/TimerDisc';
+import { showsMinutes } from '@/features/focus/faceRules';
 import { StagePortrait } from '@/features/home/StagePortrait';
 import { useClock } from '@/features/focus/TimerSheet';
 import { openTool } from '@/features/focus/todayTools';
@@ -24,10 +29,13 @@ export function TogetherPill() {
   const habit = useHabits((s) => (session ? s.habits.find((h) => h.id === session.habitId) : undefined));
   const stage = useProgress((s) => (s.hatched ? s.stage : 0));
   const petName = useProfile((s) => s.petName) || 'your companion';
+  const as = useFocus(showTimeAsOf);
   if (!session || !habit) return null;
   const phase = phaseOf(session, now);
   const m = phase.kind === 'timing' ? minutesLeft(phase.remaining) : 0;
-  const label = phase.kind === 'timing' ? `Together · ${m} min` : 'Together';
+  const digits = showsMinutes(as);
+  const label = phase.kind === 'timing' && digits ? `Together · ${m} min` : 'Together';
+  const color = CATEGORY_META[habit.category].color;
   const name =
     phase.kind === 'timing'
       ? `Doing ${habit.title} together with ${petName}: ${m} minute${m === 1 ? '' : 's'} left. Open`
@@ -42,7 +50,15 @@ export function TogetherPill() {
         <StagePortrait stage={Math.max(1, stage)} size={28} />
       </span>
       <span className={HUD_PILL_TEXT}>
-        <span className="tabular whitespace-nowrap">{label}</span>
+        <span className="tabular whitespace-nowrap">
+          {label}
+          {phase.kind === 'timing' && !digits && (
+            <svg width={18} height={18} viewBox="-1 -1 18 18" aria-hidden className="ml-1.5 inline-block align-[-0.15em]" data-time-disc="">
+              <circle cx={8} cy={8} r={8} className="fill-surface-2" stroke={shade(color)} strokeWidth={1.4} />
+              <path d={wedgePath(phase.fraction, 6.6, 8, 8)} fill={color} />
+            </svg>
+          )}
+        </span>
         <span className={HUD_PILL_TASK}>{habit.title}</span>
       </span>
     </button>

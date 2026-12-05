@@ -1,7 +1,10 @@
 /**
- * The quick timer's face (focus batch): a disc in the task's category colour that shrinks as the time passes, like a
- * kitchen timer seen from above — the coloured part is the time left — with the minutes on a plain hub in the middle.
+ * The quick timer's first face (focus batch): a disc in the task's category colour that shrinks as the time passes, like
+ * a kitchen timer seen from above — the coloured part is the time left — with the minutes on a plain hub in the middle.
  * Nothing flashes; it is redrawn as the time passes (no animation of its own).
+ *
+ * (b9 time) The sheets now draw the sun face (TimeFace.tsx); the HUD pills keep the small disc, drawn with `wedgePath`
+ * and `shade` from here.
  */
 import clsx from 'clsx';
 
