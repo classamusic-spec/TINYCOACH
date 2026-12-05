@@ -536,6 +536,12 @@ export interface Cottage {
   door: THREE.Group;
   /** b10: just outside the round window's middle (world): a sleeping Mallow's "z"s rise from here (scene/houseWorld.ts). */
   windowAt: THREE.Vector3;
+  /**
+   * b11 (Mallow's house, a peek inside): the lid (`COTTAGE_LID`, a child of `group`, kept out of static batching): the
+   * shingled roof (its ink in the same draw) with the chimney and the finial riding on it. At rest it sits exactly where
+   * the roof always sat; the peek lifts it off like a toy's lid (scene/peekInside.ts).
+   */
+  lid: THREE.Group;
 }
 
 /** b10: the names the director finds the door's parts by (decor repaints rebuild the cottage, door and all). */
@@ -543,6 +549,8 @@ export const COTTAGE_DOOR_HINGE = 'cottage-door-hinge';
 export const COTTAGE_DOOR_LEAF = 'cottage-door-leaf';
 export const COTTAGE_DOOR_GLOW = 'cottage-door-glow';
 export const COTTAGE_WINDOW_GLOW = 'cottage-window-glow';
+/** b11: the lid's name (the peek finds it again after a decor repaint rebuilds the cottage). */
+export const COTTAGE_LID = 'cottage-lid';
 
 // ------------------------------------------------------------------ vertex-coloured kit pieces
 
@@ -583,9 +591,9 @@ function onWall(geo: THREE.BufferGeometry, a: number, y: number, out: number): T
 }
 
 /** (b10: the wall stands 0.07 taller under a roof raised as much, so Mallow's taller door shows under the eaves) */
-const WALL_H = 0.85;
+export const WALL_H = 0.85;
 /** The round window's place on the wall: radians round from the door (b10: 0.66, from 0.62, beside the wider door). */
-const COTTAGE_WINDOW_A = 0.68;
+export const COTTAGE_WINDOW_A = 0.68;
 /** The cottage wall's radius at height y: a gentle taper with a 6% belly. */
 function wallR(y: number): number {
   const t = THREE.MathUtils.clamp(y / 0.75, 0, 1.05);
@@ -902,13 +910,13 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const door = cottageDoor(look);
   parts.push(...door.frame, ...door.trim);
   const pane = cottageWindow(parts, windowMat);
-  // brick chimney with a darker cap, and a little finial on the roof's tip
+  // brick chimney with a darker cap, and a little finial on the roof's tip (b11: they ride on the lid, in the roof's
+  // own frame, so the peek lifts them off with it)
   const chimney = new THREE.CylinderGeometry(0.07, 0.08, 0.35, 12, 6);
   const brick = [new THREE.Color('#cf8061'), new THREE.Color('#bb6c4f')];
-  const chim = paint(chimney.translate(-0.28, ROOF_Y + 0.2, -0.05), (p) => brick[Math.floor((p.y - ROOF_Y - 0.025) / 0.058) % 2 === 0 ? 0 : 1]!);
-  const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, ROOF_Y + 0.37, -0.05), '#94503c');
-  parts.push(chim, chimCap);
-  parts.push(paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, ROOF_Y + ROOF_H / 2 + 0.012, 0), '#ffd23f'));
+  const chim = paint(chimney.translate(-0.28, 0.2, -0.05), (p) => brick[Math.floor((p.y - 0.025) / 0.058) % 2 === 0 ? 0 : 1]!);
+  const chimCap = paint(rbox(0.19, 0.05, 0.19, 0.02).translate(-0.28, 0.37, -0.05), '#94503c');
+  const finial = paint(new THREE.SphereGeometry(0.032, 10, 6).translate(0, ROOF_H / 2 + 0.012, 0), '#ffd23f');
   // behind the cottage (a trip place): a rain barrel under the eaves and a little woodpile, against the back wall and
   // inside the cottage's footprint (the doorstep reaches further: the walk map and the finds keep their room)
   const back = cottageBack();
@@ -921,12 +929,7 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
     merged.dispose();
     return sh;
   };
-  const shells = [
-    shellOf([wall, footing], ink, INK.big),
-    shellOf([chim, chimCap], inkOf('#94503c'), INK.prop),
-    shellOf(door.trim, inkOf(look.door[0]), INK.small),
-    shellOf(back, inkOf('#7a5235'), INK.small),
-  ];
+  const shells = [shellOf([wall, footing], ink, INK.big), shellOf(door.trim, inkOf(look.door[0]), INK.small), shellOf(back, inkOf('#7a5235'), INK.small)];
   const body = new THREE.Mesh(mergeKit(parts), kit);
   body.castShadow = true;
   body.receiveShadow = true;
@@ -936,19 +939,38 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   for (const sh of shells) sh.dispose();
   bodyInk.name = 'cottage-ink';
   bodyInk.userData.kitInk = true;
-  body.add(bodyInk);
-  // (72 around: three to nine segments a shingle tab; world batch 4 trimmed it from 96)
-  const roof = new THREE.Mesh(surface(cottageRoof(look, 72)), kit);
-  roof.position.y = ROOF_Y;
+  // b11 (Mallow's house, a peek inside): the lid — the roof, the chimney and the finial — is its own group, kept out of
+  // static batching so the peek can lift it off (scene/peekInside.ts); at rest it sits exactly where the roof always sat.
+  // Two draws: the roof (72 around: three to nine segments a shingle tab; world batch 4 trimmed it from 96) with its
+  // sticker ink in the same geometry (the shell from a half-resolution roof: the scalloped eaves keep three segments a
+  // tab, the line costs half), still a ConeGeometry of the old radius and height (the winter dressing finds the roof by
+  // type and sizes its snow cap from those parameters); and the chimney and finial with their ink.
+  const lid = new THREE.Group();
+  lid.name = COTTAGE_LID;
+  lid.userData.dynamic = true;
+  lid.position.y = ROOF_Y;
+  const roofGeo = cottageRoof(look, 72);
+  const roofParts = mergeKit([surface(roofGeo.clone()), inkShell(cottageRoof(look, 48), inkOf(look.underside, 1.1), { width: INK.big })]);
+  roofGeo.setIndex(null);
+  roofGeo.clearGroups();
+  for (const name of Object.keys(roofGeo.attributes)) roofGeo.deleteAttribute(name);
+  for (const [name, attr] of Object.entries(roofParts.attributes)) roofGeo.setAttribute(name, attr);
+  roofGeo.computeBoundingSphere();
+  const roof = new THREE.Mesh(roofGeo, kit);
+  roof.name = 'roof';
   roof.castShadow = true;
   roof.receiveShadow = true;
   kitShadow(roof);
-  // (the roof's shell is its own mesh — the winter dressing finds the roof as a ConeGeometry — built from a half-resolution
-  // roof: the scalloped eaves keep three segments a tab, the line costs half)
-  const roofInk = new THREE.Mesh(inkShell(cottageRoof(look, 48), inkOf(look.underside, 1.1), { width: INK.big }), kitInkMaterial());
-  roofInk.name = 'roof-ink';
-  roofInk.userData.kitInk = true;
-  roof.add(roofInk);
+  const chimSurface = mergeKit([chim, chimCap, finial]);
+  const chimInk = inkShell(chimSurface, inkOf('#94503c'), { width: INK.prop });
+  const chimMesh = new THREE.Mesh(mergeKit([chimSurface, chimInk]), kit);
+  chimSurface.dispose();
+  chimInk.dispose();
+  chimMesh.name = 'chimney';
+  chimMesh.castShadow = true;
+  chimMesh.receiveShadow = true;
+  kitShadow(chimMesh);
+  lid.add(roof, chimMesh);
   // b10: the door's leaf on its hinge (dynamic: batching leaves it whole, so it can swing). One draw: the planks, straps
   // and knob with their ink shell in the same geometry (the shadow pass skips the shell: kit.ts kitDepthMaterial).
   const hinge = new THREE.Group();
@@ -973,7 +995,9 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   // (b11: about the doorway's own size — it spilled well past the frame onto the wall and the step)
   glow.scale.set(COTTAGE_DOOR.half * 2.4, (COTTAGE_DOOR.top - COTTAGE_DOOR.bottom) * 1.25, 1);
   hinge.add(leaf);
-  g.add(body, roof, pane, hinge);
+  // (b11: the ink is the body's sibling, never its child: with the roof on the lid, a repaint's frames may be the only
+  // other kit piece the body batches with, and a batched mesh leaves the group with its children)
+  g.add(body, bodyInk, lid, pane, hinge);
   // (the glow stays put in the doorway while the leaf turns: a sibling of the hinge, positioned in the cottage's frame)
   glow.position.set(0, midY, wallR(midY) + 0.06);
   g.add(glow);
@@ -992,7 +1016,7 @@ export function buildCottage(look: CottagePaint = CLASSIC_PAINT, windowMat = std
   const chimneyTop = new THREE.Vector3(-0.28, ROOF_Y + 0.42, -0.05).applyMatrix4(g.matrixWorld);
   const wr = wallR(0.52) + 0.06;
   const windowAt = new THREE.Vector3(Math.sin(COTTAGE_WINDOW_A) * wr, 0.56, Math.cos(COTTAGE_WINDOW_A) * wr).applyMatrix4(g.matrixWorld);
-  return { group: g, window: windowMat, chimneyTop, door: hinge, windowAt };
+  return { group: g, window: windowMat, chimneyTop, door: hinge, windowAt, lid };
 }
 
 /** A soft extrusion: a generous rounded bevel all round, smooth-shaded (ExtrudeGeometry alone shades flat). */

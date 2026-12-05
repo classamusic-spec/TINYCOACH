@@ -11,6 +11,9 @@ import { useTimelapse } from '@/features/marks/timelapseStore';
 import { TimelapseHost } from '@/features/marks/TimelapseHost';
 // (b8 stories) a plant's story, over Home, the Island screen and the habit page; its sheet is a lazy chunk
 import { PlantStoryHost } from '@/features/plants/story/PlantStoryHost';
+// b11 (Mallow's house): a peek inside — the nav steps aside while it is open; its controls are a lazy chunk
+import { usePeek } from '@/features/house/peekStore';
+import { PeekHost } from '@/features/house/PeekHost';
 import { useShown } from '@/features/disclosure/unlocks';
 
 /**
@@ -38,6 +41,7 @@ export function AppShell() {
   // flavor pass (watch): the nav also steps aside in Watch mode
   const watching = useWatch((s) => s.watching);
   const timelapse = useTimelapse((s) => s.open);
+  const peeking = usePeek((s) => s.open);
   const loc = useLocation();
   const reduce = useReducedMotion();
   const worldPanel = WORLD_PANEL_ROUTES.some((r) => (r === '/' ? loc.pathname === '/' : loc.pathname.startsWith(r)));
@@ -53,8 +57,9 @@ export function AppShell() {
         className={clsx(
           'pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center transition-[transform,opacity] duration-500 lg:bottom-5 lg:px-6',
           worldPanel && 'lg:right-[470px]',
-          (cinematic || watching || timelapse) && 'translate-y-[120%] opacity-0',
+          (cinematic || watching || timelapse || peeking) && 'translate-y-[120%] opacity-0',
         )}
+        inert={peeking}
       >
         <div
           className={clsx(
@@ -115,6 +120,7 @@ export function AppShell() {
       </nav>
       <TimelapseHost />
       <PlantStoryHost />
+      <PeekHost />
     </div>
   );
 }

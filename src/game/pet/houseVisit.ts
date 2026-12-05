@@ -113,6 +113,8 @@ export interface HouseInput {
   calm: boolean;
   /** The first frames (the app just opened): asleep inside is simply inside, with no walk. */
   snap: boolean;
+  /** b11: someone is looking inside (the peek): a visit doesn't run out while they look. */
+  stay?: boolean;
 }
 
 export interface HouseRig {
@@ -294,7 +296,7 @@ export class HouseVisit {
     const sleep = i.available && i.sleepInside;
     if (this.visitWanted > 0 && (sleep || !i.available || i.endVisit)) this.visitWanted = 0;
     if (this.reason === 'visit' && this.phase === 'inside' && this.step === 'idle') {
-      this.visitLeft -= step;
+      if (!i.stay) this.visitLeft -= step;
       if (i.endVisit || !i.available) this.visitLeft = 0;
     }
     const want: HouseReason | null = sleep ? 'sleep' : this.visitWanted > 0 || (this.reason === 'visit' && this.visitLeft > 0) ? 'visit' : null;

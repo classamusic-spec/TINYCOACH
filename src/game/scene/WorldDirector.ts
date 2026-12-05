@@ -99,6 +99,9 @@ import { MorningWorld } from './morningBridge';
 // b10 (Mallow's house): going in and out of the cottage, the door, the windows' glow, the knock's answers
 import { HouseWorld, type HouseContext } from './houseWorld';
 import type { KnockAnswer } from '@/game/pet/houseVisit';
+// b11 (Mallow's house, a peek inside): the camera above the cottage and its lid lifting off (scene/peekInside.ts)
+import { PeekInside } from './peekInside';
+import { COTTAGE_LID } from '@/game/world/props';
 
 export interface DirectorInput {
   view: StageView;
@@ -440,7 +443,16 @@ export class WorldDirector {
   private night = 0;
   /** b10 (Mallow's house): going in and out of the cottage (scene/houseWorld.ts, pet/houseVisit.ts). */
   readonly house: HouseWorld;
-  private readonly houseCtx: HouseContext = { view: 'hidden', stage: 0, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: true, night: 0 };
+  private readonly houseCtx: HouseContext = { view: 'hidden', stage: 0, cottage: true, sleepInside: false, reduced: false, lowStim: false, cinematic: false, busy: false, bedtime: false, tour: false, rain: false, snap: true, night: 0, peek: 0, peekOpen: false };
+  /**
+   * b11 (Mallow's house, a peek inside): the camera eases above the cottage and its lid lifts off like a toy's
+   * (scene/peekInside.ts; peekBridge.ts drives it from the peek's store and builds the room inside).
+   */
+  readonly peek = new PeekInside();
+  private lid: THREE.Object3D | null = null;
+  private lidUp = false;
+  /** The winter dressing's scene (the place's), so the peek can take the roof's snow cap off with the lid. */
+  private winterScene = { pines: false, trees: true, roof: true };
   /** (b7 morning) The island's weather (sky, light, fog, rain and snow), the reveal's sky beat, its spots and reactions. */
   readonly weather = new WeatherWorld();
   readonly skyBeat = new SkyBeat();
@@ -811,10 +823,11 @@ export class WorldDirector {
       this.sky.uniforms.uAurora.value = input.environment === 'env-starbloom' ? 1 : 0;
       this.atmosphere.setRain(input.environment === 'env-greenhouse');
       this.cottage.visible = input.environment !== 'env-greenhouse' && !realm?.hideCottage;
-      this.atmosphere.setSmoke(this.cottage.visible);
+      this.atmosphere.setSmoke(this.cottage.visible && !this.lidUp);
       this.atmosphere.setFireflyBoost(input.environment === 'env-moonlight' || input.environment === 'env-woodland' ? 0.4 : 0);
       WIND.value = input.environment === 'env-greenhouse' ? 1.6 : 1;
-      this.winter.setScene({ pines: input.environment === 'env-woodland', trees: this.meadowTrees.visible, roof: this.cottage.visible });
+      this.winterScene = { pines: input.environment === 'env-woodland', trees: this.meadowTrees.visible, roof: this.cottage.visible };
+      this.winter.setScene({ ...this.winterScene, roof: this.winterScene.roof && !this.lidUp });
       this.seasonal.setScene({ realm: !!realm });
     }
 
@@ -858,6 +871,9 @@ export class WorldDirector {
 
     // ---- island decor for this place (rebuilt only when the placed pieces or the place change)
     this.decor.set(input.decor?.placed, input.environment, input.reduced);
+    // ---- b11 (Mallow's house): a peek inside — the lid's lift (after the decor: a repaint rebuilds the cottage, lid and all)
+    this.peek.update(dt);
+    this.applyLid();
 
     // ---- garden visitors (who is here shapes the walk map) and the companion's strolls around the island.
     // Visitors never come while the seed is still waiting to hatch.
@@ -958,8 +974,10 @@ export class WorldDirector {
     this.vfx.update(dt);
     // the tap target walks with it (b10: and is off while Mallow is inside the cottage, out of sight)
     const P = this.pet.root.position;
-    this.hitTarget.scale.setScalar(this.stageScale() * (0.75 + this.pet.height * 0.3));
-    this.hitTarget.position.set(P.x, P.y + this.pet.height * this.stageScale() * 0.42, P.z);
+    // (b11: in its house during a peek it is drawn smaller, and its tap target with it)
+    const rigK = this.house.rigScale;
+    this.hitTarget.scale.setScalar(this.stageScale() * rigK * (0.75 + this.pet.height * 0.3));
+    this.hitTarget.position.set(P.x, P.y + this.pet.height * this.stageScale() * rigK * 0.42, P.z);
     this.hitTarget.visible = !this.house.rigHidden;
     // (b4 light) falling snow, petals, leaves, rain and motes never cross the companion's face (atmosphere.ts)
     const fy = this.pet.faceY;
@@ -1014,7 +1032,37 @@ export class WorldDirector {
     // world (b4 r2): props between the camera and the companion's face dither away (world/faceFade.ts)
     this.camera.updateMatrixWorld();
     // (b10: not while Mallow squishes through the doorway or is inside: the cottage stands between its face and the camera)
-    this.faceFade.update(this.camera, this.faceV, (input.view === 'onboarding' && this.pet.stage === 0) || this.house.busy ? 0 : this.faceR);
+    // (b11: nor while someone looks inside: the camera is above the house)
+    this.faceFade.update(this.camera, this.faceV, (input.view === 'onboarding' && this.pet.stage === 0) || this.house.busy || this.peek.active ? 0 : this.faceR);
+  }
+
+  /**
+   * b11 (Mallow's house, a peek inside): the lid where the peek has it (peekInside.ts `lidPose`, in the cottage's frame);
+   * while it is up it casts no shadow into the room, the chimney's smoke stops and winter's snow cap on the roof goes
+   * (it would float where the roof was). Found again by name after a decor repaint rebuilds the cottage.
+   */
+  /** b11: 0 by day … 1 at night, as the world shows it now (the peek's room lights its lamp from it). */
+  get nightNow(): number {
+    return this.night;
+  }
+
+  private applyLid(): void {
+    if (!this.lid || this.lid.parent !== this.cottage) this.lid = this.cottage.getObjectByName(COTTAGE_LID) ?? null;
+    const lid = this.lid;
+    const p = this.peek.lid;
+    const up = this.peek.lift > 0.004;
+    if (lid) {
+      lid.position.set(p.x, ROOF_Y + p.y, p.z);
+      if (p.tilt > 0) lid.quaternion.setFromAxisAngle(this.tmp3.set(Math.cos(p.dir), 0, -Math.sin(p.dir)), p.tilt);
+      else lid.quaternion.identity();
+    }
+    if (up === this.lidUp) return;
+    this.lidUp = up;
+    lid?.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = !up;
+    });
+    this.atmosphere.setSmoke(this.cottage.visible && !up);
+    this.winter.setScene({ ...this.winterScene, roof: this.winterScene.roof && !up });
   }
 
   /**
@@ -1040,6 +1088,9 @@ export class WorldDirector {
     c.rain = input.weather?.kind === 'rain';
     c.snap = this.time < 1.2;
     c.night = this.night;
+    // (b11: someone looking inside: Mallow is drawn in its house while the lid is up; a visit waits for them)
+    c.peek = this.peek.lift;
+    c.peekOpen = this.peek.open;
     const f = this.house.update(dt, c, this.wander.frame.atDoor);
     // (inside already — the app opened with it asleep in there: it is simply at its door, out of sight)
     if (f.phase === 'inside' && !this.wander.frame.atDoor && !input.reduced) this.wander.placeAtDoor();
@@ -1824,6 +1875,8 @@ export class WorldDirector {
     this.watchCam.shape(dt, input, this.pet.height * this.stageScale(), target, offset, lens);
     // (b7 marks) while a month replays, the whole island instead (cuts in and out behind the time-lapse's veil)
     this.timelapse.shape(input, shot.fov, target, offset, lens);
+    // b11 (Mallow's house): a peek inside — a calm three-quarter view above the cottage (peekInside.ts)
+    this.peek.shape(input, shot.fov, target, offset, lens);
     fx = lens.x;
     fy = lens.y;
     if (this.cine.active) {
@@ -1891,7 +1944,7 @@ export class WorldDirector {
     const cardGlide = this.cardGlide(dt, input.view === 'home' && portrait && input.band?.card ? input.band.bottom : 0);
     // (moment batch: the tiny-step moment's glance glides fast, out and back within 1.5 s; b4 r3: Calm and reduced
     // motion's cut never glides — `step.snap`)
-    const k = input.reduced || this.step.snap || this.timelapse.snap ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
+    const k = input.reduced || this.step.snap || this.timelapse.snap || this.peek.snap ? 1 : lead >= 0 ? lead : 1 - Math.exp(-dt * (revealGlide || cardGlide ? 7 : this.step.glancing ? 9 : 2.2));
     this.camPos.lerp(desiredPos, k);
     // (moment, b4 r2: "Show me where" — the look leads the glide there and back, so the companion slips out of the
     // frame while it is still small, never sweeping past the lens or under the care dock: focusCamera.ts LEAD_S)
@@ -1902,7 +1955,8 @@ export class WorldDirector {
     // framing, so switching views still glides calmly and the framing never re-centres on small steps.
     this.updateFollow(dt, input);
     // (flavor pass, watch: Watch mode takes only part of the follow, so the camera strolls along rather than chasing)
-    const fw = this.followW * this.watchCam.followShare(portrait) * this.timelapse.followShare();
+    // (b11: nor while a peek frames the house: it eases out and back)
+    const fw = this.followW * this.watchCam.followShare(portrait) * this.timelapse.followShare() * this.peek.followShare();
     this.followNow.copy(this.follow).multiplyScalar(fw); // (moment batch: the glance aims in this frame)
     this.camera.position.copy(this.camPos).addScaledVector(this.follow, fw);
     this.camera.lookAt(this.tmp2.copy(this.camTarget).addScaledVector(this.follow, fw));

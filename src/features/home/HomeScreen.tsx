@@ -52,6 +52,8 @@ import { CalmNotesSlot } from '@/features/calm/CalmNotesSlot';
 import { TimerPillSlot, TodayToolsHost } from '@/features/focus/TodaySlots';
 // b10 (Mallow's house): the "inside" cue in the HUD, and Mallow's answer to a knock (a few bytes; the rest is lazy)
 import { HouseCueSlot, HouseLines } from '@/features/house/HouseSlot';
+// b11 (Mallow's house): a peek inside hides the interface too, and makes it inert (its controls are their own layer)
+import { usePeek } from '@/features/house/peekStore';
 import { TODAY_REST_EVENT } from '@/features/focus/todayTools';
 import { useWatch } from '@/features/watch/watchStore';
 import { useTimelapse } from '@/features/marks/timelapseStore';
@@ -169,7 +171,8 @@ export function HomeScreen() {
   const watching = useWatch((s) => s.watching);
   // (b7 marks) and so does the monthly time-lapse (features/marks)
   const timelapse = useTimelapse((s) => s.open);
-  const hide = (!!cinematic && cinematic.kind === 'evolve') || watching || timelapse;
+  const peeking = usePeek((s) => s.open);
+  const hide = (!!cinematic && cinematic.kind === 'evolve') || watching || timelapse || peeking;
   const week = useShown('week');
   const desktop = useIsDesktop();
   const vh = useViewportHeight();
@@ -383,7 +386,7 @@ export function HomeScreen() {
   geo.current = { vh, navTop, laneBottom: hudBottom + LANE_GAP + laneHeight(short, textScale), openTop, restTop };
 
   return (
-    <main className="pointer-events-none fixed inset-0 z-10" aria-label="Home">
+    <main className="pointer-events-none fixed inset-0 z-10" aria-label="Home" inert={peeking}>
       <h1 className="sr-only">
         {petName} the {stageDef(stage).name} {asleep ? 'is napping' : 'is hanging out'} on its floating island garden.
       </h1>

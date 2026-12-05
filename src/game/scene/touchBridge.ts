@@ -34,6 +34,8 @@ import { usePet } from '@/stores/petStore';
 import { useProgress } from '@/stores/progressStore';
 import { prefersReducedMotion, useSettings } from '@/stores/settingsStore';
 import { useStage } from './stageStore';
+// b11 (Mallow's house): in its bed during a peek inside, a tap is the sleepy stir (it sleeps on)
+import { peekOpen } from '@/features/house/peekStore';
 import type { WorldDirector } from './WorldDirector';
 
 type PointerLike = Pick<ThreeEvent<PointerEvent>, 'pointerId' | 'clientX' | 'clientY' | 'button' | 'timeStamp' | 'stopPropagation'> & { target: unknown };
@@ -161,6 +163,12 @@ export function createTouchBridge(director: WorldDirector, camera: THREE.Camera)
     }
     const pet = usePet.getState();
     if (pet.asleep || rig().getBase() === 'sleep') {
+      // b11: someone looking in on Mallow asleep in its bed: a gentle stir and a mumble, never a wake
+      if (peekOpen() && director.house.peekPlace === 'bed') {
+        react('sleepy', { g: null, reaction: null, trick: null, care: false, line: 'sleepy', source: 'gesture', from: 'none' });
+        haptic('light');
+        return;
+      }
       pet.setAsleep(false);
       director.play('wake');
     } else {

@@ -15,6 +15,8 @@ import { islandPath, journalMore, journalTiles, type JournalPageId } from './pag
 import { useJournalCounts } from './useJournalCounts';
 // (b7 marks) "Your month on the island": past months' time-lapses and postcards
 import { MonthsOnIsland } from '@/features/marks/MonthsOnIsland';
+// b11 (Mallow's house): "Mallow's house", the calm way to look inside while Mallow is outside
+import { HouseEntry } from '@/features/house/HouseEntry';
 
 export function JournalLanding() {
   const tiles = journalTiles(useJournalCounts());
@@ -29,6 +31,7 @@ export function JournalLanding() {
   }, []);
   return (
     <section aria-label="Journal pages" data-testid="journal-landing">
+      <HouseEntry />
       {tiles.length > 0 && (
         <ul ref={list} className="grid grid-cols-2 gap-2.5">
           {tiles.map((t) => (
