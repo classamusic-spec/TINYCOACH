@@ -149,6 +149,9 @@ export type EnvironmentId =
   | 'env-moonlight'
   | 'env-greenhouse'
   | 'env-woodland'
+  // (b11) the Supporter pack's island themes
+  | 'env-cherry'
+  | 'env-cove'
   | 'env-windowsill'
   | 'env-blossom'
   | 'env-starbloom'
@@ -309,6 +312,50 @@ const WOODLAND = {
   day: { skyHorizon: C('#c8f0d8'), fog: C('#a8d8c0'), hemiGround: C('#3f7a5a'), grassTint: C('#bfe8d0') } satisfies Tint,
   dayWeight: { skyHorizon: 0.35, fog: 0.4, hemiGround: 0.4, grassTint: 0.3 },
   night: { skyHorizon: C('#2a4f66'), fog: C('#21404f'), hemiGround: C('#1f3a3c') } satisfies Tint,
+};
+
+/**
+ * (b11) Cherry hillside: a soft spring morning whatever the hour — a lower, warm-white sun with longer shadows, a pale
+ * blue sky over a pink haze, a fresh green bounce, a lilac fill and a pink rim — and its own plum-blue night. After the
+ * seasons' sky (which leans every garden's day sky blue), the pink haze is laid back on (`CHERRY_HAZE`), so the place
+ * keeps its look in every season: pink and blue mix to lavender, never grey.
+ */
+const CHERRY = {
+  dayK: 0.82,
+  low: 0.6,
+  sunElevation: 30,
+  dayFill: 0.92,
+  day: {
+    skyTop: C('#7fb8f0'), skyHorizon: C('#ffdfe7'), skyBelow: C('#f6c8d8'), fog: C('#f8dbe6'), sun: C('#fff1e0'),
+    hemiSky: C('#fff0f4'), hemiGround: C('#a8c88a'), grassTint: C('#fff2f4'), cloud: C('#fff6f9'), cloudShade: C('#efcfe0'),
+    petLight: C('#fff4f2'), fill: C('#c8b8f0'), rim: C('#ffd2e0'), heroRim: C('#ffe0ea'),
+  } satisfies Tint,
+  dayWeight: { skyTop: 0.55, skyHorizon: 0.9, skyBelow: 1.0, fog: 0.9, sun: 0.6, hemiSky: 0.5, hemiGround: 0.5, grassTint: 0.45, cloud: 0.7, cloudShade: 0.8, petLight: 0.4, fill: 0.4, rim: 0.5, heroRim: 0.4 },
+  /** Dawn and dusk: a rosier haze (pink over the dawn's lavender stays pink). */
+  lowSun: { skyBelow: C('#f2b2c6'), fog: C('#f0bcd0'), cloud: C('#ffe0ea') } satisfies Tint,
+  night: {
+    skyTop: C('#1c1d4f'), skyHorizon: C('#5a4a86'), skyBelow: C('#3a3468'), fog: C('#3a3466'),
+    cloud: C('#7d72a8'), cloudShade: C('#3f3870'), hemiGround: C('#2a2a48'), fill: C('#6e62b0'),
+  } satisfies Tint,
+  glow: 0.12,
+};
+/** The pink haze laid back on after the seasons (by day only, × this share of the place's own day look). */
+const CHERRY_HAZE: Tint = { skyHorizon: C('#ffdfe7'), skyBelow: C('#f6c8d8'), fog: C('#f8dbe6'), cloudShade: C('#efcfe0') };
+const CHERRY_HAZE_K = 0.85;
+
+/**
+ * (b11) Lantern cove: always a warm dusk, as the Moonlight garden is always night (`effectiveHour`: COVE_HOUR, between
+ * golden hour and dusk, so every season's golden and dusk grades apply there as designed). On top: a coral horizon,
+ * a lavender bounce, a warm sand-gold lawn, and the lanterns and the window already lit (`COVE_LAMPS`).
+ */
+export const COVE_HOUR = 17.75;
+const COVE_LAMPS = 0.55;
+const COVE: { tint: Tint; weight: Partial<Record<Tintable, number>> } = {
+  tint: {
+    skyHorizon: C('#ffb48a'), skyBelow: C('#f0a08a'), fog: C('#f2ae94'), hemiGround: C('#7a6a8a'), grassTint: C('#ffe6c4'),
+    cloud: C('#ffd2b8'), cloudShade: C('#b88aa8'), fill: C('#8a8ae0'), rim: C('#ffb070'), heroRim: C('#ffc890'),
+  },
+  weight: { skyHorizon: 0.45, skyBelow: 0.5, fog: 0.45, hemiGround: 0.45, grassTint: 0.35, cloud: 0.4, cloudShade: 0.4, fill: 0.4, rim: 0.45, heroRim: 0.4 },
 };
 
 const REALM = {
@@ -646,6 +693,8 @@ const SKY_CURVE_DEFAULT = 0.7;
 /** Environments override the hour (moonlight) or tint the result (rainy, woodland). */
 export function effectiveHour(hour: number, env: string): number {
   if (env === 'env-moonlight') return 22.5;
+  // (b11) Lantern cove: always a warm dusk
+  if (env === 'env-cove') return COVE_HOUR;
   return hour;
 }
 
@@ -806,6 +855,13 @@ export function paletteAt(
     dayNight(out, PRISM);
   } else if (env === 'env-woodland') {
     dayNight(out, WOODLAND);
+  } else if (env === 'env-cherry') {
+    // (b11) Cherry hillside: a soft pink spring morning by day, its own plum-blue night
+    dayNight(out, CHERRY);
+  } else if (env === 'env-cove') {
+    // (b11) Lantern cove: its warm dusk (the hour is held at COVE_HOUR), coral and lavender, the lamps lit
+    tint(out, COVE.tint, 1, COVE.weight);
+    out.lamps = Math.max(out.lamps, COVE_LAMPS);
   }
   const w = THREE.MathUtils.clamp(winter, 0, 1);
   SEASON_UNIFORMS.uWinter.value = w;
@@ -824,6 +880,11 @@ export function paletteAt(
   // (b4 r3, light) the season showing now (the grove's dressing, its fireflies and a touch of it in its light)
   realmSeasons(out, env, seasons, w);
   applySeasonGrades(out, sw, env);
+  // (b11) Cherry hillside keeps its pink haze through every season's sky (by day; the night keeps its own)
+  // (in winter it gives way to the season's clear blue: pink over that much blue went grey-lavender)
+  if (env === 'env-cherry') tint(out, CHERRY_HAZE, CHERRY_HAZE_K * CHERRY.dayK * (1 - out.night) * (1 - 0.7 * w));
+  // …and Lantern cove its lit lanterns whatever the season's grade did to the lamps
+  if (env === 'env-cove') out.lamps = Math.max(out.lamps, COVE_LAMPS);
   // (b4 r3, light: the grove's snowy ground reads at a glance — its frost at GROVE_FROST_K, other realms 0.45)
   SEASON_UNIFORMS.uFrost.value = w * out.frost * (env === 'env-starbloom' ? GROVE_FROST_K : isRealm(env) ? REALM_WINTER : 1);
   applyFullMoon(out, moon);

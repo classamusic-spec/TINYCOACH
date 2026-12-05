@@ -111,7 +111,7 @@ describe('island decor catalog', () => {
   });
 
   it('shows free-standing pieces in every place and cottage pieces wherever the cottage stands', () => {
-    const envs = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism'];
+    const envs = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'];
     for (const env of envs) {
       for (const i of ALL_DECOR) expect(decorShowsIn(i, env), `${i.id} in ${env}`).toBe(i.shows === 'everywhere' || cottageShown(env));
     }
@@ -428,7 +428,8 @@ describe('the companion’s walk map with everything placed', () => {
   for (const r of buildRealms()) PIECES[r.id] = measurePieces(r.group, r.id);
   const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
   const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
-  const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'];
+  // (b11: and the Supporter pack's island themes)
+  const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'];
   const mapFor = (env: string, stage: number, decor: readonly string[], visitors: Parameters<typeof visitorPlaces>[0] = []) => {
     const g = gaitFor(stage);
     const pieces = [...(isRealm(env) ? [] : TREES), ...(cottageShown(env) ? [COTTAGE] : []), ...(PIECES[env] ?? [])];

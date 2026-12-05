@@ -32,7 +32,8 @@ import { FROG_PADS, VISITOR_ROAM, VISITOR_SPOTS } from '@/game/world/visitors';
 import { buildWalkMap, cottageShown, isRealm, pondGap, walkable, type Piece } from '@/game/world/walkMap';
 import { gaitFor } from '@/game/pet/gait';
 
-const ENVS = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism'];
+// (b11: and the Supporter pack's island themes)
+const ENVS = ['env-meadow', 'env-moonlight', 'env-greenhouse', 'env-woodland', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'];
 
 /** Every place's own pieces, the meadow's trees and the cottage, measured from their meshes (as the director does). */
 const placePieces: Record<string, Piece[]> = (() => {

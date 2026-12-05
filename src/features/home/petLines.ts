@@ -492,6 +492,8 @@ function partLines(part: DayPart, world: string | undefined): readonly string[] 
   // The moonlight garden is always night; the starlight grove is dusk all day, so sunny lines wait.
   if (world === 'env-moonlight') return BY_PART.night;
   if (world === 'env-starbloom' && part !== 'evening' && part !== 'night') return [];
+  // (b11) Lantern cove is always a warm dusk: its evening lines play all day
+  if (world === 'env-cove') return BY_PART.evening ?? [];
   return BY_PART[part] ?? [];
 }
 

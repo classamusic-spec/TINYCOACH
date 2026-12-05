@@ -1051,7 +1051,8 @@ function framedSet(id: string): THREE.BufferGeometry[] {
 
 // ------------------------------------------------------------------ the shared material (wind sway)
 
-const SWAY = { value: 1 };
+/** The decor's wind sway: 0 under reduced motion (DecorLayer.set, every frame); (b11) the themes' drifting petals read it too (places.ts). */
+export const SWAY = { value: 1 };
 
 function decorMaterial(): THREE.MeshStandardMaterial {
   // (world kit: its own kit material — the toon ramp, painterly noise, ink — with the decor's sway and night glow)

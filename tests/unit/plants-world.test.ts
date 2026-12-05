@@ -46,7 +46,7 @@ for (const [id, g] of Object.entries(buildPlaces().groups)) PIECES[id] = measure
 for (const r of buildRealms()) PIECES[r.id] = measurePieces(r.group, r.id);
 const TREES = buildMeadowTrees().map((t) => measurePiece(t, 'tree')!);
 const COTTAGE = measurePiece(buildCottage().group, 'cottage')!;
-const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism'] as const;
+const ENVS = ['env-meadow', 'env-woodland', 'env-moonlight', 'env-greenhouse', 'env-blossom', 'env-starbloom', 'env-prism', 'env-cherry', 'env-cove'] as const;
 
 describe('young plants in 3D', () => {
   // (b4 r3, moment: the plot that replaced the mound adds 146 triangles and the seedling's close-up leaves ~110; b8: a
